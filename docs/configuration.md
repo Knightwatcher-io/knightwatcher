@@ -1280,6 +1280,38 @@ The source says what is wrong in `sources.security.error`:
 | `fail2ban database damaged` | not a database, or a damaged one; fail2ban repairs it when it next starts |
 | `not a fail2ban database` | a database without fail2ban's `bans` table |
 
+### The collector off the host's network
+
+`compose.yaml` runs the collector on the host's network (`network_mode: host`), so it reaches what
+the host reaches, its loopback included: the Docker API proxy of
+[install.md](./install.md#a-docker-api-proxy-for-the-containers) at `127.0.0.1:2375`, and
+systemd-resolved at `127.0.0.53` for `[sources.dns]`. The cost is that whatever runs in the
+collector's container, a bad image included, reaches every service bound to the host's loopback
+too, and many homelabs leave those without a login because nothing but the host can reach them.
+To narrow that, put the collector on the project's own Docker network, in `compose.override.yaml`
+beside `compose.yaml` (Docker Compose 2.24 or later, for `!reset`):
+
+```yaml
+services:
+  collector:
+    network_mode: !reset null
+    networks: [default]
+```
+
+Then:
+
+- A device, `[sources.wan]` and a service on the LAN are read as before, by address, through
+  Docker's NAT, so a firewall in front of them still sees the host's address.
+- `127.0.0.1` in `config.toml` is the collector's own container. Put the Docker API proxy on the
+  same network with no published port and use `http://knightwatcher-docker-proxy:2375`
+  ([install.md](./install.md#a-docker-api-proxy-for-the-containers)); point `[sources.dns]` at
+  your router or your own DNS server; read a service on the host at the host's own address, where
+  it listens there.
+- `[sources.ssh]` reads the host's connections as before: it reads them from `/proc/1/net`, the
+  host's first process, whatever network the collector is on.
+- A service in another container is reached by its container name once the collector joins that
+  container's network as well (`networks: [default, proxy_net]`).
+
 ### Removed settings
 
 `clear_after_polls`, `cpu_hot.for_s` and `memory_tight.for_s` were removed when the collector

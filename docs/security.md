@@ -47,6 +47,10 @@ usage counts' install id, made only when they are on).
   or anything but a regular file, never more than a cap (1 MiB for `admin.json`), and JSON nested
   too deeply to parse sets nothing rather than stopping it. What `admin.json` sets is held to the
   paths the admin page may set by the collector's own check, whatever the server wrote.
+- It runs on the host's network, so it reaches services bound to the host's loopback, which a
+  bad image could reach too. `compose.override.yaml` can put it on the project's own Docker
+  network instead, which keeps it off the loopback at the price of a few settings
+  ([configuration.md](./configuration.md#the-collector-off-the-hosts-network)).
 - It opens no listening port.
 - It connects only to the addresses in its configuration, the services it reads and the
   machines listed as devices, and, only when you turn the usage counts on with
