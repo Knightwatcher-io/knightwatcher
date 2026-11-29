@@ -467,7 +467,7 @@ its own fitting. The line is built from the same parts, so the two always agree.
 | `host` | `host.py` | `/proc/stat`, `/proc/meminfo`, `/proc/loadavg` under `proc_root`, and `statvfs` on each configured disk | `host` |
 | `containers` | `containers.py` | `GET /containers/json?all=1` on a read-only Docker API proxy | `containers` |
 | `wan` | `wan.py` | each URL in turn until one answers with a 2xx | `wan` |
-| `dns` | `dns.py` | one A query over UDP to the configured server | `dns` |
+| `dns` | `dns.py` | one A query over UDP to the configured server, with a random id, from a socket connected to it so that a reply from another address is dropped | `dns` |
 | `backup` | `backup.py` | the tail of the backup log | `backup` |
 | `pi` | `devices.py` | a TCP connection to every port at once; a refusal counts as an answer | `pi` |
 | `updates` | `updates.py` | the host's lock table, `/proc/locks`, and the command line of each process holding a lock | `updates` |

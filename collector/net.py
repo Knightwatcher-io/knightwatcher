@@ -7,6 +7,7 @@ import errno
 import http.client
 import json
 import re
+import secrets
 import selectors
 import socket
 import ssl
@@ -360,16 +361,25 @@ def http_answers(url: str, timeout: float, verify_tls: bool = False) -> bool:
         sock.close()
 
 
-def dns_query(server: str, port: int, name: str, timeout: float, query_id: int = 0x4B57) -> int:
-    """Send one A query over UDP and return the response code (0 means it answered)."""
+def dns_query(
+    server: str, port: int, name: str, timeout: float, query_id: int | None = None
+) -> int:
+    """Send one A query over UDP and return the response code (0 means it answered).
+
+    The query's id is random and the socket is connected to the server, so the system drops a
+    datagram from any other address, and a reply is taken only with the query's own id: another
+    machine on the network cannot easily answer in the server's place."""
+    if query_id is None:
+        query_id = secrets.randbits(16)
     qname = b"".join(bytes([len(p)]) + p.encode("ascii") for p in name.strip(".").split("."))
     packet = struct.pack(">HHHHHH", query_id, 0x0100, 1, 0, 0, 0) + qname + b"\0\0\1\0\1"
     family = socket.AF_INET6 if ":" in server else socket.AF_INET
     with socket.socket(family, socket.SOCK_DGRAM) as sock:
         sock.settimeout(timeout)
         try:
-            sock.sendto(packet, (server, port))
-            reply, _ = sock.recvfrom(512)
+            sock.connect((server, port))
+            sock.send(packet)
+            reply = sock.recv(512)
         except OSError as exc:
             raise SourceError(describe_os_error(exc)) from None
     if len(reply) < 12:

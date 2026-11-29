@@ -228,6 +228,21 @@ class WanDnsPiTest(unittest.TestCase):
         port = self._dns_server()
         self.assertEqual(dns_query("127.0.0.1", port, "example.com", 2), 0)
 
+    def test_a_dns_reply_with_another_id_is_refused(self):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("127.0.0.1", 0))
+        self.addCleanup(sock.close)
+
+        def answer():
+            data, addr = sock.recvfrom(512)
+            wrong = (int.from_bytes(data[:2], "big") ^ 1).to_bytes(2, "big")
+            sock.sendto(wrong + (0x8180).to_bytes(2, "big") + data[4:], addr)
+
+        threading.Thread(target=answer, daemon=True).start()
+        with self.assertRaises(SourceError) as caught:
+            dns_query("127.0.0.1", sock.getsockname()[1], "example.com", 2)
+        self.assertEqual(str(caught.exception), "unexpected DNS reply")
+
     def test_dns_source_up_and_down(self):
         port = self._dns_server()
         s = source(DnsSource, "dns", {"server": "127.0.0.1", "port": port})
