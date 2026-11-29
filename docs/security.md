@@ -189,8 +189,8 @@ The bundled server ([server.md](./server.md)) serves the page and `state.json`, 
 settings saved on the displays, and serves the admin page. It is the one part with a listening
 port, so it gets less than the collector:
 
-- No credential. From `.env`, `compose.yaml` passes it the admin page's password alone, and reads
-  its address and port to publish it. It reads the password once at start, takes it out of its
+- No credential. From `.env`, `compose.yaml` passes it the admin page's password and the names it
+  answers to, and reads its address and port to publish it. It reads the password once at start, takes it out of its
   own environment, and never logs it, answers it or writes it anywhere. It mounts `config.toml`
   and the providers folder read-only, neither of which holds a secret, and not `/proc`, the
   collector's memory or anything of the host's beyond those and two folders.
@@ -198,6 +198,12 @@ port, so it gets less than the collector:
   It reads the collector's `credentials.json` there, names only, and never serves it.
 - The same uid as the collector, a read-only root filesystem, no capabilities and
   `no-new-privileges`, on Docker's network for the project rather than the host's.
+- It answers a request only when its `Host` is an IP address of the machine, `localhost` or a
+  name in `KW_SERVER_HOSTS`, and refuses any other with 421 before reading or serving anything. A
+  page on another site that points its own name at the server's address (DNS rebinding) names
+  its own site in `Host`, so it can neither read `state.json` nor write a setting through a
+  visitor's browser, and the origin check, which compares `Origin` with `Host`, cannot be passed
+  that way.
 - It serves the page's files from memory, looked up by name, and two kinds of file from the
   output folder, so no address reaches anything else; the tests try the usual ways.
 - A display's post to `api/displays` is an id of 32 hex characters in a body of at most 256

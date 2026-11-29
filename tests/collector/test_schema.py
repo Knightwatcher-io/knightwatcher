@@ -404,13 +404,19 @@ class TemplatesAgreeTest(unittest.TestCase):
             self.assertIn("    build: .", lines, name)
             self.assertEqual(sum(ln.startswith("    image:") for ln in lines), 1, name)
 
-    def test_the_server_gets_the_admin_password_alone_from_env(self):
+    def test_the_server_gets_the_admin_password_and_its_names_alone_from_env(self):
         server = services(compose_text())["server"]
         environment = server.split("    environment:\n", 1)[1].split("    ports:\n", 1)[0]
         entries = [
             ln for ln in environment.splitlines() if ln.strip() and not ln.strip().startswith("#")
         ]
-        self.assertEqual(entries, ["      KW_ADMIN_PASSWORD: ${KW_ADMIN_PASSWORD:-}"])
+        self.assertEqual(
+            entries,
+            [
+                "      KW_ADMIN_PASSWORD: ${KW_ADMIN_PASSWORD:-}",
+                "      KW_SERVER_HOSTS: ${KW_SERVER_HOSTS:-}",
+            ],
+        )
         named = set(re.findall(r"\$\{(KW_[A-Z0-9_]+)", server))
         mine = {e["name"] for e in S["env"] if "server" in e.get("services", ["collector"])}
         self.assertEqual(named, mine)
