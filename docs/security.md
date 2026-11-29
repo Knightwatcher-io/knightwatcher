@@ -243,16 +243,16 @@ port, so it gets less than the collector:
   device, at any address the host reaches, but cannot change a credential, where one is sent, a
   folder or a mount. The `url`, `from` and `verify_tls` of a source that sends a credential are
   set in `config.toml` alone, since a session that could change any of them could send the
-  credential to an address of its choosing. A session can still use the collector as a probe: the
-  devices, `[sources.pi]`, `[sources.dns]`, `[sources.containers]` and `[sources.wan]`'s urls
-  reach any address and port the host reaches, the host's loopback too while the collector is on
-  the host's network, and the wall shows whether each answered, though never what it said; the collector refuses those paths in `admin.json`
+  credential to an address of its choosing; the collector refuses those paths in `admin.json`
   itself, so a server that has been taken over cannot set them either. The backup's completion
   pattern and the lock holders are `config.toml`'s alone too. Both are regular expressions, which
   can be written to take the collector hours on one line, and the holders' are matched against
   the command lines of the processes holding locks, so a session that could set them could read
   a secret on another process's command line one character at a time through the names it
-  reports.
+  reports. A session can still use the collector as a probe: the devices, `[sources.pi]`,
+  `[sources.dns]`, `[sources.containers]` and `[sources.wan]`'s urls reach any address and port
+  the host reaches, the host's loopback too while the collector is on the host's network, and the
+  wall shows whether each answered, though never what it said.
 
 ## The page
 
