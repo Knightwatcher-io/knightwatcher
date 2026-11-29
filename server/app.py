@@ -106,13 +106,21 @@ TYPES = {
 # The files the page reads to find out about itself: never kept by a cache without asking.
 _ALWAYS_ASK = {"/", "/index.html", "/version.json", "/admin/", "/admin/index.html"}
 # Sent with every answer.
+_CSP = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+    "object-src 'none'; base-uri 'none'; form-action 'none'"
+)
 _HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": (
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-        "object-src 'none'; base-uri 'none'; form-action 'none'"
-    ),
+    "Content-Security-Policy": _CSP,
+}
+# Sent instead for the admin page and its API, which no other page may frame, so that a site
+# cannot lay its own controls over them. The walls may be framed, by a dashboard for one.
+_ADMIN_HEADERS = {
+    **_HEADERS,
+    "Content-Security-Policy": _CSP + "; frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
 }
 
 log = logging.getLogger("server")
@@ -309,7 +317,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def _send(self, status: int, body: bytes, ctype: str, headers: dict | None = None) -> None:
         self.send_response(status)
-        for k, v in {**_HEADERS, **(headers or {})}.items():
+        address = _address(self.path) or ""
+        admin = address == ADMIN_PAGE or address.startswith((ADMIN_PAGE + "/", "/api/admin/"))
+        for k, v in {**(_ADMIN_HEADERS if admin else _HEADERS), **(headers or {})}.items():
             self.send_header(k, v)
         if body or status not in (204, 304):
             self.send_header("Content-Type", ctype)
