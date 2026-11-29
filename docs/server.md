@@ -174,10 +174,12 @@ display, quiet scenes and scenes that the walls' settings screens also change. I
 setting comes from one of three levels, highest first: what is set on the page, `config.toml`, and
 the default ([configuration.md](./configuration.md#where-the-collectors-settings-come-from)).
 Credentials are never typed or shown there: the page says, by name, which ones `.env` holds. A
-source read through a provider (streams and adverts blocked) has Read from, a choice of the
-providers of its kind ([collector.md](./collector.md#kinds-and-providers)), the provider files of
-the user's own among them, and each source names the credential variables its provider reads. The
-settings a provider file declares are set in `config.toml` alone. Security shows its Read from,
+source that sends a credential (Sonarr, Radarr, Lidarr, streams and adverts blocked) shows its
+Address, Check the certificate and, for streams and adverts blocked, Read from without letting them
+be changed: the three decide where the credential is sent, so they are set in `config.toml`, as the
+credential is in `.env`, and the page can turn the source on or off and change its pace. Each
+source names the credential variables its provider reads. The settings a provider file declares
+are set in `config.toml` alone. Security shows its Read from,
 Address and Database without letting them be changed: reading fail2ban's database needs a mount
 and a read grant on the host, and only a provider file of the user's own reads an address, so all
 three are set in `config.toml` ([configuration.md](./configuration.md#fail2bans-database)). The
@@ -257,8 +259,8 @@ A path is a setting's table and key, as `check-config` names them: `collector.in
 `conditions.cpu_hot.pct`, `sources.sonarr.enabled`. A list is one value, and `device` is the whole
 list of devices: set here, each replaces `config.toml`'s whole. A path into a source that
 `config.toml` does not set up creates its table. Only the collector's settings that the schema
-marks editable can be set; the folders, `proc_root`, the backup log, each source's `secret` and
-every setting of `[[sources.imports]]` and `[[sources.json]]` are fixed (`sources.imports.url: not set on the admin page`), and the look, display, quiet scenes and scenes are set through `PUT /api/settings`, as the
+marks editable can be set; the folders, `proc_root`, the backup log, each source's `secret`, the
+`url`, `from` and `verify_tls` of every source that sends a credential, and every setting of `[[sources.imports]]` and `[[sources.json]]` are fixed (`sources.imports.url: not set on the admin page`), and the look, display, quiet scenes and scenes are set through `PUT /api/settings`, as the
 walls set them.
 
 ### The check before a change is kept
@@ -469,10 +471,12 @@ changes how the knight looks, the words' size and clock, the quiet scenes and wh
 play, for every display. It cannot change a source, a threshold, a device or a credential. A `POST` to
 `/api/displays`, open in the same way, records an id as seen and nothing else: at most it can add
 to the count of displays the collector sends, up to the 1,000 the store keeps.
-A signed-in write on the admin page can: it reaches every source's address, the thresholds and the
-whole watch list, so the collector can be pointed at any address on the LAN that the host reaches.
-It still cannot change a credential, a folder or what the collector mounts, and every change is
-one the collector's own checks accept. Keep the password long and to yourself, as you keep `.env`.
+A signed-in write on the admin page can: it reaches the thresholds, the whole watch list and the
+address of every source that sends no credential, so the collector can be pointed at any address on
+the LAN that the host reaches. It cannot change a credential or where one is sent (the address,
+provider and certificate check of a source that sends one are `config.toml`'s alone, and the
+collector refuses them in `admin.json` whatever the server wrote), a folder or what the collector
+mounts, and every change is one the collector's own checks accept. Keep the password long and to yourself, as you keep `.env`.
 
 ## Behind a reverse proxy
 

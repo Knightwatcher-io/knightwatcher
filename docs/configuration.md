@@ -82,9 +82,15 @@ A list is one value: set on the admin page, it replaces `config.toml`'s list who
 puts the file's list back. The devices are one list in the same way: once set there, the
 page's list is the list, and a `[[device]]` added to `config.toml` afterwards is not used until the
 page's list is reset. A source that `config.toml` does not set up can be set up on the page, and
-gets a table of its own there. The folders (`output_dir`, `state_dir`, `proc_root`,
-`providers_dir`), the backup log's path and each source's `secret` are set in `config.toml` alone,
-since they follow what `compose.yaml` mounts and passes, and so are the settings a provider file
+gets a table of its own there, unless it sends a credential. The folders (`output_dir`,
+`state_dir`, `proc_root`, `providers_dir`), the backup log's path and each source's `secret` are
+set in `config.toml` alone, since they follow what `compose.yaml` mounts and passes. So are the
+`url`, `from` and `verify_tls` of every source that sends a credential (Sonarr, Radarr, Lidarr,
+streams and adverts blocked), since together they decide where that credential goes: such a
+source is set up in `config.toml`, as its credential is in `.env`, and the page turns it on or off
+and sets its pace. The collector refuses these paths in `admin.json` too, with a warning in its
+log, so a value kept there by an older version is no longer used. Also set in `config.toml` alone
+are the settings a provider file
 of your own declares, this host's own thresholds (`cpu_pct` and `memory_pct` in
 `[sources.host]`) and the entries of `[[sources.imports]]`, `[[sources.usage]]` and
 `[[sources.json]]`, which the page lists.
@@ -475,9 +481,9 @@ Streams playing, from the service its provider reads: Tautulli by default, Plex 
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
-| `from` | `"jellyfin"`, `"plex"`, `"tautulli"` or `"tracearr"`: a provider of the streams kind (see Providers below) | `"tautulli"` | household | The provider the streams are read through, by its id: the service it reads, and the credentials it reads from .env. A provider of another kind, or one that does not exist, is refused by name. |
-| `url` | an http:// or https:// address | required | household | Base URL of the service the provider reads. |
-| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. |
+| `from` | `"jellyfin"`, `"plex"`, `"tautulli"` or `"tracearr"`: a provider of the streams kind (see Providers below) | `"tautulli"` | household | The provider the streams are read through, by its id: the service it reads, and the credentials it reads from .env. A provider of another kind, or one that does not exist, is refused by name. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
+| `url` | an http:// or https:// address | required | household | Base URL of the service the provider reads. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
+| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `show` | `"names"`, `"titles"` or `"count"` | `"names"` | household | What of the streams leaves the collector, for a display guests can see: names, who is watching and what; titles, what alone; count, how many and nothing else. A name or title held back is never written to the state file. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its credentials are read under in .env: `KW_<SECRET>_<FIELD>`, in capitals, for each field its provider names (Tautulli's, Tracearr's and Jellyfin's are API_KEY, Plex's TOKEN). Left out, it is the provider's id. Set in config.toml alone. |
 
@@ -489,9 +495,9 @@ Blocked adverts, from the service its provider reads: AdGuard Home by default, P
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
-| `from` | `"adguard"`, `"pihole"` or `"technitium"`: a provider of the adblock kind (see Providers below) | `"adguard"` | household | The provider the blocked queries are read through, by its id: the service it reads, and the credentials it reads from .env. A provider of another kind, or one that does not exist, is refused by name. |
-| `url` | an http:// or https:// address | required | household | Base URL of the service the provider reads. |
-| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. |
+| `from` | `"adguard"`, `"pihole"` or `"technitium"`: a provider of the adblock kind (see Providers below) | `"adguard"` | household | The provider the blocked queries are read through, by its id: the service it reads, and the credentials it reads from .env. A provider of another kind, or one that does not exist, is refused by name. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
+| `url` | an http:// or https:// address | required | household | Base URL of the service the provider reads. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
+| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its credentials are read under in .env: `KW_<SECRET>_<FIELD>`, in capitals, for each field its provider names (AdGuard Home's are USERNAME and PASSWORD, Pi-hole's PASSWORD, Technitium's TOKEN). Left out, it is the provider's id. Set in config.toml alone. |
 | `fly_every_s` | a number of seconds, zero or more | `300.0` | household | Average seconds between flies while blocking runs at the household's normal rate, which the service's own statistics give. A burst brings flies faster, at most eight to an event. 0 sends one fly for every blocked query. |
 
@@ -517,8 +523,8 @@ Episodes imported, from Sonarr.
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
-| `url` | an http:// or https:// address | required | household | Base URL of Sonarr. |
-| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. |
+| `url` | an http:// or https:// address | required | household | Base URL of Sonarr. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
+| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its API key is read under in .env: `KW_<SECRET>_API_KEY`, in capitals. Left out, it is the provider's id, the section's own name. Set in config.toml alone. |
 
 ### [sources.radarr]
@@ -529,8 +535,8 @@ Films imported, from Radarr.
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
-| `url` | an http:// or https:// address | required | household | Base URL of Radarr. |
-| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. |
+| `url` | an http:// or https:// address | required | household | Base URL of Radarr. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
+| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its API key is read under in .env: `KW_<SECRET>_API_KEY`, in capitals. Left out, it is the provider's id, the section's own name. Set in config.toml alone. |
 
 ### [sources.lidarr]
@@ -541,8 +547,8 @@ Albums imported, from Lidarr.
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
-| `url` | an http:// or https:// address | required | household | Base URL of Lidarr. |
-| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. |
+| `url` | an http:// or https:// address | required | household | Base URL of Lidarr. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
+| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its API key is read under in .env: `KW_<SECRET>_API_KEY`, in capitals. Left out, it is the provider's id, the section's own name. Set in config.toml alone. |
 
 ### [[sources.imports]]

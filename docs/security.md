@@ -215,8 +215,12 @@ port, so it gets less than the collector:
   `sessions.json` in its folder, mode 640, each by an HMAC of its token keyed with the password,
   so the file signs nobody in and a new password ends every session. Every
   write passes the same origin check, and every change is checked by the collector's own rules
-  before it is kept. A signed-in browser can point the collector at any address the host reaches,
-  but cannot change a credential, a folder or a mount.
+  before it is kept. A signed-in browser can point a source that sends no credential, or a
+  device, at any address the host reaches, but cannot change a credential, where one is sent, a
+  folder or a mount. The `url`, `from` and `verify_tls` of a source that sends a credential are
+  set in `config.toml` alone, since a session that could change any of them could send the
+  credential to an address of its choosing; the collector refuses those paths in `admin.json`
+  itself, so a server that has been taken over cannot set them either.
 
 ## The page
 

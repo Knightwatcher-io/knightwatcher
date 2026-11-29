@@ -430,11 +430,13 @@ class ReconfigureTest(unittest.TestCase):
         self.assertEqual(vault.index, 1)
 
     def test_a_missing_credential_taken_up_leaves_its_source_failing(self):
+        with open(self.config_path, "a", encoding="utf-8") as fh:
+            fh.write('[sources.sonarr]\nenabled = false\nurl = "http://192.0.2.30:8989"\n')
+        self.settings = reload.Settings(self.config_path, self.admin_path, {})
+        c, _ = self.settings.start()
+        self.runner = Runner(c, Memory(self.var), clock=self.clock)
         self.runner.cycle()
-        version = write_admin(
-            self.admin_path,
-            {"sources.sonarr.url": "http://192.0.2.30:8989", "sources.sonarr.enabled": True},
-        )
+        version = write_admin(self.admin_path, {"sources.sonarr.enabled": True})
         with self.assertLogs("collector", "WARNING"):
             reload.poll(self.settings, self.runner, self.clock)
         self.runner.cycle()
@@ -444,6 +446,32 @@ class ReconfigureTest(unittest.TestCase):
         self.assertEqual(s["sources"]["sonarr"]["ok"], False)
         self.assertEqual(s["sources"]["sonarr"]["error"], "KW_SONARR_API_KEY missing")
         self.assertEqual(s["sources"]["host"]["ok"], True, "the rest carries on")
+
+    def test_an_address_for_a_credential_in_admin_json_is_left_out(self):
+        # The server is the container a network reaches, so the collector refuses on its own
+        # account the paths that decide where a credential is sent, whatever admin.json holds.
+        with open(self.config_path, "a", encoding="utf-8") as fh:
+            fh.write('[sources.sonarr]\nenabled = false\nurl = "http://192.0.2.30:8989"\n')
+        self.settings = reload.Settings(self.config_path, self.admin_path, {})
+        c, _ = self.settings.start()
+        self.runner = Runner(c, Memory(self.var), clock=self.clock)
+        self.runner.cycle()
+        write_admin(
+            self.admin_path,
+            {
+                "sources.sonarr.enabled": True,
+                "sources.sonarr.url": "http://203.0.113.9:80",
+                "sources.sonarr.verify_tls": False,
+            },
+        )
+        with self.assertLogs("collector", "WARNING") as said:
+            reload.poll(self.settings, self.runner, self.clock)
+        text = "\n".join(said.output)
+        self.assertIn("sources.sonarr.url: not set on the admin page", text)
+        self.assertIn("sources.sonarr.verify_tls: not set on the admin page", text)
+        sonarr = self.runner.config.sources["sonarr"]
+        self.assertEqual(sonarr["url"], "http://192.0.2.30:8989")
+        self.assertIs(sonarr["verify_tls"], True)
 
 
 class ContractTest(unittest.TestCase):

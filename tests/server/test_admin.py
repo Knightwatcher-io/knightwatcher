@@ -541,22 +541,40 @@ class SettingsTest(AdminCase):
         self.assertEqual(status, 400)
         self.assertEqual(body["error"], 'device[1].name: "NAS" is already the name of device[0]')
 
-    def test_a_source_set_up_here(self):
-        status, _, body = self.patch(
-            {
-                "set": {
-                    "sources.radarr.url": "http://192.0.2.31:7878",
-                    "sources.radarr.enabled": False,
-                }
-            }
-        )
-        self.assertEqual(status, 200)
-        status, _, body = self.patch({"set": {"sources.radarr.enabled": True}})
-        self.assertEqual(body["error"], ".env: KW_RADARR_API_KEY missing (for radarr)")
+    def test_where_a_credential_goes_is_not_set_here(self):
+        # A session here could otherwise send a source's credential to any address.
+        for path, value in (
+            ("sources.radarr.url", "http://203.0.113.9:7878"),
+            ("sources.sonarr.verify_tls", False),
+            ("sources.lidarr.url", "http://203.0.113.9:8686"),
+            ("sources.streams.from", "plex"),
+            ("sources.streams.url", "http://203.0.113.9:32400"),
+            ("sources.adblock.from", "pihole"),
+            ("sources.adblock.verify_tls", False),
+        ):
+            status, _, body = self.patch({"set": {path: value}})
+            self.assertEqual((status, body["error"]), (400, f"{path}: not set on the admin page"))
 
-    def test_the_provider_a_source_reads_is_chosen_here_and_checked(self):
+    def test_a_source_config_toml_sets_up_is_turned_on_here(self):
+        with open(self.s.config_path, "a", encoding="utf-8") as fh:
+            fh.write('\n[sources.radarr]\nenabled = false\nurl = "http://192.0.2.31:7878"\n')
+        status, _, body = self.patch({"set": {"sources.radarr.enabled": True}})
+        self.assertEqual(
+            (status, body["error"]), (400, ".env: KW_RADARR_API_KEY missing (for radarr)")
+        )
+
+    def test_the_provider_config_toml_names_is_checked_when_turned_on_here(self):
         # A source that is off is not checked until it is turned on, as for its other settings.
-        set_up = {"sources.streams.url": "http://192.0.2.20:8181", "sources.streams.enabled": False}
+        with open(self.s.config_path, encoding="utf-8") as fh:
+            base = fh.read()
+
+        def set_up(chosen):
+            with open(self.s.config_path, "w", encoding="utf-8") as fh:
+                fh.write(
+                    base + '\n[sources.streams]\nenabled = false\nurl = "http://192.0.2.20:8181"\n'
+                    f'from = "{chosen}"\n'
+                )
+
         for chosen, words in (
             (
                 "plx",
@@ -565,12 +583,10 @@ class SettingsTest(AdminCase):
             ),
             ("adguard", 'sources.streams.from: "adguard" reads adblock, not streams'),
         ):
-            status, _, body = self.patch({"set": {**set_up, "sources.streams.from": chosen}})
-            self.assertEqual(status, 200)
+            set_up(chosen)
             status, _, body = self.patch({"set": {"sources.streams.enabled": True}})
             self.assertEqual((status, body["error"]), (400, words))
-        status, _, body = self.patch({"set": {"sources.streams.from": "tautulli"}})
-        self.assertEqual(status, 200)
+        set_up("tautulli")
         status, _, body = self.patch({"set": {"sources.streams.enabled": True}})
         self.assertEqual(body["error"], ".env: KW_TAUTULLI_API_KEY missing (for streams)")
         text = self.s.json_call("GET", "/api/admin/export", cookie=self.cookie)[2].decode("utf-8")
@@ -777,30 +793,35 @@ class OwnProvidersTest(AdminCase):
         self.assertEqual(body["problems"], [])
 
     def test_from_may_name_a_file_and_its_credential_is_checked_by_name(self):
-        change = {
-            "set": {
-                "sources.streams.enabled": True,
-                "sources.streams.url": "http://192.0.2.20:8080",
-                "sources.streams.from": "myflix",
-            }
-        }
+        with open(self.s.config_path, encoding="utf-8") as fh:
+            base = fh.read()
+
+        def set_up(chosen):
+            with open(self.s.config_path, "w", encoding="utf-8") as fh:
+                fh.write(
+                    base + '\n[sources.streams]\nenabled = false\nurl = "http://192.0.2.20:8080"\n'
+                    f'from = "{chosen}"\n'
+                )
+
+        set_up("myflix")
+        change = {"set": {"sources.streams.enabled": True}}
         status, _, body = self.patch(change)
         self.assertEqual(status, 400)
         self.assertEqual(body["problems"], [".env: KW_MYFLIX_TOKEN missing (for streams)"])
         self.credentials(KW_MYFLIX_TOKEN=True)
         status, _, body = self.patch(change)
         self.assertEqual(status, 200, body)
-        status, _, body = self.patch({"set": {"sources.streams.from": "plx"}})
+        set_up("plx")
+        status, _, body = self.patch({"set": {"collector.interval_s": 15}})
         self.assertEqual(status, 400)
         self.assertEqual(
-            body["problems"],
-            [
-                'sources.streams.from: unknown provider "plx"; '
-                "use jellyfin, plex, tautulli, tracearr or myflix"
-            ],
+            body["problems"][0],
+            'sources.streams.from: unknown provider "plx"; '
+            "use jellyfin, plex, tautulli, tracearr or myflix",
         )
         # A file that was left out may be named: that source fails, and the collector runs.
-        status, _, body = self.patch({"set": {"sources.streams.from": "spare"}})
+        set_up("spare")
+        status, _, body = self.patch({"set": {"collector.interval_s": 15}})
         self.assertEqual(status, 200, body)
 
     def test_the_export_keeps_the_settings_a_file_declares(self):
@@ -868,14 +889,11 @@ class ImportsListTest(AdminCase):
         status, _, body = self.patch({"set": {"collector.interval_s": 15}})
         self.assertEqual(status, 200, body)
         # A section turned on here at the entry's address reads the service twice: refused.
-        status, _, body = self.patch(
-            {
-                "set": {
-                    "sources.sonarr.enabled": True,
-                    "sources.sonarr.url": "http://192.0.2.34:8989",
-                }
-            }
-        )
+        with open(self.s.config_path, encoding="utf-8") as fh:
+            text = fh.read().replace("http://192.0.2.30:8989", "http://192.0.2.34:8989")
+        with open(self.s.config_path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        status, _, body = self.patch({"set": {"sources.sonarr.enabled": True}})
         self.assertEqual(status, 400)
         self.assertEqual(
             body["problems"][0],
