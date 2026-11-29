@@ -173,8 +173,9 @@ To change the sources, thresholds and devices from a browser instead of in `conf
 3. Open `http://<this machine>:8080/admin`.
 
 A change there is checked by the collector's own rules and used from its next poll. Download
-config.toml keeps what is set there in a file. Credentials stay in `.env`
-([The admin page](server.md#the-admin-page)).
+config.toml keeps what is set there in a file. Credentials stay in `.env`, and the address,
+provider and certificate check of a source that sends one stay in `config.toml`: set such a
+source up there, and the admin page can turn it on or off ([The admin page](server.md#the-admin-page)).
 
 ## Usage counts
 

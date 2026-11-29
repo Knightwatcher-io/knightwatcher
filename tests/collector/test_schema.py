@@ -141,6 +141,18 @@ class SchemaShapeTest(unittest.TestCase):
                 if s["key"] == "secret":
                     self.assertIs(s["editable"], False, t["table"])
 
+    def test_where_a_credential_goes_is_never_changed_in_the_gui(self):
+        # A section that sends a credential sends it to its url, through its provider, and over
+        # a certificate it checks or not. Were any of the three set on the admin page, a session
+        # there could send the credential anywhere, so all three are config.toml's alone.
+        for t in S["tables"]:
+            keys = {s["key"]: s for s in t["settings"]}
+            if "secret" not in keys:
+                continue
+            for key in ("url", "from", "verify_tls"):
+                if key in keys:
+                    self.assertIs(keys[key]["editable"], False, f"{t['table']}.{key}")
+
     def test_the_help_is_plain(self):
         texts = [S["about"]] + [t["help"] for t in S["tables"]]
         texts += [s["help"] for t in S["tables"] for s in t["settings"]]

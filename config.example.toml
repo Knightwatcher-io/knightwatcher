@@ -6,7 +6,9 @@
 # on the general sources alone, which read this host or a fixed address; each source that reads a
 # service, the settings screen's defaults and the devices are written out but commented. A setting
 # changed on the bundled server's admin page is kept there, over this file, and its Download
-# config.toml writes them all.
+# config.toml writes them all. A source that sends a credential (streams, adblock, sonarr, radarr,
+# lidarr) takes its url, from and verify_tls from this file alone, since they decide where the
+# credential goes: set it up here, and the admin page can turn it on or off.
 
 [collector]
 interval_s = 10
