@@ -8,10 +8,12 @@ MIN_PASSWORD characters, the page is off and says why; the walls are not affecte
     token in a cookie, lasting SESSION_S from its last use. The server keeps each session in
     sessions.json in its folder, by an HMAC of the token keyed with the password, so a restart
     keeps it, the file holds no usable token, and a new password matches none of them. After
-    PAUSE_AFTER wrong passwords in a row, signing in is paused for every browser, for a minute
-    that doubles with each further wrong one up to fifteen; a right one clears the count, and each
-    wrong answer is held back a second. The password is compared in constant time and never
-    logged, answered or written anywhere.
+    PAUSE_AFTER wrong passwords in a row from one address, signing in from that address is paused
+    for a minute that doubles with each further wrong one up to fifteen, so that one device on the
+    LAN cannot lock the admin out; after GLOBAL_PAUSE_AFTER in a row from any addresses, it is
+    paused for every browser in the same way. A right one clears both counts, and each wrong answer
+    is held back a second. The addresses are kept in memory alone, never logged or written. The
+    password is compared in constant time and never logged, answered or written anywhere.
   - Admin holds what is set on the page, in admin.json in the server's folder (collector/overlay.py
     describes the file), and checks each change before it is kept: config.toml as the collector
     reads it, mounted read-only into the server, with the store laid over it and the change on
@@ -28,6 +30,7 @@ import copy
 import datetime as dt
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import os
@@ -57,6 +60,9 @@ SESSIONS_FILE = "sessions.json"
 STORE_USE_S = 3600
 COOKIE = "kw_admin"
 PAUSE_AFTER = 5
+GLOBAL_PAUSE_AFTER = 25
+# The most addresses whose wrong passwords are counted at once; the longest quiet is dropped.
+MAX_CLIENTS = 256
 PAUSE_S = 60
 MAX_PAUSE_S = 15 * 60
 WRONG_DELAY_S = 1.0
@@ -100,8 +106,10 @@ class Gate:
         self.clock, self.sleep = clock, sleep
         self._lock = threading.Lock()
         self._sessions: dict[str, dict[str, float]] = {}
+        # The count and pause for every browser, and for each address: {"wrong", "until", "at"}.
         self._wrong = 0
         self._paused_until = 0.0
+        self._clients: dict[str, dict[str, float]] = {}
         self.path = os.path.join(folder, SESSIONS_FILE) if folder else None
         if self._digest is not None:
             self._load()
@@ -162,41 +170,69 @@ class Gate:
 
     # Signing in --------------------------------------------------------------------------------
 
-    def paused_s(self) -> int:
-        """Seconds left of a pause on signing in, or 0."""
+    def _paused_until_for(self, key: str) -> tuple[float, bool]:
+        """(when signing in from key may start again, whether the pause is every browser's).
+        Called with the lock held."""
+        mine = self._clients.get(key, {}).get("until", 0.0)
+        if self._paused_until >= mine:
+            return self._paused_until, True
+        return mine, False
+
+    def paused_s(self, client: str = "") -> int:
+        """Seconds left of a pause on signing in from this client's address, or 0."""
         with self._lock:
-            left = self._paused_until - self.clock()
+            until, _ = self._paused_until_for(client_key(client))
+            left = until - self.clock()
         return max(0, int(left + 0.999))
 
-    def sign_in(self, given: Any) -> tuple[int, dict, str | None]:
+    def sign_in(self, given: Any, client: str = "") -> tuple[int, dict, str | None]:
         """(status, answer, token): 204 and a new session's token for the right password; 401
-        for a wrong one, after WRONG_DELAY_S; 429 while signing in is paused."""
+        for a wrong one, after WRONG_DELAY_S; 429 while signing in is paused for this client's
+        address or for every browser. client is the address the request came from."""
         if self._digest is None:
             return 503, {"error": self.off}, None
         right = isinstance(given, str) and hmac.compare_digest(_digest(given), self._digest)
+        key = client_key(client)
         with self._lock:
             now = self.clock()
-            if now < self._paused_until:
-                left = int(self._paused_until - now + 0.999)
-                return 429, {"error": _paused(left), "retry_after_s": left}, None
+            until, everyone = self._paused_until_for(key)
+            if now < until:
+                left = int(until - now + 0.999)
+                return 429, {"error": _paused(left, everyone), "retry_after_s": left}, None
             if right:
                 self._wrong = 0
+                self._clients.pop(key, None)
                 token = self._open(now)
                 log.info("admin signed in")
                 return 204, {}, token
             self._wrong += 1
+            mine = self._clients.pop(key, {"wrong": 0, "until": 0.0})
+            mine["wrong"] += 1
+            mine["at"] = now
+            self._clients[key] = mine
+            while len(self._clients) > MAX_CLIENTS:
+                del self._clients[min(self._clients, key=lambda k: self._clients[k]["at"])]
             log.warning("admin sign-in refused")
-            pause = 0
-            if self._wrong >= PAUSE_AFTER:
-                pause = min(MAX_PAUSE_S, PAUSE_S * 2 ** (self._wrong - PAUSE_AFTER))
-                self._paused_until = now + pause
+            pause, everyone = 0, False
+            if mine["wrong"] >= PAUSE_AFTER:
+                pause = min(MAX_PAUSE_S, PAUSE_S * 2 ** int(mine["wrong"] - PAUSE_AFTER))
+                mine["until"] = now + pause
+            if self._wrong >= GLOBAL_PAUSE_AFTER:
+                wide = min(MAX_PAUSE_S, PAUSE_S * 2 ** (self._wrong - GLOBAL_PAUSE_AFTER))
+                self._paused_until = now + wide
+                if wide >= pause:
+                    pause, everyone = wide, True
+            if pause:
                 minutes = pause // 60
                 log.warning(
-                    "admin sign-in paused for %d minute%s", minutes, "" if minutes == 1 else "s"
+                    "admin sign-in paused for %d minute%s%s",
+                    minutes,
+                    "" if minutes == 1 else "s",
+                    " for every browser" if everyone else " for one address",
                 )
         self.sleep(WRONG_DELAY_S)
         if pause:
-            return 429, {"error": _paused(pause), "retry_after_s": pause}, None
+            return 429, {"error": _paused(pause, everyone), "retry_after_s": pause}, None
         return 401, {"error": WRONG}, None
 
     # Sessions ----------------------------------------------------------------------------------
@@ -239,11 +275,31 @@ class Gate:
                     log.info("admin signed out")
 
 
-def _paused(seconds: int) -> str:
+def client_key(address: str) -> str:
+    """What wrong passwords are counted by: the address, or for IPv6 its /64, since one device
+    can take any address in its network's /64."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.IPv6Network((ip, 64), strict=False))
+    return str(ip)
+
+
+def _paused(seconds: int, everyone: bool = False) -> str:
     minutes = max(1, (seconds + 59) // 60)
+    span = f"{minutes} minute{'' if minutes == 1 else 's'}"
+    if everyone:
+        return (
+            f"Too many wrong passwords in a row from several addresses, so signing in is paused "
+            f"for {span}, from every browser. The walls are not affected."
+        )
     return (
-        f"Five wrong passwords in a row, so signing in is paused for {minutes} "
-        f"minute{'' if minutes == 1 else 's'}, from every browser. The walls are not affected."
+        f"Five wrong passwords in a row from this address, so signing in from it is paused for "
+        f"{span}. The walls are not affected."
     )
 
 

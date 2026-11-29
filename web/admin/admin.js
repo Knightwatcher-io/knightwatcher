@@ -1012,7 +1012,7 @@
     if (auth.wrong || left) i.classList.add('bad');
     f.appendChild(i);
     if (auth.error && !left) f.appendChild(el('div', 'err', auth.error));
-    if (left) { f.appendChild(el('div', 'err', 'Five wrong passwords in a row, so signing in is paused for ' + Math.max(1, Math.ceil(left / 60)) + ' minute' + (left > 60 ? 's' : '') + ', from every browser. The walls are not affected.')); i.disabled = true; }
+    if (left) { f.appendChild(el('div', 'err', 'Too many wrong passwords in a row, so signing in from here is paused for ' + Math.max(1, Math.ceil(left / 60)) + ' minute' + (left > 60 ? 's' : '') + '. The walls are not affected.')); i.disabled = true; }
     const b = el('button', 'btn gold', left ? 'Paused: ' + Math.floor(left / 60) + ':' + two(left % 60) : 'Sign in'); b.type = 'submit'; if (left) b.disabled = true; f.appendChild(b);
     f.addEventListener('submit', async e => {
       e.preventDefault();

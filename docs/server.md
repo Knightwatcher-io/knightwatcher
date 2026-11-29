@@ -301,11 +301,14 @@ to 64 KiB, and a write that names an unknown or fixed path is refused with
 ### Signing in
 
 One password, compared in constant time. Each wrong one is answered after a second. After five
-wrong in a row, signing in is paused for every browser for one minute, doubling with each further
-wrong password to fifteen minutes; while paused, every attempt, the right password included, is
-answered `429`. A right password clears the count. The count is for the whole server rather than
-per browser or per address: the server logs no client address, and behind a reverse proxy every
-request comes from the proxy's.
+wrong in a row from one address (for IPv6, one /64), signing in from that address is paused for
+one minute, doubling with each further wrong password from it to fifteen minutes, so that one
+device on the LAN cannot keep the admin out; after twenty-five wrong in a row from any addresses,
+signing in is paused for every browser in the same way. While paused, every attempt, the right
+password included, is answered `429`. A right password clears both counts. The addresses are held
+in memory alone, never logged or written. Behind a reverse proxy every request comes from the
+proxy's address, so there the count is in effect the whole server's: the proxy's own limits, or
+its login, are what tell one browser from another.
 
 A session is a random 32-byte token in a cookie, `kw_admin`, `HttpOnly`, `SameSite=Strict`,
 `Path=/`, and `Secure` when the request arrived over HTTPS, as a reverse proxy in front says with
