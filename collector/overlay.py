@@ -26,9 +26,12 @@ import os
 from typing import Any
 
 from collector import schema
+from collector.store import read_small
 
 FILE = "admin.json"
 VERSION = 1
+# The most of admin.json that is read: the server writes far less, and keeps no more than this.
+MAX_FILE = 1024 * 1024
 # Where compose.yaml mounts the server's folder in both containers.
 DEFAULT_PATH = "/var/lib/knightwatcher-server/admin.json"
 # The key of the devices' list, the [[device]] tables of config.toml.
@@ -143,7 +146,7 @@ def parse(data: bytes) -> tuple[dict[str, Any], list[str]]:
     """
     try:
         raw = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except (ValueError, RecursionError):
         return {}, [f"{FILE}: not JSON, so nothing set on the admin page is used"]
     if not isinstance(raw, dict) or raw.get("v") != VERSION:
         return {}, [f"{FILE}: not version {VERSION}, so nothing set on the admin page is used"]
@@ -154,8 +157,7 @@ def read(path: str) -> tuple[dict[str, Any], str | None, list[str]]:
     """(what the store at path sets, its version, its problems). A missing store sets nothing
     and has no version."""
     try:
-        with open(path, "rb") as fh:
-            data = fh.read()
+        data = read_small(path, MAX_FILE)
     except FileNotFoundError:
         return {}, None, []
     except OSError as exc:

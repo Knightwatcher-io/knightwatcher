@@ -42,7 +42,11 @@ usage counts' install id, made only when they are on).
 - It mounts host paths read-only, and only the ones a source needs, apart from the output folder
   and the memory folder. It also mounts the bundled server's folder read-only, to take up what is
   set on the admin page, and the providers folder read-only, for provider files of the user's
-  own.
+  own. The server's files (`admin.json`, `settings.json`, `displays.json`) come from the container
+  a network reaches, so the collector reads each as untrusted: never through a link, never a pipe
+  or anything but a regular file, never more than a cap (1 MiB for `admin.json`), and JSON nested
+  too deeply to parse sets nothing rather than stopping it. What `admin.json` sets is held to the
+  paths the admin page may set by the collector's own check, whatever the server wrote.
 - It opens no listening port.
 - It connects only to the addresses in its configuration, the services it reads and the
   machines listed as devices, and, only when you turn the usage counts on with
