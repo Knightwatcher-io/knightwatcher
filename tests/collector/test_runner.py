@@ -8,9 +8,9 @@ import unittest
 from typing import ClassVar
 from unittest import mock
 
-from collector import contract, text
+from collector import contract, net, text
 from collector.net import AuthError, SourceError
-from collector.runner import Runner
+from collector.runner import Runner, scrub_forms
 from collector.sources import Reading, Source
 from collector.store import Memory
 from kw_helpers import Clock, FakeHttp, closed_port, listener, make_config, unanswering
@@ -405,6 +405,25 @@ class RunnerTest(unittest.TestCase):
             raw = fh.read()
         self.assertNotIn("s3cret-example", raw)
         self.assertIn("***", raw)
+
+    def test_an_internal_error_is_logged_scrubbed_as_written_and_percent_encoded(self):
+        # The secret is "s3cret-example" (make_config); a space would be "+" or "%20" in a query.
+        boom = Fake("adblock", "adblock", self.config)
+        boom.fail = RuntimeError("GET /x?key=s3cret-example")
+        with self.assertLogs("collector", level="ERROR") as said:
+            self.runner([boom]).cycle()
+        text = "\n".join(said.output)
+        self.assertIn("RuntimeError", text)
+        self.assertNotIn("s3cret-example", text)
+        self.assertIn("key=***", text)
+        forms = scrub_forms(["a b/c"])
+        self.assertEqual(forms, ["a%20b%2Fc", "a+b%2Fc", "a b/c"])
+
+    def test_an_address_http_client_refuses_fails_without_quoting_it(self):
+        with self.assertRaises(SourceError) as caught:
+            net.fetch("http://127.0.0.1:9/x y?apikey=s3cret-example", 1.0)
+        self.assertNotIn("s3cret", str(caught.exception))
+        self.assertEqual(str(caught.exception), "not a valid HTTP exchange (InvalidURL)")
 
     def test_quiet_line(self):
         containers = Fake(

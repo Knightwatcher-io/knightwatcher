@@ -602,7 +602,10 @@ credentials: the runner pauses the source for `auth_backoff_s` (20 minutes at le
 AdGuard Home's lockout of five bad logins out of reach. Every other failure is a short message in
 `sources`: the engine's own (`timed out`, `TLS error`, `HTTP 500`, `response is not JSON`) or the file's. No
 message holds an address, and every credential value is scrubbed from it. An error inside the
-engine itself is `internal error (TypeError)`, with its trace in the log.
+engine itself is `internal error (TypeError)`, with its trace in the log, scrubbed of every
+credential value too, as written and percent-encoded. An address with a space or a control
+character in it is refused by the configuration check, and an exchange that is not HTTP
+(`not a valid HTTP exchange (BadStatusLine)`) fails without quoting what the service sent.
 
 ## Safety
 

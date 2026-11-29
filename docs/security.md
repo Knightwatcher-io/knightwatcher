@@ -85,7 +85,11 @@ once at start, so another service in the compose file gets none it does not name
 environment can be read by root, by its own uid through `/proc` (an account that runs nothing
 else), and by anyone who may run `docker inspect`, who could equally read `.env` itself. The
 configuration check names a missing credential by its variable and never shows a value, and a
-source's error text is scrubbed of every credential value before it reaches the state file.
+source's error text is scrubbed of every credential value before it reaches the state file, and
+so is the trace of an error logged as internal, each value as written and percent-encoded, as a
+query would carry it. Every address in the configuration is held to the same form, printable with
+no space and no user name or password, so that no address reaches the network layer only for its
+error to quote the query it carried.
 `credentials.json`, which the collector writes for the admin page, holds the names of the
 credential variables and whether each holds a value, never a value. Treat `.env` as you would the
 services' own configuration.

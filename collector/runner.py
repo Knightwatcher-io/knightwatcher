@@ -14,6 +14,8 @@ import logging
 import os
 import threading
 import time
+import traceback
+import urllib.parse
 from collections.abc import Callable
 
 from collector import SCHEMA, contract, text
@@ -55,6 +57,15 @@ class _Job:
             self.error = exc
 
 
+def scrub_forms(values: list[str]) -> list[str]:
+    """Each secret as written and as a query or a form would carry it, percent-encoded, longest
+    first, so that a scrub replaces the whole of each before any part of it."""
+    forms = []
+    for value in values:
+        forms += [value, urllib.parse.quote(value, safe=""), urllib.parse.quote_plus(value)]
+    return sorted({f for f in forms if f}, key=len, reverse=True)
+
+
 class Runner:
     def __init__(
         self,
@@ -73,7 +84,7 @@ class Runner:
         self._read_at: dict[str, dt.datetime] = {}
         self._last: dict[str, tuple[Reading | None, dict]] = {}
         self._last_ok: dict[str, bool] = {}
-        self._secrets = sorted(config.secret_values(), key=len, reverse=True)
+        self._secrets = scrub_forms(config.secret_values())
         self.out_path = os.path.join(config.collector["output_dir"], STATE_FILE)
         # The settings in use: the version of admin.json laid over config.toml, when they were
         # taken up, and the problems of the last change looked at (collector/reload.py). Written
@@ -129,7 +140,7 @@ class Runner:
         self.sources = kept
         self.config = config
         self.conditions.reconfigure(config)
-        self._secrets = sorted(config.secret_values(), key=len, reverse=True)
+        self._secrets = scrub_forms(config.secret_values())
 
     def close(self) -> None:
         """End what every source holds open, as the collector stops."""
@@ -202,7 +213,12 @@ class Runner:
             local = until.astimezone(self.config.tz)
             message = f"{message}; paused until {local:%H:%M}"
         elif not isinstance(job.error, SourceError):
-            log.error("source %s failed", name, exc_info=job.error)
+            # The traceback is scrubbed of every credential as a state file's error is, since an
+            # exception's text may quote what it was given.
+            told = "".join(traceback.format_exception(job.error))
+            for value in self._secrets:
+                told = told.replace(value, "***")
+            log.error("source %s failed\n%s", name, told.rstrip())
         return None, {"ok": False, "at": at, "error": message}
 
     def read_sources(
