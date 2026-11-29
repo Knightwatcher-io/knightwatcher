@@ -416,8 +416,7 @@ same name. The README's quick start does it from nothing. The server's part of `
   environment, and `KW_SERVER_HOSTS`, the names it answers to beside the machine's addresses
   (`--hosts` when it runs by hand);
 - inside the container it listens on port 8080, published on the host at
-  `KW_SERVER_ADDRESS` and `KW_SERVER_PORT` (all addresses and 8080 unless
-  set);
+  `KW_SERVER_ADDRESS`, which is required, and `KW_SERVER_PORT` (8080 unless set);
 - a health check, `python -m server --health`, which asks the server for the page and the
   settings and fails unless both answer.
 
@@ -447,16 +446,18 @@ unless given, and the providers folder beside it; without the password the admin
 
 ## Security
 
-**The walls are open on the LAN, with no login.** By default the server is published on every
-address of the host, and anyone who can reach that port can see the display, read `state.json` and
-change the shared settings. The admin page is behind its own password; everything else is not. `state.json` describes the network it watches: its containers, its machines, what is being
+**The walls are open on the LAN, with no login.** The server is published on the address
+`KW_SERVER_ADDRESS` names, which compose requires, and anyone who can reach that address and port
+can see the display, read `state.json` and change the shared settings. The admin page is behind its own password; everything else is not. `state.json` describes the network it watches: its containers, its machines, what is being
 watched. That is the operator's call for a home network, and it is the default because a wall
 display has no keyboard to log in with. Choose it knowingly:
 
 - **Never publish the server to the internet without a login in front of it.** Put it behind your
   own reverse proxy with authentication, as below, or a VPN.
-- To keep it to one machine, set `KW_SERVER_ADDRESS=127.0.0.1`: a reverse proxy or a
-  monitor on the same host can still reach it, and nothing else can.
+- Set `KW_SERVER_ADDRESS` to the host's address on the network the displays are on, not
+  `0.0.0.0`, unless every address of the host is one you trust. To keep it to one machine, set
+  `KW_SERVER_ADDRESS=127.0.0.1`: a reverse proxy or a monitor on the same host can still reach it,
+  and nothing else can.
 - Docker publishes ports with its own firewall rules, which go around a host firewall such as
   `ufw`. Binding to an address, as above, is the reliable way to limit who can reach it.
 - A page on another site cannot write the settings (the origin check above). Nor can a site that

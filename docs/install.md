@@ -33,6 +33,17 @@ the host paths, the server's address, the admin password and the credentials of 
 collector reads, so keep it readable by you alone. Git ignores both
 ([Configuration](configuration.md)).
 
+Set `KW_SERVER_ADDRESS` in `.env` before anything else. It is where the display is published, and
+compose will not start until it is set, since Docker's published ports go around a host firewall
+such as `ufw` and the address is what limits who can reach the display:
+
+- this machine's address on your home network, such as `192.0.2.3`, for that network alone
+  (`ip -brief address` lists the machine's addresses);
+- `127.0.0.1` for this machine alone, behind a reverse proxy or for a monitor on the host
+  ([server.md](server.md#behind-a-reverse-proxy));
+- `0.0.0.0` for every IPv4 address, a public one included, which is what an empty value meant
+  before.
+
 ## Make the folders
 
 ```bash
@@ -95,7 +106,7 @@ workflow did not build. 0.1.0 was released before the attestations and has none.
 
 ## Open the display
 
-Open `http://<this machine>:8080/` in a browser. `KW_SERVER_PORT` in `.env` sets another port.
+Open `http://<KW_SERVER_ADDRESS>:8080/` in a browser. `KW_SERVER_PORT` in `.env` sets another port.
 Use the machine's IP address, or list the name you use for it, such as `homelab.lan`, in
 `KW_SERVER_HOSTS` in `.env` first: the server refuses a name it was not given, so that another
 site cannot reach it through your browser ([server.md](server.md#security)).

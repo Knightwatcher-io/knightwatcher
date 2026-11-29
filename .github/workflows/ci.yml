@@ -156,7 +156,16 @@ jobs:
         run: docker build -t knightwatcher:ci .
 
       - name: docker compose config
-        run: cp .env.example .env && cp config.example.toml config.toml && docker compose config -q
+        run: |
+          cp .env.example .env && cp config.example.toml config.toml
+          # .env.example leaves the server's address for the operator to choose; compose refuses
+          # to run without one, which this step checks first.
+          if docker compose config -q 2>/dev/null; then
+            echo "::error::compose ran with no KW_SERVER_ADDRESS"
+            exit 1
+          fi
+          sed -i 's/^KW_SERVER_ADDRESS=$/KW_SERVER_ADDRESS=127.0.0.1/' .env
+          docker compose config -q
 
   ci-gate:
     name: CI gate

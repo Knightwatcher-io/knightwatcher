@@ -132,10 +132,11 @@ services:
     environment:
       KW_ADMIN_PASSWORD: ${KW_ADMIN_PASSWORD:-}
       KW_SERVER_HOSTS: ${KW_SERVER_HOSTS:-}
-    # Inside the container it listens on 8080; on the host, at the address and port in .env. With
-    # no address it is published on all of the host's addresses.
+    # Inside the container it listens on 8080; on the host, at the address and port in .env. The
+    # address is required, so that where the walls can be reached is a choice: 0.0.0.0 for every
+    # IPv4 address of the host.
     ports:
-      - "${KW_SERVER_ADDRESS:+${KW_SERVER_ADDRESS:-}:}${KW_SERVER_PORT:-8080}:8080"
+      - "${KW_SERVER_ADDRESS:?set KW_SERVER_ADDRESS in .env to an address of this host, or 0.0.0.0 for every one}:${KW_SERVER_PORT:-8080}:8080"
     volumes:
       # The collector's output: state.json, the packs it downloaded, and the names of the
       # credentials it holds (credentials.json, read and never served). Read only.

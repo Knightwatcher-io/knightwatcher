@@ -35,7 +35,9 @@ You need Linux with Docker and its compose plugin, and the `acl` package ([what 
    cp .env.example .env && chmod 600 .env
    ```
 
-2. Make the folders the containers write in. They run as uid 10001.
+2. Choose where the display is published: set `KW_SERVER_ADDRESS` in `.env` to this machine's address on your home network (`ip -brief address` lists them), or `0.0.0.0` for every address. Compose will not start without it.
+
+3. Make the folders the containers write in. They run as uid 10001.
    ```bash
    mkdir -p var/out var/server
    setfacl -m u:10001:rwx var var/out var/server
@@ -43,12 +45,12 @@ You need Linux with Docker and its compose plugin, and the `acl` package ([what 
    touch var/backup.log
    ```
 
-3. Start it.
+4. Start it.
    ```bash
    docker compose up -d
    ```
 
-4. Open `http://<this machine's IP address>:8080/`. The knight appears at once, and the first readings within a minute. To use a name instead, list it in `KW_SERVER_HOSTS` in `.env`.
+5. Open `http://<that address>:8080/`. The knight appears at once, and the first readings within a minute. To use a name instead, list it in `KW_SERVER_HOSTS` in `.env`.
 
 The page has no login, so keep it on your own network.\
 Usage counts are off unless you set `KW_ANALYTICS=on` in `.env`.\
