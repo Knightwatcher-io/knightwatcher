@@ -7,8 +7,9 @@
  * and a path that reads would put the table one bug away from anyone who asks. The figures are
  * read by a separate, private Worker bound to the same D1 database.
  *
- * The connecting address is the rate limiter's key and is used for nothing else. It is never
- * stored, and this Worker logs nothing at all.
+ * The connecting address is the rate limiter's key and is used for nothing else: an IPv4 address
+ * whole, an IPv6 one by its /64, since one machine can take any address in its network's /64. It
+ * is never stored, and this Worker logs nothing at all.
  *
  * docs/telemetry.md is the public description this code has to stay true to. index.ts is the
  * Worker's entry and exports nothing but the handler, since the runtime takes every export of
@@ -102,10 +103,39 @@ function decodeJson(bytes: Uint8Array): unknown {
   }
 }
 
+/** The rate limiter's key for an address: an IPv4 address as it is, an IPv6 one as its /64. */
+export function limiterKey(address: string): string {
+  if (!address.includes(":")) {
+    return address;
+  }
+  const lower = address.toLowerCase().split("%")[0] ?? address;
+  const halves = lower.split("::");
+  if (halves.length > 2) {
+    return lower;
+  }
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const last = right.length ? right[right.length - 1] : left[left.length - 1];
+  if (last !== undefined && last.includes(".")) {
+    // ::ffff:192.0.2.1 is an IPv4 address; another IPv4 tail takes the last two groups.
+    if (left.length === 0 && right.length === 2 && right[0] === "ffff") {
+      return last;
+    }
+  }
+  const tail = last !== undefined && last.includes(".") ? 1 : 0;
+  const missing = halves.length === 2 ? 8 - left.length - right.length - tail : 0;
+  const groups = [...left, ...Array<string>(Math.max(0, missing)).fill("0"), ...right];
+  const head = groups.slice(0, 4).map((g) => Number.parseInt(g, 16));
+  if (head.length < 4 || head.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffff)) {
+    return lower;
+  }
+  return head.map((n) => n.toString(16)).join(":") + "::/64";
+}
+
 async function receive(request: Request, env: Env, now: number): Promise<Response> {
   // A flood guard alone. The address decides this one call and goes nowhere else.
   const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  const { success } = await env.HEARTBEAT_LIMITER.limit({ key: address });
+  const { success } = await env.HEARTBEAT_LIMITER.limit({ key: limiterKey(address) });
   if (!success) {
     return empty(429);
   }

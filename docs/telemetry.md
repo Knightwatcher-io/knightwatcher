@@ -85,7 +85,8 @@ than 24 months old. Nothing is rolled up or kept in any other form. A deleted or
 stays in Cloudflare's restore history for the database for up to 30 days, and is then gone.
 
 The connecting address is used for one thing: to limit how many requests one address can make in
-a minute, so a flood cannot crowd out real installs. It is **never stored and never logged**.
+a minute, so a flood cannot crowd out real installs. An IPv6 address counts by its /64, since one
+machine can take any address in its network's /64. It is **never stored and never logged**.
 The receiver keeps no request logs at all.
 
 The receiver runs on Cloudflare, which carries the connection as it would for any site it hosts.
