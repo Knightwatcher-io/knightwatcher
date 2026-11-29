@@ -517,6 +517,14 @@ class SettingsTest(AdminCase):
                 {"sources.sonarr.secret": "other"},
                 "sources.sonarr.secret: not set on the admin page",
             ),
+            (
+                {"sources.backup.pattern": "^(a+)+$"},
+                "sources.backup.pattern: not set on the admin page",
+            ),
+            (
+                {"sources.updates.holders": [{"name": "x", "pattern": "--password=a"}]},
+                "sources.updates.holders: not set on the admin page",
+            ),
             ({"look.tabard": "teal"}, "look.tabard: unknown setting"),
             ({"collector.interval_s": "15"}, "collector.interval_s: expected a whole number"),
         ):

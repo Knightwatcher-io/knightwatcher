@@ -89,8 +89,11 @@ set in `config.toml` alone, since they follow what `compose.yaml` mounts and pas
 streams and adverts blocked), since together they decide where that credential goes: such a
 source is set up in `config.toml`, as its credential is in `.env`, and the page turns it on or off
 and sets its pace. The collector refuses these paths in `admin.json` too, with a warning in its
-log, so a value kept there by an older version is no longer used. Also set in `config.toml` alone
-are the settings a provider file
+log, so a value kept there by an older version is no longer used. The backup's completion
+`pattern` and the lock `holders` of `[sources.updates]` are set in `config.toml` alone as well: a
+regular expression can take the collector hours to run against one line, and the holders' patterns
+are matched against other processes' command lines, which can hold secrets. Also set in
+`config.toml` alone are the settings a provider file
 of your own declares, this host's own thresholds (`cpu_pct` and `memory_pct` in
 `[sources.host]`) and the entries of `[[sources.imports]]`, `[[sources.usage]]` and
 `[[sources.json]]`, which the page lists.
@@ -438,7 +441,7 @@ The last completed backup, from the backup log.
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above zero | `60` | household | How often the source is read. |
 | `log` | a file inside the container | `"/host/backup.log"` | household | The backup log, inside the container. compose.yaml mounts KW_BACKUP_LOG here. |
-| `pattern` | a regular expression with one group | `"System Backup Completed: (.+)$"` | household | Regular expression for a completion line; its first group is the date, in ISO 8601 or the form date prints, such as Thu 15 Jan 03:12:00 UTC 2026. |
+| `pattern` | a regular expression with one group | `"System Backup Completed: (.+)$"` | household | Regular expression for a completion line; its first group is the date, in ISO 8601 or the form date prints, such as Thu 15 Jan 03:12:00 UTC 2026. Set in config.toml alone, not on the admin page: a regular expression can take the collector hours to run against one line. |
 | `timezone` | an IANA time zone | `"UTC"` | household | Zone for a date printed without one. |
 | `read_bytes` | a whole number of bytes | `262144` | household | How much of the end of the log to read. |
 
@@ -461,7 +464,7 @@ Whether a lock holder, such as nightly maintenance, is running.
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above zero | `10` | household | How often the source is read. |
-| `holders` | tables of name and pattern, such as { name = "nightly maintenance", pattern = 'nightly-maintenance\.sh' } | required | household | While a process whose command line matches pattern holds any lock, name is reported as running. |
+| `holders` | tables of name and pattern, such as { name = "nightly maintenance", pattern = 'nightly-maintenance\.sh' } | required | household | While a process whose command line matches pattern holds any lock, name is reported as running. Set in config.toml alone, not on the admin page: the patterns are matched against other processes' command lines, which can hold secrets, and a regular expression can take the collector hours to run. |
 
 ### [sources.ssh]
 

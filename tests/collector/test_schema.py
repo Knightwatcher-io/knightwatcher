@@ -153,6 +153,14 @@ class SchemaShapeTest(unittest.TestCase):
                 if key in keys:
                     self.assertIs(keys[key]["editable"], False, f"{t['table']}.{key}")
 
+    def test_a_regular_expression_is_never_set_in_the_gui(self):
+        # A pattern can take the collector hours to run, and the lock holders' are matched
+        # against other processes' command lines, so neither is the admin page's to set.
+        for t in S["tables"]:
+            for s in t["settings"]:
+                if s["key"] == "pattern" or "pattern" in s.get("item_keys", []):
+                    self.assertIs(s["editable"], False, f"{t['table']}.{s['key']}")
+
     def test_the_help_is_plain(self):
         texts = [S["about"]] + [t["help"] for t in S["tables"]]
         texts += [s["help"] for t in S["tables"] for s in t["settings"]]

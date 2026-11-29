@@ -284,8 +284,8 @@
           "gui": { "admin": { "section": "Sources: backup", "label": "Log" } }, "editable": false,
           "help": "The backup log, inside the container. compose.yaml mounts KW_BACKUP_LOG here." },
         { "key": "pattern", "type": "string", "default": "System Backup Completed: (.+)$", "form": "a regular expression with one group", "scope": "household",
-          "gui": { "admin": { "section": "Sources: backup", "label": "Completion line" } }, "editable": true,
-          "help": "Regular expression for a completion line; its first group is the date, in ISO 8601 or the form date prints, such as Thu 15 Jan 03:12:00 UTC 2026." },
+          "gui": { "admin": { "section": "Sources: backup", "label": "Completion line" } }, "editable": false,
+          "help": "Regular expression for a completion line; its first group is the date, in ISO 8601 or the form date prints, such as Thu 15 Jan 03:12:00 UTC 2026. Set in config.toml alone, not on the admin page: a regular expression can take the collector hours to run against one line." },
         { "key": "timezone", "type": "string", "default": "UTC", "form": "an IANA time zone", "scope": "household",
           "gui": { "admin": { "section": "Sources: backup", "label": "Time zone" } }, "editable": true,
           "help": "Zone for a date printed without one." },
@@ -324,8 +324,8 @@
           "help": "How often the source is read." },
         { "key": "holders", "type": "list", "items": "table", "item_keys": ["name", "pattern"], "default": null, "required": true, "required_problem": "list at least one lock holder",
           "form": "tables of name and pattern, such as { name = \"nightly maintenance\", pattern = 'nightly-maintenance\\.sh' }", "scope": "household",
-          "gui": { "admin": { "section": "Sources: updates", "label": "Lock holders" } }, "editable": true,
-          "help": "While a process whose command line matches pattern holds any lock, name is reported as running." }
+          "gui": { "admin": { "section": "Sources: updates", "label": "Lock holders" } }, "editable": false,
+          "help": "While a process whose command line matches pattern holds any lock, name is reported as running. Set in config.toml alone, not on the admin page: the patterns are matched against other processes' command lines, which can hold secrets, and a regular expression can take the collector hours to run." }
       ]
     },
     {

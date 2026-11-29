@@ -67,7 +67,9 @@ opens the file read-only (SQLite's `mode=ro`) for one query at each read and wri
 or beside it; it never needs root or write access, and the database holds nothing but jails,
 addresses and times.
 
-It mounts the host's `/proc` read-only, for load, memory and the lock table. A process can read
+It mounts the host's `/proc` read-only, for load, memory, the lock table and the command lines of
+the processes holding locks, which `[sources.updates]` matches against its holders' patterns and
+never writes anywhere: only the name of a holder that matches reaches the state file. A process can read
 the environment of other processes that run as its own user through `/proc`, so the collector
 should run as a user that owns nothing else on the host. The compose file runs it as uid 10001,
 an account with no processes and no files of its own, and the operator grants that uid the two
@@ -226,7 +228,12 @@ port, so it gets less than the collector:
   folder or a mount. The `url`, `from` and `verify_tls` of a source that sends a credential are
   set in `config.toml` alone, since a session that could change any of them could send the
   credential to an address of its choosing; the collector refuses those paths in `admin.json`
-  itself, so a server that has been taken over cannot set them either.
+  itself, so a server that has been taken over cannot set them either. The backup's completion
+  pattern and the lock holders are `config.toml`'s alone too. Both are regular expressions, which
+  can be written to take the collector hours on one line, and the holders' are matched against
+  the command lines of the processes holding locks, so a session that could set them could read
+  a secret on another process's command line one character at a time through the names it
+  reports.
 
 ## The page
 

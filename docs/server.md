@@ -263,7 +263,8 @@ A path is a setting's table and key, as `check-config` names them: `collector.in
 list of devices: set here, each replaces `config.toml`'s whole. A path into a source that
 `config.toml` does not set up creates its table. Only the collector's settings that the schema
 marks editable can be set; the folders, `proc_root`, the backup log, each source's `secret`, the
-`url`, `from` and `verify_tls` of every source that sends a credential, and every setting of `[[sources.imports]]` and `[[sources.json]]` are fixed (`sources.imports.url: not set on the admin page`), and the look, display, quiet scenes and scenes are set through `PUT /api/settings`, as the
+`url`, `from` and `verify_tls` of every source that sends a credential, the backup's `pattern`
+and the lock `holders`, and every setting of `[[sources.imports]]` and `[[sources.json]]` are fixed (`sources.imports.url: not set on the admin page`), and the look, display, quiet scenes and scenes are set through `PUT /api/settings`, as the
 walls set them.
 
 ### The check before a change is kept
