@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import errno
+import http.client
 import json
 import re
 import selectors
@@ -121,6 +122,12 @@ def fetch(
         raise SourceError("timed out") from None
     except OSError as exc:
         raise SourceError(describe_os_error(exc)) from None
+    except http.client.HTTPException as exc:
+        # InvalidURL quotes the path and query, where a credential may be, and BadStatusLine a
+        # reply's first line: neither text is passed on.
+        raise SourceError(f"not a valid HTTP exchange ({type(exc).__name__})") from None
+    except ValueError:
+        raise SourceError("not a valid web address") from None
     if len(body) > MAX_BODY:
         raise SourceError("response too large")
     return body
@@ -130,7 +137,8 @@ def fetch_json(url: str, timeout: float, headers: dict[str, str] | None = None) 
     body = fetch(url, timeout, headers)
     try:
         return json.loads(body)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except (ValueError, RecursionError):
+        # ValueError covers a bad document, bad UTF-8 and a number of more than 4,300 digits.
         raise SourceError("response is not JSON") from None
 
 

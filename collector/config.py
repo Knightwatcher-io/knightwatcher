@@ -368,8 +368,13 @@ def _validate_source(name: str, s: dict, problems: list[str], registry, where=No
             why = schema.setting(table, key).get("required_problem")
             problems.append(f"{where}.{key}: {why or 'required when the source is enabled'}")
     for key in ("url",):
-        if key not in unused and s.get(key) and not re.match(r"^https?://", s[key]):
-            problems.append(f"{where}.{key}: must start with http:// or https://")
+        if key not in unused and s.get(key):
+            # Held to a device url's rules: printable, with no space, no user name or password
+            # and a host, so that an address the network layer would refuse never reaches it with
+            # its query, a credential perhaps among it, in the error.
+            why = _url_problem(s[key])
+            if why:
+                problems.append(f"{where}.{key}: {why}")
     if (
         "verify_tls" not in unused
         and s.get("verify_tls") is False
@@ -405,6 +410,11 @@ def _validate_source(name: str, s: dict, problems: list[str], registry, where=No
     elif name == "wan":
         if not s["urls"] or not all(isinstance(u, str) for u in s["urls"]):
             problems.append("sources.wan.urls: must be a non-empty list of URLs")
+        else:
+            for i, u in enumerate(s["urls"]):
+                why = _url_problem(u)
+                if why:
+                    problems.append(f"sources.wan.urls[{i}]: {why}")
     elif name == "backup":
         try:
             if re.compile(s["pattern"]).groups < 1:

@@ -180,6 +180,23 @@ class BuildTest(unittest.TestCase):
             "sources.containers.url: required when the source is enabled", cm.exception.problems
         )
 
+    def test_a_url_with_a_space_or_a_login_is_refused(self):
+        # http.client would refuse the space later with the whole query, a key perhaps among it,
+        # in its error; the check refuses it first, in words that quote nothing.
+        for url, words in (
+            ("http://192.0.2.20:8181/x y", "not a valid web address"),
+            ("http://user:pw@192.0.2.20:8181", "must not carry a user name or password"),
+            ("ftp://192.0.2.20", "must start with http:// or https://"),
+        ):
+            self.assertIn(
+                f"sources.containers.url: {words}",
+                problems({"sources": {"containers": {"url": url}}}),
+            )
+        self.assertIn(
+            "sources.wan.urls[1]: not a valid web address",
+            problems({"sources": {"wan": {"urls": ["https://example.com/", "https://a b/"]}}}),
+        )
+
     def test_priority_rejects_unknown_and_duplicate(self):
         with self.assertRaises(ConfigError) as cm:
             build({"conditions": {"priority": ["attack", "attack", "fire"]}})

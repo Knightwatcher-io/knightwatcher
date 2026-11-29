@@ -264,7 +264,8 @@ class DataProvider(Provider):
     def _parse(self, body: bytes, not_json: str | None, requires: tuple, note) -> Any:
         try:
             reply = json.loads(body)
-        except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
+        except (ValueError, RecursionError):
+            # ValueError covers a bad document, bad UTF-8 and a number of more than 4,300 digits.
             note(error="not JSON")
             raise SourceError(not_json or "response is not JSON") from None
         note(reply=reply)
