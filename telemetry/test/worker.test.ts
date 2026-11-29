@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 import * as entry from "../src/index.ts";
 import worker from "../src/index.ts";
-import { handle, MAX_BODY_BYTES } from "../src/receive.ts";
+import { handle, limiterKey, MAX_BODY_BYTES } from "../src/receive.ts";
 import { COLUMNS, EXPIRE_SQL, UPSERT_SQL } from "../src/payload.ts";
 import { fakes, NOON, post, request, stream, valid, type Fakes } from "./helpers.ts";
 
@@ -236,6 +236,15 @@ describe("the connecting address", () => {
     for (const name of columns) {
       assert.doesNotMatch(String(name), /ip|addr|host|agent/i);
     }
+  });
+
+  it("is keyed by its /64 when it is IPv6, so one machine cannot walk its network", () => {
+    assert.equal(limiterKey("2001:db8:1:2::5"), "2001:db8:1:2::/64");
+    assert.equal(limiterKey("2001:0db8:0001:0002:ffff:1:2:3"), "2001:db8:1:2::/64");
+    assert.equal(limiterKey("2001:db8::1"), "2001:db8:0:0::/64");
+    assert.equal(limiterKey("::ffff:192.0.2.10"), "192.0.2.10");
+    assert.equal(limiterKey(ADDRESS), ADDRESS);
+    assert.equal(limiterKey("unknown"), "unknown");
   });
 
   it("is keyed as unknown when the header is absent, as under wrangler dev", async () => {

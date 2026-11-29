@@ -13,7 +13,7 @@ collector sends the heartbeat only when its user turns the usage counts on.
 | Storage | D1 database `knightwatcher-telemetry`, table `heartbeats`, one row per install per UTC day, upserted: the day's last heartbeat wins |
 | Kept | Each row for 24 months from its day. Each time a heartbeat is stored, the Worker deletes every row whose day is before the same date two years earlier; nothing is scheduled |
 | Added by the Worker | `day` and `received_at` from its own clock, and `country` from `request.cf.country` (`NULL` for `XX`, `T1` or none) |
-| Rate limit | 20 requests a minute for each connecting address (`HEARTBEAT_LIMITER`) |
+| Rate limit | 20 requests a minute for each connecting address, an IPv6 one counted by its /64 (`HEARTBEAT_LIMITER`) |
 | Logs | None. Observability is off and the Worker calls no `console` method |
 
 ## Why it only writes
@@ -36,7 +36,8 @@ the whole heartbeat with `400`, for example `{"error":"missing","field":"look"}`
 never stored, so a newer collector is not refused by an older Worker, and an unknown field cannot
 reach the table.
 
-The connecting address is the rate limiter's key and is used for nothing else. It has no column,
+The connecting address is the rate limiter's key, by its /64 for IPv6 (`limiterKey`), and is used
+for nothing else. It has no column,
 the function that builds the row is never given it, and nothing is logged. `items`, `sources` and
 `look` are stored as JSON text (the look's keys sorted), and `day`, `received_at` and `country`
 are typed columns. Cloudflare's own handling of the connection, as the host of the Worker, is
