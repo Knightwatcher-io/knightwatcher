@@ -1,5 +1,6 @@
 import json
 import os
+import socket
 import stat
 import tempfile
 import threading
@@ -418,6 +419,33 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("key=***", text)
         forms = scrub_forms(["a b/c"])
         self.assertEqual(forms, ["a%20b%2Fc", "a+b%2Fc", "a b/c"])
+
+    def test_a_reply_sent_a_byte_at_a_time_is_cut_at_the_timeout(self):
+        # Each byte arrives well within the socket's timeout, so only a deadline on the whole
+        # request ends it.
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        self.addCleanup(listener.close)
+
+        def drip():
+            conn, _ = listener.accept()
+            with conn:
+                conn.recv(4096)
+                conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+                for _ in range(1000):
+                    try:
+                        conn.sendall(b"x")
+                    except OSError:
+                        return
+                    time.sleep(0.2)
+
+        threading.Thread(target=drip, daemon=True).start()
+        started = time.monotonic()
+        with self.assertRaises(SourceError) as caught:
+            net.fetch(f"http://127.0.0.1:{listener.getsockname()[1]}/", 1.0)
+        self.assertEqual(str(caught.exception), "timed out")
+        self.assertLess(time.monotonic() - started, 2.0)
 
     def test_an_address_http_client_refuses_fails_without_quoting_it(self):
         with self.assertRaises(SourceError) as caught:

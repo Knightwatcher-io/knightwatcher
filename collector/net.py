@@ -105,9 +105,10 @@ def fetch(
         sent["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=sent, method=method)
     opener = _opener_checked if verify_tls else _opener_unchecked
+    deadline = time.monotonic() + timeout
     try:
         with opener.open(req, timeout=timeout) as resp:
-            body = resp.read(MAX_BODY + 1)
+            body = _read_within(resp, MAX_BODY + 1, deadline)
     except urllib.error.HTTPError as exc:
         exc.close()
         if exc.code in AUTH_STATUSES:
@@ -131,6 +132,30 @@ def fetch(
     if len(body) > MAX_BODY:
         raise SourceError("response too large")
     return body
+
+
+def _read_within(resp: Any, limit: int, deadline: float) -> bytes:
+    """Up to limit bytes of a reply's body, all of it read by deadline, so that a service sending
+    a byte now and then cannot hold the read open: the socket's timeout applies to each read
+    alone, and is narrowed here to what is left of the request's."""
+    chunks: list[bytes] = []
+    got = 0
+    while got < limit:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
+        # The reply lets its connection go once the body is read, so the socket is looked up for
+        # each read; with none left, the read below gives what remains and then nothing.
+        sock = getattr(getattr(getattr(resp, "fp", None), "raw", None), "_sock", None)
+        if sock is not None and sock.fileno() >= 0:
+            sock.settimeout(left)
+        # read1 makes one read of the socket at most, where read would wait for the whole size.
+        chunk = resp.read1(min(64 * 1024, limit - got))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        got += len(chunk)
+    return b"".join(chunks)
 
 
 def fetch_json(url: str, timeout: float, headers: dict[str, str] | None = None) -> Any:

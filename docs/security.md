@@ -163,8 +163,9 @@ credential is. An entry reads the address it names with the credential it names,
 does, and the list is set in `config.toml` alone: the admin page shows it and cannot change it.
 
 A generic check of `[[sources.json]]` reads the one address its entry gives, whole, through the
-engine with its rules: one GET, no redirect followed, no proxy, the reply cut at 4 MiB and read
-within `http_timeout_s`, and the request held to a provider file's rules (no user name or password
+engine with its rules: one GET, no redirect followed, no proxy, the reply cut at 4 MiB and its
+body given up once the request has run for `http_timeout_s`, however slowly the service sends it,
+and the request held to a provider file's rules (no user name or password
 in the address, and none of the headers a provider file cannot set). Its one header takes its
 value from `.env` by name, `KW_<SECRET>_HEADER`, which reaches the collector only once
 `compose.override.yaml` names it; the value is never written to the state file, the memory file or

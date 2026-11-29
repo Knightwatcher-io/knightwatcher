@@ -588,7 +588,9 @@ A path finds at most 10,000 values; past that the read fails (`a path found too 
 1. A provider that logs in by session and holds no live session logs in first.
 2. Each request is made in order through `collector/net.py`: direct, never through a proxy, a
    redirect an error, the reply cut at 4 MiB, `http_timeout_s` each, and the certificate of an
-   `https` address checked unless the section sets `verify_tls = false`.
+   `https` address checked unless the section sets `verify_tls = false`. The time is the
+   request's whole: no read of the socket waits longer, and the body is given up as `timed out`
+   once the request has run for it, however steadily a slow service keeps sending.
 3. The reply is parsed as JSON, refused when nested deeper than 64, and checked by `statuses`,
    `not_json` and `require`.
 4. The fill is built from the replies, reading only the fields the kind allows.
