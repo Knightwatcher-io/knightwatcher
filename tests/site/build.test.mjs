@@ -182,6 +182,7 @@ test('_headers: a strict policy for the site, self alone for the demo, and the f
     '# Written by site/build.mjs from site/headers.mjs. The Worker sets the same headers.',
     '',
     '/*',
+    '  Strict-Transport-Security: max-age=31536000',
     '  X-Content-Type-Options: nosniff',
     '  Referrer-Policy: strict-origin-when-cross-origin',
     "  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

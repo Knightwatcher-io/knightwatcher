@@ -167,6 +167,7 @@ same headers on every response it passes on, so they hold however Cloudflare ser
 |---|---|---|
 | `Content-Security-Policy` | `default-src 'none'`; scripts, styles, fonts and frames from the site alone; pictures from the site and `data:`, for the bricks and merlons drawn in the stylesheet; with a token, also the beacon's script and its report to `cloudflareinsights.com`; never framed | everything from the site alone, scripts, styles, pictures, fonts and fetches; framed by the site alone |
 | `X-Frame-Options` | `DENY` | `SAMEORIGIN` |
+| `Strict-Transport-Security` | `max-age=31536000`, a year, without subdomains | the same |
 | `X-Content-Type-Options` | `nosniff` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | `strict-origin-when-cross-origin` |
 

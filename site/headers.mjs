@@ -44,6 +44,9 @@ export const DEMO_CSP = [
 ].join('; ');
 
 const COMMON = {
+  // A browser that has been here once never takes the site over plain HTTP again for a year, so
+  // the install steps it shows cannot be swapped on the way. Subdomains are left to their own.
+  'Strict-Transport-Security': 'max-age=31536000',
   'X-Content-Type-Options': 'nosniff',
   // Web Analytics needs the beacon's report to carry the page's origin, which this sends
   'Referrer-Policy': 'strict-origin-when-cross-origin'
