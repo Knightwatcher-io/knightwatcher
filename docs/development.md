@@ -329,7 +329,10 @@ matched without regard to case; copy `tools/private-patterns.example.txt` and fi
 `git grep` over every tracked file but the example, prints each line that matches and exits 1 when
 any does. It exits 2 when the pattern file is missing or empty, and when `git grep` itself fails,
 as it does on a pattern it cannot read, saying so on stderr, so a check that did not run never
-passes as clean ([security.md](./security.md#what-never-enters-the-repository)).
+passes as clean ([security.md](./security.md#what-never-enters-the-repository)). With
+`--history` it searches every commit on every ref instead, and prints each commit and file that
+matches, for a detail committed and removed since, which is still public; run it after adding a
+pattern and before a release.
 
 ### The clean start
 

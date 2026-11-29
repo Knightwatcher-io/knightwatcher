@@ -58,3 +58,20 @@ test('a pattern git grep cannot read fails with 2 and never passes as clean', t 
   assert.equal(r.code, 2);
   assert.match(r.err, /git grep failed \(exit \d+\), so nothing was checked/);
 });
+
+test('--history finds a detail committed and later removed, by commit and file', t => {
+  const dir = repo(t, 'the example-private-name was here\n', 'example-private-name\n');
+  const git = (...args) => spawnSync('git', args, { cwd: dir, env: ENV, encoding: 'utf8' });
+  const commit = msg => assert.equal(git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-am', msg).status, 0);
+  commit('first');
+  const first = git('rev-parse', 'HEAD').stdout.trim();
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'nothing here now\n');
+  commit('second');
+  assert.equal(run(dir).code, 0, 'the working tree is clean');
+  const r = spawnSync('bash', ['tools/check-private.sh', '--history'], { cwd: dir, env: ENV, encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.stdout, first + ':notes.txt\n');
+  assert.match(r.stderr, /private detail found in the history/);
+  const bad = spawnSync('bash', ['tools/check-private.sh', '--everything'], { cwd: dir, env: ENV, encoding: 'utf8' });
+  assert.equal(bad.status, 2);
+});

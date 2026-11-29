@@ -27,7 +27,13 @@ tools/check-private.sh
 
 It searches the tracked files for the patterns of private detail listed in
 `tools/private-patterns.txt`, which is itself ignored by git, since the list names the things it
-protects.
+protects. A detail committed and removed later is still public in the history, so after adding a
+pattern, and before a release, search every commit on every ref as well; it names each commit and
+file that matches:
+
+```bash
+tools/check-private.sh --history
+```
 
 ## The collector's privileges
 
