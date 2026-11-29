@@ -49,7 +49,10 @@ server reads each afresh, since the collector rewrites them.
 **Content types** are set by extension: `text/html`, `text/javascript` and `text/css` with
 `charset=utf-8`, `application/json`, `image/svg+xml`, `image/png`, `image/x-icon`, `font/ttf`. Every
 answer also says `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a
-content security policy that lets the page load only from its own address.
+content security policy that lets the page load only from its own address. The admin page and
+`/api/admin/...` also say `X-Frame-Options: DENY` and `frame-ancestors 'none'`, so that no other
+site can frame them and lay its own controls over them; the walls may still be framed, by a
+dashboard for one.
 
 **Methods.** `GET` and `HEAD` everywhere but `/api/displays`, `PUT` at `/api/settings` alone,
 `POST` at `/api/displays`, and `POST` and `PATCH` at the admin addresses that take them (below). Any other method is `405 Method not allowed`, with

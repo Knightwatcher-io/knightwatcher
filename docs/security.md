@@ -214,6 +214,8 @@ port, so it gets less than the collector:
   its own site in `Host`, so it can neither read `state.json` nor write a setting through a
   visitor's browser, and the origin check, which compares `Origin` with `Host`, cannot be passed
   that way.
+- No other site may frame the admin page or its API (`frame-ancestors 'none'` and
+  `X-Frame-Options: DENY`), so it cannot be clickjacked.
 - It serves the page's files from memory, looked up by name, and two kinds of file from the
   output folder, so no address reaches anything else; the tests try the usual ways.
 - A display's post to `api/displays` is an id of 32 hex characters in a body of at most 256

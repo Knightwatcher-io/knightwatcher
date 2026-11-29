@@ -540,6 +540,20 @@ class HostTest(ServerCase):
         self.assertFalse(app.host_allowed("", frozenset()))
 
 
+class FramingTest(unittest.TestCase):
+    def test_the_admin_page_and_its_api_may_not_be_framed_and_the_walls_may(self):
+        s = Running(os.path.join(ROOT, "web"))
+        self.addCleanup(s.close)
+        for target in ("/admin/", "/admin", "/api/admin/state"):
+            _, r, _ = s.request("GET", target)
+            self.assertEqual(r.getheader("X-Frame-Options"), "DENY", target)
+            self.assertIn("frame-ancestors 'none'", r.getheader("Content-Security-Policy"), target)
+        for target in ("/", "/data/state.json"):
+            _, r, _ = s.request("GET", target)
+            self.assertIsNone(r.getheader("X-Frame-Options"), target)
+            self.assertNotIn("frame-ancestors", r.getheader("Content-Security-Policy"), target)
+
+
 class IdleTest(unittest.TestCase):
     def test_an_idle_connection_is_closed_without_a_line_in_the_log(self):
         s = Running()
