@@ -445,7 +445,11 @@ class TemplatesAgreeTest(unittest.TestCase):
         self.assertEqual(password["scope"], "server")
         self.assertNotIn("KW_ADMIN_PASSWORD", services(compose_text())["collector"])
         ports = server.split("    ports:\n", 1)[1].split("    volumes:\n", 1)[0]
-        self.assertIn("${KW_SERVER_ADDRESS:+${KW_SERVER_ADDRESS:-}:}", ports)
+        # Required, so that where the walls are published is chosen, never every address by
+        # default.
+        self.assertIn("${KW_SERVER_ADDRESS:?", ports)
+        address = schema.SCHEMA["env"][[e["name"] for e in S["env"]].index("KW_SERVER_ADDRESS")]
+        self.assertIs(address["required"], True)
         port = schema.SCHEMA["env"][[e["name"] for e in S["env"]].index("KW_SERVER_PORT")]
         self.assertIn("${KW_SERVER_PORT:-" + port["default"] + "}:8080", ports)
         for line in (
