@@ -161,6 +161,16 @@ class SchemaShapeTest(unittest.TestCase):
                 if s["key"] == "pattern" or "pattern" in s.get("item_keys", []):
                     self.assertIs(s["editable"], False, f"{t['table']}.{s['key']}")
 
+    def test_the_env_template_pins_the_release_it_ships_with(self):
+        # A fresh install runs the release its checkout names, never whatever latest is that day;
+        # a release bumps this line with pyproject.toml's version.
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
+            version = tomllib.load(fh)["project"]["version"]
+        with open(os.path.join(root, ".env.example"), encoding="utf-8") as fh:
+            lines = [ln for ln in fh.read().splitlines() if ln.startswith("KW_VERSION=")]
+        self.assertEqual(lines, [f"KW_VERSION={version}"])
+
     def test_the_help_is_plain(self):
         texts = [S["about"]] + [t["help"] for t in S["tables"]]
         texts += [s["help"] for t in S["tables"] for s in t["settings"]]

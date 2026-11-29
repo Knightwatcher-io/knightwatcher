@@ -71,13 +71,27 @@ docker compose up -d
 ```
 
 Compose pulls the published image, `ghcr.io/knightwatcher-io/knightwatcher`, at the release
-`KW_VERSION` in `.env` names: the newest unless you pin one, such as `KW_VERSION=0.1.0`. To run
-the code of your checkout instead, build the image first:
+`KW_VERSION` in `.env` names: the one `.env.example` came with, until you change it. Left empty,
+it is `latest`, which moves with every release. To run the code of your checkout instead, build
+the image first:
 
 ```bash
 docker compose build
 docker compose up -d
 ```
+
+### Check the image
+
+Each release's image after 0.1.0 carries a build provenance attestation, signed when the
+project's release workflow built it. With the GitHub CLI, check the release you are about to run
+before you start it, with the release `KW_VERSION` names in place of `X.Y.Z`:
+
+```bash
+gh attestation verify oci://ghcr.io/knightwatcher-io/knightwatcher:X.Y.Z --owner knightwatcher-io
+```
+
+It prints the workflow and the tag the image was built from, and fails for an image this project's
+workflow did not build. 0.1.0 was released before the attestations and has none.
 
 ## Open the display
 
