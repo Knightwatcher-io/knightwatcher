@@ -14,6 +14,22 @@
 
 Knightwatcher turns a tablet on the wall into a window on your homelab. A small collector reads your machines and services, and the knight acts out what it finds, so you can tell from across the room whether all is well.
 
+> [!CAUTION]
+> ## Never expose Knightwatcher to the internet
+>
+> **Knightwatcher must ALWAYS sit behind some form of security, and must NEVER be reachable from outside your own network.**
+>
+> The display has no login. Anyone who reaches it can read `state.json`, which maps your homelab: its machines, containers and services, who is signed in over SSH and what is being watched. They can also change how every display looks, and guess at the admin page's password.
+>
+> - **Publish it on your home network alone.** Set `KW_SERVER_ADDRESS` to this machine's LAN address, or to `127.0.0.1` behind a reverse proxy. Never use a public address, and never forward its port from your router.
+> - **To reach it from away, use a VPN, or a reverse proxy with a login** in front of it ([Behind a reverse proxy](docs/server.md#behind-a-reverse-proxy)).
+> - **Keep `.env` readable by you alone** (`chmod 600 .env`). It holds your services' credentials.
+>
+> [Security](docs/security.md) describes what each part can reach and why.
+
+> [!IMPORTANT]
+> **You are responsible for protecting your own Knightwatcher install,** and for the network, the machines and the services it watches. Knightwatcher is provided as is, **with no warranty of any kind**, and its authors and contributors **accept no liability** for any loss or damage that comes from using it, to the extent the law allows. The [licence](LICENSE) says so in full, in its sections 15 and 16.
+
 ## What it shows
 
 - A goblin climbs the wall when fail2ban bans an address, and adverts blocked by AdGuard Home, Pi-hole 6 or Technitium DNS Server become flies.
@@ -52,7 +68,7 @@ You need Linux with Docker and its compose plugin, and the `acl` package ([what 
 
 5. Open `http://<that address>:8080/`. The knight appears at once, and the first readings within a minute. To use a name instead, list it in `KW_SERVER_HOSTS` in `.env`.
 
-The page has no login, so keep it on your own network.\
+**The page has no login: keep it on your own network, behind a login or a VPN for anything else.**\
 Usage counts are off unless you set `KW_ANALYTICS=on` in `.env`.\
 The internet check fetches a page from Cloudflare every 30 seconds ([the checks](docs/install.md#the-internet-and-dns-checks)).
 
@@ -73,4 +89,4 @@ The [full index](docs/README.md) lists every page.
 
 Copyright (C) 2026 Valtora and the Knightwatcher contributors.
 
-The code is under the [GNU Affero General Public License, version 3 or later](LICENSE), and the art under [CC BY-SA 4.0](legal/ART-LICENCE.md). The name and the logo are under neither ([NAME-AND-LOGO.md](legal/NAME-AND-LOGO.md)). Contributions are signed off under the [Developer Certificate of Origin](legal/DCO).
+The code is under the [GNU Affero General Public License, version 3 or later](LICENSE), and the art under [CC BY-SA 4.0](legal/ART-LICENCE.md). Both come with no warranty, and the authors accept no liability, as the licences set out. The name and the logo are under neither ([NAME-AND-LOGO.md](legal/NAME-AND-LOGO.md)). Contributions are signed off under the [Developer Certificate of Origin](legal/DCO).
