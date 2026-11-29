@@ -184,8 +184,10 @@ url = "http://127.0.0.1:2375"
 
 The collector runs on the host's network (`network_mode: host` in `compose.yaml`), so it cannot
 join a Docker network of the proxy's and reaches it on the host's loopback instead. If a
-`compose.override.yaml` of yours moves the collector onto a bridge network, put the proxy on the
-same network with no `ports` at all, and use `http://knightwatcher-docker-proxy:2375`.
+`compose.override.yaml` of yours moves the collector onto a bridge network
+([configuration.md](configuration.md#the-collector-off-the-hosts-network) says how, and why you
+might), put the proxy on the same network with no `ports` at all, and use
+`http://knightwatcher-docker-proxy:2375`.
 
 Never publish port 2375 on any other address, and never forward it from your router. Anyone who
 reaches it can read the settings of every container, environment variables included, and many
