@@ -494,7 +494,14 @@ address of every source that sends no credential, so the collector can be pointe
 the LAN that the host reaches. It cannot change a credential or where one is sent (the address,
 provider and certificate check of a source that sends one are `config.toml`'s alone, and the
 collector refuses them in `admin.json` whatever the server wrote), a folder or what the collector
-mounts, and every change is one the collector's own checks accept. Keep the password long and to yourself, as you keep `.env`.
+mounts, and every change is one the collector's own checks accept. What it can still do is probe:
+a device's host and ports, `[sources.pi]`, `[sources.dns]`'s server, `[sources.containers]`'s url
+and `[sources.wan]`'s urls, which take any path and query, are all set there, so a session can
+have the collector try any address and port the host reaches and see on the wall whether each
+answered, and send a GET with no credential to any address. No reply's content reaches the state
+file. On the host's network, the default, that includes services bound to the host's loopback;
+[configuration.md](./configuration.md#the-collector-off-the-hosts-network) says how to keep the
+collector off it. Keep the password long and to yourself, as you keep `.env`.
 
 ## Behind a reverse proxy
 
