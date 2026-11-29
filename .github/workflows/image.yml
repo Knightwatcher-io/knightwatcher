@@ -1,9 +1,12 @@
 # The published image: the collector and the bundled server, built from the Dockerfile for amd64
 # and arm64 and pushed to ghcr.io/knightwatcher-io/knightwatcher when a release tag vX.Y.Z is
-# pushed, tagged X.Y.Z, X.Y and latest. A second job then makes the tag's GitHub Release, unless
-# the tag has one already, so the job that builds never holds the right to write to the repository.
-# A manual run builds the tag it is run on, chosen under "Use workflow from". docs/development.md
-# describes a release. Every action is pinned to a full commit SHA.
+# pushed, tagged X.Y.Z, X.Y and, for the highest release, latest. The job runs in the release
+# environment, which waits for a maintainer's approval, so a token that can push a tag cannot
+# publish an image by itself. The pushed digest gets a signed build provenance attestation, which
+# `gh attestation verify` checks, and the image carries an SBOM. A second job then makes the tag's
+# GitHub Release, unless the tag has one already, so the job that builds never holds the right to
+# write to the repository. A manual run builds the tag it is run on, chosen under "Use workflow
+# from". docs/development.md describes a release. Every action is pinned to a full commit SHA.
 name: Image
 
 on:
@@ -22,10 +25,15 @@ jobs:
   image:
     name: Build and push
     runs-on: ubuntu-latest
-    # packages: write pushes the image; the release is the next job's.
+    # Waits for a reviewer's approval, and runs for a v* tag alone (the environment's rules).
+    environment: release
+    # packages: write pushes the image, and id-token and attestations: write sign its provenance;
+    # the release is the next job's.
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
@@ -52,6 +60,28 @@ jobs:
           fi
           echo "releasing $version"
 
+      # latest moves only to the highest release, so that a run for an older tag, or a fix
+      # released on an older line, never takes every install that follows latest back to it.
+      - name: Whether this is the highest release
+        id: latest
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          version="${REF#refs/tags/v}"
+          if [[ "$version" == *-* ]]; then
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          highest="$(git ls-remote --tags --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 'v*' \
+            | sed 's|.*refs/tags/v||' | grep -Ev -- '-' | sort -V | tail -n 1)"
+          if [[ "$version" == "$highest" ]]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$version is not the highest release ($highest): latest stays where it is"
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up QEMU, for arm64
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
@@ -65,8 +95,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # X.Y.Z, X.Y and latest from the tag (a pre-release such as v0.2.0-rc.1 gets its own tag
-      # alone), with the OCI labels and annotations ghcr.io shows on the package's page.
+      # X.Y.Z and X.Y from the tag, and latest for the highest release (a pre-release such as
+      # v0.2.0-rc.1 gets its own tag alone), with the OCI labels and annotations ghcr.io shows on
+      # the package's page.
       - name: Tags and labels
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -75,7 +106,7 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           flavor: |
-            latest=auto
+            latest=${{ steps.latest.outputs.latest }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -102,6 +133,17 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
+          sbom: true
+          provenance: mode=max
+
+      # A signed statement, kept by GitHub and pushed beside the image, that this digest was built
+      # by this workflow from this tag: `gh attestation verify` checks it (docs/install.md).
+      - name: Attest the build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
 
   # The tag's release, once the image is pushed. contents: write makes it, and nothing else in the
   # run has that right. gh works from GH_REPO and the tag on GitHub (--verify-tag), so the job
