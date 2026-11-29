@@ -126,6 +126,9 @@ server compares the host and port there with the request's `Host` header, ignori
 (a reverse proxy in front may end TLS) and a port the scheme implies, and refuses a write from
 any other address. A request with no `Origin`, such as one from `curl`, is not a browser's and is
 taken. So a page on another site, opened in a browser on your LAN, cannot change the settings.
+The check holds only because the `Host` it compares with is one the server answers to (see
+[Security](#security)): a page that has pointed its own name at the server's address sends its own
+name in both headers, and is refused with 421 before the check is reached.
 Behind a reverse proxy the proxy must pass the original `Host` on, which Caddy does by itself; see
 [Behind a reverse proxy](#behind-a-reverse-proxy).
 
