@@ -3,14 +3,37 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import json
 import os
+import stat
 import tempfile
 from typing import Any
 
 MEMORY_FILE = "memory.json"
 LOCK_FILE = "collector.lock"
+
+
+def read_small(path: str, limit: int) -> bytes:
+    """A regular file of at most limit bytes, opened without following a link and without waiting
+    on a pipe. Raises FileNotFoundError when there is none, and OSError when it is a link, not a
+    regular file, or larger than limit. For the files the bundled server writes, which the
+    collector reads but must not trust: the server is the container a network reaches."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError(errno.EINVAL, "not a regular file")
+        if info.st_size > limit:
+            raise OSError(errno.EFBIG, f"larger than {limit} bytes")
+        with os.fdopen(fd, "rb", closefd=False) as fh:
+            data = fh.read(limit + 1)
+    finally:
+        os.close(fd)
+    if len(data) > limit:
+        raise OSError(errno.EFBIG, f"larger than {limit} bytes")
+    return data
 
 
 def atomic_write(path: str, data: bytes, mode: int = 0o644) -> None:

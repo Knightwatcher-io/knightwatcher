@@ -19,6 +19,7 @@ import json
 import re
 
 from collector import text
+from collector.store import read_small
 
 FILE = "displays.json"
 VERSION = 1
@@ -43,7 +44,7 @@ def parse(data: bytes) -> dict[str, dt.datetime]:
         return {}
     try:
         raw = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except (ValueError, RecursionError):
         return {}
     if (
         not isinstance(raw, dict)
@@ -87,8 +88,7 @@ def read(path: str, now: dt.datetime) -> int:
     """The count of displays seen lately, from the server's file at path; 0 when it is missing or
     cannot be read."""
     try:
-        with open(path, "rb") as fh:
-            data = fh.read(MAX_FILE + 1)
+        data = read_small(path, MAX_FILE)
     except OSError:
         return 0
     return count(parse(data), now)

@@ -33,6 +33,39 @@ def write_admin(path: str, given: dict) -> str:
 
 
 class OverlayTest(unittest.TestCase):
+    def test_a_store_the_server_could_have_tampered_with_sets_nothing(self):
+        # The server is the container a network reaches, so its file is read as untrusted: no
+        # link followed, no pipe waited on, a cap on its size and on its nesting.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, overlay.FILE)
+            target = os.path.join(tmp, "elsewhere.json")
+            with open(target, "w", encoding="utf-8") as fh:
+                json.dump({"v": 1, "set": {"collector.interval_s": 15}}, fh)
+            os.symlink(target, path)
+            given, _, problems = overlay.read(path)
+            self.assertEqual(given, {})
+            self.assertTrue(problems[0].startswith("admin.json: cannot read"), problems)
+            os.unlink(path)
+            os.mkfifo(path)
+            started = time.monotonic()
+            given, _, problems = overlay.read(path)
+            self.assertLess(time.monotonic() - started, 1.0, "a pipe is never waited on")
+            self.assertEqual(
+                (given, problems), ({}, ["admin.json: cannot read (not a regular file)"])
+            )
+            os.unlink(path)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(" " * (overlay.MAX_FILE + 1))
+            self.assertEqual(
+                overlay.read(path)[2], ["admin.json: cannot read (larger than 1048576 bytes)"]
+            )
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("[" * 100_000 + "]" * 100_000)
+            self.assertEqual(
+                overlay.read(path)[2],
+                ["admin.json: not JSON, so nothing set on the admin page is used"],
+            )
+
     def test_paths_are_the_collectors_editable_settings_and_the_devices(self):
         self.assertIn("collector.interval_s", overlay.PATHS)
         self.assertIn("conditions.cpu_hot.pct", overlay.PATHS)

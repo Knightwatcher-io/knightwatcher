@@ -38,7 +38,7 @@ from typing import Any
 from collector import config as config_mod
 from collector import displays, kinds, net, text
 from collector import providers as providers_mod
-from collector.store import atomic_write
+from collector.store import atomic_write, read_small
 
 # The receiver's address. ENDPOINT is what a send uses: the tests point it at a local fake
 # receiver (tests/collector/kw_helpers.py), so that no test can reach RECEIVER.
@@ -49,6 +49,8 @@ DOCS = "docs/telemetry.md"
 SCHEMA = 1
 INSTALL_FILE = "install.json"
 SETTINGS_FILE = "settings.json"
+# The most of the server's settings.json that is read: it takes 16 KiB a write.
+SETTINGS_MAX = 256 * 1024
 EVERY_S = 6 * 3600
 RETRY_S = 3600
 TIMEOUT_S = 10.0
@@ -186,13 +188,12 @@ def household_look(config: Any, server_dir: str | None) -> dict[str, Any]:
     saved: dict[str, Any] = {}
     if server_dir:
         try:
-            with open(os.path.join(server_dir, SETTINGS_FILE), encoding="utf-8") as fh:
-                raw = json.load(fh)
+            raw = json.loads(read_small(os.path.join(server_dir, SETTINGS_FILE), SETTINGS_MAX))
             if isinstance(raw, dict) and raw.get("v") == 1 and isinstance(raw.get("look"), dict):
                 for key, value in raw["look"].items():
                     if not config_mod.check_defaults({"look": {key: value}}):
                         saved[key] = value
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             pass
     if "world" in saved:
         return saved
