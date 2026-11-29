@@ -27,7 +27,10 @@ page.
 | `/admin/` | the admin page, stamped with the page's version | `no-cache` |
 | `/api/admin/...` | the admin page's API, below | never kept (`no-store`) |
 
-Everything else is `404 Not found`, a folder included: no folder is ever listed. Each file and
+Every address is answered only when the request's `Host` names this server: an IP address of the
+machine, `localhost` or a name in `KW_SERVER_HOSTS` (see [Security](#security)); any other name
+gets `421 Misdirected Request` and nothing else. Everything else is `404 Not found`, a folder
+included: no folder is ever listed. Each file and
 the settings carry an entity tag, and a request that names it with `If-None-Match` gets `304` with no body,
 so a display's poll costs a few hundred bytes while nothing has changed.
 
@@ -405,8 +408,9 @@ same name. The README's quick start does it from nothing. The server's part of `
   read-only at `/etc/knightwatcher/providers`, for the admin page's checks, and the server's own
   folder (`KW_SERVER_VAR`) at `/var/lib/knightwatcher-server`, the one place it writes
   (`settings.json`, `admin.json`, the admin page's `sessions.json` and `displays.json`);
-- `KW_ADMIN_PASSWORD` from `.env`, its one variable, which it reads once at start and
-  takes out of its own environment;
+- `KW_ADMIN_PASSWORD` from `.env`, which it reads once at start and takes out of its own
+  environment, and `KW_SERVER_HOSTS`, the names it answers to beside the machine's addresses
+  (`--hosts` when it runs by hand);
 - inside the container it listens on port 8080, published on the host at
   `KW_SERVER_ADDRESS` and `KW_SERVER_PORT` (all addresses and 8080 unless
   set);
@@ -451,12 +455,18 @@ display has no keyboard to log in with. Choose it knowingly:
   monitor on the same host can still reach it, and nothing else can.
 - Docker publishes ports with its own firewall rules, which go around a host firewall such as
   `ufw`. Binding to an address, as above, is the reliable way to limit who can reach it.
-- A page on another site cannot write the settings (the origin check above), but a site that
-  points its own name at your server's address can read what the server serves through a
-  visitor's browser. A login in front closes that too.
+- A page on another site cannot write the settings (the origin check above). Nor can a site that
+  points its own name at your server's address (DNS rebinding) read or write anything through a
+  visitor's browser: the server answers only a request whose `Host` is an IP address of the
+  machine, `localhost` or a name in `KW_SERVER_HOSTS`, and refuses any other with
+  `421 Misdirected Request` before it reads or serves anything. List in `KW_SERVER_HOSTS` every
+  name the displays and your browser use for it, such as `wall.lan` or a reverse proxy's
+  `knightwatcher.example.com`; a name left out gets the 421, with a line saying which variable to
+  add it to, and the server logs each refused name once. `*` answers every name and turns the
+  check off.
 
 **What it can touch.** The server gets no credential: from `.env`, `compose.yaml` passes it the
-admin password alone, and reads its address and port to publish it. It mounts no secret: it reads
+admin password and the names it answers to, and reads its address and port to publish it. It mounts no secret: it reads
 `config.toml` and the provider files, which hold none, read-only, and not `/proc` and not the
 collector's memory. It
 reads the collector's output read-only, `credentials.json` there included, which names the
@@ -486,6 +496,7 @@ address and let the reverse proxy you already run add TLS and a login. In `.env`
 ```bash
 KW_SERVER_ADDRESS=127.0.0.1
 KW_SERVER_PORT=8080
+KW_SERVER_HOSTS=knightwatcher.example.com
 ```
 
 Caddy, with a login (make the hash with `caddy hash-password`):
@@ -500,8 +511,8 @@ knightwatcher.example.com {
 ```
 
 Caddy passes the original `Host` on by itself, and `X-Forwarded-Proto`, which makes the admin
-page's cookie `Secure`. With nginx, say so, or every write is refused as
-coming from another address:
+page's cookie `Secure`, so the proxy's name goes in `KW_SERVER_HOSTS`. With nginx, say so, or
+every write is refused as coming from another address:
 
 ```nginx
 location / {
@@ -512,7 +523,8 @@ location / {
 
 A proxy that runs in a container of its own, on a Docker network, reaches the server by its
 container name, `knightwatcher-server:8080`, once both are on the same network, and the server
-then needs no published port at all.
+then needs no published port at all. The `Host` it passes on is still the name the browser used,
+so that name goes in `KW_SERVER_HOSTS`.
 
 A tablet on the wall cannot type a password every morning. A login that the browser remembers,
 or access granted to the tablet's own address, serves a display best; a single sign-on page that

@@ -82,6 +82,9 @@ docker compose up -d
 ## Open the display
 
 Open `http://<this machine>:8080/` in a browser. `KW_SERVER_PORT` in `.env` sets another port.
+Use the machine's IP address, or list the name you use for it, such as `homelab.lan`, in
+`KW_SERVER_HOSTS` in `.env` first: the server refuses a name it was not given, so that another
+site cannot reach it through your browser ([server.md](server.md#security)).
 The knight appears at once, and the collector's first readings within a minute.
 [The display](display.md) says what the page does on a wall, and
 [A monitor on the host](monitor.md) how to show it on a screen wired to the host itself.

@@ -14,6 +14,11 @@ It serves five things and nothing else:
   - api/displays, where each page posts its random id now and then, so that the collector can
     count the displays seen lately (see server/displays.py); the ids are never served.
 
+Every request is first held to its Host header: an IP address, localhost, or a name listed in
+KW_SERVER_HOSTS, and anything else is answered 421 with nothing served. A page on another site
+whose name is made to point at this server (DNS rebinding) names its own site in Host, so it can
+neither read nor write here.
+
 No directory is ever listed. GET and HEAD are answered everywhere but api/displays, PUT at
 api/settings alone, POST at api/displays and POST and PATCH at the admin addresses that take them,
 and every other method is refused. A write must
@@ -27,6 +32,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import http.server
+import ipaddress
 import json
 import logging
 import os
@@ -35,6 +41,7 @@ import signal
 import socket
 import stat
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -76,6 +83,11 @@ MAX_DATA = 4 * 1024 * 1024
 # A refused write's body is read and dropped up to this size, so that the answer reaches the
 # client and the connection can be used again; a larger one closes the connection.
 MAX_DRAIN = 1024 * 1024
+# The names the server answers to beside its addresses, from .env; "*" answers to any.
+HOSTS_VARIABLE = "KW_SERVER_HOSTS"
+_HOST_NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,62})(\.[a-z0-9]([a-z0-9-]{0,62}))*")
+# The most refused names logged, so that a page trying name after name cannot fill the log.
+MAX_REFUSED_LOGGED = 32
 # A plain file name in data/packs/: no folder, no leading dot.
 _PACK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 
@@ -212,6 +224,55 @@ def same_origin(origin: str, host: str | None) -> bool:
     return bare(parts.netloc) == bare(host.strip())
 
 
+def parse_hosts(text: str | None) -> tuple[frozenset[str], list[str]]:
+    """The names in KW_SERVER_HOSTS, separated by commas or spaces, and a problem for each that is
+    not a host name. "*" is kept as itself."""
+    names: set[str] = set()
+    problems: list[str] = []
+    for word in re.split(r"[\s,]+", (text or "").strip().lower()):
+        if not word:
+            continue
+        name = word.rstrip(".")
+        if name == "*" or _HOST_NAME.fullmatch(name):
+            names.add(name)
+        else:
+            problems.append(f"{HOSTS_VARIABLE}: {word!r} is not a host name, so it is left out")
+    return frozenset(names), problems
+
+
+def host_name(header: str | None) -> str | None:
+    """The name or address in a Host header, lower case, without its port or a trailing dot."""
+    if header is None:
+        return None
+    host = header.strip().lower()
+    if host.startswith("["):
+        end = host.find("]")
+        rest = host[end + 1 :] if end > 0 else ""
+        if end < 0 or (rest and not rest.startswith(":")):
+            return ""
+        return host[1:end]
+    if host.count(":") == 1:
+        host = host.split(":", 1)[0]
+    return host.rstrip(".")
+
+
+def host_allowed(header: str | None, names: frozenset[str]) -> bool:
+    """Whether a request's Host header names this server: an IP address, localhost, or one of
+    names. A request with no Host, which no browser sends, is let through."""
+    name = host_name(header)
+    if name is None or "*" in names:
+        return True
+    if not name:
+        return False
+    if name == "localhost" or name in names:
+        return True
+    try:
+        ipaddress.ip_address(name.split("%", 1)[0])
+    except ValueError:
+        return False
+    return True
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     """One request. The server object carries web (the page's files), out (the collector's
     folder) and store (the shared settings)."""
@@ -223,6 +284,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def version_string(self) -> str:
         return self.server_version
+
+    def parse_request(self) -> bool:
+        """The request line and headers, and then the Host check: a name this server does not
+        answer to is refused before anything is read or served."""
+        if not super().parse_request():
+            return False
+        host = self.headers.get("Host")
+        if host_allowed(host, self.server.hosts):
+            return True
+        name = (host_name(host) or "")[:100]
+        name = name if name.isprintable() else "?"
+        self.server.refused_host(name)
+        self.close_connection = True
+        body = (
+            f"Knightwatcher answers to this machine's addresses and to the names in "
+            f"{HOSTS_VARIABLE}, and {name!r} is not one of them. To reach it by that name, add it "
+            f"to {HOSTS_VARIABLE} in .env and run docker compose up -d.\n"
+        ).encode()
+        self._send(421, body, TYPES[".txt"], {"Cache-Control": "no-store"})
+        return False
 
     # ---- Answers ---------------------------------------------------------------------------
 
@@ -588,12 +669,25 @@ class Server(http.server.ThreadingHTTPServer):
         store: Store,
         admin: admin_mod.Admin | None = None,
         displays: Displays | None = None,
+        hosts: frozenset[str] = frozenset(),
     ):
         if ":" in address[0]:
             self.address_family = socket.AF_INET6
         self.web, self.out, self.store, self.admin = web, out, store, admin
         self.displays = displays if displays is not None else Displays(store.folder)
+        self.hosts = hosts
+        self._refused_lock = threading.Lock()
+        self._refused: set[str] = set()
         super().__init__(address, Handler)
+
+    def refused_host(self, name: str) -> None:
+        """Logs a name refused for the first time, up to MAX_REFUSED_LOGGED of them."""
+        with self._refused_lock:
+            if name in self._refused or len(self._refused) >= MAX_REFUSED_LOGGED:
+                return
+            self._refused.add(name)
+        log.warning("refused a request for %r: not an address of this machine or a name in %s",
+                    name, HOSTS_VARIABLE)  # fmt: skip
 
 
 def _health(port: int) -> int:
@@ -632,6 +726,11 @@ def _parser() -> argparse.ArgumentParser:
         default=admin_mod.CONFIG_PATH,
         help="config.toml, read for the admin page's checks (default %(default)s)",
     )
+    p.add_argument(
+        "--hosts",
+        default=None,
+        help=f"the names it answers to beside its addresses (default ${HOSTS_VARIABLE})",
+    )
     p.add_argument("--health", action="store_true", help="exit 1 unless the server answers")
     return p
 
@@ -666,8 +765,16 @@ def main(argv: list[str] | None = None) -> int:
     admin = admin_mod.Admin(args.data, args.out, args.config, gate, store)
     if gate.off:
         log.info("%s; the walls are not affected", gate.off)
+    hosts, problems = parse_hosts(
+        args.hosts if args.hosts is not None else os.environ.get(HOSTS_VARIABLE)
+    )
+    for problem in problems:
+        log.warning("%s", problem)
+    if "*" in hosts:
+        log.warning("%s holds *: any name is answered, so a page on another site can reach the "
+                    "server through DNS rebinding", HOSTS_VARIABLE)  # fmt: skip
     try:
-        httpd = Server((args.address, args.port), web, args.out, store, admin)
+        httpd = Server((args.address, args.port), web, args.out, store, admin, hosts=hosts)
     except OSError as exc:
         print(
             f"server: cannot listen on {args.address}:{args.port}: {exc.strerror}", file=sys.stderr

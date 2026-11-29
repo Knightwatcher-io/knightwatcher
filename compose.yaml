@@ -107,8 +107,8 @@ services:
         bind: { create_host_path: false }
 
   # The page, state.json, the shared settings and the admin page, over plain HTTP. It gets no
-  # credential: from .env it is given the admin password alone, and compose reads its address and
-  # port to publish it. The walls are open to the LAN by default; docs/server.md says how to put a
+  # credential: from .env it is given the admin password and the names it answers to, and compose
+  # reads its address and port to publish it. The walls are open to the LAN by default; docs/server.md says how to put a
   # login in front.
   server:
     image: ghcr.io/knightwatcher-io/knightwatcher:${KW_VERSION:-latest}
@@ -126,10 +126,12 @@ services:
       timeout: 10s
       start_period: 10s
       retries: 2
-    # The admin page's password, and nothing else from .env. Left empty, or shorter than 12
-    # characters, the admin page stays off.
+    # The admin page's password and the names the server answers to, and nothing else from .env.
+    # Left empty, or shorter than 12 characters, the password leaves the admin page off; left
+    # empty, the names leave the server answering to the machine's addresses and localhost alone.
     environment:
       KW_ADMIN_PASSWORD: ${KW_ADMIN_PASSWORD:-}
+      KW_SERVER_HOSTS: ${KW_SERVER_HOSTS:-}
     # Inside the container it listens on 8080; on the host, at the address and port in .env. With
     # no address it is published on all of the host's addresses.
     ports:

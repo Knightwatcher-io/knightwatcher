@@ -48,7 +48,7 @@ You need Linux with Docker and its compose plugin, and the `acl` package ([what 
    docker compose up -d
    ```
 
-4. Open `http://<this machine>:8080/`. The knight appears at once, and the first readings within a minute.
+4. Open `http://<this machine's IP address>:8080/`. The knight appears at once, and the first readings within a minute. To use a name instead, list it in `KW_SERVER_HOSTS` in `.env`.
 
 The page has no login, so keep it on your own network.\
 Usage counts are off unless you set `KW_ANALYTICS=on` in `.env`.\

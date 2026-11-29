@@ -33,7 +33,8 @@ STATE = {"schema": 1, "generated_at": "2026-01-15T21:00:00Z", "interval_s": 10}
 class Running:
     """A server on 127.0.0.1 and a free port, over folders of its own."""
 
-    def __init__(self, web: str | None = None):
+    def __init__(self, web: str | None = None, hosts: str = "knightwatcher.example.com"):
+        self.hosts = app.parse_hosts(hosts)[0]
         self.base = tempfile.mkdtemp(prefix="kw-server-")
         self.web = web or os.path.join(self.base, "web")
         if web is None:
@@ -69,7 +70,11 @@ class Running:
 
     def start(self) -> None:
         self.httpd = app.Server(
-            ("127.0.0.1", 0), app.load_web(self.web), self.out, app.Store(self.data)
+            ("127.0.0.1", 0),
+            app.load_web(self.web),
+            self.out,
+            app.Store(self.data),
+            hosts=self.hosts,
         )
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, args=(0.05,), daemon=True)
@@ -468,6 +473,71 @@ class SettingsApiTest(ServerCase):
         self.assertEqual(status, 500)
         self.assertTrue(got["error"].startswith("the server cannot write its settings file"))
         self.assertEqual(self.get()[1]["look"], {"tabard": "teal"})
+
+
+class HostTest(ServerCase):
+    """A request is answered only for an address of the machine, localhost or a listed name, so a
+    page on another site rebound to this server's address can neither read nor write."""
+
+    def test_an_address_localhost_and_a_listed_name_are_answered(self):
+        port = self.s.port
+        for host in (
+            f"127.0.0.1:{port}",
+            "127.0.0.1",
+            f"[::1]:{port}",
+            "192.0.2.3:8080",
+            f"localhost:{port}",
+            "knightwatcher.example.com",
+            "KnightWatcher.Example.com.:443",
+        ):
+            status, _, _ = self.s.request("GET", "/data/state.json", headers={"Host": host})
+            self.assertEqual(status, 200, host)
+
+    def test_any_other_name_is_refused_before_anything_is_read_or_written(self):
+        rebound = {
+            "Host": f"rebind.attacker.example:{self.s.port}",
+            "Origin": f"http://rebind.attacker.example:{self.s.port}",
+            "Sec-Fetch-Site": "same-origin",
+        }
+        with self.assertLogs("server", "WARNING") as said:
+            for method, target in (
+                ("GET", "/data/state.json"),
+                ("GET", "/"),
+                ("GET", "/api/settings"),
+            ):
+                status, r, body = self.s.request(method, target, headers=rebound)
+                self.assertEqual(status, 421, target)
+                self.assertEqual(r.getheader("Content-Type"), "text/plain; charset=utf-8")
+                self.assertNotIn(b"generated_at", body)
+            status, _, body = self.s.request(
+                "PUT",
+                "/api/settings",
+                b'{"v": 1, "look": {"tabard": "teal"}}',
+                {**rebound, "Content-Type": "application/json"},
+            )
+            self.assertEqual(status, 421)
+            status, _, body = self.s.request(
+                "POST",
+                "/api/admin/sign-in",
+                b'{"password": "a-guess-at-it"}',
+                {**rebound, "Content-Type": "application/json"},
+            )
+            self.assertEqual(status, 421)
+        # The name is logged once, however often it is refused.
+        self.assertEqual(len(said.output), 1)
+        self.assertIn("rebind.attacker.example", said.output[0])
+        status, _, body = self.s.request("GET", "/api/settings")
+        self.assertEqual((status, json.loads(body)["look"]), (200, {}), "nothing was saved")
+
+    def test_names_are_read_from_the_variable_and_a_bad_one_is_left_out(self):
+        names, problems = app.parse_hosts(" Wall.LAN, knightwatcher.example.com.  bad_name ")
+        self.assertEqual(names, {"wall.lan", "knightwatcher.example.com"})
+        self.assertEqual(
+            problems, ["KW_SERVER_HOSTS: 'bad_name' is not a host name, so it is left out"]
+        )
+        self.assertTrue(app.host_allowed("anything.example", frozenset({"*"})))
+        self.assertFalse(app.host_allowed("[::1]junk", frozenset()))
+        self.assertFalse(app.host_allowed("", frozenset()))
 
 
 class IdleTest(unittest.TestCase):
