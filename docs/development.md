@@ -441,19 +441,38 @@ across changes no test.
 
 A release is a tag `vX.Y.Z` on `main`, made once the packs it ships are signed
 ([Signing the packs](#signing-the-packs)) and the checks pass. `version` in `pyproject.toml` says
-the release, and the tag must match it: `v0.1.0` releases `0.1.0`. Pushing the tag runs
+the release, and the tag must match it: `v0.1.0` releases `0.1.0`. `KW_VERSION` in `.env.example`
+names the same release, so that a fresh install runs the release its checkout came with, and a
+test fails while the two differ: bump both in the release's pull request. Pushing the tag runs
 `.github/workflows/image.yml`, which builds the Dockerfile for `linux/amd64` and `linux/arm64`
 (arm64 under QEMU) and pushes one image for both to `ghcr.io/knightwatcher-io/knightwatcher`,
-tagged `X.Y.Z`, `X.Y` and `latest` (a pre-release such as `v0.2.0-rc.1` gets its own tag
-alone), with the OCI labels: the source repository, the licence `AGPL-3.0-or-later` and a
+tagged `X.Y.Z`, `X.Y` and, when it is the highest release, `latest` (a pre-release such as
+`v0.2.0-rc.1` gets its own tag alone, and a fix released on an older line never moves `latest`
+back to it), with the OCI labels: the source repository, the licence `AGPL-3.0-or-later` and a
 description. It refuses a tag that does not match `pyproject.toml`. A manual run (Run workflow,
 with the tag chosen under "Use workflow from") builds that tag again; run on a branch, it stops.
+
+**What guards a release.** The image reaches every install with the host's network and every
+credential in its environment, so publishing it needs more than a token:
+
+- The build job runs in the `release` environment, which a maintainer must approve in the run's
+  page (Review deployments) before it starts, and which runs for `v*` tags alone. A stolen token
+  that can push a tag still cannot publish an image.
+- A tag ruleset, `tags: no deletion, no force-push, no update`, keeps a `v*` tag where it was
+  made, so a released version cannot be pointed at other code and built again. Immutable releases
+  are on, so a published release's tag and assets cannot change either.
+- The pushed digest gets a build provenance attestation signed through Sigstore, kept by GitHub
+  and pushed beside the image, and the image carries an SBOM and buildx's own provenance.
+  `gh attestation verify` checks the attestation ([install.md](./install.md#check-the-image)).
+- The Dockerfile names its base image by digest as well as tag, and Dependabot proposes the next
+  digest, so a build takes exactly the base that was reviewed.
 
 Once the image is pushed, a second job in the same run makes the tag's GitHub Release, unless the
 tag has one already: a few lines naming the image, `ghcr.io/knightwatcher-io/knightwatcher:X.Y.Z`,
 and its digest, then the notes GitHub writes from the pull requests and commits since the last
 release. A pre-release tag makes a pre-release. The two jobs hold different rights: the one that
-builds, `Build and push`, has `packages: write` to push the image and reads the repository alone,
+builds, `Build and push`, has `packages: write` to push the image, `id-token: write` and
+`attestations: write` to sign its provenance, and reads the repository alone,
 and `Create the GitHub Release` has `contents: write` for the release and nothing more. It takes
 the image's digest from the first job and checks nothing out, since `gh` makes the release from
 the tag on GitHub.

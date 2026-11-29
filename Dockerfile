@@ -1,7 +1,9 @@
 # Knightwatcher: the collector and the bundled server, one image. Standard library only, so the
 # image is the base, the two packages and the page. compose.yaml runs the collector by default
 # and the server with `python -m server`.
-FROM python:3.13-slim
+# The base image by digest as well as tag, so that a build gets exactly the image that was
+# reviewed; Dependabot (.github/dependabot.yml) proposes the next digest.
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
