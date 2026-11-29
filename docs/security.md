@@ -231,8 +231,10 @@ port, so it gets less than the collector:
   the displays look.
 - The admin page changes what the collector watches, so it is behind a password of at least 12
   characters, and off without one. The password is compared in constant time, each wrong one is
-  answered after a second, and five wrong in a row pause signing in for every browser, for a
-  minute doubling to fifteen. A session is a random token in an `HttpOnly`, `SameSite=Strict`
+  answered after a second, and five wrong in a row from one address pause signing in from that
+  address, for a minute doubling to fifteen, so that one device on the LAN cannot keep the admin
+  out; twenty-five in a row from any addresses pause it for every browser in the same way. The
+  addresses are held in memory alone. A session is a random token in an `HttpOnly`, `SameSite=Strict`
   cookie, `Secure` behind HTTPS, lasting 30 days from its last use. The server keeps sessions in
   `sessions.json` in its folder, mode 640, each by an HMAC of its token keyed with the password,
   so the file signs nobody in and a new password ends every session. Every

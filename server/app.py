@@ -521,8 +521,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             state = {"on": off is None, "signed_in": live}
             if off:
                 state["error"] = off
-            elif not live and gate.paused_s():
-                state["paused_s"] = gate.paused_s()
+            elif not live and gate.paused_s(self.client_address[0]):
+                state["paused_s"] = gate.paused_s(self.client_address[0])
             self._json(200, state)
             return
         if off:
@@ -534,7 +534,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if body is _NO_BODY:
                 return
             given = body.get("password") if isinstance(body, dict) else None
-            status, answer, token = gate.sign_in(given)
+            status, answer, token = gate.sign_in(given, self.client_address[0])
             if token is None:
                 self._json(status, answer)
                 return

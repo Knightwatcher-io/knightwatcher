@@ -239,7 +239,31 @@ class SignInTest(AdminCase):
         self.assertIn("admin sign-in refused", self.s.log.getvalue())
         self.assertNotIn("wrong", self.s.log.getvalue().replace("refused", ""))
 
-    def test_five_wrong_pause_everyone_doubling_to_fifteen_minutes(self):
+    def test_one_address_is_paused_alone_and_many_pause_everyone(self):
+        now = [1000.0]
+        gate = admin.Gate("a-long-password-of-ours", clock=lambda: now[0], sleep=lambda s: None)
+        for _ in range(4):
+            self.assertEqual(gate.sign_in("no", "192.0.2.66")[0], 401)
+        status, answer, _ = gate.sign_in("no", "192.0.2.66")
+        self.assertEqual(status, 429)
+        self.assertIn("from this address", answer["error"])
+        # Another device signs in as ever: one device on the LAN cannot lock the admin out.
+        self.assertEqual(gate.paused_s("192.0.2.10"), 0)
+        self.assertEqual(gate.sign_in("a-long-password-of-ours", "192.0.2.10")[0], 204)
+        self.assertEqual(gate.sign_in("a-long-password-of-ours", "192.0.2.66")[0], 429)
+        # An IPv6 device counts by its /64, which it could otherwise walk through address by
+        # address; an IPv4 address given in IPv6 form counts as itself.
+        self.assertEqual(admin.client_key("2001:db8:1:2::5"), admin.client_key("2001:db8:1:2::9"))
+        self.assertEqual(admin.client_key("::ffff:192.0.2.66"), "192.0.2.66")
+        # Wrong passwords spread over many addresses pause every browser.
+        for i in range(admin.GLOBAL_PAUSE_AFTER):
+            status, answer, _ = gate.sign_in("no", f"198.51.100.{i}")
+        self.assertEqual(status, 429)
+        self.assertIn("from every browser", answer["error"])
+        self.assertEqual(gate.sign_in("a-long-password-of-ours", "192.0.2.10")[0], 429)
+        self.assertEqual(gate.paused_s("192.0.2.10"), 60)
+
+    def test_five_wrong_from_one_address_pause_it_doubling_to_fifteen_minutes(self):
         t = self.s.time
         for _ in range(4):
             self.assertEqual(
