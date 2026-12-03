@@ -212,6 +212,8 @@ const RULES = [
   [p => { delete SKY(p).weather.rain.fall[0].a; }, 'fields', SP + '.weather.rain.fall[0].a: is missing'],
   [p => { SKY(p).weather.rain.splash = 121; }, 'fields', SP + '.weather.rain.splash: must be a number from 0 to 120'],
   [p => { SKY(p).weather.rain.pane = 41; }, 'fields', SP + '.weather.rain.pane: must be a number from 0 to 40'],
+  [p => { SKY(p).weather.rain.ambient = 0.51; }, 'fields', SP + '.weather.rain.ambient: must be a number from 0 to 0.5'],
+  [p => { SKY(p).weather.rain.ambient = '0.2'; }, 'fields', SP + '.weather.rain.ambient: must be a number from 0 to 0.5'],
   [p => { SKY(p).weather.rain.wets = 'yes'; }, 'fields', SP + '.weather.rain.wets: must be true or false'],
   [p => { SKY(p).weather.thunder.flash.every = 1000; }, 'fields', SP + '.weather.thunder.flash.every: must be a whole number from 2000 to 60000'],
   [p => { SKY(p).weather.thunder.flash.jitter = 9001; }, 'fields', SP + '.weather.thunder.flash.jitter: must be a whole number from 0 to 9000'],
@@ -340,6 +342,8 @@ test('each count of 1.5 is accepted at its edge', () => {
   accepted(p => { SKY(p).weather.thunder.flash.keys = range(8).map(i => [i * 250, i === 7 ? 0 : 1]); });
   accepted(p => { SKY(p).weather.thunder.flash.jitter = SKY(p).weather.thunder.flash.every; });
   accepted(p => { SKY(p).light.rainbow = range(8).map(() => '#ffffff'); });
+  // the open sky's shadow, from none to 0.5, and a state that gives none
+  accepted(p => { SKY(p).weather.overcast.ambient = 0.5; SKY(p).weather.clear.ambient = 0; delete SKY(p).weather.fog.ambient; });
   accepted(p => { tower(p).sky.window.panes = range(8).map(i => [400 + 20 * i, 120, 20, 124]); });
   accepted(p => { tower(p).sky.window.panes = [[0, 0, 960, 600]]; });
   accepted(p => { cellar(p).light.lights = range(8).map(i => [100 * i, 400, 'fire', 200]); });

@@ -1236,7 +1236,10 @@
     if (sky && sky.light) {
       fine();
       const into = f => c => { const m = main; main = c; D.setCtx(c); try { f(); } finally { main = m; D.setCtx(main); } };
-      skyOn(() => SK().shadows(t, { kx: o.x, petAt: at,
+      // the devices standing in the places in front, and the foe standing on the floor, for their
+      // contact shadows under diffuse light
+      const fronts = Object.keys(s.places || {}).filter(n => s.places[n].front && KW.devices.placeX(s, n) !== null).map(n => [s.places[n].x, s.places[n].y, s.places[n].w]);
+      skyOn(() => SK().shadows(t, { kx: o.x, petAt: at, fronts, foeAt: foe && !foe.behind && foe.y === HFL ? { x: foe.x } : null,
         knight: inBed ? null : into(() => K.draw(o)),
         pet: spot ? into(() => petHD(pet, E.input.pet && E.input.pet.coat, at)) : null,
         foe: foe ? into(() => foeHD(plan, foe, el)) : null,

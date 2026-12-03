@@ -313,3 +313,28 @@ test('a reading going stale draws clear and calm and changes nothing that lasts;
   assert.deepEqual([s.B.weather, s.A && s.A.weather, s.B.rb], ['clear', 'rain', 1]);
   assert.ok(s.B.wet > 0.95 && s.B.wet < 1, 'drying: ' + s.B.wet);
 });
+
+test('the open sky leaves a faint, soft shadow outdoors under diffuse light, the weather\'s ambient strength by the phase; the sun, the moon and the lamps win where stronger, and indoors nothing changes', () => {
+  const { KW } = page('code'), SK = KW.sky, W = S.complete(S.MEDIEVAL);
+  const lit = (name, now, phase, x) => {
+    const [h, m] = CLOCK[phase];
+    setScene(KW, name); KW.engine.input.sky = { off: false, sun: sunDay(), now, wind: 'calm', clock: new Date(2026, 11, 3, h, m).getTime(), flash: true, ago: null };
+    SK.reset(); KW.engine.draw(0);
+    return SK.lightOf(S.partsOf(KW.scenes[name], KW.view), SK.state().B, x);
+  };
+  // overcast noon: the open sky's, nearly straight down and soft, at the weather's strength
+  const o = lit('battlement', 'overcast', 'day', 200);
+  assert.deepEqual([o.soft, o.ax, o.ay, Math.round(o.k * 1000) / 1000], [true, 0, 0.1, W.weather.overcast.ambient]);
+  // less at dawn and dusk, little at night, where the torch near it wins
+  assert.equal(Math.round(lit('battlement', 'overcast', 'dawn', 200).k * 1000) / 1000, Math.round(W.weather.overcast.ambient * 0.7 * 1000) / 1000);
+  assert.equal(Math.round(lit('battlement', 'overcast', 'night', 200).k * 1000) / 1000, Math.round(W.weather.overcast.ambient * 0.3 * 1000) / 1000);
+  assert.ok(!lit('battlement', 'overcast', 'night', 650).soft, 'the torch wins near it');
+  // clear noon: the sun wins, as before
+  assert.ok(!lit('battlement', 'clear', 'day', 200).soft);
+  // every state's strength from 0 to 0.5, and the phases' shares
+  for (const st of S.STATES) assert.ok(W.weather[st].ambient > 0 && W.weather[st].ambient <= 0.5, st);
+  assert.deepEqual(plain(SK.AMBIENT_PHASE), { day: 1, dawn: 0.7, dusk: 0.7, night: 0.3 });
+  // indoors, no open sky: the cellar's torch alone
+  const c = lit('cellar', 'overcast', 'day', 478);
+  assert.ok(c && !c.soft);
+});

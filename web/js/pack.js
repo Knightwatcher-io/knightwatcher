@@ -1784,7 +1784,7 @@
 
   const PHASE_KEYS = ['stops', 'stars', 'starsTop', 'moon', 'sun', 'lamps', 'fire', 'grade', 'cloud', 'rain', 'snow', 'lying', 'fog', 'shadow', 'reflect', 'window'];
   const PHASE_REQ = ['stops', 'cloud', 'rain', 'snow', 'lying', 'fog', 'shadow', 'reflect', 'window'];
-  const STATE_KEYS = ['stars', 'moon', 'sun', 'sky', 'grade', 'clouds', 'haze', 'banks', 'fall', 'splash', 'pane', 'wets', 'settle', 'flash'];
+  const STATE_KEYS = ['stars', 'moon', 'sun', 'ambient', 'sky', 'grade', 'clouds', 'haze', 'banks', 'fall', 'splash', 'pane', 'wets', 'settle', 'flash'];
   /* A wind strength's fields and the range of each: the rain's slant, the snow's drift and sway,
      the clouds' speed, the flames' lean, the smoke's push, the fall's speed factor, the trees' sway. */
   const WIND_RANGE = { slant: [-2, 2], drift: [0, 4], sway: [0, 16], cloud: [0, 60], lean: [0, 1], push: [0, 120], speed: [0.5, 2], trees: [0, 12] };
@@ -1814,7 +1814,9 @@
   }
   function weatherState(v, path) {
     obj(v, path, STATE_KEYS, []);
-    each(v, path, { stars: inNum(0, 1), moon: inNum(0, 1), sun: inNum(0, 1),
+    // ambient: the strength of the faint, soft shadow the open sky's light leaves under everything
+    // outdoors, where no sun, moon, lamp or flash throws a stronger one
+    each(v, path, { stars: inNum(0, 1), moon: inNum(0, 1), sun: inNum(0, 1), ambient: inNum(0, 0.5),
       sky: orNull((s, p) => tuple(s, p, '[tone, strength]', [(t, q) => oneOf(t, q, WASH_TONES), inNum(0, 1)])),
       grade: orNull((g, p) => { obj(g, p, ['mul', 'sat', 'lift'], []); each(g, p, { mul: inNum(0, 1.5), sat: inNum(0, 2), lift: inNum(0, 1) }); }),
       clouds: orNull((c, p) => {

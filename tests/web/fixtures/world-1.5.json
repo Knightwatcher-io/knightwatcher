@@ -139,8 +139,9 @@
           "rainbow": ["#ff4a3d", "#ff9a3d", "#ffe05a", "#6fd06a", "#5a8cff", "#9a6aff"]
         },
         "weather": {
-          "clear": { "stars": 1, "moon": 1, "sun": 1 },
+          "clear": { "ambient": 0.15, "stars": 1, "moon": 1, "sun": 1 },
           "cloud": {
+            "ambient": 0.2,
             "stars": 0.6,
             "moon": 1,
             "sun": 1,
@@ -151,6 +152,7 @@
             }
           },
           "overcast": {
+            "ambient": 0.22,
             "sky": ["storm", 0.85],
             "grade": { "mul": 0.8, "sat": 0.7 },
             "clouds": {
@@ -160,6 +162,7 @@
             }
           },
           "fog": {
+            "ambient": 0.12,
             "stars": 0.15,
             "moon": 0.3,
             "sun": 0.35,
@@ -169,6 +172,7 @@
             "banks": { "far": 7, "near": 6 }
           },
           "drizzle": {
+            "ambient": 0.2,
             "sky": ["storm", 0.75],
             "grade": { "mul": 0.84, "sat": 0.72 },
             "clouds": {
@@ -184,6 +188,7 @@
             ]
           },
           "rain": {
+            "ambient": 0.18,
             "sky": ["storm", 0.85],
             "grade": { "mul": 0.76, "sat": 0.66 },
             "clouds": {
@@ -200,6 +205,7 @@
             ]
           },
           "heavy_rain": {
+            "ambient": 0.16,
             "sky": ["storm", 0.92],
             "grade": { "mul": 0.66, "sat": 0.58 },
             "clouds": {
@@ -217,6 +223,7 @@
             ]
           },
           "sleet": {
+            "ambient": 0.18,
             "sky": ["storm", 0.85],
             "grade": { "mul": 0.8, "sat": 0.6 },
             "clouds": {
@@ -234,6 +241,7 @@
             ]
           },
           "snow": {
+            "ambient": 0.2,
             "sky": ["snow", 0.82],
             "grade": { "mul": 0.95, "sat": 0.6, "lift": 0.08 },
             "clouds": {
@@ -248,6 +256,7 @@
             ]
           },
           "thunder": {
+            "ambient": 0.16,
             "sky": ["storm", 0.94],
             "grade": { "mul": 0.6, "sat": 0.55 },
             "clouds": {
