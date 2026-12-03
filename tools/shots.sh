@@ -665,6 +665,10 @@ SITE_SHOTS=(
   "ev-device|bar=0&t=2300&is=camp&on=device&dv=camera,machine!,vm,box"
   "ev-stream|bar=0&t=10300&is=camp&on=plex&pt=3000&dv=camera,vm,box"
   "ev-wan|bar=0&t=2300&on=wan&dv=machine,machine,vm,camera"
+  "wx-camp-dusk|bar=0&t=2300&is=camp&tod=2026-12-03T15:53&wx=clear&wn=breezy&dv=camera,vm"
+  "wx-battlement-rain|bar=0&t=2300&is=battlement&tod=2026-12-03T12:00&wx=rain&wn=breezy&dv=machine,camera"
+  "wx-yard-snow|bar=0&t=2300&is=yard&tod=2026-12-03T12:00&wx=snow&wn=calm&dv=machine,box"
+  "wx-battlement-storm|bar=0&t=1620&is=battlement&tod=2026-12-03T22:00&wx=thunder&wn=strong&lt=on&dv=vm,camera"
   "look-a|bar=0&t=2300&is=battlement&h=off&sk=deep&hc=black&hy=curls&tb=sable&pm=gold&dv=camera,machine"
   "look-b|bar=0&t=2300&is=yard&h=off&bd=b&arm=mace_and_shield&sh=round&sk=tan&hc=dark&hy=buzz&tb=wine&dv=camera,box"
   "look-c|bar=0&t=2300&is=camp&bd=c&arm=crossbow&hm=kettle&ps=feather&bk=cloak&tb=forest&pm=gold&dv=vm,camera"
@@ -729,9 +733,10 @@ worlds() {
 }
 
 # The website's pictures, from a copy of web/ outside the repository with tools/shots-clock.js
-# put before the page's scripts, so that every picture's clock reads 13:46. Each shot is taken at
-# three times its size (SCALE), where the scene is drawn at a whole scale, and shrunk to its size,
-# so that the same tree gives the same bytes. They are written to a folder of their own first, and
+# put before the page's scripts, so that every picture's clock agrees with its sky: tod= when the
+# address has one, and otherwise 22:46. Each shot is taken at three times its size (SCALE), where
+# the scene is drawn at a whole scale, and shrunk to its size, so that the same tree gives the same
+# bytes. They are written to a folder of their own first, and
 # site/img/ is changed only once every one is written.
 site() {
   local dest="$root/site/img" tmp entry names=() f

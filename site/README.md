@@ -68,7 +68,7 @@ GitHub button.
 - **Home** (`/`): the hero, the live demo and four highlights (a ban, an import, a stream and a
   machine under strain), each a link to its card in Features.
 - **Features** (`/features/`): everything the display shows, each card with an id (`#ev-goblin`,
-  `#ev-strain` and so on), and the knight and the world.
+  `#ev-strain` and so on), the weather and the time of day, and the knight and the world.
 - **Supported Feeds** (`/feeds/`): the services, built from `collector/providers/builtin/*.toml`
   (below), what the collector reads itself, and the requirements and supported systems.
 - **Install** (`/install/`): the quick start, and what leaves your network.

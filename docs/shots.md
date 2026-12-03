@@ -10,7 +10,7 @@ two sets:
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
-| `site` | writes the website's pictures, `site/img/`, from the 17 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
+| `site` | writes the website's pictures, `site/img/`, from the 21 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
 
 `take`, `worlds` and `site` need `CHROME`, the path of a headless Chromium, and `PAGE` names another
 copy of the page for `take` to shoot, such as one kept outside the repository. The comparison needs
@@ -395,14 +395,14 @@ CHROME=/path/to/chrome-headless-shell tools/shots.sh site
 
 Each picture is a line of `SITE_SHOTS`, by the name the website uses. The step copies `web/`
 to a folder of its own outside the repository and puts `tools/shots-clock.js` before the page's
-scripts there, which stops the clock at 13:46: `t=` freezes the scene but not the clock, which
-reads the time of day. It takes each shot at three device pixels to the page's pixel
+scripts there, which stops the clock at the address's `tod=`, read as the page reads the hook, or
+at 22:46 without it: `t=` freezes the scene but not the clock, which reads the time of day. It takes each shot at three device pixels to the page's pixel
 (`--force-device-scale-factor=3`) in a fresh browser profile of its own, so that a picture of 640
 by 400 has its scene drawn at a whole scale with no smoothing, and `tools/shot-scale.js` shrinks
 it to its size, each pixel the rounded mean of a block of 3 by 3, written as an RGB PNG with
 zlib's level 9. So the same tree gives the same bytes on every run, the clock included, and a run
 after a change that does not alter how the page looks leaves `git status` clean. Only once every
-shot is written does the step touch `site/img/`: it writes the 17 pictures there and removes any
+shot is written does the step touch `site/img/`: it writes the 21 pictures there and removes any
 other PNG, so a picture dropped from `SITE_SHOTS` goes from the folder too.
 `tests/tools/shot-scale.test.js` checks that `site/img/` holds exactly the pictures of
 `SITE_SHOTS`, each at its size.
@@ -426,6 +426,10 @@ of the house in `settings`, which draws it whatever the devices.
 | `ev-device` | `NAS DOWN`: the crystal toppled at the camp, the question mark over it | `t=2300&is=camp&on=device` | a camera, the NAS down, a VM and a router |
 | `ev-stream` | streaming: the television at the camp, the knight beside it on its patrol, the line naming the second of the demo's invented streams | `t=10300&is=camp&on=plex&pt=3000` | a camera, a VM and a router |
 | `ev-wan` | `WAN DOWN`: the bell rope cut on the battlement, the knight puzzled | `t=2300&on=wan` | two NAS, a VM and a camera |
+| `wx-camp-dusk` | the camp at dusk in clear weather with a breeze, the fire lit | `t=2300&is=camp&tod=2026-12-03T15:53&wx=clear&wn=breezy` | a camera and a VM |
+| `wx-battlement-rain` | rain at noon on the battlement, with a breeze and puddles on the stones | `t=2300&is=battlement&tod=2026-12-03T12:00&wx=rain&wn=breezy` | a NAS and a camera |
+| `wx-yard-snow` | snow falling at noon in the yard, settled on the wall, the bales and the ground | `t=2300&is=yard&tod=2026-12-03T12:00&wx=snow&wn=calm` | a NAS and a router |
+| `wx-battlement-storm` | a thunderstorm at night on the battlement in a strong wind, at the first flicker of the first strike with the flash on | `t=1620&is=battlement&tod=2026-12-03T22:00&wx=thunder&wn=strong&lt=on` | a VM and a camera |
 | `look-a` | Classic, helmet off: deep skin, black curls, a sable tabard and a gold plume on the battlement | `t=2300&is=battlement&h=off&sk=deep&hc=black&hy=curls&tb=sable&pm=gold` | a camera and a NAS |
 | `look-b` | Broad with the mace and the round shield in the yard, helmet off: tan skin, a dark buzzcut and a wine tabard | `t=2300&is=yard&h=off&bd=b&arm=mace_and_shield&sh=round&sk=tan&hc=dark&hy=buzz&tb=wine` | a camera and a router |
 | `look-c` | Slim with the crossbow at the camp: the kettle hat with a gold feather, a cloak and a forest tabard | `t=2300&is=camp&bd=c&arm=crossbow&hm=kettle&ps=feather&bk=cloak&tb=forest&pm=gold` | a VM and a camera |
@@ -435,7 +439,10 @@ of the house in `settings`, which draws it whatever the devices.
 Every address also has `bar=0`, and the devices are given by `dv=` (`camera`, `machine` for a NAS,
 `vm`, `box` for a router; [The address](./display.md#the-address)). `ev-stream` shows the second
 of the demo's streams, which the line takes by the frozen time (`t=10300`), and no picture shows
-the first.
+the first. The four `wx-` pictures set the sky with `tod=`, `wx=` and `wn=` on 3 December 2026,
+the demo's sun day, as the `sky-` shots do; the rest name no sky, so they show the night of a wall
+without the weather. So the clock agrees with the sky: 15:53 in `wx-camp-dusk`, 12:00 in the
+noon ones, 22:00 in `wx-battlement-storm` and 22:46 in every picture with no `tod=`.
 
 ## Against an older reference
 

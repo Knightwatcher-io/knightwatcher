@@ -70,7 +70,7 @@ touch var/backup.log</pre>
 
 <section class="sec" id="leaves" aria-labelledby="leaves-h">
   <div class="head"><h2 id="leaves-h">What leaves your network</h2></div>
-  <p class="lead">Two things at most, and nothing else.</p>
+  <p class="lead">Three things at most, and nothing else.</p>
   <div class="leaves">
     <div class="panel">
       <h3>The usage counts</h3>
@@ -80,6 +80,11 @@ touch var/backup.log</pre>
     <div class="panel">
       <h3>Two checks</h3>
       <p>The example config asks <code>https://1.1.1.1/cdn-cgi/trace</code> (Cloudflare's) whether the internet is up, and asks your DNS server (the example uses the host's own resolver) to look up <code>example.com</code>. Both addresses are in <code>config.toml</code>, and either check can be removed there.</p>
+    </div>
+    <div class="panel">
+      <h3>The weather</h3>
+      <p>If you turn it on, the collector asks Open-Meteo, or the address you set in its place, for the weather at your location every 15 minutes. Each request carries your latitude and longitude rounded to two decimal places, about a kilometre, and nothing else. <code>state.json</code> then holds the week's sunrise and sunset, from which anyone who can read it could place the house within some tens of kilometres. It stays off until <code>config.toml</code> has a <code>[sources.weather]</code> table.</p>
+      <p><a href="/docs/configuration/#the-weather">The settings</a> &middot; <a href="/privacy/#the-weather-if-you-turn-it-on">Privacy notice</a></p>
     </div>
   </div>
   <p class="more-line">Past that, the collector contacts only the addresses you give it, and the display and the server contact nothing outside your network.</p>
