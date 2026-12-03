@@ -414,7 +414,7 @@ Version 0.9.0, which redraws the goblin as the pot-thief and puts the pack under
 was signed on 25 November. Version 0.10.0, which moves it to format `[1, 4]` for the knight's patrol,
 the television in every scene and the devices' resting places, was signed on 25 November too.
 Version 0.11.0, which moves it to format `[1, 5]` for the sky, the weather, the light and the
-shadows, ships unsigned until its signing run. It holds every scene as data, its sky, light and ground
+shadows, was signed on 3 December. It holds every scene as data, its sky, light and ground
 among it, the sky set `sky.medieval`, the three
 monarchs, the goblin, the fly and the mouser cat as its cast, the devices and the television as the
 prop set `props.medieval`, the word set `words.medieval`, the overlay `overlay.phosphor`, the preset
