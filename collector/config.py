@@ -31,7 +31,8 @@ check's `as`) are read in today's terms by translate() before anything else is c
 a warning in the Config's `warnings`, which never stops the collector.
 Credentials come from environment variables named KW_<SECRET>_<FIELD>, where SECRET is
 the source's `secret` setting, the provider's id unless it is set; no message ever carries a
-credential's value.
+credential's value. [sources.weather] reads no provider: its one key, KW_WEATHER_API_KEY under the
+default secret, is optional, and its latitude and longitude are required numbers, 0 among them.
 """
 
 from __future__ import annotations
@@ -103,6 +104,21 @@ LIST_REQUIRED = {
         if s.get("required") and s["key"] not in ("name", "from")
     ]
     for name in LISTS
+}
+
+# Credentials a source read by code of its own reads when they are set and goes without when they
+# are not: the variables the schema lists with required false, by the source whose `secret` names
+# them by default ([sources.weather] and KW_WEATHER_API_KEY).
+OPTIONAL_CREDENTIALS: dict[str, tuple[str, ...]] = {
+    name: fields
+    for name in SOURCE_DEFAULTS
+    if (
+        fields := tuple(
+            e["field"]
+            for e in schema.credentials()
+            if e.get("required") is False and e["secret"] == SOURCE_DEFAULTS[name].get("secret")
+        )
+    )
 }
 
 # The fields a credential may have, the last part of KW_<SECRET>_<FIELD>. The set is
@@ -364,7 +380,9 @@ def _validate_source(name: str, s: dict, problems: list[str], registry, where=No
     for key in required:
         if key in unused:
             continue
-        if not s[key]:
+        # A number is given whatever its value: a latitude of 0 is the equator. An optional one
+        # left out is None.
+        if s[key] is None or (not s[key] and not _number(s[key])):
             why = schema.setting(table, key).get("required_problem")
             problems.append(f"{where}.{key}: {why or 'required when the source is enabled'}")
     for key in ("url",):
@@ -430,6 +448,13 @@ def _validate_source(name: str, s: dict, problems: list[str], registry, where=No
     elif name == "security":
         if "database" not in unused and not str(s["database"]).startswith("/"):
             problems.append("sources.security.database: a path inside the container, from /")
+    elif name == "weather":
+        url = s["url"]
+        if isinstance(url, str) and not _url_problem(url):
+            if "?" in url:
+                problems.append("sources.weather.url: must not carry a query")
+            if "#" in url:
+                problems.append("sources.weather.url: must not carry a fragment")
     elif name == "pi":
         if not s["ports"] or not all(isinstance(p, int) and 0 < p < 65536 for p in s["ports"]):
             problems.append("sources.pi.ports: must be a non-empty list of port numbers")
@@ -938,14 +963,16 @@ def _credentials(
     """The credentials of the enabled sources, by their `secret`, read from env.
 
     A credential that is unset or empty is a problem naming its variable, added to problems, or
-    to missing under its source's name when missing is given. No message here, or anywhere else,
-    carries a credential's value.
+    to missing under its source's name when missing is given; an optional one
+    (OPTIONAL_CREDENTIALS) is read when it holds a value and is no problem when it does not. No
+    message here, or anywhere else, carries a credential's value.
     """
     out: dict[str, dict[str, str]] = {}
     for name, s in sources.items():
         need = _section_credentials(name, s, registry or providers_mod.builtin_only())
         secret = s.get("secret", name)
-        if not need or not isinstance(secret, str) or not _SECRET_NAME.match(secret):
+        optional = OPTIONAL_CREDENTIALS.get(name, ())
+        if not (need or optional) or not isinstance(secret, str) or not _SECRET_NAME.match(secret):
             continue
         section = out.setdefault(secret, {})
         for f in need:
@@ -958,6 +985,11 @@ def _credentials(
                 else:
                     missing.setdefault(name, []).append(problem)
             else:
+                section[f] = value
+        for f in optional:
+            # Read when it holds a value; absent or empty, the source goes without, unremarked.
+            value = env.get(schema.env_name(secret, f))
+            if isinstance(value, str) and value:
                 section[f] = value
     return out
 

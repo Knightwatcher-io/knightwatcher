@@ -330,6 +330,24 @@ class PayloadTest(Case):
         for t in texts:
             self.assertRegex(t, r"^[A-Za-z0-9._:+-]{1,40}$")
 
+    def test_the_weather_is_named_and_nothing_of_its_settings_is_sent(self):
+        weather = {
+            "latitude": 63.4271,
+            "longitude": -10.3952,
+            "url": "https://weather.robins-house.example.com:8443/open-meteo",
+            "every_s": 1234,
+            "secret": "robins_weather",
+        }
+        env = {"KW_ROBINS_WEATHER_API_KEY": "robins-weather-key-7c2a"}
+        config = make_config({"sources": {"host": {}, "weather": weather}}, env)
+        body = self.built(config)
+        self.assertEqual(heartbeat.check(body), [])
+        self.assertEqual(body["sources"], ["host", "weather"])
+        sent = heartbeat.encode(body).decode()
+        for word in ("63.4", "10.3", "63,", "robins", "example.com", "open-meteo", "8443", "1234"):
+            self.assertNotIn(word, sent)
+        self.assertNotIn(env["KW_ROBINS_WEATHER_API_KEY"], sent)
+
     def test_the_household_look_is_the_displays_choice_over_the_config(self):
         config = make_config(
             {"look": {"tabard": "teal", "plume": "red", "items": {"main": "kw.base/main.mace"}}}

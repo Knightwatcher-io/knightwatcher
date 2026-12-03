@@ -33,10 +33,11 @@ services:
     # a few counts at start and every six hours; left out, off or anything else sends nothing.
     # Then the credentials, read once at start. Each is named here, so that the container gets
     # these from .env and nothing else in it. One a config does not use may be unset: it arrives
-    # empty, and the collector's own check names any credential it needs and lacks. A variable
-    # no built-in provider reads (a secret of your own, or a provider file's) is named the same
-    # way in the collector's environment in compose.override.yaml; docs/configuration.md has the
-    # snippet.
+    # empty, and the collector's own check names any credential it needs and lacks. The weather's
+    # key, KW_WEATHER_API_KEY, may be empty with the weather on: Open-Meteo's free API takes none.
+    # A variable no built-in provider reads (a secret of your own, or a provider file's) is named
+    # the same way in the collector's environment in compose.override.yaml;
+    # docs/configuration.md has the snippet.
     environment:
       KW_ANALYTICS: ${KW_ANALYTICS:-}
       KW_TAUTULLI_API_KEY: ${KW_TAUTULLI_API_KEY:-}

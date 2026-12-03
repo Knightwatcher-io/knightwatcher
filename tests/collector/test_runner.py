@@ -304,6 +304,62 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(pi.calls, 2)
         self.assertEqual(self.read_state()["facts"]["pi"], {"up": True})
 
+    def test_a_source_holds_a_reading_while_it_has_no_fresh_one(self):
+        # Source.held: shown whenever there is no fresh reading, with the status saying why, and
+        # never observed. Every source but the weather holds none.
+        config = self.interval_10()
+        wan = Fake("wan", "wan", config, {"up": True}, every_s=30)
+        observed = []
+        wan.observe = lambda reading, memory, now: observed.append(reading.facts) or []
+        wan.held = lambda memory, now: Reading({"up": False}) if memory.get("kept") else None
+        memory = Memory(self.var)
+        r = self.runner([wan], memory=memory, config=config)
+        wan.fail = SourceError("no route")
+        r.cycle()
+        self.assertIsNone(self.read_state()["facts"]["wan"], "nothing kept, nothing held")
+        memory.data["sources"]["wan"] = {"kept": True}
+        for _ in range(2):  # the failed read, then that read's status standing
+            r.cycle()
+            state = self.read_state()
+            self.assertEqual(state["facts"]["wan"], {"up": False})
+            self.assertEqual(state["sources"]["wan"]["error"], "no route")
+            self.clock.advance(10)
+        wan.fail = AuthError("HTTP 401: credentials refused")
+        self.clock.advance(10)
+        r.cycle()
+        state = self.read_state()
+        self.assertIn("paused until", state["sources"]["wan"]["error"])
+        self.assertEqual(state["facts"]["wan"], {"up": False})
+        self.assertEqual(observed, [], "a held reading is never observed")
+        self.assertIsNone(Fake("dns", "dns", config, {"up": True}).held({"kept": True}, None))
+
+    def test_a_source_with_an_offset_is_read_later_by_a_draw_made_at_each_read(self):
+        config = self.interval_10()
+        wan = Fake("wan", "wan", config, {"up": True}, every_s=30)
+        wan.jitter_s = 25.0
+        r = self.runner([wan], config=config)
+        draws = iter([25.0, 0.0, 0.0])
+        r._rng = mock.Mock(uniform=lambda low, high: (low, high) == (0.0, 25.0) and next(draws))
+        r.cycle()  # 0 s: read, and 25 s drawn for the next
+        for _ in range(5):  # 10 to 50 s
+            self.clock.advance(10)
+            r.cycle()
+        self.assertEqual(wan.calls, 1)
+        self.clock.advance(10)  # 60 s: past 30 and 25; 0 drawn for the next
+        r.cycle()
+        self.assertEqual(wan.calls, 2)
+        self.clock.advance(30)  # 90 s
+        r.cycle()
+        self.assertEqual(wan.calls, 3)
+        # With none, nothing is drawn.
+        dns = Fake("dns", "dns", config, {"up": True}, every_s=30)
+        r = self.runner([dns], config=config)
+        r._rng = mock.Mock(uniform=mock.Mock(side_effect=AssertionError("drawn")))
+        r.cycle()
+        self.clock.advance(30)
+        r.cycle()
+        self.assertEqual(dns.calls, 2)
+
     def test_a_pace_below_the_interval_means_every_poll(self):
         config = self.interval_10()
         ssh = Fake("ssh", "ssh", config, {"count": 0, "sources": []}, every_s=3)

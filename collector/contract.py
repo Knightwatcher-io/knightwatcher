@@ -32,6 +32,7 @@ FACT_SECTIONS = (
     "adblock",
     "security",
     "devices",
+    "weather",
 )
 DEVICE_STATES = {"up", "down", "unknown"}
 MAX_DEVICES = 32
@@ -172,6 +173,70 @@ def _streams(streams: Any, p: list[str]) -> None:
                 p.append(f"{w} is not an object with who, title or both")
             elif not all(_text(v, limits[k]) for k, v in s.items()):
                 p.append(f"{w} has a who or a title that is empty or too long")
+
+
+# The weather: the states its codes map onto, the wind's strengths, and the days of sun times.
+WEATHER_STATES = (
+    "clear", "cloud", "overcast", "fog", "drizzle",
+    "rain", "heavy_rain", "sleet", "snow", "thunder",
+)  # fmt: skip
+WINDS = ("calm", "breezy", "strong")
+WEATHER_KEYS = {"at", "now", "wind", "code", "wind_kmh", "sun"}
+SUN_DAYS_MAX = 9
+WIND_KMH_MAX = 500
+# A time to the minute: the seconds are always 00.
+_MINUTE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$")
+
+
+def _whole(value: Any, low: int, high: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+
+
+def weather_problems(weather: Any) -> list[str]:
+    """Every way facts.weather breaks the contract (docs/state.md); none for null."""
+    p: list[str] = []
+    w = "facts.weather"
+    if weather is None:
+        return p
+    if not isinstance(weather, dict) or set(weather) != WEATHER_KEYS:
+        return [f"{w} is not null or an object of at, now, wind, code, wind_kmh and sun"]
+    at, now, wind = weather["at"], weather["now"], weather["wind"]
+    code, kmh = weather["code"], weather["wind_kmh"]
+    if at is not None and not _ts(at):
+        p.append(f"{w}.at is not null or a UTC timestamp")
+    if now is not None and now not in WEATHER_STATES:
+        p.append(f"{w}.now is not null or a weather state")
+    if wind is not None and wind not in WINDS:
+        p.append(f"{w}.wind is not null, calm, breezy or strong")
+    if code is not None and not _whole(code, 0, 99):
+        p.append(f"{w}.code is not null or a whole number from 0 to 99")
+    if kmh is not None and not _whole(kmh, 0, WIND_KMH_MAX):
+        p.append(f"{w}.wind_kmh is not null or a whole number from 0 to {WIND_KMH_MAX}")
+    given = [v is not None for v in (at, wind, code, kmh)]
+    if any(given) and not all(given):
+        p.append(f"{w}: at, wind, code and wind_kmh are not all null or all set")
+    if at is None and now is not None:
+        p.append(f"{w}.now is set while at is null")
+    sun = weather["sun"]
+    if not isinstance(sun, list) or not 1 <= len(sun) <= SUN_DAYS_MAX:
+        p.append(f"{w}.sun is not a list of 1 to {SUN_DAYS_MAX} days")
+        return p
+    times: list[str] = []
+    for i, day in enumerate(sun):
+        at_day = f"{w}.sun[{i}]"
+        if not isinstance(day, dict) or set(day) != {"rise", "set"}:
+            p.append(f"{at_day} is not an object of rise and set")
+            continue
+        for key in ("rise", "set"):
+            value = day[key]
+            if value is not None and not (_ts(value) and _MINUTE.match(value)):
+                p.append(f"{at_day}.{key} is not null or a UTC timestamp to the minute")
+            elif value is not None:
+                # The timestamps are of one fixed form, so text order is time order.
+                if times and value <= times[-1]:
+                    p.append(f"{at_day}.{key} is not later than the time before it")
+                times.append(value)
+    return p
 
 
 def _config(note: Any) -> list[str]:
@@ -322,6 +387,7 @@ def validate(state: Any) -> list[str]:
         if isinstance(facts.get("devices"), dict):
             listed = _devices(facts["devices"], p)
         _streams(facts.get("streams"), p)
+        p += weather_problems(facts.get("weather"))
     for i, c in enumerate(conditions):
         if isinstance(c, dict) and c.get("id") == "device_down":
             # The page finds the devices that are down by their positions in facts.devices.list.

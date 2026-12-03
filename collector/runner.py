@@ -12,6 +12,7 @@ import datetime as dt
 import json
 import logging
 import os
+import random
 import threading
 import time
 import traceback
@@ -84,6 +85,9 @@ class Runner:
         self._read_at: dict[str, dt.datetime] = {}
         self._last: dict[str, tuple[Reading | None, dict]] = {}
         self._last_ok: dict[str, bool] = {}
+        # The offset drawn as each source's last read began (Source.jitter_s), added to its pace.
+        self._offset: dict[str, float] = {}
+        self._rng = random.Random()
         self._secrets = scrub_forms(config.secret_values())
         self.out_path = os.path.join(config.collector["output_dir"], STATE_FILE)
         # The settings in use: the version of admin.json laid over config.toml, when they were
@@ -151,7 +155,7 @@ class Runner:
                 log.exception("source %s did not close", source.name)
 
     def _forget(self, name: str) -> None:
-        for held in (self._inflight, self._read_at, self._last, self._last_ok):
+        for held in (self._inflight, self._read_at, self._last, self._last_ok, self._offset):
             held.pop(name, None)
 
     # Errors ------------------------------------------------------------------------------------
@@ -191,8 +195,9 @@ class Runner:
         if last is None:
             return True
         elapsed = (now - last).total_seconds()
+        pace = self._every_s(source) + self._offset.get(source.name, 0.0)
         # A clock that went back would otherwise hold the source until it caught up.
-        return elapsed < 0 or elapsed + PACE_SLACK_S >= self._every_s(source)
+        return elapsed < 0 or elapsed + PACE_SLACK_S >= pace
 
     def _outcome(self, job: _Job, now: dt.datetime) -> tuple[Reading | None, dict]:
         """The reading and status of a read that has finished."""
@@ -250,6 +255,9 @@ class Runner:
                 job = _Job(source, now)
                 self._inflight[name] = job
                 self._read_at[name] = now
+                # Drawn afresh at each read, so installs started together drift apart.
+                jitter = source.jitter_s
+                self._offset[name] = self._rng.uniform(0.0, jitter) if jitter > 0 else 0.0
                 job.thread.start()
 
         # Wait for every read in flight, including one started at an earlier poll, but not for
@@ -339,6 +347,18 @@ class Runner:
                 parts[name] = value
         return parts if need <= set(parts) else None
 
+    def _hold(self, readings: dict[str, Reading | None], now: dt.datetime) -> None:
+        """Give each source with no reading the one it holds, if any (Source.held): after its
+        fresh readings are observed, so a held reading is never observed, and with its status
+        left saying why there is no fresh one."""
+        for source in self.sources:
+            if readings.get(source.name) is not None:
+                continue
+            kept = self.memory.data["sources"].get(source.name)
+            held = source.held(kept if isinstance(kept, dict) else {}, now)
+            if held is not None:
+                readings[source.name] = held
+
     # The file ----------------------------------------------------------------------------------
 
     def quiet_parts(self, readings) -> list[dict]:
@@ -395,6 +415,7 @@ class Runner:
         self.observe(readings, status, now, fresh)
         for name in fresh:
             self._last[name] = (readings[name], status[name])
+        self._hold(readings, now)
         conditions = self.conditions.evaluate(readings, now, fresh, status)
 
         security = readings.get("security")
