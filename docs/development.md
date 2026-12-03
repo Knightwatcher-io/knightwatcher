@@ -443,7 +443,7 @@ were signed on 25 November. Version 0.10.0 of the medieval world's pack, which m
 `[1, 4]` for the knight's patrol, the television in every scene and the devices' resting places,
 was signed on 25 November as well; the base pack is unchanged. Version 0.11.0 of the medieval
 world's pack, which moves it to format `[1, 5]` for the sky, the weather, the light and the
-shadows, carries no signature until its signing run; the base pack is unchanged. A signed version is drawn from by a deployed
+shadows, was signed on 3 December; the base pack is unchanged. A signed version is drawn from by a deployed
 page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
 overlay; a version changed after signing ships unsigned until its next run, and meanwhile a deployed
 page draws every scene from code and shows the collector's own words ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The page's tests hold in either state, so carrying a signature

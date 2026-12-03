@@ -31,8 +31,7 @@ three monarchs, the goblin, the fly and the mouser cat), the words, the overlay 
 quiet line and the events' captions from the parts the collector sends, in the world's words, and
 takes the colours and the font of the words over the scene from the world's overlay. Version
 0.11.0, which adds the sky set `sky.medieval` and gives every scene its sky, its light and its
-ground (format 1.5), ships unsigned until its signing run, so a `dev` page draws everything from it
-and a deployed page draws every scene, device and member of the cast from code meanwhile.
+ground (format 1.5), is signed, so a deployed page and a `dev` page alike draw everything from it.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
 the wall through the settings: its scenes, cast, words, overlay, body, swatches and items, under
@@ -839,8 +838,7 @@ a place for the television, raises the yard's and the court's pies, moves the sm
 the bellows and gives the ground devices their rests; it is signed too. Version 0.11.0, of format
 `[1, 5]`, adds the sky set `sky.medieval`, gives every scene its sky, its light and its ground,
 lights the torch, the sconce, the candle and the keep's windows but by day, shows the camp's
-fireflies at dusk and at night in fair weather, and names `sky.medieval` in the preset; it is
-unsigned until its signing run. A
+fireflies at dusk and at night in fair weather, and names `sky.medieval` in the preset; it was signed on 3 December. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s

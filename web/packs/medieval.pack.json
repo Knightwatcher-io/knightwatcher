@@ -6393,5 +6393,6 @@
         "seat": { "x": 770, "y": 490, "bubble": [622, 180], "turn": 3200, "mouth": 230 }
       }
     }
-  }
+  },
+  "sig": { "alg": "ed25519", "kid": "kw1", "value": "cqIvuVOc5aJUVlLtRke1O1ja4q2w57AO8FRM1v9yUn/EBY/9sdYUD6w9lgrxJBO394iMkM/DkL0OunB+DVn3Cg==" }
 }
