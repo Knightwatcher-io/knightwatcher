@@ -1343,9 +1343,28 @@
      the foe, the devices in front, and the scene's shapes) is cast by the light strongest where it
      stands: the sun, the moon, a lamp or fire that is lit, a window, or a flash of lightning. A
      strong light throws the caster's silhouette along the floor, sheared away from the light and
-     longer the lower the light; under overcast or fog only a soft contact shadow is left. */
-  let mask = null, propMask = null, propKey = '';
+     longer the lower the light. Under it all lies the open sky's faint, soft shadow outdoors: the
+     weather's ambient strength times the phase's share of it, which the sun, the moon, a lamp, a
+     fire or the flash win wherever they are stronger. */
+  let mask = null, propMask = null, propKey = '', propBox = null;
+  /* Boxes [x0, y0, x1, y1] in the layer's pixels: one grown to hold a point, and one holding none. */
+  const grow = (b, x, y) => { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; return b; };
+  const none = () => [Infinity, Infinity, -Infinity, -Infinity];
+  /* A box as whole pixels within the layer, LW by H, a pixel more round it for smoothing, as
+     [x, y, w, h]; null when nothing is left. */
+  function cut(b, LW, H) {
+    if (!b || !(b[0] <= b[2])) return null;
+    const x0 = clamp(Math.floor(b[0]) - 1, 0, LW), y0 = clamp(Math.floor(b[1]) - 1, 0, H), x1 = clamp(Math.ceil(b[2]) + 1, 0, LW), y1 = clamp(Math.ceil(b[3]) + 1, 0, H);
+    return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null;
+  }
   const figCv = {}, figReady = {};
+  /* The shadow pass's canvases are made once, at the largest size they are used at, and made again
+     only when the screen grows past it: a canvas resized every frame has its whole backing made
+     anew, which on a GPU is a new texture each frame. Each frame clears only the part it uses. */
+  function held(cv, w, h) {
+    if (cv && cv.width >= w && cv.height >= h) return cv;
+    return mk(Math.max(w, cv ? cv.width : 0), Math.max(h, cv ? cv.height : 0));
+  }
   /* The open sky's light outdoors, under diffuse light: a faint, soft shadow under everything, the
      weather's ambient strength times the phase's share of it here, falling nearly straight down,
      AMBIENT_FALL of a caster's height towards the viewer. It is a floor under the other lights: the
@@ -1394,8 +1413,7 @@
      knight across 720 round where it stands and from the top down to below its feet; the pet a box
      of its own round its spot; the foe, whose place its plan gives, and the devices in front, the
      width of the screen, the devices in their band at the foot, high enough for the question mark
-     over a device gone. Only these are emptied and laid
-     each frame. */
+     over a device gone. Within it, only the part the figure draws on is tinted and blitted. */
   function figBox(who, x, base, LW, LH) {
     const ox = V.X0 + 16, oy = V.Y0, cut = (bx, by, bw, bh) => { const x0 = clamp(Math.floor(bx), 0, LW), y0 = clamp(Math.floor(by), 0, LH); return [x0, y0, clamp(Math.ceil(bx + bw), 0, LW) - x0, clamp(Math.ceil(by + bh), 0, LH) - y0]; };
     if (who === 'knight') return cut(x + ox - 360, 0, 720, base + oy + 60);
@@ -1404,15 +1422,70 @@
     return cut(0, 0, LW, LH);
   }
   const figAt = {}, scratchOf = {};
+  /* A figure is drawn into its canvas, and its silhouette made from it, only once SIL_MS of the
+     engine's time has passed since the last (the devices in front, which hardly change, once a
+     second), one figure a frame, and at once when it has none for the scene and the screen.
+     Between, its shadow is laid from the silhouette as it was, moved with the figure, and the
+     engine draws the figure itself. A figure drawn into a canvas of its own has the browser paint
+     its thousands of fills there and then, inside the frame, where the screen's own canvas paints
+     them after it; done every frame, that costs several milliseconds. */
+  const SIL_MS = { knight: 250, pet: 250, foe: 250, front: 1000 }, sil = {};
+  /* Runs f, which draws into c, and returns the part of c's pixels it drew on, [x0, y0, x1, y1]:
+     each fillRect and drawImage through the transform it is drawn at, and a pixel more round it
+     for smoothing. A clip only makes a drawing smaller, so it is left out; any other way of drawing
+     counts as the whole canvas, as does a context that cannot say its transform. */
+  const MOVES = ['setTransform', 'resetTransform', 'transform', 'translate', 'scale', 'rotate', 'restore'];
+  function inked(c, f) {
+    const all = [0, 0, c.canvas ? c.canvas.width : Infinity, c.canvas ? c.canvas.height : Infinity];
+    if (typeof c.getTransform !== 'function') { f(); return all; }
+    const b = [Infinity, Infinity, -Infinity, -Infinity], fr = c.fillRect, di = c.drawImage, fl = c.fill;
+    // the transform is asked for again only after a call that can change it
+    let whole = false, m = c.getTransform(), moved = false;
+    const add = (x, y, w, h) => {
+      if (moved) { m = c.getTransform(); moved = false; }
+      if (m.b === 0 && m.c === 0) {
+        const X0 = m.a * x + m.e, X1 = m.a * (x + w) + m.e, Y0 = m.d * y + m.f, Y1 = m.d * (y + h) + m.f;
+        if (X0 < b[0]) b[0] = X0; if (X1 < b[0]) b[0] = X1; if (X0 > b[2]) b[2] = X0; if (X1 > b[2]) b[2] = X1;
+        if (Y0 < b[1]) b[1] = Y0; if (Y1 < b[1]) b[1] = Y1; if (Y0 > b[3]) b[3] = Y0; if (Y1 > b[3]) b[3] = Y1;
+        return;
+      }
+      for (const px of [x, x + w]) for (const py of [y, y + h]) {
+        const X = m.a * px + m.c * py + m.e, Y = m.b * px + m.d * py + m.f;
+        if (X < b[0]) b[0] = X; if (Y < b[1]) b[1] = Y; if (X > b[2]) b[2] = X; if (Y > b[3]) b[3] = Y;
+      }
+    };
+    const own = {};
+    for (const k of MOVES) if (typeof c[k] === 'function') { const g = c[k]; own[k] = c[k] = function () { moved = true; return g.apply(this, arguments); }; }
+    c.fillRect = function (x, y, w, h) {
+      if (moved) { m = c.getTransform(); moved = false; }
+      // the common case, a transform that only moves and scales, kept short
+      if (m.b === 0 && m.c === 0 && m.a > 0 && m.d > 0 && w >= 0 && h >= 0) {
+        const X0 = m.a * x + m.e, Y0 = m.d * y + m.f, X1 = X0 + m.a * w, Y1 = Y0 + m.d * h;
+        if (X0 < b[0]) b[0] = X0; if (Y0 < b[1]) b[1] = Y0; if (X1 > b[2]) b[2] = X1; if (Y1 > b[3]) b[3] = Y1;
+      } else add(x, y, w, h);
+      fr.call(c, x, y, w, h);
+    };
+    c.drawImage = function (im) {
+      const n = arguments.length, a = arguments;
+      if (n >= 5) add(a[n - 4], a[n - 3], a[n - 2], a[n - 1]); else add(a[1], a[2], im.width, im.height);
+      return di.apply(this, arguments);
+    };
+    c.fill = function () { whole = true; return fl.apply(this, arguments); };
+    try { f(); } finally { delete c.fillRect; delete c.drawImage; delete c.fill; for (const k in own) delete c[k]; }
+    if (whole) return all;
+    return [Math.floor(b[0]) - 1, Math.floor(b[1]) - 1, Math.ceil(b[2]) + 1, Math.ceil(b[3]) + 1];
+  }
   /* The rings of a soft shadow, [offset in pixels, share of its strength], outermost first, and the
      offsets a figure's soft shadow is laid at, around its core. */
   const SOFT_RINGS = [[4, 0.35], [2, 0.65], [0, 1]];
   const SOFT_FIGURE = [[-3, 0], [3, 0], [0, 2]];
   /* A contact shadow under diffuse light: a soft blot w wide at (x, y) on the floor, in grid pixels,
      at strength k, laid into the shadow layer mc whose top is f0. */
-  function blotAt(mc, x, y, w, k, f0) {
+  function blotAt(mc, x, y, w, k, f0, box) {
     mc.globalCompositeOperation = 'multiply'; mc.globalAlpha = k; mc.imageSmoothingEnabled = true;
-    mc.drawImage(sprite('blot'), x + V.X0 + 16 - w * 0.62, y + V.Y0 - f0 - w * 0.1, w * 1.24, w * 0.26);
+    const bx = x + V.X0 + 16 - w * 0.62, by = y + V.Y0 - f0 - w * 0.1;
+    grow(grow(box, bx, by), bx + w * 1.24, by + w * 0.26);
+    mc.drawImage(sprite('blot'), bx, by, w * 1.24, w * 0.26);
     mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over';
   }
   function shadows(t, F) {
@@ -1426,19 +1499,22 @@
       const tr = trOf(main);
       // the layer and the scene's shapes cover the floor's band alone, from f0 down, where the
       // shadows fall
-      if (!mask || mask.width !== LW || mask.height !== H) { mask = mk(LW, H); propMask = mk(LW, H); propKey = ''; }
+      if (!mask || mask.width < LW || mask.height < H) { mask = held(mask, LW, H); propMask = held(propMask, LW, H); propKey = ''; }
       const mc = mask.getContext('2d');
       // the scene's shapes, cached until the light moves
       const pk = [curName, setId, B.phase, B.weather, step(B.clock, 6), V.LW, V.LH, st.partsKey, fl.a > 0 ? fl.k + ':' + Math.round(fl.a * 8) : ''].join('|');
       if (pk !== propKey) {
         const pc = propMask.getContext('2d'), keep0 = D.getCtx();
-        propMask.width = LW; pc.fillStyle = '#fff'; pc.fillRect(0, 0, LW, H);
+        pc.setTransform(1, 0, 0, 1, 0, 0); pc.globalAlpha = 1; pc.globalCompositeOperation = 'source-over';
+        pc.clearRect(0, 0, propMask.width, propMask.height); pc.fillStyle = '#fff'; pc.fillRect(0, 0, LW, H);
         pc.setTransform(1, 0, 0, 1, V.X0 + 16, V.Y0 - f0); D.setCtx(pc);
+        const pb = none();
         try {
           for (const cs of light.casters) {
             const cx = cs.pts.reduce((a, p) => a + p[0], 0) / cs.pts.length, L = lightAt(parts, B, cx, fl);
             if (!L || L.k < 0.06) continue;
             const foot = cs.pts.filter(p => p[1] === 0), h = hull(project(cs.pts, cs.base, L).concat(foot.map(([x]) => [x, cs.base])));
+            for (const [x, y] of h) grow(pb, x + V.X0 + 16 - 4, y + V.Y0 - f0), grow(pb, x + V.X0 + 16 + 4, y + V.Y0 - f0 + 4);
             pc.globalCompositeOperation = 'darken';
             // a soft light's shadow is laid in rings, fainter the further out, its edge soft; the
             // darkest of the overlapping draws stands, so the rings never darken each other
@@ -1446,10 +1522,13 @@
             pc.globalCompositeOperation = 'source-over';
           }
         } finally { D.setCtx(keep0); }
-        propKey = pk;
+        propKey = pk; propBox = pb[0] <= pb[2] ? pb : null;
       }
-      // each canvas of the frame is emptied by setting its size, which also sets its state back
-      mask.width = LW; mc.drawImage(propMask, 0, 0);
+      // the layer is emptied and starts as the shapes' layer
+      mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over'; mc.imageSmoothingEnabled = true;
+      mc.clearRect(0, 0, mask.width, mask.height); mc.drawImage(propMask, 0, 0, LW, H, 0, 0, LW, H);
+      // where this frame draws on it, which is all that is multiplied over the floor
+      const box = propBox ? propBox.slice() : none();
       const figs = [];
       if (F.knight) figs.push([F.knight, F.kx, V.HFL, 70, 'knight']);
       if (F.pet && F.petAt) figs.push([F.pet, F.petAt.x, F.petAt.y, 26, 'pet']);
@@ -1461,37 +1540,63 @@
       const diffuse = xx => { const L = lightAt(parts, B, xx, fl); return !L || L.soft; };
       const outdoor = !!(parts.sky && !parts.sky.window), blotK = 0.3 + (W.sun > 0 || light.indoor || B.phase === 'night' ? 0 : 0.1);
       if (outdoor) {
-        if (F.foeAt && diffuse(F.foeAt.x)) blotAt(mc, F.foeAt.x, V.HFL, 50, blotK, f0);
-        for (const [px, py, pw] of F.fronts || []) if (diffuse(px)) blotAt(mc, px, py, pw * 0.7, blotK, f0);
+        if (F.foeAt && diffuse(F.foeAt.x)) blotAt(mc, F.foeAt.x, V.HFL, 50, blotK, f0, box);
+        for (const [px, py, pw] of F.fronts || []) if (diffuse(px)) blotAt(mc, px, py, pw * 0.7, blotK, f0, box);
       }
+      let fresh = false;
       for (const [fn, x, base, contact, who] of figs) {
         const L = lightAt(parts, B, who === 'front' ? 480 : x, fl);
-        if (contact) blotAt(mc, x, base, contact, blotK, f0);
+        if (contact) blotAt(mc, x, base, contact, blotK, f0, box);
         if (!L || L.k < 0.06) continue;
-        // the figure, drawn once into a canvas of its own box: blitted here as its shadow, and blitted
-        // again by figure() as itself, so the shadow costs no fills
-        const [bx, by, bw, bh] = figBox(who, x, base, LW, LH);
-        if (bw < 1 || bh < 1) continue;
-        if (!figCv[who]) figCv[who] = mk(bw, bh);
-        const fcv = figCv[who]; fcv.width = bw; fcv.height = bh;
-        const fc = fcv.getContext('2d');
-        fc.imageSmoothingEnabled = false;
-        fc.setTransform(1, 0, 0, 1, V.X0 + 16 - bx, V.Y0 - by);
-        const m0 = meter.on; meter.on = false;
-        try { fn(fc); } finally { meter.on = m0; }
-        figReady[who] = tr.e - V.X0; figAt[who] = [bx, by];
-        // its silhouette in the shadow's tint, sheared from its base away from the light
-        const sc = scratchOf[who] || (scratchOf[who] = mk(bw, bh)), xc = sc.getContext('2d');
-        sc.width = bw; sc.height = bh;
-        xc.drawImage(fcv, 0, 0); xc.globalCompositeOperation = 'source-in';
+        // where the figure stands, in the canvas's pixels: its silhouette is kept relative to it
+        const ax = x + V.X0 + 16, ay = base + V.Y0, key = [curName, LW, LH, V.X0, V.Y0].join('|');
+        let c = sil[who];
+        if (!c || c.key !== key || (!fresh && (t - c.at >= SIL_MS[who] || t < c.at))) {
+          if (c && c.key === key) fresh = true;
+          // the figure, drawn into a canvas of its own box: its silhouette, and blitted by figure()
+          // as itself this frame, so it is drawn once
+          const [bx, by, bw, bh] = figBox(who, x, base, LW, LH);
+          if (bw < 1 || bh < 1) continue;
+          // emptied whole, and only the part the figure draws on is worked on and blitted
+          const fcv = figCv[who] = held(figCv[who], bw, bh), fc = fcv.getContext('2d');
+          fc.setTransform(1, 0, 0, 1, 0, 0); fc.clearRect(0, 0, fcv.width, fcv.height);
+          fc.save();
+          fc.imageSmoothingEnabled = false;
+          fc.setTransform(1, 0, 0, 1, V.X0 + 16 - bx, V.Y0 - by);
+          const m0 = meter.on; meter.on = false;
+          let ink;
+          try { ink = inked(fc, () => fn(fc)); } finally { meter.on = m0; fc.restore(); }
+          ink = [clamp(ink[0], 0, bw), clamp(ink[1], 0, bh), clamp(ink[2], 0, bw), clamp(ink[3], 0, bh)];
+          const [ix, iy] = ink, iw = ink[2] - ix, ih = ink[3] - iy;
+          figReady[who] = tr.e - V.X0; figAt[who] = [bx + ix, by + iy, ix, iy, iw, ih];
+          c = sil[who] = { key, at: t, ink: [ix, iy, iw, ih], dx: bx + ix - ax, dy: by + iy - ay, tints: {}, bw, bh };
+        }
+        const [ix, iy, iw, ih] = c.ink, fcv = figCv[who];
+        if (iw < 1 || ih < 1) continue;
+        const px = ax + c.dx, py = ay + c.dy;
+        // its silhouette in a tint, made again only when the silhouette or the tint changes. Each
+        // tint has a canvas of its own, so that none is changed after it has been drawn from in a
+        // frame, which would have the browser copy it whole
+        const tint = (n, k) => {
+          const colour = shade(L.tint, Math.round(k * 64) / 64), cv = scratchOf[who + n] = held(scratchOf[who + n], c.bw, c.bh);
+          if (c.tints[n] === colour) return cv;
+          const xc = cv.getContext('2d');
+          xc.setTransform(1, 0, 0, 1, 0, 0); xc.globalAlpha = 1; xc.globalCompositeOperation = 'source-over';
+          xc.clearRect(0, 0, cv.width, cv.height); xc.drawImage(fcv, ix, iy, iw, ih, 0, 0, iw, ih);
+          xc.globalCompositeOperation = 'source-in'; xc.fillStyle = colour; xc.fillRect(0, 0, iw, ih);
+          xc.globalCompositeOperation = 'source-over';
+          c.tints[n] = colour;
+          return cv;
+        };
+        // sheared from its base away from the light
         const yb = base + V.Y0;
+        for (const X of [px - 3, px + iw + 3]) for (const Y of [py, py + ih + 2]) grow(box, X - L.ax * Y + L.ax * yb, -L.ay * Y + yb * (1 + L.ay) - f0);
         mc.setTransform(1, 0, -L.ax, -L.ay, L.ax * yb, yb * (1 + L.ay) - f0);
         mc.globalCompositeOperation = 'darken';
         // a soft light's shadow: the silhouette laid fainter at a few offsets round its core, which
         // softens its edge with blits alone
-        if (L.soft) { xc.fillStyle = shade(L.tint, L.k * 0.45); xc.fillRect(0, 0, bw, bh); for (const [ox, oy] of SOFT_FIGURE) mc.drawImage(sc, bx + ox, by + oy); }
-        xc.fillStyle = shade(L.tint, L.k); xc.fillRect(0, 0, bw, bh); xc.globalCompositeOperation = 'source-over';
-        mc.drawImage(sc, bx, by);
+        if (L.soft) { const sc = tint(' soft', L.k * 0.45); for (const [ox, oy] of SOFT_FIGURE) mc.drawImage(sc, 0, 0, iw, ih, px + ox, py + oy, iw, ih); }
+        mc.drawImage(tint('', L.k), 0, 0, iw, ih, px, py, iw, ih);
         mc.globalCompositeOperation = 'source-over';
         mc.setTransform(1, 0, 0, 1, 0, 0);
       }
@@ -1499,7 +1604,8 @@
       const sway = tr.e - V.X0;
       main.setTransform(1, 0, 0, 1, 0, 0);
       const o0 = main.globalCompositeOperation; main.globalCompositeOperation = 'multiply';
-      main.drawImage(mask, 0, 0, LW, H, sway - 16, f0, LW, H);
+      const on = cut(box, LW, H);
+      if (on) main.drawImage(mask, on[0], on[1], on[2], on[3], sway - 16 + on[0], f0 + on[1], on[2], on[3]);
       main.globalCompositeOperation = o0; main.setTransform(tr);
       D.setCtx(main);
     });
@@ -1509,8 +1615,8 @@
      Returns false when there is none, and the engine draws it as before. */
   function figure(who) {
     if (!(who in figReady) || failedNow(curName)) return false;
-    const c = D.getCtx(), tr = trOf(c), sway = figReady[who], [bx, by] = figAt[who]; delete figReady[who];
-    counted(c, () => { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(figCv[who], sway - 16 + bx, by); c.setTransform(tr); });
+    const c = D.getCtx(), tr = trOf(c), sway = figReady[who], [x, y, ix, iy, iw, ih] = figAt[who]; delete figReady[who];
+    if (iw >= 1 && ih >= 1) counted(c, () => { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(figCv[who], ix, iy, iw, ih, sway - 16 + x, y, iw, ih); c.setTransform(tr); });
     return true;
   }
   /* After the knight, the flies and the events: the near fall, the splashes, the near fog banks; in a
@@ -1575,7 +1681,7 @@
     push: () => (st.outdoors && st.B ? windOf(st.B).push : 0),
     /* Forgets every canvas painted, after the screen changes shape or the world changes, and the
        weather seen, so the next frame starts from the steady state. */
-    invalidate() { kept.sky.clear(); kept.bg.clear(); jobs.length = 0; propKey = ''; st.partsKey = ''; fallback = { sky: null, bg: null }; },
+    invalidate() { kept.sky.clear(); kept.bg.clear(); jobs.length = 0; propKey = ''; st.partsKey = ''; fallback = { sky: null, bg: null }; for (const k in sil) delete sil[k]; },
     reset() { st.wx = null; st.agoKey = null; api.invalidate(); },
     /* Runs every queued paint to the end, for the tests and the shots. */
     settle() { work(true, inUse); },

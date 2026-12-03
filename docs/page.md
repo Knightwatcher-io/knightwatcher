@@ -315,16 +315,20 @@ The engine's frame, with the sky's calls in it (`engine.js`, `draw`):
    the knight at full strength.
 6. **The shadow layer** (`shadows`), for a scene with a `light`: one layer the width of the canvas,
    covering the floor band from the top of `light.floor` down. The scene's casters are projected
-   into it, cached until the light moves; then the knight, the pet, the foe and the devices in
-   front are each drawn once into a canvas of its own box (the knight's 720 wide round it, the
-   pet's 240 round its spot, the devices in front in their band at the foot, the foe's the whole
-   screen) and laid as a silhouette sheared from the strongest light where it stands, with the
-   contact shadows. The whole is multiplied over the floor, under every figure, so nothing drawn
-   after it is darkened and two shadows that overlap are no darker than one. It comes before the
-   foe.
-7. The foe, the crate, the knight, the pet and the devices in front: each figure drawn into a canvas
-   in step 6 is blitted from it in its place (`figure`), so it is drawn once; one that was not is
-   drawn as before.
+   into it, cached until the light moves. Then the knight, the pet, the foe and the devices in
+   front are each laid as a silhouette sheared from the strongest light where it stands, with the
+   contact shadows. A figure's silhouette is made by drawing it into a canvas of its own box (the
+   knight's 720 wide round it, the pet's 240 round its spot, the devices in front in their band at
+   the foot, the foe's the whole screen) every 250 ms of the engine's time, the devices in front
+   every second, one figure a frame; between, the last silhouette is laid where the figure now
+   stands. Only the part a figure draws on is tinted and laid, and only the part the frame drew on
+   is multiplied over the floor, under every figure, so nothing drawn after it is darkened and two
+   shadows that overlap are no darker than one. The layer's canvases are made once, at the largest
+   size they are used at, and emptied each frame rather than resized, since a canvas resized every
+   frame has its backing made anew, a new texture each frame on a GPU. It comes before the foe.
+7. The foe, the crate, the knight, the pet and the devices in front: a figure drawn into its canvas
+   in step 6 this frame is blitted from it in its place (`figure`), so it is drawn once; any other
+   is drawn as before.
 8. The flies, the shots and the foe's effects, as before.
 9. **The near weather** (`over`): the near fall, the splashes and the near fog banks; in a room
    with a window, the flash's light on the window and the floor.

@@ -29,7 +29,12 @@
      foe     the foe of the event with one (the banned address's), by its name in KW.cast.foes or
              another world's by its long name; the event's own (the goblin) when it names none
      critter what a blocked advert becomes, by its name in KW.cast.critters or another world's by
-             its long name; the fly when it names none */
+             its long name; the fly when it names none
+     sky     the sky outdoors, as KW.state.skyInput makes it: { off, sun, fresh, now, wind, clock,
+             flash, ago }. off is no weather, drawn at night, clear and calm; sun the days' rise
+             and set times; fresh whether now is a fresh reading; now and wind the weather state and
+             the wind; clock the sky's clock in ms; flash whether lightning flashes; ago wxa='s
+             { from, min } or null. Left out, the sky is off */
 (function (KW) {
   'use strict';
   const D = KW.draw, V = KW.view, K = KW.knight, P = KW.props, SP = KW.sprites, C = D.C, U = V.U;
