@@ -840,6 +840,8 @@
     c.appendChild(row(D + 'clock', pick(D + 'clock', ['24 hour', '12 hour'])));
     const h = val(D + 'helmet_indoors');
     c.appendChild(row(D + 'helmet_indoors', sw(h, () => apply({ [D + 'helmet_indoors']: !h }, { ctx: D + 'helmet_indoors', say: 'Helmet indoors: ' + (h ? 'off' : 'on') }), 'Helmet indoors')));
+    const lt = val(D + 'lightning');
+    c.appendChild(row(D + 'lightning', sw(lt, () => apply({ [D + 'lightning']: !lt }, { ctx: D + 'lightning', say: 'Lightning flash: ' + (lt ? 'off' : 'on') }), 'Lightning flash')));
     m.appendChild(c);
   }
   function pageQuiet(m) {

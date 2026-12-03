@@ -203,9 +203,11 @@ test('_headers: a strict policy for the site, self alone for the demo, and the f
   assert.doesNotMatch(DEMO_CSP, /cloudflareinsights|https?:|data:|unsafe/);
 });
 
-// The one outside address the demo may name is a link, never a fetch: the AGPL source link on the
-// settings screen's Status page (KW.settings.SOURCE). The demo's policy still allows no outside host.
-const DEMO_LINKS = new Set(['http://www.w3.org/2000/svg', 'https://github.com/knightwatcher-io/knightwatcher']);
+// The outside addresses the demo may name are links, never fetches: the AGPL source link and the
+// weather's Open-Meteo credit and its licence on the settings screen's Status page. The demo's
+// policy still allows no outside host.
+const DEMO_LINKS = new Set(['http://www.w3.org/2000/svg', 'https://github.com/knightwatcher-io/knightwatcher',
+  'https://open-meteo.com/', 'https://creativecommons.org/licenses/by/4.0/']);
 
 test('the demo\'s files name no outside host but the source link, and its page has no inline script or style', () => {
   const demo = path.join(once().out, 'demo');

@@ -23,14 +23,15 @@ const read = pack => PK.read(JSON.stringify({ kwpack: 1, pack }), { allowUnsigne
 // ---- Drawing, counted ------------------------------------------------------------------------------
 
 /* draw.js, sprites.js, effects.js and props.js, as index.html loads them, into a sandbox drawing into
-   a context that counts fillRect and fill calls. */
+   a context that counts fillRect calls and glows. A glow is one smooth sprite, a drawImage, which
+   the costs count as the three discs it replaced: three fills and a glow. */
 function sandbox() {
   let fills = 0, glows = 0;
   const ctx = new Proxy({}, {
     set() { return true; },
     get(_, k) {
       if (k === 'fillRect') return () => { fills++; };
-      if (k === 'fill') return () => { fills++; glows++; };
+      if (k === 'drawImage') return () => { fills += 3; glows += 3; };
       return () => {};
     },
   });
@@ -38,7 +39,7 @@ function sandbox() {
   for (const f of ['js/draw.js', 'js/sprites.js', 'js/effects.js', 'js/props.js']) vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   const KW = box.window.KW;
   KW.draw.setCtx(ctx);
-  // fills, and glows: a glow fills three discs
+  // fills, and glows: a glow counts as the three discs it replaced
   const count = f => { fills = 0; glows = 0; f(); return { fills, glows: glows / 3 }; };
   return { KW, count };
 }

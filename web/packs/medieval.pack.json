@@ -3,14 +3,47 @@
   "pack": {
     "id": "kw.medieval",
     "name": "Knightwatcher medieval world",
-    "version": "0.10.0",
-    "format": [1, 4],
+    "version": "0.11.0",
+    "format": [1, 5],
     "licence": "CC BY-SA 4.0 (legal/ART-LICENCE.md). Copyright (C) 2026 Valtora and the Knightwatcher contributors.",
-    "provides": ["palettes", "scenes", "cast", "props", "words", "overlays", "stamps", "worlds"],
+    "provides": ["palettes", "scenes", "cast", "props", "words", "overlays", "stamps", "worlds", "skies"],
     "palettes": { "house": { "screen": "#7fe9ff" } },
+    "skies": {
+      "sky.medieval": {
+        "name": "Medieval",
+        "phases": {
+          "dawn": { "stops": [[0, "#22336c"], [0.42, "#6a68a4"], [0.74, "#d695a6"], [1, "#f8d2a0"]], "stars": 0.3, "starsTop": 0.4, "moon": 0.45, "sun": true, "lamps": true, "fire": 0.8, "grade": { "gamma": 1.5, "gain": [1.06, 1, 1.02], "sat": 0.9, "air": ["#e8b9a6", 0.07] }, "cloud": { "fair": ["#ffd2bd", "#a77d97"], "storm": ["#8a7d8f", "#564b60"], "snow": ["#e8d3d0", "#b29ba3"] }, "rain": "#e6cfd2", "snow": "#ffe9e4", "lying": "#dcc8cc", "fog": "#cdb1ae", "window": ["#ffb08a", 0.22], "shadow": "#6a4a78", "reflect": "#c792a6" },
+          "day": { "stops": [[0, "#1c58c0"], [0.55, "#4f90de"], [1, "#b3d8f5"]], "stars": 0, "moon": 0, "sun": true, "lamps": false, "fire": 0.45, "grade": { "gamma": 2, "gain": [1.06, 1.04, 0.95], "sat": 0.95, "air": ["#9cc6ee", 0.16] }, "cloud": { "fair": ["#ffffff", "#c6d3e2"], "storm": ["#8a929d", "#5f6772"], "snow": ["#dde2e8", "#aeb7c2"] }, "rain": "#dfe8f4", "snow": "#ffffff", "lying": "#eef2f8", "fog": "#c2c8cf", "window": ["#fff1cc", 0.26], "shadow": "#4c5f94", "reflect": "#9cc3ea" },
+          "dusk": { "stops": [[0, "#0f1744"], [0.38, "#392e66"], [0.72, "#a24c6c"], [1, "#f27a3a"]], "stars": 0.4, "starsTop": 0.45, "moon": 0.45, "sun": true, "lamps": true, "fire": 0.8, "grade": { "gamma": 1.3, "gain": [1.14, 0.95, 0.95], "sat": 0.95 }, "cloud": { "fair": ["#ffae86", "#6f4a74"], "storm": ["#6d5868", "#3d3246"], "snow": ["#a8929f", "#6d5a6c"] }, "rain": "#cdb0c4", "snow": "#f2dcec", "lying": "#b8a2b8", "fog": "#9c88a0", "window": ["#ff9a6a", 0.22], "shadow": "#5a3a6a", "reflect": "#b25a6a" },
+          "night": { "stops": null, "stars": 1, "moon": 1, "sun": false, "lamps": true, "fire": 1, "grade": null, "cloud": { "fair": ["#2c3552", "#1a2038"], "storm": ["#1e2333", "#10131d"], "snow": ["#2c3245", "#1b2030"] }, "rain": "#8494b4", "snow": "#cdd5e6", "lying": "#7a85a2", "fog": "#2e3445", "window": ["#6f9eff", 0.16], "shadow": "#3c4266", "reflect": "#1b2850" }
+        },
+        "sun": { "high": { "r": 34, "core": "#ffffff", "rim": "#fff0b8", "bloom": ["#fff3c8", 0.75, 210], "halo": ["#ffffff", 0.9, 2.1] }, "low": { "r": 46, "core": "#fff6d8", "rim": "#ff9e4c", "bloom": ["#ff8a40", 0.75, 300], "halo": ["#ffd8a0", 0.8, 1.8], "band": ["#ff9a50", 0.4] } },
+        "moon": { "lit": ["#fffbe6", "#fff3a8", "#e6d47e"], "halo": ["#cfdcff", 0.2, 2.6] },
+        "light": { "gold": ["#ffb060", 0.26], "pool": ["#ffb048", 0.2], "rainbow": ["#ff4a3d", "#ff9a3d", "#ffe05a", "#6fd06a", "#5a8cff", "#9a6aff"] },
+        "weather": {
+          "clear": { "stars": 1, "moon": 1, "sun": 1 },
+          "cloud": { "stars": 0.6, "moon": 1, "sun": 1, "clouds": { "per": 6, "tone": "fair", "size": [0.8, 1.25] } },
+          "overcast": { "sky": ["storm", 0.85], "grade": { "mul": 0.8, "sat": 0.7 }, "clouds": { "per": 8, "tone": "storm", "size": [1.1, 1.6] } },
+          "fog": { "stars": 0.15, "moon": 0.3, "sun": 0.35, "sky": ["fog", 0.62], "grade": { "mul": 0.95, "sat": 0.6 }, "haze": [0.62, 0.12], "banks": { "far": 7, "near": 6 } },
+          "drizzle": { "sky": ["storm", 0.75], "grade": { "mul": 0.84, "sat": 0.72 }, "clouds": { "per": 6, "tone": "storm", "size": [1.1, 1.5] }, "pane": 6, "wets": true, "fall": [{ "layer": "far", "kind": "streak", "per": 1.6, "len": 4, "speed": 200, "a": 0.28 }, { "layer": "near", "kind": "streak", "per": 2.2, "len": 6, "speed": 260, "a": 0.42 }] },
+          "rain": { "sky": ["storm", 0.85], "grade": { "mul": 0.76, "sat": 0.66 }, "clouds": { "per": 7, "tone": "storm", "size": [1.2, 1.7] }, "pane": 12, "splash": 30, "wets": true, "fall": [{ "layer": "far", "kind": "streak", "per": 3.8, "len": 8, "speed": 420, "a": 0.3 }, { "layer": "near", "kind": "streak", "per": 4.2, "len": 13, "speed": 540, "a": 0.5 }] },
+          "heavy_rain": { "sky": ["storm", 0.92], "grade": { "mul": 0.66, "sat": 0.58 }, "clouds": { "per": 8, "tone": "storm", "size": [1.3, 1.8] }, "pane": 20, "splash": 60, "haze": [0.22, 0.04], "wets": true, "fall": [{ "layer": "far", "kind": "streak", "per": 6.5, "len": 11, "speed": 560, "a": 0.32 }, { "layer": "near", "kind": "streak", "per": 7.5, "len": 19, "speed": 700, "a": 0.52 }] },
+          "sleet": { "sky": ["storm", 0.85], "grade": { "mul": 0.8, "sat": 0.6 }, "clouds": { "per": 7, "tone": "storm", "size": [1.2, 1.6] }, "pane": 8, "splash": 14, "wets": true, "fall": [{ "layer": "far", "kind": "pellet", "per": 2.6, "len": 2, "speed": 330, "a": 0.5 }, { "layer": "near", "kind": "streak", "per": 2.6, "len": 9, "speed": 480, "a": 0.45 }, { "layer": "near", "kind": "pellet", "per": 2.2, "len": 3, "speed": 400, "a": 0.85 }] },
+          "snow": { "sky": ["snow", 0.82], "grade": { "mul": 0.95, "sat": 0.6, "lift": 0.08 }, "clouds": { "per": 6, "tone": "snow", "size": [1.2, 1.6] }, "settle": true, "fall": [{ "layer": "far", "kind": "flake", "per": 6, "len": 2, "speed": 34, "a": 0.75 }, { "layer": "near", "kind": "flake", "per": 5, "len": 3, "speed": 52, "a": 0.95 }] },
+          "thunder": { "sky": ["storm", 0.94], "grade": { "mul": 0.6, "sat": 0.55 }, "clouds": { "per": 8, "tone": "storm", "size": [1.4, 1.9] }, "pane": 20, "splash": 60, "haze": [0.18, 0.04], "wets": true, "fall": [{ "layer": "far", "kind": "streak", "per": 6, "len": 11, "speed": 560, "a": 0.32 }, { "layer": "near", "kind": "streak", "per": 7, "len": 19, "speed": 700, "a": 0.52 }], "flash": { "every": 9000, "jitter": 4000, "bolt": 200, "keys": [[0, 1], [60, 0.15], [120, 0.8], [200, 0.5], [650, 0]], "colour": "#eef4ff", "core": "#f4f8ff", "glow": "#cfe0ff" } }
+        },
+        "wind": {
+          "calm": { "slant": 0, "drift": 0.08, "sway": 7, "cloud": 3, "lean": 0, "push": 0, "speed": 1, "trees": 0.6 },
+          "breezy": { "slant": 0.3, "drift": 0.6, "sway": 5, "cloud": 10, "lean": 0.16, "push": 22, "speed": 1.08, "trees": 1.8 },
+          "strong": { "slant": 0.75, "drift": 1.7, "sway": 3, "cloud": 26, "lean": 0.34, "push": 60, "speed": 1.2, "trees": 4 }
+        },
+        "slow": { "fade": 1.5, "snowBuild": 60, "snowMelt": 120, "wet": 10, "dry": 45, "rainbow": 20 }
+      }
+    },
     "worlds": {
       "world.medieval": {
         "name": "Medieval",
+        "sky": "sky.medieval",
         "body": "kw.base/build.a",
         "outfit": {
           "items": { "legs": "kw.base/legs.plate", "boots": "kw.base/boots.leather", "torso": "kw.base/torso.tabard", "hair": "kw.base/hair.short",
@@ -5142,10 +5175,12 @@
         "hosts": ["flies", "crate", "feast", "foe"],
         "helmet": "on",
         "weapon": "held",
+        "sky": { "box": { "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 470, "T": -1 } }, "night": [[0.125, "#010207"], [0.375, "#03050e"], [0.625, "#060a19"], [0.875, "#0a1024"]], "stars": { "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 360, "T": -1 } }, "twinkle": { "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": 300 }, "moon": [704, 172, 35], "horizon": 470 },
+        "light": { "floor": [530, 620], "lights": [[660, 340, "lamp", 360]], "casters": [{ "pts": [[-200, 0], [200, 0], [200, 66], [-200, 66]], "base": 530, "every": { "step": 160, "phase": 0, "from": { "L": 1, "c": -200 }, "to": { "R": 1, "c": 100 } } }, { "pts": [[-3, 0], [83, 0], [83, 119], [-3, 119]], "base": 530, "every": { "step": 160, "phase": -200, "from": { "L": 1 }, "to": { "R": 1, "c": 100 } } }] },
+        "ground": { "band": [534, 596], "ledges": [{ "every": { "step": 160, "phase": -40, "from": { "L": 1 }, "to": { "R": 1 } }, "at": [[-3, 411, 86, 3], [83, 464, 74, 3]] }, [{ "L": 1 }, 530, { "W": 1 }, 5]], "puddles": [[300, 562, 46, 6], [610, 578, 62, 7], [872, 552, 34, 5], [150, 586, 40, 5]], "smoke": [[660, 318, "torch"]] },
         "still": [
           { "shapes": [
-            { "k": "fx", "fx": "sky", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 470, "T": -1 }, "of": ["#010207", "#03050e", "#060a19", "#0a1024"] },
-            { "k": "fx", "fx": "stars", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 360, "T": -1 } },
+            { "k": "sky" },
             { "k": "fx", "fx": "ridge", "p": [{ "L": 1 }, 470], "w": { "W": 1 }, "amp": 130, "step": 96, "seed": 11, "colour": "#060916" },
             { "k": "fx", "fx": "ridge", "p": [{ "L": 1 }, 470], "w": { "W": 1 }, "amp": 76, "step": 64, "seed": 23, "colour": "#0a0e1f" },
             { "k": "rect", "p": [232, 334], "w": 50, "h": 136, "fill": "#0a0e1f" },
@@ -5155,12 +5190,19 @@
             { "k": "rect", "p": [282, 380], "w": 86, "h": 90, "fill": "#0a0e1f" },
             { "k": "tile", "step": 19, "phase": 282, "from": 0, "to": 377, "shapes": [
               { "k": "rect", "p": [{ "x": 1 }, 371], "w": 10, "h": 10, "fill": "#0a0e1f" }
-            ] },
+            ] }
+          ] },
+          { "when": ["!day"], "shapes": [
             { "k": "rect", "p": [250, 362], "w": 6, "h": 11, "fill": "@base.g1" },
             { "k": "rect", "p": [318, 408], "w": 6, "h": 10, "fill": "@base.g2" },
-            { "k": "rect", "p": [344, 408], "w": 6, "h": 10, "fill": "@base.g1" },
-            { "k": "ell", "p": [704, 172], "rx": 35, "ry": 35, "fill": [[0.35, "#fffbe0"], [0.8, "#fff3a0"], [1, "#e2d17a"]] },
-            { "k": "ell", "p": [720, 160], "rx": 32, "ry": 32, "fill": "#03050e" },
+            { "k": "rect", "p": [344, 408], "w": 6, "h": 10, "fill": "@base.g1" }
+          ] },
+          { "when": ["day"], "shapes": [
+            { "k": "rect", "p": [250, 362], "w": 6, "h": 11, "fill": "#070912" },
+            { "k": "rect", "p": [318, 408], "w": 6, "h": 10, "fill": "#070912" },
+            { "k": "rect", "p": [344, 408], "w": 6, "h": 10, "fill": "#070912" }
+          ] },
+          { "shapes": [
             { "k": "fx", "fx": "bricks", "p": [{ "L": 1 }, 470], "w": { "W": 1 }, "h": 60, "size": [48, 15], "of": ["#2b2333", "#2f2738", "#272030", "#332a3d"], "mortar": "#19141f", "seed": 1, "lit": 0.07 },
             { "k": "rect", "p": [{ "L": 1 }, 465], "w": { "W": 1 }, "h": 5, "fill": "#4a3f57" },
             { "k": "rect", "p": [{ "L": 1 }, 464], "w": { "W": 1 }, "h": 1, "fill": "#6a5f78" },
@@ -5207,10 +5249,11 @@
           ] }
         ],
         "moving": [
-          { "shapes": [
-            { "k": "fx", "fx": "twinkle", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": 300 },
+          { "when": ["!day"], "shapes": [
             { "k": "glow", "p": [660, 340], "r": 86, "colour": "#ffb000", "a": { "c": 0.1, "wave": [0.03, 140, 0] } },
-            { "k": "fx", "fx": "flame", "p": [660, 360], "size": 0.9 },
+            { "k": "fx", "fx": "flame", "p": [660, 360], "size": 0.9 }
+          ] },
+          { "shapes": [
             { "k": "things" }
           ] },
           { "when": ["cond:wan_down"], "groups": { "sparks": { "pivot": [750, 300] } },
@@ -5244,10 +5287,12 @@
         "hosts": ["flies", "crate", "feast", "foe"],
         "helmet": "on",
         "weapon": "held",
+        "sky": { "box": { "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 450, "T": -1 } }, "night": [[0.125, "#010404"], [0.375, "#020807"], [0.625, "#04100c"], [0.875, "#06170f"]], "stars": { "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 280, "T": -1 } }, "moon": [377, 134, 30], "horizon": 450 },
+        "light": { "floor": [530, 620], "lights": [[771, 500, "fire", 520]], "casters": [{ "pts": [[64, 0], [336, 0], [200, 146]], "base": 530 }, { "pts": [[30, 0], [78, 0], [78, 330], [30, 330]], "base": 530 }, { "pts": [[850, 0], [898, 0], [898, 330], [850, 330]], "base": 530 }, { "pts": [[-110, 330], [170, 330], [140, 520], [-80, 520]], "base": 530 }, { "pts": [[700, 330], [1000, 330], [970, 520], [730, 520]], "base": 530 }] },
+        "ground": { "band": [534, 590], "ledges": [[{ "L": 1 }, 530, { "c": 690, "L": -1 }, 5], [852, 530, { "W": 1 }, 5], [701, 401, 150, 2], { "slope": [200, 387, 132, 472] }, { "slope": [200, 387, 268, 472] }], "puddles": [[470, 566, 52, 6], [330, 586, 34, 4]], "sway": [[{ "L": 1 }, { "T": 1 }, { "c": 300, "L": -1 }, 240], [668, { "T": 1 }, { "W": 1 }, 230]], "smoke": [[771, 470, "fire"]] },
         "still": [
           { "shapes": [
-            { "k": "fx", "fx": "sky", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 450, "T": -1 }, "of": ["#010404", "#020807", "#04100c", "#06170f"] },
-            { "k": "fx", "fx": "stars", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 280, "T": -1 } },
+            { "k": "sky" },
             { "k": "fx", "fx": "pines", "p": [{ "L": 1 }, 530], "w": { "W": 1 } },
             { "k": "fx", "fx": "pines", "p": [{ "L": 1 }, 530], "w": { "W": 1 }, "step": 150, "phase": -40, "off": [60, 60], "tall": [160, 90], "seed": 7, "colour": "#0c2718" },
             { "k": "fx", "fx": "tree", "p": [-190, 530] },
@@ -5312,7 +5357,9 @@
             { "k": "fx", "fx": "flame", "p": [785, 516], "size": 1.05, "dt": 400 },
             { "k": "fx", "fx": "flame", "p": [771, 508], "size": 1.5, "dt": 900 },
             { "k": "fx", "fx": "drift", "p": [765, 450] },
-            { "k": "things" },
+            { "k": "things" }
+          ] },
+          { "when": ["!day", "!dawn", "fair"], "shapes": [
             { "k": "fx", "fx": "wander", "p": [{ "L": 1 }, 270], "w": { "W": 1 }, "h": 200 }
           ] }
         ],
@@ -5339,10 +5386,12 @@
         "hosts": ["flies", "crate", "feast"],
         "helmet": "on",
         "weapon": "held",
+        "sky": { "box": { "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 226, "T": -1 } }, "night": [[0.125, "#020208"], [0.375, "#04050f"], [0.625, "#070917"], [0.875, "#0c0d20"]], "stars": { "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 196, "T": -1 } }, "moon": [377, 88, 30], "horizon": 226 },
+        "light": { "floor": [530, 620], "lights": [[346, 314, "lamp", 340]], "casters": [{ "pts": [[60, 0], [144, 0], [144, 96], [60, 96]], "base": 530 }, { "pts": [[828, 0], [956, 0], [956, 56], [924, 106], [856, 106], [828, 56]], "base": 530 }, { "pts": [[50, 0], [62, 0], [62, 152], [50, 152]], "base": 530 }, { "pts": [[180, 0], [192, 0], [192, 152], [180, 152]], "base": 530 }, { "pts": [[704, 0], [722, 0], [722, 90], [704, 90]], "base": 530 }, { "pts": [[673, 74], [753, 74], [753, 166], [673, 166]], "base": 530 }, { "pts": [[686, 166], [740, 166], [740, 230], [686, 230]], "base": 530 }] },
+        "ground": { "band": [534, 590], "ledges": [{ "every": { "step": 100, "phase": 0, "from": { "L": 1 }, "to": { "R": 1 } }, "at": [[-2, 180, 56, 3], [54, 221, 44, 3]] }, [828, 474, 66, 3], [890, 474, 66, 3], [856, 424, 68, 3], [48, 398, 146, 2], [{ "L": 1 }, 530, { "W": 1 }, 5]], "puddles": [[560, 572, 62, 7], [300, 552, 40, 5], [800, 590, 44, 5]], "smoke": [[346, 300, "torch"]] },
         "still": [
           { "shapes": [
-            { "k": "fx", "fx": "sky", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 226, "T": -1 }, "of": ["#020208", "#04050f", "#070917", "#0c0d20"] },
-            { "k": "fx", "fx": "stars", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 196, "T": -1 } },
+            { "k": "sky" },
             { "k": "tile", "step": 100, "phase": 0, "from": { "L": 1 }, "to": { "R": 1 }, "shapes": [
               { "k": "fx", "fx": "bricks", "p": [{ "x": 1 }, 186], "w": 52, "h": 40, "size": [26, 13], "of": ["#221d2b", "#262030", "#1f1a27", "#2a2334"], "mortar": "#120f18", "seed": { "x": 1 } },
               { "k": "rect", "p": [{ "x": 1, "c": 44 }, 186], "w": 8, "h": 40, "fill": { "rgb": "#000000", "a": 0.3 } },
@@ -5495,9 +5544,11 @@
           ] }
         ],
         "moving": [
-          { "groups": { "dummy": { "pivot": [713, 400] } }, "shapes": [
+          { "when": ["!day"], "shapes": [
             { "k": "glow", "p": [346, 314], "r": 120, "colour": "#ffb000", "a": { "c": 0.09, "wave": [0.025, 140, 0] } },
-            { "k": "fx", "fx": "flame", "p": [346, 330], "size": 0.62 },
+            { "k": "fx", "fx": "flame", "p": [346, 330], "size": 0.62 }
+          ] },
+          { "groups": { "dummy": { "pivot": [713, 400] } }, "shapes": [
             { "k": "things" },
             { "k": "strip", "p0": [713, 450], "p1": [{ "c": 713, "targetDx": 0.8 }, 330], "hw0": 6, "hw1": 6, "fill": "@base.k" },
             { "k": "strip", "p0": [713, 450], "p1": [{ "c": 713, "targetDx": 0.8 }, 330], "hw0": 4, "hw1": 4, "fill": [[0.3, "@base.n0"], [1, "@base.n2"]] },
@@ -5565,6 +5616,7 @@
         "hosts": [],
         "helmet": "on",
         "weapon": "away",
+        "light": { "floor": [530, 620], "indoor": true, "lights": [[478, 170, "lamp", 520]], "casters": [] },
         "still": [
           { "shapes": [
             { "k": "fx", "fx": "bricks", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 530, "T": -1 },
@@ -5664,6 +5716,7 @@
         "hosts": [],
         "helmet": "off",
         "weapon": "away",
+        "light": { "floor": [530, 620], "indoor": true, "lights": [[840, 410, "fire", 700]], "casters": [] },
         "still": [
           { "shapes": [
             { "k": "fx", "fx": "bricks", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 530, "T": -1 }, "size": [62, 28], "of": ["#1d1411", "#21170f", "#1a120e", "#241913"], "mortar": "#0d0807", "seed": 7 },
@@ -5893,6 +5946,8 @@
         "hosts": ["feast"],
         "helmet": "off",
         "weapon": "away",
+        "sky": { "box": { "p": [248, 208], "w": 104, "h": 94 }, "night": [[0.2, "#070b1c"], [0.58, "#0a1026"], [0.9, "#111a3a"]], "stars": { "p": [250, 210], "w": 98, "h": 86, "n": 9, "seed": 81 }, "moon": [326, 236, 11], "window": { "panes": [[248, 208, 46, 41], [306, 208, 46, 41], [248, 261, 46, 41], [306, 261, 46, 41]], "scale": 0.32 } },
+        "light": { "floor": [530, 620], "indoor": true, "lights": [[895, 470, "fire", 620], [771, 384, "lamp", 300], [300, 255, "window", 520]], "casters": [{ "pts": [[20, 0], [410, 0], [410, 106], [20, 106]], "base": 530 }, { "pts": [[446, 0], [522, 0], [522, 54], [446, 54]], "base": 530 }, { "pts": [[650, 0], [810, 0], [810, 100], [650, 100]], "base": 530 }] },
         "still": [
           { "shapes": [
             { "k": "rect", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 180, "T": -1 }, "fill": "#120c08" },
@@ -5905,21 +5960,9 @@
             ] },
             { "k": "rrect", "p": [{ "L": 1, "c": -4 }, 152], "w": { "W": 1, "c": 8 }, "h": 28, "r": 2, "fill": "@base.k" },
             { "k": "rect", "p": [{ "L": 1 }, 155], "w": { "W": 1 }, "h": 22, "fill": [[0.2, "#5a3a1e"], [0.6, "#47301a"], [1, "#2e1d0f"]] },
-            { "k": "glow", "p": [300, 260], "r": 110, "colour": "#6f9eff", "a": 0.05 },
             { "k": "rrect", "p": [232, 192], "w": 136, "h": 126, "r": 6, "fill": "@base.k" },
             { "k": "rrect", "p": [236, 196], "w": 128, "h": 118, "r": 4, "fill": [[0.15, "@base.n1"], [0.6, "@base.n2"], [1, "@base.n3"]] },
-            { "k": "rect", "p": [248, 208], "w": 104, "h": 94, "fill": [[0.4, "#070b1c"], [0.75, "#0a1026"], [1, "#111a3a"]] },
-            { "k": "rect", "p": [347, 295], "w": 2, "h": 2, "fill": "@base.w" },
-            { "k": "rect", "p": [305, 285], "w": 2, "h": 2, "fill": "#9aa6c6" },
-            { "k": "rect", "p": [263, 266], "w": 2, "h": 2, "fill": "#9aa6c6" },
-            { "k": "rect", "p": [305, 251], "w": 2, "h": 2, "fill": "@base.w" },
-            { "k": "rect", "p": [339, 244], "w": 2, "h": 2, "fill": "#9aa6c6" },
-            { "k": "rect", "p": [272, 249], "w": 2, "h": 2, "fill": "#9aa6c6" },
-            { "k": "rect", "p": [277, 221], "w": 2, "h": 2, "fill": "@base.w" },
-            { "k": "rect", "p": [335, 230], "w": 2, "h": 2, "fill": "#9aa6c6" },
-            { "k": "rect", "p": [338, 280], "w": 2, "h": 2, "fill": "#9aa6c6" },
-            { "k": "ell", "p": [326, 236], "rx": 11, "ry": 11, "fill": [[0.4, "#fffbe0"], [1, "#fff3a0"]] },
-            { "k": "ell", "p": [331, 232], "rx": 10, "ry": 10, "fill": "#0a1026" },
+            { "k": "sky" },
             { "k": "rect", "p": [294, 208], "w": 12, "h": 94, "fill": "@base.k" },
             { "k": "rect", "p": [296, 208], "w": 8, "h": 94, "fill": "@base.n2" },
             { "k": "rect", "p": [248, 249], "w": 104, "h": 12, "fill": "@base.k" },
@@ -6108,7 +6151,7 @@
             { "k": "rect", "p": [737, 417], "w": 54, "h": 1, "fill": { "rgb": "#000000", "a": 0.14 } },
             { "k": "rect", "p": [741, 375], "w": 12, "h": 3, "fill": { "rgb": "#ffffff", "a": 0.45 } }
           ] },
-          { "when": ["!tv"], "shapes": [
+          { "when": ["!tv", "!day"], "shapes": [
             { "k": "glow", "p": [771, 384], "r": 52, "colour": "#ffe28a", "a": { "c": 0.11, "wave": [0.02, 170, 0] } },
             { "k": "fx", "fx": "candle", "p": [771, 382] }
           ] },
@@ -6182,6 +6225,7 @@
         "hosts": [],
         "helmet": "on",
         "weapon": "held",
+        "light": { "floor": [480, 620], "indoor": true, "lights": [[75, 270, "lamp", 420], [555, 270, "lamp", 420], [1035, 270, "lamp", 420]], "casters": [{ "pts": [[722, 0], [818, 0], [812, 176], [728, 176]], "base": 490 }] },
         "still": [
           { "shapes": [
             { "k": "fx", "fx": "bricks", "p": [{ "L": 1 }, { "T": 1 }], "w": { "W": 1 }, "h": { "c": 530, "T": -1 }, "size": [70, 26], "of": ["#1a1622", "#1d1826", "#17131e", "#201a29"], "mortar": "#0e0b13", "seed": 11 },
@@ -6349,6 +6393,5 @@
         "seat": { "x": 770, "y": 490, "bubble": [622, 180], "turn": 3200, "mouth": 230 }
       }
     }
-  },
-  "sig": { "alg": "ed25519", "kid": "kw1", "value": "wmmDI7Pa7lFTsYLqR9zSHtEXLnZkq5hTIsrRBilGWayufD6EDUP/Wh+tYV5HKonzMfriUHJzzifp690MZn2TAw==" }
+  }
 }

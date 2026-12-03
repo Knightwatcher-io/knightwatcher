@@ -33,12 +33,27 @@
   /* What the shield on the wall adds to the backdrop key: '|' and its name when one is equipped. */
   const offKey = () => { const k = K.rest.key('off'); return k && k !== 'code' ? '|' + k : ''; };
 
-  /* The window over the bed, with the night sky in it. */
+  /* Where the sky shows, through the window's panes, and what lights the room and casts shadows in
+     it (docs/scenes.md, The sky, the light and the ground): the data of format 1.5, as the medieval
+     world's pack gives it. The sky, the weather at a third of its size and the rain on the glass are
+     drawn by sky.js in the glass the mark clears, and the window's light on the floor is painted
+     into the backdrop. */
+  const SKY = {
+    box: { p: [248, 208], w: 104, h: 94 },
+    night: [[0.2, '#070b1c'], [0.58, '#0a1026'], [0.9, '#111a3a']],
+    stars: { p: [250, 210], w: 98, h: 86, n: 9, seed: 81 },
+    moon: [326, 236, 11],
+    window: { panes: [[248, 208, 46, 41], [306, 208, 46, 41], [248, 261, 46, 41], [306, 261, 46, 41]], scale: 0.32 }
+  };
+  const LIGHT = {
+    floor: [530, 620], indoor: true, lights: [[895, 470, 'fire', 620], [771, 384, 'lamp', 300], [300, 255, 'window', 520]],
+    casters: [{ pts: [[20, 0], [410, 0], [410, 106], [20, 106]], base: 530 }, { pts: [[446, 0], [522, 0], [522, 54], [446, 54]], base: 530 }, { pts: [[650, 0], [810, 0], [810, 100], [650, 100]], base: 530 }]
+  };
+
+  /* The window over the bed, the sky of the moment in its glass. */
   function windowHD() {
     rrect(232, 192, 136, 126, 6, C.K); rrect(236, 196, 128, 118, 4, [[.15, C.N1], [.6, C.N2], [1, C.N3]]);
-    Rv(248, 208, 104, 94, [[.4, '#070b1c'], [.75, '#0a1026'], [1, '#111a3a']]);
-    for (let i = 0; i < 9; i++) Rh(250 + hsh(i, 81) % 98, 210 + hsh(i, 82) % 86, 2, 2, i % 3 ? '#9aa6c6' : C.W);
-    ell(326, 236, 11, 11, [[.4, '#fffbe0'], [1, '#fff3a0']]); ell(331, 232, 10, 10, '#0a1026');
+    if (KW.sky) KW.sky.mark(SKY);
     Rh(294, 208, 12, 94, C.K); Rh(296, 208, 8, 94, C.N2); Rh(248, 249, 104, 12, C.K); Rh(248, 251, 104, 8, C.N2);
     Rh(296, 208, 2, 94, C.N1); Rh(248, 251, 104, 2, C.N1);
     rrect(224, 314, 152, 14, 3, C.K); Rv(227, 316, 146, 9, [[.3, C.N0], [1, C.N2]]);
@@ -86,8 +101,8 @@
     }
     for (let x = Math.floor((HL - 10) / 236) * 236 + 10; x < HR; x += 236) { rrect(x - 3, 176, 24, HFL - 176, 2, C.K); rrect(x, 176, 18, HFL - 176, 2, [[.25, '#5a3a1e'], [.6, '#47301a'], [1, '#2e1d0f']]); }
     rrect(HL - 4, 152, HR - HL + 8, 28, 2, C.K); Rv(HL, 155, HR - HL, 22, BEAM);
-    // moonlight through the window, the window, the weapon on its pegs and the shield beside them
-    glow(300, 260, 110, '#6f9eff', .05); windowHD();
+    // the window, the weapon on its pegs and the shield beside them
+    windowHD();
     for (const x of pegXs()) { rrect(x - 7, 242, 14, 24, 3, C.K); rrect(x - 5, 244, 10, 20, 2, [[.3, C.N0], [1, C.N2]]); }
     K.rest.draw('main', RESTS.pegs.x, RESTS.pegs.y, RESTS.pegs.a);
     K.rest.draw('off', RESTS.wall.x, RESTS.wall.y);
@@ -136,7 +151,8 @@
     glow(895, 480, 190, '#ffb000', .09 + .025 * Math.sin(t / 130));
     E.flame.draw({ p: [880, 512], size: .62 }, t); E.flame.draw({ p: [908, 514], size: .52, dt: 500 }, t); E.flame.draw({ p: [893, 516], size: .78, dt: 900 }, t);
     if (s.tv) tvScreen(t);
-    else {
+    // the candle is lit while the lamps are
+    else if (s.phase !== 'day') {
       glow(771, 384, 52, '#ffe28a', .11 + .02 * Math.sin(t / 170));
       const sw = Math.round(Math.sin(t / 190) * 1.5); ell(771, 382, 4, 6, '#ffb000'); poly([[767, 382], [771 + sw, 368], [775, 382]], '#ffb000'); ell(771, 383, 2, 3, '#fff3a0');
     }
@@ -201,6 +217,7 @@
     // where the television stands (docs/scenes.md): the house draws its own set on its table (its
     // screen), so the engine draws none, and the knight watches it from beside the table
     tv: { x: 771, stand: 'none', watch: 112 },
-    key: s => (s.tv ? 'tv' : '') + '|' + K.rest.key('main') + offKey(), paint, draw, over
+    key: s => (s.tv ? 'tv' : '') + '|' + K.rest.key('main') + offKey(), paint, draw, over,
+    sky: SKY, light: LIGHT
   };
 })(window.KW);

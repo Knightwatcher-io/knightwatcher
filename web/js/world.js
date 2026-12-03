@@ -288,6 +288,12 @@
      the bubble) is drawn outside() the scene, so that a throw there is not put down to the pack
      (Drawing faults, below). */
   const MARKS = {
+    /* The sky (format 1.5): where it stands in a still layer the backdrop's sky box is cleared, so
+       the sky sky.js paints beneath shows through; what the layer draws after it lies over the sky. */
+    sky: {
+      compile: (s, path, env) => { if (!env.sky) throw notBuilt(at(path, 'k'), 'the mark "sky" in a scene without a sky'); return { sky: env.sky }; },
+      draw(r) { if (KW.sky) KW.sky.mark(r.sky); }
+    },
     things: {
       compile: (s, path, env) => ({ quench: env.quench }),
       draw(r, E) {
@@ -417,16 +423,24 @@
   }
 
   /* ---- Predicates and layers -------------------------------------------------------------------
-     A predicate compiles to { n, id, neg }: n a name of PREDICATES or 'cond', with id the condition.
-     day and night are reserved, and the medieval world is drawn at night, so night always holds and
-     day never does. */
+     A predicate compiles to { n, id, neg, sky }: n a name of PREDICATES or 'cond', with id the
+     condition, and sky whether the pack is of format 1.5 or later. There dawn, day, dusk and night
+     hold in that phase of the sky, for the state being drawn (the frame's phase, 'night' when it
+     gives none), and fair while the weather is clear or broken cloud short of a strong wind (the
+     frame's fair, true when it gives none). Before 1.5 the medieval world was drawn at night, so
+     night always holds and day never does. */
   const FROM_FRAME = { tv: 'tv', inBed: 'inBed', helmOff: 'helmOff', strike: 'strike' };
-  function predicate(v) {
+  const PHASES = ['dawn', 'day', 'dusk', 'night'];
+  function predicate(v, sky) {
     const neg = v[0] === '!', name = neg ? v.slice(1) : v;
-    return name.startsWith('cond:') ? { n: 'cond', id: name.slice(5), neg } : { n: name, id: null, neg };
+    return name.startsWith('cond:') ? { n: 'cond', id: name.slice(5), neg, sky } : { n: name, id: null, neg, sky };
   }
   function holds(p, s) {
-    const v = p.n === 'cond' ? !!(s.w && s.w.id === p.id) : p.n === 'night' ? true : p.n === 'day' ? false : !!s[FROM_FRAME[p.n]];
+    let v;
+    if (p.n === 'cond') v = !!(s.w && s.w.id === p.id);
+    else if (PHASES.includes(p.n)) v = p.sky ? (typeof s.phase === 'string' ? s.phase : 'night') === p.n : p.n === 'night';
+    else if (p.n === 'fair') v = s.fair !== false;
+    else v = !!s[FROM_FRAME[p.n]];
     return p.neg ? !v : v;
   }
   /* ---- Groups and keyframes ---------------------------------------------------------------------
@@ -485,8 +499,8 @@
   }
 
   function layer(l, path, env) {
-    const when = (l.when || []).map(predicate);
-    for (const p of when) if (p.n !== 'cond' && p.n !== 'night' && p.n !== 'day' && !has(FROM_FRAME, p.n)) throw notBuilt(at(path, 'when'), 'the predicate ' + quote(p.n));
+    const when = (l.when || []).map(v => predicate(v, env.skyFormat));
+    for (const p of when) if (p.n !== 'cond' && !PHASES.includes(p.n) && !(p.n === 'fair' && env.skyFormat) && !has(FROM_FRAME, p.n)) throw notBuilt(at(path, 'when'), 'the predicate ' + quote(p.n));
     const anim = has(l, 'anim') ? keyframes(l.anim, at(path, 'anim')) : null, inner = Object.assign({}, env, { groups: l.groups || null, animPal: palsOf(anim) });
     const screen = env.screen && l.groups && has(l.groups, env.screen) ? env.screen : null;
     return { when, anim, screen, shapes: l.shapes.map((s, i) => shape(s, idx(at(path, 'shapes'), i), inner)) };
@@ -855,7 +869,11 @@
     const rests = {};
     if (has(v, 'rests')) for (const n of Object.keys(v.rests)) rests[n] = freeze(restOf(v.rests[n]));
     const bed = has(v, 'bed') ? freeze({ head: v.bed.head.slice(), zeds: v.bed.zeds.slice() }) : null;
-    const env = { pack, v, stamp: false, using: [], marks: KW.pack.WORLD_LISTS.MARKS, target: has(v, 'target'), anvil: has(v, 'anvil') ? v.anvil : null, rests, restStamps: {},
+    // the sky, the light and the ground (format 1.5): plain data, which sky.js reads as the code
+    // scenes give it
+    const skyFormat = pack.format[1] >= 5, partOf = k => (skyFormat && has(v, k) ? freeze(JSON.parse(JSON.stringify(v[k]))) : null);
+    const skyPart = partOf('sky'), lightPart = partOf('light'), groundPart = partOf('ground');
+    const env = { pack, v, stamp: false, using: [], marks: KW.pack.WORLD_LISTS.MARKS, target: has(v, 'target'), anvil: has(v, 'anvil') ? v.anvil : null, rests, restStamps: {}, skyFormat, sky: skyPart,
       bed, screen: has(v, 'screen') ? v.screen.group : null, picks: null,
       seat: has(v, 'seat') ? freeze({ x: v.seat.x, y: v.seat.y, bubble: v.seat.bubble.slice(), turn: v.seat.turn, mouth: v.seat.mouth, always: only(v, 'ssh_session') }) : null,
       quench: has(v, 'quench') ? quenchPart(v) : null };
@@ -897,7 +915,12 @@
     // the colours each patron is drawn in, for the settings screen's "As drawn", as court.js gives them
     if (env.seat) sc.drawn = mon => { const P = patronSet(), p = P[has(P, mon) ? mon : 'a']; return { hair: p.drawn.hair.slice(), robe: p.drawn.robe.slice() }; };
     if (has(v, 'rests')) sc.rests = restsOut(rests);
-    if (lists.still.length) sc.paint = s => drawLayers(lists.still, named(0, s));
+    if (lists.still.length) {
+      sc.paint = s => drawLayers(lists.still, named(0, s));
+      // one still layer at a time, for the sky's backdrop, which paints them a slice at a time
+      // (sky.js); a scene of format 1.5 alone
+      if (skyFormat) { sc.stillLayers = lists.still.length; sc.paintLayer = (s, i) => drawLayers(lists.still.slice(i, i + 1), named(0, s)); }
+    }
     // the over layers, the sleeper's Zs over everything at night in a scene with a bed, and the
     // steam, the drips and the glint while the quench plays
     const q = env.quench;
@@ -917,6 +940,11 @@
     if (foe) { sc.foeZone = freeze(foe.zone); if (foe.wallAt) sc.wallAt = foe.wallAt; }
     // the stretch of floor an import's crate lands on, which the engine reads (crateX)
     if (has(v, 'crate')) sc.crate = freeze({ span: [v.crate.span[0], v.crate.span[1]] });
+    // the scene's own frame cost, from the pack's counts, which the weather's thinning leaves room for
+    if (skyFormat && pack.world && pack.world.scenes && pack.world.scenes[id] && pack.world.scenes[id].frame) sc.cost = pack.world.scenes[id].frame.cost;
+    if (skyPart) sc.sky = skyPart;
+    if (lightPart) sc.light = lightPart;
+    if (groundPart) sc.ground = groundPart;
     return sc;
   }
 
@@ -1684,6 +1712,21 @@
     if (api.status) api.status.note = ln;
     say('warn', ln);
   }
+  /* The sky of the scene name threw while drawing (sky.js): the sky, the weather and the shadows of
+     that scene are not drawn from then on, until the world starts again, and the scene is drawn as
+     a scene without them; the fault goes into the status with step 'sky' and to the console once,
+     as a part's that threw. */
+  function skyFell(name, e) {
+    const msg = cutTo(message(e), 120), reason = 'the sky of the scene ' + name + ' threw while drawing: ' + msg;
+    api.changes++;
+    if (api.status) {
+      if (api.status.faults.some(f => f.step === 'sky' && f.scene === name)) return;
+      api.status.faults.push({ scene: name, reason, step: 'sky' });
+    }
+    const ln = 'knightwatcher: the sky of the scene ' + name + ' is not drawn: it threw while drawing: ' + msg;
+    if (api.status) api.status.note = ln;
+    say('warn', ln);
+  }
   /* The name a part of the pack p is remembered by in threw. */
   const threwKey = (p, what) => p.id + '@' + p.version + '|' + what;
   const anyPack = o => (Object.keys(o).some(k => o[k] === 'pack') ? 'pack' : 'code');
@@ -1870,7 +1913,7 @@
           return throwLine(what, msg);
         } };
         try {
-          const sc = guard(compile(pack, id), part, ['paint', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']);
+          const sc = guard(compile(pack, id), part, ['paint', 'paintLayer', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']);
           KW.scenes[id] = sc;
           Object.defineProperty(KW.scenes, long, { value: sc, enumerable: false, configurable: true, writable: false });
           LONG.push(long);
@@ -1887,7 +1930,7 @@
     medieval = pack;
     baseWords = words; baseOverlay = over;
     startOthers(line);
-    useKinds(null); useWords(null); useOverlay(null);
+    useKinds(null); useWords(null); useOverlay(null); api.sky = null; useSky(null);
     for (const [level, text] of lines) say(level, text);
     return status;
   }
@@ -1935,7 +1978,7 @@
         if (remembered(long, what, tk)) continue;
         const part = { key: tk, gen, bad: false, code: () => null, fall: msg => { if (KW.scenes[long] === held) delete KW.scenes[long]; return gone(long, what, msg); } };
         let held = null;
-        try { held = guard(compile(p, id), part, ['paint', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']); } catch (e) { failed(long, what, e); continue; }
+        try { held = guard(compile(p, id), part, ['paint', 'paintLayer', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']); } catch (e) { failed(long, what, e); continue; }
         hide(KW.scenes, long, held); OTHER.push(long); st.parts[long] = 'pack';
       }
       for (const id of Object.keys(isObj(d.cast) ? d.cast : {})) {
@@ -1982,6 +2025,33 @@
     return api.overlay;
   }
 
+  /* ---- The sky set ----------------------------------------------------------------------------
+     The sky set in use is the chosen world's (docs/worlds.md, Format 1.5): its preset's sky, or,
+     where the preset names none or is of a format before 1.5, the base world's, which kw.medieval's
+     world.medieval names; and the code's copy in sky.js where kw.medieval is not loaded or gives
+     none. A sky set is plain data the pack library has checked, so nothing compiles; sky.js draws
+     it. useSky() puts the set of the world name ('medieval' or a preset's long name) in use, and
+     KW.world.sky says which: { source, set }, the set's long name with its pack. */
+  function skyIn(p, ref) {
+    if (!p || typeof ref !== 'string' || !isObj(p.data) || p.data.format && p.data.format[1] < 5) return null;
+    const slash = ref.indexOf('/');
+    const q = slash < 0 ? p : ref.slice(0, slash) === MEDIEVAL ? medieval : others.get(ref.slice(0, slash)) || null, id = slash < 0 ? ref : ref.slice(slash + 1);
+    return q && isObj(q.data.skies) && isObj(q.data.skies[id]) ? { pack: q, id, set: q.data.skies[id] } : null;
+  }
+  function presetSky(p, preset) {
+    const w = p && isObj(p.data) && isObj(p.data.worlds) ? p.data.worlds[preset] : null;
+    return isObj(w) && typeof w.sky === 'string' ? skyIn(p, w.sky) : null;
+  }
+  function useSky(name) {
+    let got = null;
+    if (typeof name === 'string' && name !== BASE && name.indexOf('/') > 0) got = presetSky(others.get(name.slice(0, name.indexOf('/'))), name.slice(name.indexOf('/') + 1));
+    if (!got) got = presetSky(medieval, BASE_WORLD);
+    const was = api.sky;
+    api.sky = got ? { source: 'pack', set: got.pack.id + '/' + got.id } : { source: 'code', set: null };
+    if (KW.sky && (!was || was.set !== api.sky.set)) KW.sky.use(got ? got.set : null, api.sky.set);
+    return api.sky;
+  }
+
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    start, catalogue, swatchOf, useKinds, useWords, useOverlay, drawingOf, tvOf, status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, changes: 0 };
+    start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, changes: 0 };
 })(window.KW);

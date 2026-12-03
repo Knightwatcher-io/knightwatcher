@@ -62,13 +62,14 @@ const ORBITS = [O('deck'), O('bridge'), O('airlock')];
 /* ---- The devices in the places -------------------------------------------------------------------- */
 
 /* A context that grows one box, [x0, y0, x1, y1], over every fillRect and drawImage until read, as
-   tests/web/places.test.js keeps it. */
+   tests/web/places.test.js keeps it: a glow, the one drawImage scaled to a size, is light, and not
+   counted. */
 function boxes(KW) {
   let bb = null;
   const grow = (x0, y0, x1, y1) => { bb = bb ? [Math.min(bb[0], x0), Math.min(bb[1], y0), Math.max(bb[2], x1), Math.max(bb[3], y1)] : [x0, y0, x1, y1]; };
   const ctx = new Proxy({}, { set() { return true; }, get(_, k) {
     if (k === 'fillRect') return (x, y, w, h) => grow(x, y, x + w, y + h);
-    if (k === 'drawImage') return (cv, x, y) => grow(x, y, x + cv.width, y + cv.height);
+    if (k === 'drawImage') return (cv, x, y, w) => { if (w === undefined) grow(x, y, x + cv.width, y + cv.height); };
     if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
     return () => {};
   } });

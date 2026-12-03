@@ -112,7 +112,8 @@
   /* The page's own defaults, below every other level, from the schema: the base pack's defaults for
      the knight (read from the pack in use, see builtIn; the schema's are used without one), the
      first monarch with the court's own skin and each monarch's own hair and robe (null: as drawn),
-     a medium headline, a 24-hour clock, the helmet off indoors, all five quiet scenes for ten
+     a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, all five
+     quiet scenes for ten
      minutes each, and each condition in its own scene (filled from the world, see builtIn). The
      demo keeps its own minute while no level above this one sets the length. */
   const BUILT_IN = { look: pick('look', 'page'), display: pick('display', 'page'), quiet: pick('quiet', 'page'), scenes: {} };
@@ -647,6 +648,40 @@
     return [['quiet', 'Not known: the state file does not say.']];
   }
 
+  /* The status page's entry for the weather, from the last valid state file as KW.state.map reads
+     it (view, or null before one), the page's mode, the display's clock (24 or 12), and sky, what
+     KW.state.skyOf makes of view now (for its stale) at nowMs: lines of [class, text]. The credit
+     the source asks for, WEATHER_CREDIT, follows them whenever the source is on (weatherOn); the
+     source's own failure is listed under Sources. */
+  const WEATHER_WORDS = { clear: 'Clear', cloud: 'Cloud', overcast: 'Overcast', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', heavy_rain: 'Heavy rain', sleet: 'Sleet', snow: 'Snow', thunder: 'Thunder' };
+  const WIND_WORDS = { calm: 'calm', breezy: 'breezy', strong: 'strong' };
+  const WEATHER_CREDIT = { text: 'Weather data by ', name: 'Open-Meteo.com', url: 'https://open-meteo.com/', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/' };
+  const weatherOn = view => isObj(view) && isObj(view.weather);
+  /* Whether the credit is shown: whenever the source is on, its reading drawn or refused. */
+  const creditOn = view => weatherOn(view) || (isObj(view) && view.weatherRefused === true);
+  function weatherLines(view, mode, hours, sky, nowMs) {
+    if (!view) return [['quiet', mode === 'demo' ? 'Not known. The display is showing the demo.' : 'Not known yet.']];
+    if (!weatherOn(view) && view.weatherRefused) return [['warn', 'Refused: the state file\'s weather breaks the contract, so the sky is night.']];
+    if (!weatherOn(view)) return [['', 'Off. The sky is night, as the collector reads no weather.']];
+    const wx = view.weather, out = [];
+    const hm = ms => { const d = new Date(ms), c = clock(d.getHours(), d.getMinutes(), hours); return c.time + (c.half ? ' ' + c.half : ''); };
+    if (wx.at === null) out.push(['quiet', 'No reading of the weather yet.']);
+    else {
+      const now = wx.now ? WEATHER_WORDS[wx.now] : 'Not known (weather code ' + wx.code + ')', wind = wx.wind ? WIND_WORDS[wx.wind] : 'wind not known';
+      out.push(['', now + ', ' + wind + ' (' + wx.kmh + ' km/h), as of ' + hm(wx.at) + '.']);
+      if (sky && sky.stale) out.push(['warn', 'Weather from more than two hours ago is not drawn.']);
+    }
+    // today's sun times: the sun list holds one day after another, so today's is found from any day
+    // with a time, even when today's own has none (a polar night or day)
+    const dayOf = ms => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; };
+    const sun = Array.isArray(wx.sun) ? wx.sun : [], first = sun.findIndex(p => p[0] !== null || p[1] !== null);
+    const i = first < 0 ? -1 : first + dayOf(nowMs) - dayOf(sun[first][0] !== null ? sun[first][0] : sun[first][1]), today = i >= 0 && i < sun.length ? sun[i] : null;
+    if (!today) out.push(['quiet', 'No sun times for today, so the sky is night.']);
+    else if (today[0] === null && today[1] === null) out.push(['', 'The sun does not rise or set today.']);
+    else out.push(['', (today[0] === null ? 'No sunrise today' : 'Sunrise ' + hm(today[0])) + ', ' + (today[1] === null ? 'no sunset today.' : 'sunset ' + hm(today[1]) + '.')]);
+    return out;
+  }
+
   /* The clock's words for a time: { time, half }. On the 24-hour clock '09:42' and no half; on the
      12-hour clock '9:42' and 'AM' or 'PM', midnight's hour being 12 AM and noon's 12 PM. */
   function clock(h, m, hours) {
@@ -987,6 +1022,7 @@
 
   const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
     isLong, isPart, itemId, itemChoices, itemsOf, buildsOf, buildName, buildChoices, lookOf, builtIn, worldOf, worldParts, offered, clean, resolve, knightLook, greyed, engineInput, clock, usageLines,
+    WEATHER_WORDS, WIND_WORDS, WEATHER_CREDIT, weatherOn, creditOn, weatherLines,
     load, save, sharedOf, create, connect, pageWorld };
   KW.settings = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -1069,7 +1105,7 @@
   function partLabel(sec, k, labels) {
     if (sec === 'quiet') return k === 'scenes' ? 'Quiet scenes' : 'Each shows for';
     if (sec === 'scenes') return CONDITION_NAMES[k] || k;
-    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', helmet_indoors: 'Helmet indoors' }[k] || k;
+    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', helmet_indoors: 'Helmet indoors', lightning: 'Lightning flash' }[k] || k;
     const sub = k.indexOf('.') > 0 ? k.split('.') : null;
     if (sub) return partLabel(sec, sub[0], labels) + ', ' + (sub[0] === 'devices' ? (DEVICE_KINDS.find(d => d[0] === sub[1]) || [0, sub[1]])[1] : sub[1]);
     const patron = labelOf(labels, 'patron', 'The monarch').replace(/^The (.)/, (m, c) => c.toUpperCase());
@@ -1840,7 +1876,9 @@
           v.clock, choose('display', 'clock'), hookNote(r, 'display', 'clock')));
         list.appendChild(row('helmet_indoors', 'Helmet indoors', [{ id: false, chip: 'Off', name: 'In the house and smithy', kind: 'text' }, { id: true, chip: 'On', name: 'Kept on everywhere', kind: 'text' }],
           v.helmet_indoors, choose('display', 'helmet_indoors'), hookNote(r, 'display', 'helmet_indoors')));
-        const d = defaultsOf('display').values, dw = (d.headline === 'medium' ? 'a medium' : 'a ' + d.headline) + ' headline, a ' + d.clock + '-hour clock and the helmet ' + (d.helmet_indoors ? 'on' : 'off') + ' indoors';
+        list.appendChild(row('lightning', 'Lightning flash', [{ id: true, chip: 'On', name: 'The sky flashes in a storm', kind: 'text' }, { id: false, chip: 'Off', name: 'The storm without the flash', kind: 'text' }],
+          v.lightning, choose('display', 'lightning'), hookNote(r, 'display', 'lightning')));
+        const d = defaultsOf('display').values, dw = (d.headline === 'medium' ? 'a medium' : 'a ' + d.headline) + ' headline, a ' + d.clock + '-hour clock, the helmet ' + (d.helmet_indoors ? 'on' : 'off') + ' indoors and the lightning flash ' + (d.lightning ? 'on' : 'off');
         list.appendChild(reset('display', 'choices', dw, defaultsOf('display').fromConfig, hooked(r, 'display')));
       } },
       quiet: { label: 'Quiet scenes', build(list, prev, r) {
@@ -1911,6 +1949,14 @@
             li.appendChild(document.createTextNode(': ' + (x.error || 'no reason given') + (x.at !== null ? ', last read at ' + hhmm(x.at) : '')));
             ul.appendChild(li);
           }
+        });
+        stat('Weather', dd => {
+          const now = Date.now(), sky = view && KW.state ? KW.state.skyOf(view, now) : null;
+          for (const [cls, text] of weatherLines(view, info.mode, store.now().values.display.clock, sky, now)) line(dd, cls, text);
+          if (!creditOn(view)) return;
+          // the credit the source's licence asks for, its links opened beside the display as the source code's is
+          const C = WEATHER_CREDIT, link = (text, href) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.color = 'inherit'; return a; };
+          const p = line(dd, 'quiet', C.text); p.appendChild(link(C.name, C.url)); p.appendChild(document.createTextNode(', ')); p.appendChild(link(C.licence, C.licenceUrl));
         });
         stat('Usage counts', dd => { for (const [cls, text] of usageLines(view, info.mode)) line(dd, cls, text); });
         // the world in use, where each part comes from, and every fallback with its reason

@@ -1,0 +1,631 @@
+{
+  "kwpack": 1,
+  "pack": {
+    "id": "test.sky",
+    "name": "Sky test",
+    "version": "1.0.0",
+    "format": [1, 5],
+    "licence": "Invented for the tests.",
+    "provides": ["scenes", "worlds", "skies"],
+    "skies": {
+      "sky.test": {
+        "name": "Medieval",
+        "phases": {
+          "dawn": {
+            "stops": [[0, "#22336c"], [0.42, "#6a68a4"], [0.74, "#d695a6"], [1, "#f8d2a0"]],
+            "stars": 0.3,
+            "starsTop": 0.4,
+            "moon": 0.45,
+            "sun": true,
+            "lamps": true,
+            "fire": 0.8,
+            "grade": {
+              "gamma": 1.5,
+              "gain": [1.06, 1, 1.02],
+              "sat": 0.9,
+              "air": ["#e8b9a6", 0.07]
+            },
+            "cloud": {
+              "fair": ["#ffd2bd", "#a77d97"],
+              "storm": ["#8a7d8f", "#564b60"],
+              "snow": ["#e8d3d0", "#b29ba3"]
+            },
+            "rain": "#e6cfd2",
+            "snow": "#ffe9e4",
+            "lying": "#dcc8cc",
+            "fog": "#cdb1ae",
+            "window": ["#ffb08a", 0.22],
+            "shadow": "#6a4a78",
+            "reflect": "#c792a6"
+          },
+          "day": {
+            "stops": [[0, "#1c58c0"], [0.55, "#4f90de"], [1, "#b3d8f5"]],
+            "stars": 0,
+            "moon": 0,
+            "sun": true,
+            "lamps": false,
+            "fire": 0.45,
+            "grade": {
+              "gamma": 2,
+              "gain": [1.06, 1.04, 0.95],
+              "sat": 0.95,
+              "air": ["#9cc6ee", 0.16]
+            },
+            "cloud": {
+              "fair": ["#ffffff", "#c6d3e2"],
+              "storm": ["#8a929d", "#5f6772"],
+              "snow": ["#dde2e8", "#aeb7c2"]
+            },
+            "rain": "#dfe8f4",
+            "snow": "#ffffff",
+            "lying": "#eef2f8",
+            "fog": "#c2c8cf",
+            "window": ["#fff1cc", 0.26],
+            "shadow": "#4c5f94",
+            "reflect": "#9cc3ea"
+          },
+          "dusk": {
+            "stops": [[0, "#0f1744"], [0.38, "#392e66"], [0.72, "#a24c6c"], [1, "#f27a3a"]],
+            "stars": 0.4,
+            "starsTop": 0.45,
+            "moon": 0.45,
+            "sun": true,
+            "lamps": true,
+            "fire": 0.8,
+            "grade": {
+              "gamma": 1.3,
+              "gain": [1.14, 0.95, 0.95],
+              "sat": 0.95
+            },
+            "cloud": {
+              "fair": ["#ffae86", "#6f4a74"],
+              "storm": ["#6d5868", "#3d3246"],
+              "snow": ["#a8929f", "#6d5a6c"]
+            },
+            "rain": "#cdb0c4",
+            "snow": "#f2dcec",
+            "lying": "#b8a2b8",
+            "fog": "#9c88a0",
+            "window": ["#ff9a6a", 0.22],
+            "shadow": "#5a3a6a",
+            "reflect": "#b25a6a"
+          },
+          "night": {
+            "stops": null,
+            "stars": 1,
+            "moon": 1,
+            "sun": false,
+            "lamps": true,
+            "fire": 1,
+            "grade": null,
+            "cloud": {
+              "fair": ["#2c3552", "#1a2038"],
+              "storm": ["#1e2333", "#10131d"],
+              "snow": ["#2c3245", "#1b2030"]
+            },
+            "rain": "#8494b4",
+            "snow": "#cdd5e6",
+            "lying": "#7a85a2",
+            "fog": "#2e3445",
+            "window": ["#6f9eff", 0.16],
+            "shadow": "#3c4266",
+            "reflect": "#1b2850"
+          }
+        },
+        "sun": {
+          "high": {
+            "r": 34,
+            "core": "#ffffff",
+            "rim": "#fff0b8",
+            "bloom": ["#fff3c8", 0.75, 210],
+            "halo": ["#ffffff", 0.9, 2.1]
+          },
+          "low": {
+            "r": 46,
+            "core": "#fff6d8",
+            "rim": "#ff9e4c",
+            "bloom": ["#ff8a40", 0.75, 300],
+            "halo": ["#ffd8a0", 0.8, 1.8],
+            "band": ["#ff9a50", 0.4]
+          }
+        },
+        "moon": {
+          "lit": ["#fffbe6", "#fff3a8", "#e6d47e"],
+          "halo": ["#cfdcff", 0.2, 2.6]
+        },
+        "light": {
+          "gold": ["#ffb060", 0.26],
+          "pool": ["#ffb048", 0.2],
+          "rainbow": ["#ff4a3d", "#ff9a3d", "#ffe05a", "#6fd06a", "#5a8cff", "#9a6aff"]
+        },
+        "weather": {
+          "clear": { "stars": 1, "moon": 1, "sun": 1 },
+          "cloud": {
+            "stars": 0.6,
+            "moon": 1,
+            "sun": 1,
+            "clouds": {
+              "per": 6,
+              "tone": "fair",
+              "size": [0.8, 1.25]
+            }
+          },
+          "overcast": {
+            "sky": ["storm", 0.85],
+            "grade": { "mul": 0.8, "sat": 0.7 },
+            "clouds": {
+              "per": 8,
+              "tone": "storm",
+              "size": [1.1, 1.6]
+            }
+          },
+          "fog": {
+            "stars": 0.15,
+            "moon": 0.3,
+            "sun": 0.35,
+            "sky": ["fog", 0.62],
+            "grade": { "mul": 0.95, "sat": 0.6 },
+            "haze": [0.62, 0.12],
+            "banks": { "far": 7, "near": 6 }
+          },
+          "drizzle": {
+            "sky": ["storm", 0.75],
+            "grade": { "mul": 0.84, "sat": 0.72 },
+            "clouds": {
+              "per": 6,
+              "tone": "storm",
+              "size": [1.1, 1.5]
+            },
+            "pane": 6,
+            "wets": true,
+            "fall": [
+              { "layer": "far", "kind": "streak", "per": 1.6, "len": 4, "speed": 200, "a": 0.28 },
+              { "layer": "near", "kind": "streak", "per": 2.2, "len": 6, "speed": 260, "a": 0.42 }
+            ]
+          },
+          "rain": {
+            "sky": ["storm", 0.85],
+            "grade": { "mul": 0.76, "sat": 0.66 },
+            "clouds": {
+              "per": 7,
+              "tone": "storm",
+              "size": [1.2, 1.7]
+            },
+            "pane": 12,
+            "splash": 30,
+            "wets": true,
+            "fall": [
+              { "layer": "far", "kind": "streak", "per": 3.8, "len": 8, "speed": 420, "a": 0.3 },
+              { "layer": "near", "kind": "streak", "per": 4.2, "len": 13, "speed": 540, "a": 0.5 }
+            ]
+          },
+          "heavy_rain": {
+            "sky": ["storm", 0.92],
+            "grade": { "mul": 0.66, "sat": 0.58 },
+            "clouds": {
+              "per": 8,
+              "tone": "storm",
+              "size": [1.3, 1.8]
+            },
+            "pane": 20,
+            "splash": 60,
+            "haze": [0.22, 0.04],
+            "wets": true,
+            "fall": [
+              { "layer": "far", "kind": "streak", "per": 6.5, "len": 11, "speed": 560, "a": 0.32 },
+              { "layer": "near", "kind": "streak", "per": 7.5, "len": 19, "speed": 700, "a": 0.52 }
+            ]
+          },
+          "sleet": {
+            "sky": ["storm", 0.85],
+            "grade": { "mul": 0.8, "sat": 0.6 },
+            "clouds": {
+              "per": 7,
+              "tone": "storm",
+              "size": [1.2, 1.6]
+            },
+            "pane": 8,
+            "splash": 14,
+            "wets": true,
+            "fall": [
+              { "layer": "far", "kind": "pellet", "per": 2.6, "len": 2, "speed": 330, "a": 0.5 },
+              { "layer": "near", "kind": "streak", "per": 2.6, "len": 9, "speed": 480, "a": 0.45 },
+              { "layer": "near", "kind": "pellet", "per": 2.2, "len": 3, "speed": 400, "a": 0.85 }
+            ]
+          },
+          "snow": {
+            "sky": ["snow", 0.82],
+            "grade": { "mul": 0.95, "sat": 0.6, "lift": 0.08 },
+            "clouds": {
+              "per": 6,
+              "tone": "snow",
+              "size": [1.2, 1.6]
+            },
+            "settle": true,
+            "fall": [
+              { "layer": "far", "kind": "flake", "per": 6, "len": 2, "speed": 34, "a": 0.75 },
+              { "layer": "near", "kind": "flake", "per": 5, "len": 3, "speed": 52, "a": 0.95 }
+            ]
+          },
+          "thunder": {
+            "sky": ["storm", 0.94],
+            "grade": { "mul": 0.6, "sat": 0.55 },
+            "clouds": {
+              "per": 8,
+              "tone": "storm",
+              "size": [1.4, 1.9]
+            },
+            "pane": 20,
+            "splash": 60,
+            "haze": [0.18, 0.04],
+            "wets": true,
+            "fall": [
+              { "layer": "far", "kind": "streak", "per": 6, "len": 11, "speed": 560, "a": 0.32 },
+              { "layer": "near", "kind": "streak", "per": 7, "len": 19, "speed": 700, "a": 0.52 }
+            ],
+            "flash": {
+              "every": 9000,
+              "jitter": 4000,
+              "bolt": 200,
+              "keys": [[0, 1], [60, 0.15], [120, 0.8], [200, 0.5], [650, 0]],
+              "colour": "#eef4ff",
+              "core": "#f4f8ff",
+              "glow": "#cfe0ff"
+            }
+          }
+        },
+        "wind": {
+          "calm": { "slant": 0, "drift": 0.08, "sway": 7, "cloud": 3, "lean": 0, "push": 0, "speed": 1, "trees": 0.6 },
+          "breezy": { "slant": 0.3, "drift": 0.6, "sway": 5, "cloud": 10, "lean": 0.16, "push": 22, "speed": 1.08, "trees": 1.8 },
+          "strong": { "slant": 0.75, "drift": 1.7, "sway": 3, "cloud": 26, "lean": 0.34, "push": 60, "speed": 1.2, "trees": 4 }
+        },
+        "slow": { "fade": 1.5, "snowBuild": 60, "snowMelt": 120, "wet": 10, "dry": 45, "rainbow": 20 }
+      }
+    },
+    "scenes": {
+      "scene.field": {
+        "name": "Field",
+        "spot": 96,
+        "rounds": [{ "x": 96, "act": "guard", "dur": 18 }, { "x": 66, "act": "look", "dur": 16 }],
+        "quiet": false,
+        "can": [],
+        "hosts": [],
+        "helmet": "on",
+        "weapon": "held",
+        "still": [
+          {
+            "shapes": [
+              {
+                "k": "rect",
+                "p": [{ "L": 1 }, { "T": 1 }],
+                "w": { "W": 1 },
+                "h": { "c": 470, "T": -1 },
+                "fill": "#0b0f24"
+              },
+              { "k": "sky" },
+              {
+                "k": "rect",
+                "p": [{ "L": 1 }, 470],
+                "w": { "W": 1 },
+                "h": 130,
+                "fill": "#2a2433"
+              },
+              {
+                "k": "rect",
+                "p": [270, 380],
+                "w": 60,
+                "h": 90,
+                "fill": "#3b3247"
+              }
+            ]
+          },
+          {
+            "when": ["!day"],
+            "shapes": [
+              {
+                "k": "rect",
+                "p": [292, 400],
+                "w": 8,
+                "h": 10,
+                "fill": "#ffb000"
+              }
+            ]
+          },
+          {
+            "when": ["day"],
+            "shapes": [
+              {
+                "k": "rect",
+                "p": [292, 400],
+                "w": 8,
+                "h": 10,
+                "fill": "#1a1524"
+              }
+            ]
+          }
+        ],
+        "moving": [
+          {
+            "shapes": [{ "k": "things" }]
+          },
+          {
+            "when": ["!day"],
+            "shapes": [
+              {
+                "k": "glow",
+                "p": [500, 450],
+                "r": 20,
+                "colour": "#ffb000",
+                "a": 0.5
+              }
+            ]
+          },
+          {
+            "when": ["!day", "!dawn", "fair"],
+            "shapes": [
+              {
+                "k": "rect",
+                "p": [600, 500],
+                "w": 2,
+                "h": 2,
+                "fill": "#ffe28a"
+              }
+            ]
+          }
+        ],
+        "over": [],
+        "things": {
+          "pie": { "cls": "pie", "kind": "surface", "x": 806, "y": 416, "w": 88, "h": 112 },
+          "h1": { "cls": "high", "kind": "surface", "x": 926, "y": 300, "w": 88, "h": 112, "pole": 413 },
+          "h2": { "cls": "high", "kind": "surface", "x": 636, "y": 300, "w": 88, "h": 112, "flip": true, "pole": 413 },
+          "h3": { "cls": "high", "kind": "surface", "x": 37, "y": 300, "w": 88, "h": 112, "flip": true, "pole": 413 },
+          "g1": { "cls": "ground", "kind": "floor", "x": 70, "y": 594, "w": 132, "h": 112, "front": true },
+          "g2": { "cls": "ground", "kind": "floor", "x": 735, "y": 594, "w": 132, "h": 112, "front": true },
+          "g3": { "cls": "ground", "kind": "floor", "x": 883, "y": 594, "w": 132, "h": 112, "front": true }
+        },
+        "sky": {
+          "box": {
+            "p": [{ "L": 1 }, { "T": 1 }],
+            "w": { "W": 1 },
+            "h": { "c": 470, "T": -1 }
+          },
+          "night": [[0.125, "#0b0f24"], [0.375, "#121838"], [0.625, "#1b2350"], [0.875, "#232c5c"]],
+          "stars": {
+            "p": [{ "L": 1 }, { "T": 1 }],
+            "w": { "W": 1 },
+            "h": 300,
+            "n": 190,
+            "seed": 4
+          },
+          "twinkle": {
+            "p": [{ "L": 1 }, { "T": 1 }],
+            "w": { "W": 1 },
+            "h": 200,
+            "n": 14
+          },
+          "moon": [780, 90, 22],
+          "horizon": 470
+        },
+        "light": {
+          "floor": [530, 600],
+          "lights": [[500, 450, "fire", 160], [296, 405, "lamp", 120]],
+          "casters": [
+            {
+              "pts": [[270, 0], [330, 0], [330, 90], [270, 90]],
+              "base": 470
+            },
+            {
+              "pts": [[0, 0], [30, 0], [15, 40]],
+              "base": 530,
+              "every": {
+                "step": 160,
+                "phase": -70,
+                "from": { "L": 1 },
+                "to": { "R": 1 }
+              }
+            }
+          ]
+        },
+        "ground": {
+          "band": [540, 600],
+          "ledges": [
+            [270, 380, 60, 4],
+            {
+              "slope": [600, 420, 680, 380]
+            },
+            {
+              "every": {
+                "step": 160,
+                "phase": -70,
+                "from": { "L": 1 },
+                "to": { "R": 1 }
+              },
+              "at": [[0, 411, 80, 3]]
+            }
+          ],
+          "puddles": [[400, 560, 30, 6]],
+          "sway": [[200, 380, 60, 90]],
+          "smoke": [[500, 440, "fire"], [296, 395, "torch"]]
+        }
+      },
+      "scene.tower": {
+        "name": "Tower",
+        "spot": 96,
+        "rounds": [{ "x": 96, "act": "guard", "dur": 18 }, { "x": 66, "act": "look", "dur": 16 }],
+        "quiet": false,
+        "can": [],
+        "hosts": [],
+        "helmet": "on",
+        "weapon": "held",
+        "still": [
+          {
+            "shapes": [
+              {
+                "k": "rect",
+                "p": [{ "L": 1 }, { "T": 1 }],
+                "w": { "W": 1 },
+                "h": { "c": 600, "T": -1 },
+                "fill": "#2a2433"
+              },
+              { "k": "sky" },
+              {
+                "k": "rect",
+                "p": [476, 120],
+                "w": 8,
+                "h": 124,
+                "fill": "#4c2e12"
+              }
+            ]
+          }
+        ],
+        "moving": [
+          {
+            "shapes": [{ "k": "things" }]
+          }
+        ],
+        "over": [],
+        "things": {
+          "pie": { "cls": "pie", "kind": "surface", "x": 806, "y": 416, "w": 88, "h": 112 },
+          "h1": { "cls": "high", "kind": "surface", "x": 926, "y": 300, "w": 88, "h": 112, "pole": 413 },
+          "h2": { "cls": "high", "kind": "surface", "x": 636, "y": 300, "w": 88, "h": 112, "flip": true, "pole": 413 },
+          "h3": { "cls": "high", "kind": "surface", "x": 37, "y": 300, "w": 88, "h": 112, "flip": true, "pole": 413 },
+          "g1": { "cls": "ground", "kind": "floor", "x": 70, "y": 594, "w": 132, "h": 112, "front": true },
+          "g2": { "cls": "ground", "kind": "floor", "x": 735, "y": 594, "w": 132, "h": 112, "front": true },
+          "g3": { "cls": "ground", "kind": "floor", "x": 883, "y": 594, "w": 132, "h": 112, "front": true }
+        },
+        "sky": {
+          "box": {
+            "p": [400, 120],
+            "w": 160,
+            "h": 124
+          },
+          "night": [[0.5, "#0b0f24"]],
+          "stars": {
+            "p": [400, 120],
+            "w": 160,
+            "h": 124,
+            "n": 40
+          },
+          "moon": [520, 150, 10],
+          "window": {
+            "panes": [[400, 120, 76, 60], [484, 120, 76, 60], [400, 184, 76, 60], [484, 184, 76, 60]],
+            "scale": 0.5
+          }
+        },
+        "light": {
+          "floor": [520, 600],
+          "indoor": true,
+          "lights": [[480, 180, "window", 300], [200, 420, "lamp", 140]]
+        }
+      },
+      "scene.cellar": {
+        "name": "Cellar",
+        "spot": 96,
+        "rounds": [{ "x": 96, "act": "guard", "dur": 18 }, { "x": 66, "act": "look", "dur": 16 }],
+        "quiet": false,
+        "can": [],
+        "hosts": [],
+        "helmet": "on",
+        "weapon": "held",
+        "still": [
+          {
+            "shapes": [
+              {
+                "k": "rect",
+                "p": [{ "L": 1 }, { "T": 1 }],
+                "w": { "W": 1 },
+                "h": { "c": 600, "T": -1 },
+                "fill": "#1a1524"
+              }
+            ]
+          }
+        ],
+        "moving": [
+          {
+            "shapes": [{ "k": "things" }]
+          },
+          {
+            "when": ["!day"],
+            "shapes": [
+              {
+                "k": "glow",
+                "p": [300, 400],
+                "r": 24,
+                "colour": "#ffb000",
+                "a": 0.4
+              }
+            ]
+          }
+        ],
+        "over": [],
+        "things": {
+          "pie": { "cls": "pie", "kind": "surface", "x": 806, "y": 416, "w": 88, "h": 112 },
+          "h1": { "cls": "high", "kind": "surface", "x": 926, "y": 300, "w": 88, "h": 112, "pole": 413 },
+          "h2": { "cls": "high", "kind": "surface", "x": 636, "y": 300, "w": 88, "h": 112, "flip": true, "pole": 413 },
+          "h3": { "cls": "high", "kind": "surface", "x": 37, "y": 300, "w": 88, "h": 112, "flip": true, "pole": 413 },
+          "g1": { "cls": "ground", "kind": "floor", "x": 70, "y": 594, "w": 132, "h": 112, "front": true },
+          "g2": { "cls": "ground", "kind": "floor", "x": 735, "y": 594, "w": 132, "h": 112, "front": true },
+          "g3": { "cls": "ground", "kind": "floor", "x": 883, "y": 594, "w": 132, "h": 112, "front": true }
+        },
+        "light": {
+          "floor": [520, 600],
+          "indoor": true,
+          "lights": [[300, 400, "fire", 200]],
+          "casters": [
+            {
+              "pts": [[600, 0], [640, 0], [640, 70], [600, 70]],
+              "base": 530
+            }
+          ]
+        }
+      }
+    },
+    "worlds": {
+      "world.test": {
+        "name": "Test sky",
+        "body": "kw.base/build.a",
+        "outfit": {
+          "items": {
+            "legs": "kw.base/legs.plate",
+            "boots": "kw.base/boots.leather",
+            "torso": "kw.base/torso.tabard",
+            "hair": "kw.base/hair.short",
+            "plume": "kw.base/plume.crest",
+            "helmet": "kw.base/helm.open",
+            "pauldrons": "kw.base/pauldrons.plate",
+            "arms": "kw.base/arms.plate",
+            "gauntlets": "kw.base/gauntlets.plate",
+            "main": "kw.base/main.greatsword"
+          },
+          "swatches": { "skin": "kw.base/warm", "hair": "kw.base/brown", "tabard": "kw.base/blue", "plume": "kw.base/red" }
+        },
+        "scenes": {
+          "quiet": ["kw.medieval/scene.battlement", "kw.medieval/scene.camp", "kw.medieval/scene.house", "kw.medieval/scene.yard"],
+          "for": {
+            "attack": "kw.medieval/scene.battlement",
+            "wan_down": "kw.medieval/scene.battlement",
+            "container_unhealthy": "kw.medieval/scene.house",
+            "disk_full": "kw.medieval/scene.cellar",
+            "backup_overdue": "kw.medieval/scene.house",
+            "pi_silent": "kw.medieval/scene.house",
+            "cpu_hot": "kw.medieval/scene.yard",
+            "ssh_session": "kw.medieval/scene.court",
+            "updating": "kw.medieval/scene.smithy",
+            "night": "kw.medieval/scene.house"
+          }
+        },
+        "cast": {
+          "patron": "kw.medieval/patron.a",
+          "foe": "kw.medieval/foe.goblin",
+          "critter": "kw.medieval/critter.fly",
+          "pet": "kw.medieval/pet.cat"
+        },
+        "props": "kw.medieval/props.medieval",
+        "overlay": "kw.medieval/overlay.phosphor",
+        "words": "kw.medieval/words.medieval",
+        "picture": "kw.medieval/scene.camp",
+        "sky": "sky.test"
+      }
+    }
+  }
+}

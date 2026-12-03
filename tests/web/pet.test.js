@@ -99,10 +99,14 @@ test('a page without the compiler, or with the pack unsigned on a deployed page,
 
 // ---- The catch ---------------------------------------------------------------------------------------
 
-/* The engine of a page, time frozen at t, with the input given and the pet calico; returns E. */
+/* The engine of a page, time frozen at t, with the input given and the pet calico; returns E. The
+   sky is left out (KW.sky): with it the knight, the cat and the devices in front are each drawn into
+   a canvas of their own for their shadows and blitted from there (docs/page.md, The draw order),
+   which hides their calls and their order from the record. */
 function engine(KW, input, log) {
   const E = KW.engine;
   KW.hooks = { frozen: true, t: 0 };
+  KW.sky = undefined;
   E.init(context(log || [], false));
   E.reset();
   E.input = Object.assign({ w: KW.state.IDLE, is: 'house', turnMs: 60000, devices: [], tv: false, helmet: 'auto', pet: { id: 'cat', coat: 'calico' } }, input);

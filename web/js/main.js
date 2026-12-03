@@ -34,6 +34,19 @@
   KW.hooks = { hv, frozen: Number.isFinite(tHook), t: Number.isFinite(tHook) ? tHook : 0, kx: hv('kx'), pt: hv('pt'),
     pl: hv('pl') === '1', dv: dvHook == null ? null : ST.listFromHook(dvHook), fixed };
   const freeze = KW.hooks.frozen;
+  /* The sky's hooks, in both modes: tod= the sky's clock, HH:MM, HH:MM:SS or YYYY-MM-DDTHH:MM[:SS]
+     in the display's local time, which stays there with t= and runs on from there without it; wx=
+     the weather now, off (no weather at all) or one of the ten states; wn= the wind, calm, breezy
+     or strong, calm when wx= comes without it; and wxa=<state>:<minutes>, the weather before and
+     how many minutes ago it changed, so that the slow changes and the fade are as if it had. With
+     tod= or wx= the sky is drawn where the state file has no weather, and with tod= on the demo's
+     sun day where it has no sun times. t= alone freezes the knight's time and leaves the weather
+     as it is; the sky's clock is then 22:00 on 3 December 2026 (KW.sky.frozenClock). KW.hooks.sky
+     holds them as KW.state.skyHooks reads them; the demo starts from tod=, wx= and wn= in S, which
+     its Sky row then sets, and writes them back into the address. */
+  const rawHook = k => { const m = H0.match(new RegExp('[#&]' + k + '=([^&]*)')); if (!m) return undefined; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } };
+  const skyHook = KW.hooks.sky = ST.skyHooks(rawHook, line => console.warn(line));
+  Object.assign(S, { tod: skyHook.tod || '', wx: skyHook.wx || '', wn: skyHook.wn || '' });
 
   /* The page's own version, from the meta tag tools/deploy.sh stamps. The repository's own page
      says 'dev'. */
@@ -75,13 +88,15 @@
      pet's coat (calico or ginger); fo= the foe (goblin), cr= the critter (fly), and pr= the prop
      set, wo= the words and ov= the overlay (medieval), or a loaded world's by its long name; hs= the
      headline size (s, m, l), h= the helmet (on, or auto and off for the helmet off indoors; off
-     also takes it off outdoors) and ck= the clock (12 or 24); and sc=<condition>:<scene>,
+     also takes it off outdoors), ck= the clock (12 or 24) and lt= the lightning flash (on or off);
+     and sc=<condition>:<scene>,
      separated by commas, the scene each condition plays in. A value a level does not know is ignored, with a line in the console. */
   // The helmet and the headline size are read from S each time, since the review bar may set
   // them as the address does.
   const HOOK = { look: {}, quiet: {}, scenes: {}, get display() {
     const d = {};
     if (hv('ck') !== undefined) d.clock = { 12: 12, 24: 24 }[hv('ck')] || hv('ck');
+    if (hv('lt') !== undefined) d.lightning = hv('lt') === 'on' ? true : hv('lt') === 'off' ? false : hv('lt');
     if (fixed.has('hs')) d.headline = { s: 'small', m: 'medium', l: 'large' }[S.hs];
     if (fixed.has('h')) d.helmet_indoors = S.h === 'on';
     return d;
@@ -106,7 +121,7 @@
   const forceDemo = new URLSearchParams(location.search).has('demo');
   const talks = !fromDisk && !forceDemo;
   const store = KW.settings.create({ hooks: HOOK, storage: () => window.localStorage, pack: () => KW.knight.basePack(), cache: talks });
-  let lookKey = '{}', kindsKey = '', wordsKey = '', ovReady = false, twelve = false;
+  let lookKey = '{}', kindsKey = '', wordsKey = '', ovReady = false, twelve = false, flash = true;
   /* Puts what the settings say into the knight, the options and the clock. Returns whether the
      knight's look changed. */
   function settle() {
@@ -118,10 +133,13 @@
       // the words and the overlay the settings choose (KW.world.useWords and useOverlay)
       const wk = inp.words + '|' + inp.overlay;
       if (wk !== wordsKey) { wordsKey = wk; KW.world.useWords(inp.words); KW.world.useOverlay(inp.overlay); if (ovReady) overlay(); }
+      // the sky set of the world chosen (KW.world.useSky): its preset's, or the base world's
+      if (KW.world.useSky) KW.world.useSky(r.world ? r.world.id : null);
     }
     if (!fixed.has('h')) S.h = d.helmet_indoors ? 'on' : 'auto';
     if (!fixed.has('hs')) S.hs = { small: 's', medium: 'm', large: 'l' }[d.headline];
     twelve = d.clock === 12;
+    flash = d.lightning !== false;
     if (key === lookKey) return false;
     lookKey = key; KW.knight.look(look);
     return true;
@@ -308,6 +326,27 @@
   }
   if (/^https?:$/.test(location.protocol) && ownVersion !== 'dev') setInterval(checkVersion, VERSION_CHECK_MS);
 
+  /* ---- The sky -------------------------------------------------------------------------------
+     The engine's input.sky, set every frame for KW.sky (docs/page.md): live, from the last valid
+     state file (KW.state.skyOf), the night while there is none and under NO SIGNAL the last valid
+     file's, the sky moving on by the clock; in the demo, from its Sky row and its loop
+     (KW.demo.sky()). The hooks above apply in both. The sky's clock is the wall clock, or tod=; with
+     t= it stays at tod=, or at KW.sky.frozenClock() without tod=. A tod= with no date is on the
+     display's date, the frozen clock's with t=. A page without KW.sky draws no sky and is given
+     none. */
+  let todKey = null, todMs = null, todAt = 0;
+  function skyClock(tod) {
+    const wall = Date.now();
+    if (tod !== todKey) { todKey = tod; todAt = wall; todMs = tod ? ST.todOf(tod, freeze ? KW.sky.frozenClock() : wall) : null; }
+    if (todMs !== null) return freeze ? todMs : todMs + (wall - todAt);
+    return freeze ? KW.sky.frozenClock() : wall;
+  }
+  function skyNow() {
+    const demo = mode === 'demo', spec = demo ? Demo.sky() : skyHook;
+    const base = !demo && lastGood ? ST.skyOf(lastGood, Date.now()) : null;
+    return ST.skyInput({ base, spec, clock: skyClock(spec.tod || null), demo, flash, ago: skyHook.ago });
+  }
+
   /* ---- Go ----------------------------------------------------------------------------------- */
   let lastT = -1e9;
   function frame(now) {
@@ -315,6 +354,7 @@
     if (now - lastT < 48) return; lastT = now;
     if (freeze) now = KW.hooks.t;
     if (mode === 'demo') Demo.tick(now);
+    if (KW.sky) E.input.sky = skyNow();
     E.draw(now);
     if (mode === 'demo') Demo.note(E.note);
   }

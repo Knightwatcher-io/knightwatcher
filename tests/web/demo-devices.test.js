@@ -75,12 +75,12 @@ const refusing = { getItem() { throw new Error('refused'); }, setItem() { throw 
 /* Starts the demo in a sandbox. o: { hash: the address's demo settings, dv: the dv= hook's text,
    storage }. Returns the sandbox's parts and what was sent. */
 function start(o = {}) {
-  const doc = makeDocument(), sent = [], shown = [];
+  const doc = makeDocument(), sent = [], shown = [], hashes = [];
   const storage = o.storage || memoryStorage(o.seed);
   const engine = { input: null, addFly() {}, startSwat() {}, fireEvent() {}, restartTurns() {} };
   const ctx = {
     console, document: doc, navigator: { sendBeacon: u => { sent.push('beacon ' + u); return true; } },
-    history: { replaceState() {} }, performance: { now: () => 0 }, Math, JSON, Set, Map, Object, Array, String, Number,
+    history: { replaceState: (s, t, url) => hashes.push(url) }, performance: { now: () => 0 }, Math, JSON, Set, Map, Object, Array, String, Number,
     setInterval: () => 1, clearInterval() {}, setTimeout: () => 1,
     fetch: u => { sent.push('fetch ' + u); return new Promise(() => {}); },
     XMLHttpRequest: function () { sent.push('xhr'); this.open = () => {}; this.send = () => {}; },
@@ -108,7 +108,7 @@ function start(o = {}) {
   const $ = sel => doc.querySelector(sel);
   const key = k => $('[data-key="' + k + '"]');
   return {
-    KW, D, doc, storage, sent, engine, $, key,
+    KW, D, doc, storage, sent, engine, $, key, hashes,
     placed: () => Array.from(engine.input.devices, d => d.place + ':' + d.kind + (d.ok ? '' : '!')),
     words: () => { const t = shown[shown.length - 1]; return [t.hl, t.sub]; },
     devs: () => doc.documentElement.all().find(e => e.id === 'devs'),
@@ -457,7 +457,7 @@ test('turning one of Under strain\'s buttons on turns the others off', () => {
 // ---- bar=dev, for the website's Your devices button --------------------------------------------
 
 test('bar=dev shows the review bar\'s Devices row alone, at load or on a change of the hash', () => {
-  const all = ['conds', 'evs', 'demo', 'full', 'hide', 'devs', 'details'];
+  const all = ['conds', 'evs', 'demo', 'full', 'hide', 'sky', 'devs', 'details'];
   const s = start({ hash: { bar: '0', demo: '1' } });
   assert.equal(s.doc.body.className, 'nobar');
   assert.deepEqual(s.rows(), all);
@@ -488,4 +488,54 @@ test('bar=dev shows the review bar\'s Devices row alone, at load or on a change 
   live.D.stop();
   live.hashTo('#bar=dev');
   assert.equal(live.KW.opts.bar, '0');
+});
+
+// ---- The Sky row, and the demo loop's skies --------------------------------------------------------
+
+test('the Sky row sets the time, the weather and the wind, Off by default, and writes them into the address', () => {
+  const s = start(), row = s.doc.documentElement.all().find(e => e.id === 'sky');
+  const pressed = () => row.children.filter(b => b.attrs['aria-pressed'] === 'true').map(b => b.dataset.key);
+  assert.deepEqual(row.children.filter(e => e.tagName === 'SPAN').map(e => e.textContent), ['Time', 'Weather', 'Wind']);
+  assert.deepEqual(row.children.filter(e => e.tagName === 'BUTTON').map(e => e.textContent), ['Off', 'Dawn', 'Day', 'Dusk', 'Night', 'Live clock',
+    'Clear', 'Cloud', 'Overcast', 'Fog', 'Drizzle', 'Rain', 'Heavy rain', 'Sleet', 'Snow', 'Thunder', 'Calm', 'Breezy', 'Strong']);
+  const sky = () => plain(s.D.sky()), hash = () => s.hashes[s.hashes.length - 1];
+  assert.deepEqual([sky(), pressed()], [{ tod: null, wx: null, wn: null }, ['time:off']]);
+  assert.doesNotMatch(hash(), /tod=|wx=|wn=/);
+  // each time on the display's date, clear and calm until chosen
+  for (const [k, tod] of [['dawn', '07:47'], ['day', '12:00'], ['dusk', '15:53'], ['night', '22:00']]) {
+    s.key('time:' + k).click();
+    assert.deepEqual([sky(), pressed()], [{ tod, wx: null, wn: null }, ['time:' + k, 'wx:clear', 'wn:calm']]);
+    assert.match(hash(), new RegExp('&tod=' + tod + '$'));
+  }
+  s.key('wx:heavy_rain').click(); s.key('wn:strong').click();
+  assert.deepEqual([sky(), pressed()], [{ tod: '22:00', wx: 'heavy_rain', wn: 'strong' }, ['time:night', 'wx:heavy_rain', 'wn:strong']]);
+  assert.match(hash(), /&tod=22:00&wx=heavy_rain&wn=strong$/);
+  s.key('time:live').click();
+  assert.deepEqual([sky(), pressed()], [{ tod: null, wx: 'heavy_rain', wn: 'strong' }, ['time:live', 'wx:heavy_rain', 'wn:strong']]);
+  s.key('time:off').click();
+  assert.deepEqual([sky(), pressed()], [{ tod: null, wx: null, wn: null }, ['time:off']]);
+  assert.doesNotMatch(hash(), /tod=|wx=|wn=/);
+  // a weather chosen while Off brings in the night; Live clock from Off is clear
+  s.key('wx:snow').click();
+  assert.deepEqual(sky(), { tod: '22:00', wx: 'snow', wn: null });
+  s.key('time:off').click(); s.key('time:live').click();
+  assert.deepEqual(sky(), { tod: null, wx: 'clear', wn: null });
+  // wx=off from the address is Off, and a time chosen then is clear
+  const a = start({ hash: { tod: '12:00', wx: 'off' } });
+  assert.deepEqual(plain(a.D.sky()), { tod: '12:00', wx: 'off', wn: null });
+  a.key('time:dusk').click();
+  assert.deepEqual(plain(a.D.sky()), { tod: '15:53', wx: null, wn: null });
+  // nothing once the demo has stopped for live mode
+  a.D.stop(); a.key('time:off').click();
+  assert.equal(a.KW.opts.tod, '15:53');
+});
+
+test('the demo loop shows four skies, each with its own time and weather, and no weather in its other steps', () => {
+  const s = start({ hash: { demo: '1', tod: '12:00', wx: 'fog' } }), seen = [];
+  for (let t = 0, i = 0; i < s.D.DEMO.length; i++, t += 60000) { s.D.tick(t); const k = plain(s.D.sky()); if (k.tod || k.wx) seen.push([s.KW.opts.is, k.tod, k.wx, k.wn]); else assert.deepEqual(k, { tod: null, wx: null, wn: null }); }
+  assert.deepEqual(seen, [['battlement', '12:00', 'clear', null], ['camp', '15:53', 'rain', 'breezy'], ['yard', '12:00', 'snow', null], ['battlement', '22:00', 'thunder', 'strong']]);
+  // a press of the Sky row stops the loop and shows the row's own
+  s.key('wn:breezy').click();
+  assert.equal(s.KW.opts.demo, '0');
+  assert.deepEqual(plain(s.D.sky()), { tod: '12:00', wx: 'fog', wn: 'breezy' });
 });

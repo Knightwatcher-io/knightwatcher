@@ -19,7 +19,8 @@ const SCRIPTS = ['js/draw.js', 'js/sprites.js', 'js/effects.js', 'js/props.js', 
 /* The scripts that hold the kinds and the scenes, in a sandbox drawing into a context that grows
    one box, [x0, y0, x1, y1], over everything painted until it is read, or with every() keeps each
    box painted apart. Canvases of the fake document paint nowhere; a drawImage of one counts its
-   whole size. */
+   whole size. A glow is light, not a part a place shows, and is not counted: drawn as three discs
+   it filled no rect, and drawn as one smooth sprite it is the one drawImage scaled to a size. */
 function load() {
   let bb = null, all = null;
   const grow = (x0, y0, x1, y1) => { if (all) all.push([x0, y0, x1, y1]); bb = bb ? [Math.min(bb[0], x0), Math.min(bb[1], y0), Math.max(bb[2], x1), Math.max(bb[3], y1)] : [x0, y0, x1, y1]; };
@@ -27,7 +28,7 @@ function load() {
     set() { return true; },
     get(_, k) {
       if (k === 'fillRect') return (x, y, w, h) => grow(x, y, x + w, y + h);
-      if (k === 'drawImage') return (cv, x, y) => grow(x, y, x + cv.width, y + cv.height);
+      if (k === 'drawImage') return (cv, x, y, w) => { if (w === undefined) grow(x, y, x + cv.width, y + cv.height); };
       return () => {};
     },
   });

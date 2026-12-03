@@ -335,7 +335,14 @@
     return h || r ? k + '|' + h + '|' + r : k;
   };
 
+  /* What lights the court and casts shadows in it (docs/scenes.md, The sky, the light and the ground):
+     the data of format 1.5, as the medieval world's pack gives it. It has no sky and no weather;
+     sky.js lays the shadows of its own lights under the figures. */
+  const LIGHT = { floor: [480, 620], indoor: true, lights: [[75, 270, 'lamp', 420], [555, 270, 'lamp', 420], [1035, 270, 'lamp', 420]],
+    casters: [{ pts: [[722, 0], [818, 0], [812, 176], [728, 176]], base: 490 }] };
+
   KW.scenes.court = {
+    light: LIGHT,
     spot: 70, places: PLACES,
     // The conditions this scene can act out (docs/page.md): the court draws the knight and the
     // monarch taking turns to talk, whatever else is up, so it acts the SSH session alone. Kept

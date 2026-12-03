@@ -1,13 +1,40 @@
-/* Knightwatcher scene: the camp in the woods at night, on the fine grid. A quiet scene. The scene
+/* Knightwatcher scene: the camp in the woods under the sky of the moment, on the fine grid. A quiet scene. The scene
    interface is in docs/page.md. */
 (function (KW) {
   'use strict';
   const D = KW.draw, V = KW.view, E = KW.effects, C = D.C;
   const { glow, Rh, ell, rrect, poly, strip, hsh, STEEL3 } = D;
 
+  /* Where the sky shows and what it holds, where the light falls and what casts shadows, and where
+     weather lands (docs/scenes.md, The sky, the light and the ground): the data of format 1.5, as
+     the medieval world's pack gives it. The sky, its stars and the moon are drawn by sky.js, in the
+     box the mark clears. */
+  const LEFT = { L: 1 }, TOP = { T: 1 }, WIDE = { W: 1 };
+  const SKY = {
+    box: { p: [LEFT, TOP], w: WIDE, h: { c: 450, T: -1 } },
+    night: [[0.125, '#010404'], [0.375, '#020807'], [0.625, '#04100c'], [0.875, '#06170f']],
+    stars: { p: [LEFT, TOP], w: WIDE, h: { c: 280, T: -1 } },
+    moon: [377, 134, 30], horizon: 450
+  };
+  const LIGHT = {
+    floor: [530, 620], lights: [[771, 500, 'fire', 520]],
+    casters: [{ pts: [[64, 0], [336, 0], [200, 146]], base: 530 }, { pts: [[30, 0], [78, 0], [78, 330], [30, 330]], base: 530 }, { pts: [[850, 0], [898, 0], [898, 330], [850, 330]], base: 530 },
+      { pts: [[-110, 330], [170, 330], [140, 520], [-80, 520]], base: 530 }, { pts: [[700, 330], [1000, 330], [970, 520], [730, 520]], base: 530 }]
+  };
+  const GROUND = {
+    band: [534, 590],
+    // a length may not fall short of the screen's width less a fixed amount in a pack, so the snow on
+    // the ground right of the fire, and the right tree's box that sways, run on past the right edge.
+    // The canopies hang from the screen's top edge (effects.js, tree), so their boxes do too
+    ledges: [[LEFT, 530, { c: 690, L: -1 }, 5], [852, 530, WIDE, 5], [701, 401, 150, 2], { slope: [200, 387, 132, 472] }, { slope: [200, 387, 268, 472] }],
+    puddles: [[470, 566, 52, 6], [330, 586, 34, 4]],
+    sway: [[LEFT, TOP, { c: 300, L: -1 }, 240], [668, TOP, WIDE, 230]],
+    smoke: [[771, 470, 'fire']]
+  };
+
   function paint() {
-    const { HL, HR, HT, HH, HFL } = V;
-    E.sky.draw({ p: [HL, HT], w: HR - HL, h: HFL - 80 - HT, of: ['#010404', '#020807', '#04100c', '#06170f'] }); E.stars.draw({ p: [HL, HT], w: HR - HL, h: 280 - HT });
+    const { HL, HR, HH, HFL } = V;
+    if (KW.sky) KW.sky.mark(SKY);
     E.pines.draw({ p: [HL, HFL], w: HR - HL });
     E.pines.draw({ p: [HL, HFL], w: HR - HL, step: 150, phase: -40, off: [60, 60], tall: [160, 90], seed: 7, colour: '#0c2718' });
     for (const x of [-190, 30, 850, 1070]) E.tree.draw({ p: [x, HFL] });
@@ -38,8 +65,8 @@
     // the embers over the fire
     E.drift.draw({ p: [765, HFL - 80] }, t);
     KW.devices.draw(t, s);
-    // the fireflies
-    E.wander.draw({ p: [HL, 270], w: HR - HL, h: 200 }, t);
+    // the fireflies, at dusk and at night in fair weather
+    if (s.phase !== 'day' && s.phase !== 'dawn' && s.fair !== false) E.wander.draw({ p: [HL, 270], w: HR - HL, h: 200 }, t);
   }
 
   /* The places for devices (docs/page.md): the pie's, three high ones for cameras and three
@@ -74,6 +101,7 @@
     // stands on, and where the knight watches it from, in units of U as the spot
     tv: { x: 330, stand: 'table', watch: 94 },
     paint, draw, foeZone: FOE_ZONE,
+    sky: SKY, light: LIGHT, ground: GROUND,
     // where the crate may land (docs/scenes.md): the ground between the devices before the tent and
     // the knight's boots at the spot
     crate: { span: [298, 436] }

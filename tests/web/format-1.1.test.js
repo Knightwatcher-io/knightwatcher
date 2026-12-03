@@ -185,10 +185,10 @@ test('one changed value in any world section breaks the signature', () => {
 
 // ---- Versions ------------------------------------------------------------------------------------------
 
-test('the library reads [1, 0] to [1, 4] and refuses [1, 5] at the format step', () => {
-  assert.deepEqual(PK.FORMAT, [1, 4]);
-  for (const f of [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4]]) assert.equal(load(small(f)).ok, true, f.join('.'));
-  for (const f of [[1, 5], [1, 6]]) assert.deepEqual(load(small(f)), { ok: false, step: 'format', reason: 'pack.format: is 1.' + f[1] + ', newer than this engine\'s 1.4', id: 'test.small' });
+test('the library reads [1, 0] to [1, 5] and refuses [1, 6] at the format step', () => {
+  assert.deepEqual(PK.FORMAT, [1, 5]);
+  for (const f of [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5]]) assert.equal(load(small(f)).ok, true, f.join('.'));
+  for (const f of [[1, 6], [1, 7]]) assert.deepEqual(load(small(f)), { ok: false, step: 'format', reason: 'pack.format: is 1.' + f[1] + ', newer than this engine\'s 1.5', id: 'test.small' });
   // a world of 1.1 reads the same as 1.2, which adds only the fields of weapons and foes that fire
   // (tests/web/fire.test.js), and as 1.3, which adds only a scene's quench and bellows
   // (tests/web/world.test.js)
@@ -213,8 +213,9 @@ test('a 1.0 pack reads as it did: no world section, builds only in the base pack
 test('the closed lists are the format\'s, by name', () => {
   const L = PK.WORLD_LISTS;
   assert.deepEqual(L.EFFECTS, ['sky', 'stars', 'ridge', 'bricks', 'pines', 'tree', 'arch', 'shelf', 'stacks', 'tufts', 'pebbles', 'planks', 'rafters', 'horseshoe', 'hood', 'flame', 'candle', 'twinkle', 'drift', 'wander', 'coals', 'steam', 'flutes', 'crust', 'fingers', 'fringe', 'flicker', 'picture', 'burst']);
-  assert.deepEqual(L.MARKS, ['things', 'rest', 'patron', 'sleeper', 'target', 'bubble']);
-  assert.deepEqual(L.PREDICATES, ['tv', 'inBed', 'helmOff', 'strike', 'day', 'night']);
+  // format 1.5 adds the sky mark and the predicates dawn, dusk and fair (tests/web/format-1.5.test.js)
+  assert.deepEqual(L.MARKS, ['things', 'rest', 'patron', 'sleeper', 'target', 'bubble', 'sky']);
+  assert.deepEqual(L.PREDICATES, ['tv', 'inBed', 'helmOff', 'strike', 'day', 'night', 'dawn', 'dusk', 'fair']);
   assert.deepEqual(L.ROUND_ACTS, ['guard', 'look', 'sniff', 'yawn', 'train']);
   assert.deepEqual(L.ROUND_ACTS_14, ['guard', 'look', 'sniff', 'yawn', 'train', 'quench']);
   assert.deepEqual(L.QUIET_CONDITIONS, ['device_down', 'memory_tight']);

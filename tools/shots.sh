@@ -443,6 +443,83 @@ SHOTS=(
   "streams-badge-m|bar=0&t=2300&on=disk,cpu,plex&st=2&hs=m"
   "streams-badge-l|bar=0&t=2300&on=disk,cpu,plex&st=2&hs=l"
   "streams-badge-court|bar=0&t=3450&on=ssh,plex&st=2"
+  # the sky (format 1.5, docs/shots.md): each with time frozen at 0 and the sky's clock on 3 December
+  # 2026 by tod=, the demo's sun day (sunrise 07:47, sunset 15:53). The four phases in clear calm
+  # weather in each scene that shows the sky
+  "sky-phase-battlement-dawn|bar=0&t=0&is=battlement&tod=2026-12-03T07:47&wx=clear&wn=calm"
+  "sky-phase-battlement-day|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=clear&wn=calm"
+  "sky-phase-battlement-dusk|bar=0&t=0&is=battlement&tod=2026-12-03T15:53&wx=clear&wn=calm"
+  "sky-phase-battlement-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  "sky-phase-camp-dawn|bar=0&t=0&is=camp&tod=2026-12-03T07:47&wx=clear&wn=calm"
+  "sky-phase-camp-day|bar=0&t=0&is=camp&tod=2026-12-03T12:00&wx=clear&wn=calm"
+  "sky-phase-camp-dusk|bar=0&t=0&is=camp&tod=2026-12-03T15:53&wx=clear&wn=calm"
+  "sky-phase-camp-night|bar=0&t=0&is=camp&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  "sky-phase-yard-dawn|bar=0&t=0&is=yard&tod=2026-12-03T07:47&wx=clear&wn=calm"
+  "sky-phase-yard-day|bar=0&t=0&is=yard&tod=2026-12-03T12:00&wx=clear&wn=calm"
+  "sky-phase-yard-dusk|bar=0&t=0&is=yard&tod=2026-12-03T15:53&wx=clear&wn=calm"
+  "sky-phase-yard-night|bar=0&t=0&is=yard&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  "sky-phase-house-dawn|bar=0&t=0&is=house&tod=2026-12-03T07:47&wx=clear&wn=calm"
+  "sky-phase-house-day|bar=0&t=0&is=house&tod=2026-12-03T12:00&wx=clear&wn=calm"
+  "sky-phase-house-dusk|bar=0&t=0&is=house&tod=2026-12-03T15:53&wx=clear&wn=calm"
+  "sky-phase-house-night|bar=0&t=0&is=house&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  # each weather state on the battlement at noon and at night, calm
+  "sky-wx-battlement-clear-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=clear&wn=calm"
+  "sky-wx-battlement-clear-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  "sky-wx-battlement-cloud-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=cloud&wn=calm"
+  "sky-wx-battlement-cloud-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=cloud&wn=calm"
+  "sky-wx-battlement-overcast-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=overcast&wn=calm"
+  "sky-wx-battlement-overcast-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=overcast&wn=calm"
+  "sky-wx-battlement-fog-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=fog&wn=calm"
+  "sky-wx-battlement-fog-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=fog&wn=calm"
+  "sky-wx-battlement-drizzle-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=drizzle&wn=calm"
+  "sky-wx-battlement-drizzle-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=drizzle&wn=calm"
+  "sky-wx-battlement-rain-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=rain&wn=calm"
+  "sky-wx-battlement-rain-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=rain&wn=calm"
+  "sky-wx-battlement-heavy-rain-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=heavy_rain&wn=calm"
+  "sky-wx-battlement-heavy-rain-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=heavy_rain&wn=calm"
+  "sky-wx-battlement-sleet-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=sleet&wn=calm"
+  "sky-wx-battlement-sleet-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=sleet&wn=calm"
+  "sky-wx-battlement-snow-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=snow&wn=calm"
+  "sky-wx-battlement-snow-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=snow&wn=calm"
+  "sky-wx-battlement-thunder-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=thunder&wn=calm"
+  "sky-wx-battlement-thunder-night|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=thunder&wn=calm"
+  # the wind in the camp's trees, its smoke and the rain at noon
+  "sky-wind-camp-calm|bar=0&t=0&is=camp&tod=2026-12-03T12:00&wx=rain&wn=calm"
+  "sky-wind-camp-breezy|bar=0&t=0&is=camp&tod=2026-12-03T12:00&wx=rain&wn=breezy"
+  "sky-wind-camp-strong|bar=0&t=0&is=camp&tod=2026-12-03T12:00&wx=rain&wn=strong"
+  # the lightning at the first flicker of the first strike, 1 599 ms in, with the flash on and off
+  "sky-flash-on|bar=0&t=1620&is=battlement&tod=2026-12-03T22:00&wx=thunder&wn=strong&lt=on"
+  "sky-flash-off|bar=0&t=1620&is=battlement&tod=2026-12-03T22:00&wx=thunder&wn=strong&lt=off"
+  # the shadows: the sun through the day, overcast, the moon, the torch, the fire, the sconce, a window,
+  # and the lights indoors
+  "sky-shadow-battlement-0840|bar=0&t=0&is=battlement&tod=2026-12-03T08:40&wx=clear&wn=calm"
+  "sky-shadow-battlement-noon|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=clear&wn=calm"
+  "sky-shadow-battlement-1515|bar=0&t=0&is=battlement&tod=2026-12-03T15:15&wx=clear&wn=calm"
+  "sky-shadow-battlement-overcast|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=overcast&wn=calm"
+  "sky-shadow-battlement-moon|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  "sky-shadow-battlement-torch|bar=0&t=0&is=battlement&tod=2026-12-03T22:00&wx=cloud&kx=110&wn=calm"
+  "sky-shadow-camp-fire|bar=0&t=0&is=camp&tod=2026-12-03T22:00&wx=clear&kx=120&wn=calm"
+  "sky-shadow-yard-sconce|bar=0&t=0&is=yard&tod=2026-12-03T18:00&wx=cloud&kx=100&wn=calm"
+  "sky-shadow-house-noon|bar=0&t=0&is=house&tod=2026-12-03T12:00&wx=clear&wn=calm"
+  "sky-shadow-house-night|bar=0&t=0&is=house&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  "sky-shadow-smithy|bar=0&t=0&on=update&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  "sky-shadow-cellar|bar=0&t=0&on=disk&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  "sky-shadow-court|bar=0&t=0&on=ssh&tod=2026-12-03T22:00&wx=clear&wn=calm"
+  # the slow changes: snow half settled, the ground drying under a rainbow, a phase half faded in and
+  # rain half faded into clear
+  "sky-slow-yard-snow-half|bar=0&t=0&is=yard&tod=2026-12-03T12:00&wx=snow&wxa=cloud:30&wn=calm"
+  "sky-slow-battlement-rainbow|bar=0&t=0&is=battlement&tod=2026-12-03T14:00&wx=clear&wxa=rain:5&wn=calm"
+  "sky-slow-battlement-dusk-fade|bar=0&t=0&is=battlement&tod=2026-12-03T15:23:45&wx=clear&wn=calm"
+  "sky-slow-battlement-rain-fade|bar=0&t=0&is=battlement&tod=2026-12-03T12:00&wx=clear&wxa=rain:0.75&wn=calm"
+  # the house's window
+  "sky-house-0800-fog|bar=0&t=0&is=house&tod=2026-12-03T08:00&wx=fog&wn=calm"
+  "sky-house-dusk-rain|bar=0&t=0&is=house&tod=2026-12-03T15:53&wx=rain&wn=breezy"
+  "sky-house-night-snow|bar=0&t=0&is=house&tod=2026-12-03T22:00&wx=snow&wn=calm"
+  "sky-house-night-thunder|bar=0&t=0&is=house&tod=2026-12-03T22:00&wx=thunder&wn=strong"
+  "sky-house-noon-cloud|bar=0&t=0&is=house&tod=2026-12-03T12:00&wx=cloud&wn=breezy"
+  # the knight asleep: at dawn in clear weather, and at night in the rain
+  "sky-asleep-dawn|bar=0&t=0&on=night&tod=2026-12-03T07:47&wx=clear&wn=calm"
+  "sky-asleep-night-rain|bar=0&t=0&on=night&tod=2026-12-03T22:00&wx=rain&wn=breezy"
 )
 
 # The test world loaded (see worlds above). First the settings screen: the knight's page with the

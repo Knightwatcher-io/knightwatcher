@@ -135,6 +135,148 @@
     return { line, badge: (n ? n + ' ' : '') + 'STREAMING' };
   }
 
+  /* ---- The weather ---------------------------------------------------------------------------
+     facts.weather (docs/state.md) gives the weather now, the wind and the sun times. The collector
+     says what is true; the page decides how the sky looks, in KW.sky, from what skyOf and skyInput
+     make of it. SKY_STATES and SKY_WINDS are the values the page knows, KW.sky's own lists. A
+     reading whose time is more than WEATHER_STALE_MS from the page's clock, either way, is drawn
+     clear and calm: eight missed reads. */
+  const SKY_STATES = ['clear', 'cloud', 'overcast', 'fog', 'drizzle', 'rain', 'heavy_rain', 'sleet', 'snow', 'thunder'];
+  const SKY_WINDS = ['calm', 'breezy', 'strong'];
+  const WEATHER_STALE_MS = 2 * 60 * 60 * 1000, MAX_SUN_DAYS = 9;
+  const UTC_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
+  /* A UTC timestamp as ms, or NaN when it is not one: "2026-12-03T14:00:00Z", a real date. With
+     minute, the seconds must be 00, as the sun times always are. */
+  function utcMs(v, minute) {
+    if (typeof v !== 'string' || !UTC_TIME.test(v) || (minute && !v.endsWith(':00Z'))) return NaN;
+    const ms = Date.parse(v);
+    return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 19) + 'Z' === v ? ms : NaN;
+  }
+  /* The sun times as [[rise, set], ...] in ms, null for a day the sun does not rise or set, or null
+     when the list breaks the contract's rules: 1 to 9 days, each with rise and set, and every time
+     given later than the one before it. */
+  function sunOf(list) {
+    if (!Array.isArray(list) || list.length < 1 || list.length > MAX_SUN_DAYS) return null;
+    const out = [];
+    let last = -Infinity;
+    for (const day of list) {
+      if (!isObj(day) || !has(day, 'rise') || !has(day, 'set')) return null;
+      const pair = [];
+      for (const v of [day.rise, day.set]) {
+        if (v === null) { pair.push(null); continue; }
+        const ms = utcMs(v, true);
+        if (!(ms > last)) return null;
+        last = ms; pair.push(ms);
+      }
+      out.push(pair);
+    }
+    return out;
+  }
+  const wholeIn = (v, lo, hi) => v === null || (Number.isInteger(v) && v >= lo && v <= hi);
+  /* facts.weather as the page reads it, or null when there is none or it breaks the contract:
+     { at, now, wind, code, kmh, sun }, at the reading's time in ms or null, now and wind a value the
+     page knows or null (a value it does not know reads as null, and is drawn clear or calm), code
+     and kmh the provider's figures for the status page, and sun the sun times (sunOf), null when
+     the list breaks its rules: the reading still stands, and the sky is night. A key the page does
+     not know is ignored, as in every section. */
+  function weatherOf(sec) {
+    if (!isObj(sec) || !['at', 'now', 'wind', 'code', 'wind_kmh', 'sun'].every(k => has(sec, k))) return null;
+    const at = sec.at === null ? null : utcMs(sec.at, false);
+    if (Number.isNaN(at) || !wholeIn(sec.code, 0, 99) || !wholeIn(sec.wind_kmh, 0, 500)) return null;
+    if ((sec.now !== null && typeof sec.now !== 'string') || (sec.wind !== null && typeof sec.wind !== 'string')) return null;
+    // at, wind, code and wind_kmh are all null or all set, and now is null whenever at is
+    const set = [sec.at, sec.wind, sec.code, sec.wind_kmh].filter(v => v !== null).length;
+    if ((set !== 0 && set !== 4) || (at === null && sec.now !== null)) return null;
+    return { at, now: SKY_STATES.includes(sec.now) ? sec.now : null, wind: SKY_WINDS.includes(sec.wind) ? sec.wind : null,
+      code: sec.code, kmh: sec.wind_kmh, sun: sunOf(sec.sun) };
+  }
+  /* What the sky draws from a view (map's, or null) at the page's clock nowMs: { off, sun, now,
+     wind, at, stale, fresh }. off with no weather at all, the sky then night, clear and calm; sun
+     the sun times or null; now and wind those of a fresh reading, clear and calm for one that is
+     stale (at null, or more than WEATHER_STALE_MS from nowMs either way) or a value the page does not
+     know; at the reading's time in ms or null; stale whether a reading's time is too far from nowMs;
+     fresh whether now is a reading's own, fresh and known. Only a change between two fresh readings
+     is weather changing: the sky fades into it and starts the drying and the rainbow (sky.js). */
+  function skyOf(view, nowMs) {
+    const wx = isObj(view) && isObj(view.weather) ? view.weather : null;
+    if (!wx) return { off: true, sun: null, now: 'clear', wind: 'calm', at: null, stale: false, fresh: false };
+    const stale = wx.at !== null && Math.abs(nowMs - wx.at) > WEATHER_STALE_MS, fresh = wx.at !== null && !stale;
+    return { off: false, sun: wx.sun, now: fresh && wx.now ? wx.now : 'clear', wind: fresh && wx.wind ? wx.wind : 'calm', at: wx.at, stale, fresh: fresh && !!wx.now };
+  }
+
+  /* The sky's hooks in the address (docs/display.md): tod= the sky's clock, wx= the weather now,
+     wn= the wind and wxa= the weather before it, <state>:<minutes>. get(key) gives a hook's value,
+     decoded, or undefined without it. Returns { tod, wx, wn, ago }: tod the text, checked by todOf;
+     wx 'off' or a state; wn a wind; ago { from, min }; each null without the hook or with a value
+     the page does not know, which say(line) reports. */
+  const TOD = /^(?:(\d{4})-(\d\d)-(\d\d)T)?(\d\d):(\d\d)(?::(\d\d))?$/;
+  const AGO = /^([a-z_]+):(\d+(?:\.\d+)?)$/;
+  function skyHooks(get, say) {
+    const out = { tod: null, wx: null, wn: null, ago: null };
+    const no = (k, v, why) => say('knightwatcher: sky: ' + k + '= "' + String(v).slice(0, 40) + '" in the address is ignored: ' + why);
+    const tod = get('tod'), wx = get('wx'), wn = get('wn'), wxa = get('wxa');
+    if (tod !== undefined) { if (todOf(tod, 0) !== null) out.tod = tod; else no('tod', tod, 'not HH:MM, HH:MM:SS or YYYY-MM-DDTHH:MM[:SS]'); }
+    if (wx !== undefined) { if (wx === 'off' || SKY_STATES.includes(wx)) out.wx = wx; else no('wx', wx, 'not off or a weather the page knows'); }
+    if (wn !== undefined) { if (SKY_WINDS.includes(wn)) out.wn = wn; else no('wn', wn, 'not a wind the page knows'); }
+    if (wxa !== undefined) {
+      const m = AGO.exec(wxa);
+      if (m && SKY_STATES.includes(m[1]) && Number.isFinite(+m[2])) out.ago = { from: m[1], min: +m[2] };
+      else no('wxa', wxa, 'not <weather>:<minutes>');
+    }
+    return out;
+  }
+  /* A tod= text as ms, the display's local time, or null when it is not one: HH:MM or HH:MM:SS on
+     the local date of dayMs, or YYYY-MM-DDTHH:MM[:SS] on its own date. */
+  function todOf(text, dayMs) {
+    const m = TOD.exec(String(text));
+    if (!m) return null;
+    const h = +m[4], mi = +m[5], s = m[6] === undefined ? 0 : +m[6];
+    if (h > 23 || mi > 59 || s > 59) return null;
+    const day = new Date(dayMs), dated = m[1] !== undefined;
+    const y = dated ? +m[1] : day.getFullYear(), mo = dated ? +m[2] - 1 : day.getMonth(), d = dated ? +m[3] : day.getDate();
+    const t = new Date(2000, 0, 1, h, mi, s, 0);
+    t.setFullYear(y, mo, d);
+    if (dated && (y < 1970 || t.getFullYear() !== y || t.getMonth() !== mo || t.getDate() !== d)) return null;
+    return t.getTime();
+  }
+
+  /* The demo's sun day (docs/display.md): sunrise 07:47 and sunset 15:53, local, London's on 3
+     December, as [[rise, set], ...] in ms from the day before clockMs's local date to a week after
+     it. The demo's sky uses it, and so does tod= on a state file with no sun times. The last day
+     asked for is kept, so a frame gives the same list as the frame before. */
+  const DEMO_SUN = { rise: [7, 47], set: [15, 53] };
+  let sunKept = { key: '', days: null };
+  function sunDay(clockMs) {
+    const c = new Date(clockMs), key = c.getFullYear() + '-' + c.getMonth() + '-' + c.getDate();
+    if (sunKept.key !== key) {
+      const at = (i, hm) => new Date(c.getFullYear(), c.getMonth(), c.getDate() + i, hm[0], hm[1], 0, 0).getTime(), days = [];
+      for (let i = -1; i <= 7; i++) days.push([at(i, DEMO_SUN.rise), at(i, DEMO_SUN.set)]);
+      sunKept = { key, days };
+    }
+    return sunKept.days;
+  }
+  /* The engine's input.sky (docs/page.md) from o: base, what skyOf made of the last valid view, or
+     null in the demo and before one; spec, the sky asked for, { tod, wx, wn } as skyHooks gives
+     them or the demo's row sets them; clock, the sky's clock in ms; demo, whether the demo runs;
+     flash, the resolved lightning setting; ago, wxa='s { from, min } or null.
+     wx=off is no weather. tod= or a weather asked for draws a sky where the file has none, clear and
+     calm unless asked otherwise; the sun times are the file's, or the demo's sun day in the demo and
+     with tod=. wn= is calm when wx= comes without it. Nothing asked for and no weather is off. */
+  function skyInput(o) {
+    const base = isObj(o.base) && !o.base.off ? o.base : null, spec = isObj(o.spec) ? o.spec : {};
+    const tod = spec.tod || null, wx = spec.wx || null, wn = spec.wn || null, flash = o.flash !== false;
+    if (wx === 'off' || (!base && !tod && !wx)) return { off: true, sun: null, now: 'clear', wind: 'calm', clock: o.clock, flash, ago: null };
+    return {
+      off: false,
+      sun: base && base.sun ? base.sun : o.demo || tod ? sunDay(o.clock) : null,
+      // whether now is a fresh reading: the address's and the demo's always are
+      fresh: wx ? true : base ? base.fresh !== false : true,
+      now: wx || (base ? base.now : 'clear'),
+      wind: wn || (wx || !base ? 'calm' : base.wind),
+      clock: o.clock, flash, ago: isObj(o.ago) ? o.ago : null
+    };
+  }
+
   /* The engine's record of one condition: its id, lv and scene from the table above, its colour
      from the file's level (or the design's when the file has none), and the file's words. file is
      the file's own id. A check is acted as the condition it borrows: its id, lv and scene are that
@@ -235,7 +377,9 @@
                   string
        analytics  whether the collector's usage counts are on, true or false, for the status page,
                   or null when the file does not say (a collector from before them, or --once
-                  run by hand with an older one) */
+                  run by hand with an older one)
+       weather    facts.weather as weatherOf reads it, or null when there is none or it breaks the
+                  contract: the sky is then night, clear and calm (skyOf) */
   function map(file, nowMs) {
     if (!isObj(file)) return { ok: false, problem: 'malformed', generatedAt: null };
     const gen = typeof file.generated_at === 'string' ? Date.parse(file.generated_at) : NaN;
@@ -284,7 +428,11 @@
         const e = file.sources[k], at = typeof e.at === 'string' ? Date.parse(e.at) : NaN;
         return { name: k, ok: e.ok === true, at: Number.isFinite(at) ? at : null, error: str(e.error) };
       }) : [],
-      analytics: isObj(file.analytics) && typeof file.analytics.on === 'boolean' ? file.analytics.on : null
+      analytics: isObj(file.analytics) && typeof file.analytics.on === 'boolean' ? file.analytics.on : null,
+      weather: weatherOf(facts.weather),
+      // a weather section given but refused for a breach of the contract: the status page says so,
+      // rather than that the collector reads no weather
+      weatherRefused: has(facts, 'weather') && facts.weather !== null && weatherOf(facts.weather) === null
     };
   }
 
@@ -414,7 +562,8 @@
     poll();
   }
 
-  const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start };
+  const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
+    SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput };
   KW.state = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? (window.KW = window.KW || {}) : {});

@@ -336,7 +336,13 @@
     g3: { cls: 'ground', kind: 'floor', x: 760, y: 594, w: 132, h: 112, front: true }
   };
 
+  /* What lights the smithy and casts shadows in it (docs/scenes.md, The sky, the light and the ground):
+     the data of format 1.5, as the medieval world's pack gives it. It has no sky and no weather;
+     sky.js lays the shadows of its own lights under the figures. */
+  const LIGHT = { floor: [530, 620], indoor: true, lights: [[840, 410, 'fire', 700]], casters: [] };
+
   KW.scenes.smithy = {
+    light: LIGHT,
     spot: 88, places: PLACES, rests: RESTS, helmet: false, sword: false,
     // The conditions this scene can act out (docs/page.md): the update by the hammer, the CPU running
     // hot by the bellows, and a device down and the memory tight standing where the knight is, as a
