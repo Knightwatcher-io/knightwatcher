@@ -62,13 +62,16 @@ function context(log) {
   });
 }
 /* A canvas whose context writes into its own log, emptied each time its width is set, which is how
-   the engine starts to paint a backdrop; painted counts those times. */
+   the engine starts to paint a backdrop (painted counts those times), and each time the whole of it
+   is cleared, as the shadow pass empties the canvases it keeps. */
 function canvas() {
   const log = [];
   let w = 300, h = 150;
   const cv = { [LOG]: log, painted: 0, get width() { return w; }, set width(v) { w = v; log.length = 0; cv.painted++; }, get height() { return h; }, set height(v) { h = v; log.length = 0; } };
-  const ctx = context(log);
-  cv.getContext = () => ctx;
+  const ctx = context(log), clear = ctx.clearRect;
+  const whole = (x, y, cw, ch) => { if (x <= 0 && y <= 0 && x + cw >= w && y + ch >= h) log.length = 0; else clear(x, y, cw, ch); };
+  const c = new Proxy(ctx, { get(o, k) { return k === 'clearRect' ? whole : o[k]; }, set(o, k, v) { o[k] = v; return true; } });
+  cv.getContext = () => c;
   return cv;
 }
 
