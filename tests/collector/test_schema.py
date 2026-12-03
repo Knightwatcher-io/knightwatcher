@@ -289,7 +289,8 @@ class CollectorAgreesTest(unittest.TestCase):
         with_secret = {
             t["table"][8:] for t in S["tables"] if any(s["key"] == "secret" for s in t["settings"])
         }
-        self.assertEqual(with_secret, set(kinds.SECTIONS) | set(kinds.LISTS))
+        # [sources.weather] reads no provider: its secret names its one key, which is optional.
+        self.assertEqual(with_secret, set(kinds.SECTIONS) | set(kinds.LISTS) | {"weather"})
         # A list's entry names its provider, of the list's kind, and has no default one; a check
         # of [[sources.json]] is compiled into a provider of its own.
         for name, kind in kinds.LISTS.items():
@@ -329,7 +330,15 @@ class CollectorAgreesTest(unittest.TestCase):
 
     def test_every_provider_names_its_variables(self):
         by_provider: dict[str, list[str]] = {}
+        # The weather's key is read by no provider: optional, under the secret its section names.
+        weather = [e for e in schema.credentials() if "provider" not in e]
+        self.assertEqual([e["name"] for e in weather], ["KW_WEATHER_API_KEY"])
+        self.assertEqual((weather[0]["secret"], weather[0]["field"]), ("weather", "api_key"))
+        self.assertIs(weather[0]["required"], False)
+        self.assertEqual(schema.setting("sources.weather", "secret")["default"], "weather")
         for e in schema.credentials():
+            if "provider" not in e:
+                continue
             self.assertEqual(e["name"], schema.env_name(e["secret"], e["field"]))
             # Each is read under the provider's id unless a section's secret says otherwise.
             self.assertEqual(e["secret"], e["provider"])

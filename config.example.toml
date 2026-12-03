@@ -189,6 +189,20 @@ ignore_sources = []
 # verify_tls = true            # with an https url, whether its certificate is checked
 # secret = "lidarr"            # reads KW_LIDARR_API_KEY; one crate for each album
 
+# Weather and a real day and night. Off until this table is written. The location is rounded to
+# two decimal places (about 1 km) before it is sent, and goes to the address below alone: by
+# default Open-Meteo, https://open-meteo.com, whose free API is for non-commercial use. A business
+# sets url to Open-Meteo's paid API, https://customer-api.open-meteo.com, with its key in .env as
+# KW_WEATHER_API_KEY, or to a copy of Open-Meteo it runs itself. Never sent in the usage counts.
+# [sources.weather]
+# enabled = true
+# latitude = 51.50
+# longitude = -0.12
+# every_s = 900               # at least 600; each read is up to three minutes later still
+# url = "https://api.open-meteo.com"
+# verify_tls = true           # with an https url, whether its certificate is checked
+# secret = "weather"          # reads KW_WEATHER_API_KEY from .env, when it is set
+
 # More services whose imports are read, each a [[sources.imports]] table: another Sonarr, Radarr
 # or Lidarr, or a service a provider file of your own reads. Each is the source imports:<name>.
 # Set them here; the admin page lists them. Remove the "# " before each line to use one.
@@ -301,6 +315,7 @@ ignore_sources = []
 # headline = "medium"         # small, medium or large
 # clock = 24                  # 24 or 12
 # helmet_indoors = false      # true keeps the helmet on in the house and the smithy
+# lightning = true            # false: a storm is dark rain and cloud with no flash
 
 # [quiet]
 # scenes = ["battlement", "camp", "house", "yard", "smithy"]   # one or more of these five, no repeats

@@ -250,6 +250,33 @@
       ]
     },
     {
+      "table": "sources.weather",
+      "help": "Weather and a real day and night, from Open-Meteo or the address url names: the weather now and the wind at the location, and the sunrise and sunset of yesterday and the coming week, which the page draws the sky from. Off until this table is written.",
+      "settings": [
+        { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
+          "gui": { "admin": { "section": "Sources: weather", "label": "On" } }, "editable": false,
+          "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. Set in config.toml alone, not on the admin page, since it decides whether the location is sent out." },
+        { "key": "latitude", "type": "number", "default": null, "optional": true, "required": true, "required_problem": "required", "min": -90, "max": 90, "problem": "must be a number from -90 to 90", "scope": "household",
+          "gui": { "admin": { "section": "Sources: weather", "label": "Latitude" } }, "editable": false,
+          "help": "The location's latitude in degrees, north positive, such as 51.50. Rounded to two decimal places (about 1 km) before it is sent, and never sent, logged or kept with more. Set in config.toml alone, not on the admin page." },
+        { "key": "longitude", "type": "number", "default": null, "optional": true, "required": true, "required_problem": "required", "min": -180, "max": 180, "problem": "must be a number from -180 to 180", "scope": "household",
+          "gui": { "admin": { "section": "Sources: weather", "label": "Longitude" } }, "editable": false,
+          "help": "The location's longitude in degrees, east positive, such as -0.12. Rounded to two decimal places as latitude is. Set in config.toml alone, not on the admin page." },
+        { "key": "every_s", "type": "integer", "default": 900, "min": 600, "unit": "seconds", "scope": "household",
+          "gui": { "admin": { "section": "Sources: weather", "label": "Read every" } }, "editable": false,
+          "help": "How often the source is read, each time plus an offset of up to three minutes drawn afresh, so that installs started together drift apart. Set in config.toml alone." },
+        { "key": "url", "type": "string", "default": "https://api.open-meteo.com", "form": "an http:// or https:// address, with no query", "scope": "household",
+          "gui": { "admin": { "section": "Sources: weather", "label": "Address" } }, "editable": false,
+          "help": "Where the weather is asked for, and the only place the location goes: Open-Meteo's free API by default, which is for non-commercial use. A business sets Open-Meteo's paid API, https://customer-api.open-meteo.com, with its key in .env as KW_WEATHER_API_KEY, or a copy of Open-Meteo it runs itself. A path is kept and a trailing / dropped. Set in config.toml alone, not on the admin page, since it decides where the location and the key are sent." },
+        { "key": "verify_tls", "type": "boolean", "default": true, "scope": "household",
+          "gui": { "admin": { "section": "Sources: weather", "label": "Check the certificate" } }, "editable": false,
+          "help": "Whether the certificate of an https url is checked. false reads a copy of Open-Meteo whose certificate is self-signed: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the location and the key are sent." },
+        { "key": "secret", "type": "string", "default": "weather", "form": "letters, digits and underscores", "scope": "household",
+          "gui": { "admin": { "section": "Sources: weather", "label": "Credential name" } }, "editable": false,
+          "help": "The name its key is read under in .env: `KW_<SECRET>_API_KEY`, in capitals, so KW_WEATHER_API_KEY by default. The key is optional: Open-Meteo's free API takes none. Set in config.toml alone." }
+      ]
+    },
+    {
       "table": "sources.dns",
       "help": "Whether the DNS server answers.",
       "settings": [
@@ -771,7 +798,10 @@
           "help": "Whether the clock shows 24 hours or 12." },
         { "key": "helmet_indoors", "type": "boolean", "default": null, "page_default": false, "scope": "display",
           "gui": { "admin": { "section": "Household display", "label": "Helmet indoors" }, "wall": { "section": "Display", "label": "Helmet indoors" } }, "editable": true,
-          "help": "Whether the helmet stays on in the house and the smithy." }
+          "help": "Whether the helmet stays on in the house and the smithy." },
+        { "key": "lightning", "type": "boolean", "default": null, "page_default": true, "scope": "display",
+          "gui": { "admin": { "section": "Household display", "label": "Lightning flash" }, "wall": { "section": "Display", "label": "Lightning flash" } }, "editable": true,
+          "help": "Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true." }
       ]
     },
     {
@@ -956,6 +986,10 @@
     { "name": "KW_GLANCES_BASIC_PASSWORD", "scope": "credential", "provider": "glances_basic", "field": "password", "secret": "glances_basic", "default": null,
       "example": "an-invented-password", "form": "a password",
       "gui": { "admin": { "section": "Credentials", "label": "Glances password" } }, "editable": false,
-      "help": "The password Glances was started with (--password). Sent with every read as HTTP basic credentials, so use an https url where the network is not your own." }
+      "help": "The password Glances was started with (--password). Sent with every read as HTTP basic credentials, so use an https url where the network is not your own." },
+    { "name": "KW_WEATHER_API_KEY", "scope": "credential", "required": false, "field": "api_key", "secret": "weather", "default": null,
+      "example": "AbCdEfGhIjKlMnOp0123", "form": "an Open-Meteo API key, or empty for none",
+      "gui": { "admin": { "section": "Credentials", "label": "Open-Meteo API key" } }, "editable": false,
+      "help": "The key of Open-Meteo's paid API, for [sources.weather] with url set to https://customer-api.open-meteo.com, or the key a copy of Open-Meteo run by yourself asks for. Optional: Open-Meteo's free API, the default, takes none, and left empty no key is sent. When set, it goes in the address as apikey, to url alone." }
   ]
 }

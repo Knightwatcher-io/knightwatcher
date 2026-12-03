@@ -421,6 +421,20 @@ Whether the internet answers.
 | `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
 | `urls` | one or more http:// or https:// addresses | `["https://1.1.1.1/cdn-cgi/trace"]` | household | Tried in turn; the internet is up if any answers with a 2xx. An address avoids depending on DNS. |
 
+### [sources.weather]
+
+Weather and a real day and night, from Open-Meteo or the address url names: the weather now and the wind at the location, and the sunrise and sunset of yesterday and the coming week, which the page draws the sky from. Off until this table is written.
+
+| Key | Values | Default | Scope | What it does |
+|---|---|---|---|---|
+| `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. Set in config.toml alone, not on the admin page, since it decides whether the location is sent out. |
+| `latitude` | a number, from -90 to 90 | required | household | The location's latitude in degrees, north positive, such as 51.50. Rounded to two decimal places (about 1 km) before it is sent, and never sent, logged or kept with more. Set in config.toml alone, not on the admin page. |
+| `longitude` | a number, from -180 to 180 | required | household | The location's longitude in degrees, east positive, such as -0.12. Rounded to two decimal places as latitude is. Set in config.toml alone, not on the admin page. |
+| `every_s` | a whole number of seconds, at least 600 | `900` | household | How often the source is read, each time plus an offset of up to three minutes drawn afresh, so that installs started together drift apart. Set in config.toml alone. |
+| `url` | an http:// or https:// address, with no query | `"https://api.open-meteo.com"` | household | Where the weather is asked for, and the only place the location goes: Open-Meteo's free API by default, which is for non-commercial use. A business sets Open-Meteo's paid API, https://customer-api.open-meteo.com, with its key in .env as KW_WEATHER_API_KEY, or a copy of Open-Meteo it runs itself. A path is kept and a trailing / dropped. Set in config.toml alone, not on the admin page, since it decides where the location and the key are sent. |
+| `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a copy of Open-Meteo whose certificate is self-signed: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the location and the key are sent. |
+| `secret` | letters, digits and underscores | `"weather"` | household | The name its key is read under in .env: `KW_<SECRET>_API_KEY`, in capitals, so KW_WEATHER_API_KEY by default. The key is optional: Open-Meteo's free API takes none. Set in config.toml alone. |
+
 ### [sources.dns]
 
 Whether the DNS server answers.
@@ -676,6 +690,7 @@ How every display shows the words. A choice made on a wall's settings screen or 
 | `headline` | `"small"`, `"medium"` or `"large"` | none; the page's own is `"medium"` | display | The size of the headline. |
 | `clock` | `24` or `12` | none; the page's own is `24` | display | Whether the clock shows 24 hours or 12. |
 | `helmet_indoors` | `true` or `false` | none; the page's own is `false` | display | Whether the helmet stays on in the house and the smithy. |
+| `lightning` | `true` or `false` | none; the page's own is `true` | display | Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true. |
 
 ### [quiet]
 
@@ -756,6 +771,7 @@ Every variable the project reads from `.env`. The host paths are the folders and
 | `KW_BESZEL_PASSWORD` | credential | a password, such as `an-invented-password` | none | That user's password. Beszel answers a wrong one with 400, which the collector counts as refused credentials and pauses for 20 minutes. Read when the source is enabled; its `secret` setting names the variable. |
 | `KW_GLANCES_BASIC_USERNAME` | credential | a user name, such as `glances` | none | Glances's user name, for the glances_basic provider, which an entry of [[sources.usage]] reads with from = "glances_basic": glances, unless Glances was started with --username. Read when the source is enabled; its `secret` setting names the variable. |
 | `KW_GLANCES_BASIC_PASSWORD` | credential | a password, such as `an-invented-password` | none | The password Glances was started with (--password). Sent with every read as HTTP basic credentials, so use an https url where the network is not your own. Read when the source is enabled; its `secret` setting names the variable. |
+| `KW_WEATHER_API_KEY` | credential | an Open-Meteo API key, or empty for none, such as `AbCdEfGhIjKlMnOp0123` | none | The key of Open-Meteo's paid API, for [sources.weather] with url set to https://customer-api.open-meteo.com, or the key a copy of Open-Meteo run by yourself asks for. Optional: Open-Meteo's free API, the default, takes none, and left empty no key is sent. When set, it goes in the address as apikey, to url alone. Read when the source is enabled; its `secret` setting names the variable. |
 
 <!-- settings-reference:end -->
 

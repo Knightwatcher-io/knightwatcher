@@ -60,6 +60,7 @@ class BuildTest(unittest.TestCase):
                 "sonarr": 30,
                 "radarr": 30,
                 "lidarr": 30,
+                "weather": 900,
             },
         )
         c = build({"sources": {"wan": {"every_s": 5}}})
@@ -1260,6 +1261,7 @@ class LoadTest(unittest.TestCase):
                 [
                     *("host", "containers", "wan", "dns", "backup", "pi", "updates", "ssh"),
                     *("streams", "adblock", "security", "sonarr", "radarr", "lidarr"),
+                    "weather",
                 ]
             ),
         )
@@ -1314,7 +1316,12 @@ class LoadTest(unittest.TestCase):
                     "items": {"main": "kw.base/main.arming"},
                     "devices": {"camera": "medieval"},
                 },
-                "display": {"headline": "medium", "clock": 24, "helmet_indoors": False},
+                "display": {
+                    "headline": "medium",
+                    "clock": 24,
+                    "helmet_indoors": False,
+                    "lightning": True,
+                },
                 "quiet": {
                     "scenes": ["battlement", "camp", "house", "yard", "smithy"],
                     "minutes": 10,
