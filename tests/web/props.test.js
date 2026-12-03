@@ -41,12 +41,12 @@ function load() {
     get(_, k) {
       if (k === 'fillRect') return (x, y, w, h) => { calls++; rects.push([x, y, w, h, colour]); };
       if (k === 'arc') return (x, y, r) => { calls++; arcs.push([x, y, r, colour, galpha]); };
-      // a glow is one smooth sprite drawn scaled round its middle, at 1.55 times the glow's alpha
-      // (draw.js): kept with the glows, as its middle, its radius, its colour and that alpha
+      // a glow is one smooth sprite drawn scaled round its middle, over 1.03 of its radius (draw.js):
+      // kept with the glows, as its middle, its radius, and the colour and alpha it was asked for
       if (k === 'drawImage') return (cv, x, y, w, h) => {
         calls++;
         if (w === undefined) images.push([cv, x, y, galpha]);
-        else arcs.push([x + w / 2, y + h / 2, w / 2, box.window.KW.draw.stats.colour, Math.round(galpha / 1.55 * 1e9) / 1e9]);
+        else arcs.push([...[x + w / 2, y + h / 2, w / 2 / 1.03].map(v => Math.round(v * 1e9) / 1e9), box.window.KW.draw.stats.colour, box.window.KW.draw.stats.a]);
       };
       return () => { calls++; };
     },
