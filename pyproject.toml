@@ -1,6 +1,6 @@
 [project]
 name = "knightwatcher-collector"
-version = "0.2.0"
+version = "0.3.0"
 description = "Reads a homelab and writes the state file for the Knightwatcher wall display"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.13"
