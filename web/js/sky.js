@@ -89,21 +89,21 @@
     moon: { lit: ['#fffbe6', '#fff3a8', '#e6d47e'], halo: ['#cfdcff', 0.2, 2.6] },
     light: { gold: ['#ffb060', 0.26], pool: ['#ffb048', 0.2], rainbow: ['#ff4a3d', '#ff9a3d', '#ffe05a', '#6fd06a', '#5a8cff', '#9a6aff'] },
     weather: {
-      clear: { stars: 1, moon: 1, sun: 1 },
-      cloud: { stars: 0.6, moon: 1, sun: 1, clouds: { per: 6, tone: 'fair', size: [0.8, 1.25] } },
-      overcast: { sky: ['storm', 0.85], grade: { mul: 0.8, sat: 0.7 }, clouds: { per: 8, tone: 'storm', size: [1.1, 1.6] } },
-      fog: { stars: 0.15, moon: 0.3, sun: 0.35, sky: ['fog', 0.62], grade: { mul: 0.95, sat: 0.6 }, haze: [0.62, 0.12], banks: { far: 7, near: 6 } },
-      drizzle: { sky: ['storm', 0.75], grade: { mul: 0.84, sat: 0.72 }, clouds: { per: 6, tone: 'storm', size: [1.1, 1.5] }, pane: 6, wets: true,
+      clear: { stars: 1, moon: 1, sun: 1, ambient: 0.15 },
+      cloud: { stars: 0.6, moon: 1, sun: 1, ambient: 0.2, clouds: { per: 6, tone: 'fair', size: [0.8, 1.25] } },
+      overcast: { ambient: 0.22, sky: ['storm', 0.85], grade: { mul: 0.8, sat: 0.7 }, clouds: { per: 8, tone: 'storm', size: [1.1, 1.6] } },
+      fog: { stars: 0.15, moon: 0.3, sun: 0.35, ambient: 0.12, sky: ['fog', 0.62], grade: { mul: 0.95, sat: 0.6 }, haze: [0.62, 0.12], banks: { far: 7, near: 6 } },
+      drizzle: { ambient: 0.2, sky: ['storm', 0.75], grade: { mul: 0.84, sat: 0.72 }, clouds: { per: 6, tone: 'storm', size: [1.1, 1.5] }, pane: 6, wets: true,
         fall: [{ layer: 'far', kind: 'streak', per: 1.6, len: 4, speed: 200, a: 0.28 }, { layer: 'near', kind: 'streak', per: 2.2, len: 6, speed: 260, a: 0.42 }] },
-      rain: { sky: ['storm', 0.85], grade: { mul: 0.76, sat: 0.66 }, clouds: { per: 7, tone: 'storm', size: [1.2, 1.7] }, pane: 12, splash: 30, wets: true,
+      rain: { ambient: 0.18, sky: ['storm', 0.85], grade: { mul: 0.76, sat: 0.66 }, clouds: { per: 7, tone: 'storm', size: [1.2, 1.7] }, pane: 12, splash: 30, wets: true,
         fall: [{ layer: 'far', kind: 'streak', per: 3.8, len: 8, speed: 420, a: 0.3 }, { layer: 'near', kind: 'streak', per: 4.2, len: 13, speed: 540, a: 0.5 }] },
-      heavy_rain: { sky: ['storm', 0.92], grade: { mul: 0.66, sat: 0.58 }, clouds: { per: 8, tone: 'storm', size: [1.3, 1.8] }, pane: 20, splash: 60, haze: [0.22, 0.04], wets: true,
+      heavy_rain: { ambient: 0.16, sky: ['storm', 0.92], grade: { mul: 0.66, sat: 0.58 }, clouds: { per: 8, tone: 'storm', size: [1.3, 1.8] }, pane: 20, splash: 60, haze: [0.22, 0.04], wets: true,
         fall: [{ layer: 'far', kind: 'streak', per: 6.5, len: 11, speed: 560, a: 0.32 }, { layer: 'near', kind: 'streak', per: 7.5, len: 19, speed: 700, a: 0.52 }] },
-      sleet: { sky: ['storm', 0.85], grade: { mul: 0.8, sat: 0.6 }, clouds: { per: 7, tone: 'storm', size: [1.2, 1.6] }, pane: 8, splash: 14, wets: true,
+      sleet: { ambient: 0.18, sky: ['storm', 0.85], grade: { mul: 0.8, sat: 0.6 }, clouds: { per: 7, tone: 'storm', size: [1.2, 1.6] }, pane: 8, splash: 14, wets: true,
         fall: [{ layer: 'far', kind: 'pellet', per: 2.6, len: 2, speed: 330, a: 0.5 }, { layer: 'near', kind: 'streak', per: 2.6, len: 9, speed: 480, a: 0.45 }, { layer: 'near', kind: 'pellet', per: 2.2, len: 3, speed: 400, a: 0.85 }] },
-      snow: { sky: ['snow', 0.82], grade: { mul: 0.95, sat: 0.6, lift: 0.08 }, clouds: { per: 6, tone: 'snow', size: [1.2, 1.6] }, settle: true,
+      snow: { ambient: 0.2, sky: ['snow', 0.82], grade: { mul: 0.95, sat: 0.6, lift: 0.08 }, clouds: { per: 6, tone: 'snow', size: [1.2, 1.6] }, settle: true,
         fall: [{ layer: 'far', kind: 'flake', per: 6, len: 2, speed: 34, a: 0.75 }, { layer: 'near', kind: 'flake', per: 5, len: 3, speed: 52, a: 0.95 }] },
-      thunder: { sky: ['storm', 0.94], grade: { mul: 0.6, sat: 0.55 }, clouds: { per: 8, tone: 'storm', size: [1.4, 1.9] }, pane: 20, splash: 60, haze: [0.18, 0.04], wets: true,
+      thunder: { ambient: 0.16, sky: ['storm', 0.94], grade: { mul: 0.6, sat: 0.55 }, clouds: { per: 8, tone: 'storm', size: [1.4, 1.9] }, pane: 20, splash: 60, haze: [0.18, 0.04], wets: true,
         fall: [{ layer: 'far', kind: 'streak', per: 6, len: 11, speed: 560, a: 0.32 }, { layer: 'near', kind: 'streak', per: 7, len: 19, speed: 700, a: 0.52 }],
         flash: { every: 9000, jitter: 4000, bolt: 200, keys: [[0, 1], [60, 0.15], [120, 0.8], [200, 0.5], [650, 0]], colour: '#eef4ff', core: '#f4f8ff', glow: '#cfe0ff' } }
     },
@@ -118,7 +118,7 @@
   /* A sky set with every field a phase or a weather state leaves out at its default (docs/worlds.md,
      A sky set), so the drawing reads each field without asking. */
   const PHASE_DEF = { stars: 0, starsTop: 1, moon: 0, sun: false, lamps: false, fire: 1, grade: null };
-  const STATE_DEF = { stars: 0, moon: 0, sun: 0, sky: null, grade: null, clouds: null, haze: null, banks: null, fall: [], splash: 0, pane: 0, wets: false, settle: false };
+  const STATE_DEF = { stars: 0, moon: 0, sun: 0, ambient: 0, sky: null, grade: null, clouds: null, haze: null, banks: null, fall: [], splash: 0, pane: 0, wets: false, settle: false };
   function complete(set) {
     const out = { name: set.name, phases: {}, sun: set.sun, moon: set.moon, light: set.light, weather: {}, wind: set.wind, slow: set.slow };
     for (const p of PHASES) out.phases[p] = Object.assign({}, PHASE_DEF, set.phases[p]);
@@ -420,9 +420,10 @@
   const cloudsAt = (n, w) => (w >= 1 ? n : Math.ceil(n * Math.max(0, w)));
   function cloudFills(spec, w, scale, seed) { const pre = cloudPrefix(spec, w, scale, seed); return pre[pre.length - 1]; }
   /* The blits the shadow layer makes at most: the scene's shapes copied in, the layer laid over the
-     floor, and for each of the four figures its contact shadow, its silhouette, its shadow and its
-     blit as itself. */
-  const SHADOW_BLITS = 2 + 4 * 4;
+     floor, the contact shadows of the knight, the pet, the foe and the three devices in front, and
+     for each of the four figures its silhouette, its shadow (a soft one laid at three offsets round
+     its core) and its blit as itself. */
+  const SHADOW_BLITS = 2 + 6 + 4 * (1 + 4 + 1);
   /* What the weather of one state at one wind draws over a scene in a frame, apart: the fall (which
      a fade scales by each state's weight, so the two together cost no more than the larger), the
      clouds (drawn whole for both states while a fade runs, each at its own strength), the splashes,
@@ -1345,6 +1346,12 @@
      longer the lower the light; under overcast or fog only a soft contact shadow is left. */
   let mask = null, propMask = null, propKey = '';
   const figCv = {}, figReady = {};
+  /* The open sky's light outdoors, under diffuse light: a faint, soft shadow under everything, the
+     weather's ambient strength times the phase's share of it here, falling nearly straight down,
+     AMBIENT_FALL of a caster's height towards the viewer. It is a floor under the other lights: the
+     sun, the moon, a lamp, a fire or the flash win wherever they are stronger. */
+  const AMBIENT_PHASE = Object.freeze({ day: 1, dawn: 0.7, dusk: 0.7, night: 0.3 });
+  const AMBIENT_FALL = 0.1;
   function lightAt(parts, S, x, flash) {
     const sky = parts.sky, light = parts.light, P = phaseOf(S), W = weatherOf(S), out = [], outdoor = !!(sky && !sky.window);
     if (outdoor) {
@@ -1352,6 +1359,7 @@
       if (sun && W.sun > 0 && sun.e > -0.04) { const L = clamp(1 / Math.tan(clamp(sun.e, 0.06, 1) * 1.25), 0.35, 3.2); out.push({ k: 0.55 * W.sun * clamp((sun.e + 0.06) * 6, 0, 1), ax: L * clamp((x - sun.x) / 380, -1, 1), ay: 0.16 + 0.1 * L, tint: P.shadow }); }
       const moon = moonPlace(sky, S, V);
       if (moon && S.phase === 'night' && W.moon > 0) out.push({ k: 0.22 * W.moon * (0.4 + 0.6 * (1 - Math.abs(moonPhase(S.date) - 0.5) * 2)), ax: 1.1 * clamp((x - moon.x) / 380, -1, 1), ay: 0.2, tint: P.shadow });
+      if (W.ambient > 0) out.push({ k: W.ambient * AMBIENT_PHASE[S.phase], ax: 0, ay: AMBIENT_FALL, tint: P.shadow, soft: true });
     }
     const indoor = light.indoor;
     for (const [lx, ly, kind, reach] of light.lights) {
@@ -1396,6 +1404,17 @@
     return cut(0, 0, LW, LH);
   }
   const figAt = {}, scratchOf = {};
+  /* The rings of a soft shadow, [offset in pixels, share of its strength], outermost first, and the
+     offsets a figure's soft shadow is laid at, around its core. */
+  const SOFT_RINGS = [[4, 0.35], [2, 0.65], [0, 1]];
+  const SOFT_FIGURE = [[-3, 0], [3, 0], [0, 2]];
+  /* A contact shadow under diffuse light: a soft blot w wide at (x, y) on the floor, in grid pixels,
+     at strength k, laid into the shadow layer mc whose top is f0. */
+  function blotAt(mc, x, y, w, k, f0) {
+    mc.globalCompositeOperation = 'multiply'; mc.globalAlpha = k; mc.imageSmoothingEnabled = true;
+    mc.drawImage(sprite('blot'), x + V.X0 + 16 - w * 0.62, y + V.Y0 - f0 - w * 0.1, w * 1.24, w * 0.26);
+    mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over';
+  }
   function shadows(t, F) {
     for (const k in figReady) delete figReady[k];
     const parts = st.parts; if (!parts || !parts.light || failedNow(curName)) return false;
@@ -1419,8 +1438,12 @@
           for (const cs of light.casters) {
             const cx = cs.pts.reduce((a, p) => a + p[0], 0) / cs.pts.length, L = lightAt(parts, B, cx, fl);
             if (!L || L.k < 0.06) continue;
-            const foot = cs.pts.filter(p => p[1] === 0), all = project(cs.pts, cs.base, L).concat(foot.map(([x]) => [x, cs.base]));
-            pc.globalCompositeOperation = 'darken'; D.poly(hull(all), shade(L.tint, L.k)); pc.globalCompositeOperation = 'source-over';
+            const foot = cs.pts.filter(p => p[1] === 0), h = hull(project(cs.pts, cs.base, L).concat(foot.map(([x]) => [x, cs.base])));
+            pc.globalCompositeOperation = 'darken';
+            // a soft light's shadow is laid in rings, fainter the further out, its edge soft; the
+            // darkest of the overlapping draws stands, so the rings never darken each other
+            for (const [d, f] of L.soft ? SOFT_RINGS : [[0, 1]]) for (const [ox, oy] of d ? [[-d, 0], [d, 0], [0, d]] : [[0, 0]]) D.poly(h.map(([x, y]) => [x + ox, y + oy]), shade(L.tint, L.k * f));
+            pc.globalCompositeOperation = 'source-over';
           }
         } finally { D.setCtx(keep0); }
         propKey = pk;
@@ -1430,16 +1453,20 @@
       const figs = [];
       if (F.knight) figs.push([F.knight, F.kx, V.HFL, 70, 'knight']);
       if (F.pet && F.petAt) figs.push([F.pet, F.petAt.x, F.petAt.y, 26, 'pet']);
-      if (F.foe) figs.push([F.foe, F.kx, V.HFL, 0, 'foe']);
+      if (F.foe) figs.push([F.foe, F.foeAt ? F.foeAt.x : F.kx, V.HFL, 0, 'foe']);
       if (F.front) figs.push([F.front, 0, 594, 0, 'front']);
+      // under diffuse light outdoors (the open sky's the strongest where it stands, or none) the foe
+      // standing on the floor and the devices in front get a contact shadow too, as the knight and
+      // the pet always have
+      const diffuse = xx => { const L = lightAt(parts, B, xx, fl); return !L || L.soft; };
+      const outdoor = !!(parts.sky && !parts.sky.window), blotK = 0.3 + (W.sun > 0 || light.indoor || B.phase === 'night' ? 0 : 0.1);
+      if (outdoor) {
+        if (F.foeAt && diffuse(F.foeAt.x)) blotAt(mc, F.foeAt.x, V.HFL, 50, blotK, f0);
+        for (const [px, py, pw] of F.fronts || []) if (diffuse(px)) blotAt(mc, px, py, pw * 0.7, blotK, f0);
+      }
       for (const [fn, x, base, contact, who] of figs) {
         const L = lightAt(parts, B, who === 'front' ? 480 : x, fl);
-        if (contact) {
-          const k = 0.3 + (W.sun > 0 || light.indoor || B.phase === 'night' ? 0 : 0.1);
-          mc.globalCompositeOperation = 'multiply'; mc.globalAlpha = k; mc.imageSmoothingEnabled = true;
-          mc.drawImage(sprite('blot'), x + V.X0 + 16 - contact * 0.62, base + V.Y0 - f0 - contact * 0.1, contact * 1.24, contact * 0.26);
-          mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over';
-        }
+        if (contact) blotAt(mc, x, base, contact, blotK, f0);
         if (!L || L.k < 0.06) continue;
         // the figure, drawn once into a canvas of its own box: blitted here as its shadow, and blitted
         // again by figure() as itself, so the shadow costs no fills
@@ -1456,10 +1483,16 @@
         // its silhouette in the shadow's tint, sheared from its base away from the light
         const sc = scratchOf[who] || (scratchOf[who] = mk(bw, bh)), xc = sc.getContext('2d');
         sc.width = bw; sc.height = bh;
-        xc.drawImage(fcv, 0, 0); xc.globalCompositeOperation = 'source-in'; xc.fillStyle = shade(L.tint, L.k); xc.fillRect(0, 0, bw, bh); xc.globalCompositeOperation = 'source-over';
+        xc.drawImage(fcv, 0, 0); xc.globalCompositeOperation = 'source-in';
         const yb = base + V.Y0;
         mc.setTransform(1, 0, -L.ax, -L.ay, L.ax * yb, yb * (1 + L.ay) - f0);
-        mc.globalCompositeOperation = 'darken'; mc.drawImage(sc, bx, by); mc.globalCompositeOperation = 'source-over';
+        mc.globalCompositeOperation = 'darken';
+        // a soft light's shadow: the silhouette laid fainter at a few offsets round its core, which
+        // softens its edge with blits alone
+        if (L.soft) { xc.fillStyle = shade(L.tint, L.k * 0.45); xc.fillRect(0, 0, bw, bh); for (const [ox, oy] of SOFT_FIGURE) mc.drawImage(sc, bx + ox, by + oy); }
+        xc.fillStyle = shade(L.tint, L.k); xc.fillRect(0, 0, bw, bh); xc.globalCompositeOperation = 'source-over';
+        mc.drawImage(sc, bx, by);
+        mc.globalCompositeOperation = 'source-over';
         mc.setTransform(1, 0, 0, 1, 0, 0);
       }
       // multiplied over the floor
@@ -1528,6 +1561,9 @@
     },
     // the frame
     frame, under, backdrop, mid, shadows, figure, over, counted, meter, fail,
+    /* The light that casts a shadow at x in the state S of the scene's parts, for the tests: the
+       strongest of the sun, the moon, the open sky's (soft), the lamps and fires, and the flash. */
+    lightOf: (parts, S, x) => lightAt(parts, S, x, null), AMBIENT_PHASE,
     /* Whether the sky of the scene name is drawn: false once it threw, until the world changes. */
     on: name => !failedNow(name),
     /* The state now, for the tests and the scenes: B and, while fading, A and q. */

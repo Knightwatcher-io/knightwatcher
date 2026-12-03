@@ -111,13 +111,13 @@ test('the medieval world\'s pack reads clean: kw.medieval 0.11.0, format 1.5, th
   // fills and glows through every fade, the blits of a frame, the pixels a repaint of its still
   // layers visits, and the fills of the snow, the wet ground and the haze it paints with them
   const indoors = (n, cost, glows, blits) => ({ n, cost, glows, weather: { cost: 0, glows: 0 }, blits, visits: 0 });
-  assert.deepEqual(plain(r.world.scenes.battlement), { still: { n: 342, cost: 9741, weather: 1080 }, frame: { n: 6, cost: 171, glows: 1, weather: { cost: 13330, glows: 1 }, blits: 50, visits: 3149821 } });
-  assert.deepEqual(plain(r.world.scenes.camp), { still: { n: 56, cost: 41210, weather: 1081 }, frame: { n: 7, cost: 718, glows: 8, weather: { cost: 13164, glows: 1 }, blits: 181, visits: 3314822 } });
-  assert.deepEqual(plain(r.world.scenes.yard), { still: { n: 297, cost: 13186, weather: 1115 }, frame: { n: 44, cost: 2086, glows: 1, weather: { cost: 11926, glows: 1 }, blits: 50, visits: 2176740 } });
-  assert.deepEqual(plain(r.world.scenes.cellar), { still: { n: 440, cost: 76803, weather: 0 }, frame: indoors(3, 120, 1, 19) });
-  assert.deepEqual(plain(r.world.scenes.smithy), { still: { n: 339, cost: 15300, weather: 0 }, frame: indoors(54, 2053, 4, 22) });
-  assert.deepEqual(plain(r.world.scenes.house), { still: { n: 358, cost: 71163, weather: 0 }, frame: { n: 52, cost: 2146, glows: 9, weather: { cost: 1474, glows: 2 }, blits: 33, visits: 1076109 } });
-  assert.deepEqual(plain(r.world.scenes.court), { still: { n: 413, cost: 50743, weather: 0 }, frame: indoors(19, 904, 8, 26) });
+  assert.deepEqual(plain(r.world.scenes.battlement), { still: { n: 342, cost: 9741, weather: 1080 }, frame: { n: 6, cost: 171, glows: 1, weather: { cost: 13330, glows: 1 }, blits: 64, visits: 3149821 } });
+  assert.deepEqual(plain(r.world.scenes.camp), { still: { n: 56, cost: 41210, weather: 1081 }, frame: { n: 7, cost: 718, glows: 8, weather: { cost: 13164, glows: 1 }, blits: 195, visits: 3314822 } });
+  assert.deepEqual(plain(r.world.scenes.yard), { still: { n: 297, cost: 13186, weather: 1115 }, frame: { n: 44, cost: 2086, glows: 1, weather: { cost: 11926, glows: 1 }, blits: 64, visits: 2176740 } });
+  assert.deepEqual(plain(r.world.scenes.cellar), { still: { n: 440, cost: 76803, weather: 0 }, frame: indoors(3, 120, 1, 33) });
+  assert.deepEqual(plain(r.world.scenes.smithy), { still: { n: 339, cost: 15300, weather: 0 }, frame: indoors(54, 2053, 4, 36) });
+  assert.deepEqual(plain(r.world.scenes.house), { still: { n: 358, cost: 71163, weather: 0 }, frame: { n: 52, cost: 2146, glows: 9, weather: { cost: 1474, glows: 2 }, blits: 47, visits: 1076109 } });
+  assert.deepEqual(plain(r.world.scenes.court), { still: { n: 413, cost: 50743, weather: 0 }, frame: indoors(19, 904, 8, 40) });
   // the whole file, against the 512 KiB a pack may weigh: since 0.7.0 the cat's stamps take it past
   // half of that, to about 346 000 bytes with the redesigned devices, 352 000 with the smithy's
   // bellows, 365 000 with the pot-thief goblin, 384 000 with the devices' rests and the
