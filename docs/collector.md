@@ -10,8 +10,12 @@ standard library alone, and it runs as a container. Its settings are in
 
 1. **Read.** Every enabled source that is due is read at once, each in its own thread. A source is
    due when its last read began at least its `every_s` ago (10 seconds for `host`, `ssh`,
-   `updates` and `containers`, 60 for `backup`, 30 for the rest), give or take a second for the
-   poll's own timing, so a source with an `every_s` below the interval is read at every poll.
+   `updates` and `containers`, 60 for `backup`, 900 for `weather`, 30 for the rest), give or take
+   a second for the poll's own timing, so a source with an `every_s` below the interval is read at
+   every poll. A source with an offset (`Source.jitter_s`, 180 seconds for `weather` and 0 for
+   every other) waits that much longer: as each read begins, an offset from 0 to `jitter_s` is
+   drawn afresh and added to `every_s` before the next read is due, so installs started together
+   drift apart. The first read is always at start.
    The poll waits for its reads until 66 percent of the interval has passed (about 7 seconds at
    the default 10). A read still running then carries on into later polls, and is collected by
    the first poll that finds it finished. It counts as `timed out` once it has run for 66 percent
@@ -22,7 +26,9 @@ standard library alone, and it runs as a container. Its settings are in
    (`http_timeout_s`).
 2. **Observe.** Each source read afresh at this poll turns its reading into events, comparing it
    with the markers it keeps in the memory file. This step runs in the main thread, one source
-   after another.
+   after another. Then each source with no reading is asked for the one it holds (`held()`), which
+   only the weather gives: its last good reading, kept in the memory file. A held reading is never
+   observed.
 3. **Judge.** The conditions are judged from the readings, in priority order. Devices
    are judged from their sources' entries in `sources` as well, which say whether a check ran out
    of time.
@@ -44,8 +50,10 @@ time of the read it came from. A failed read stands in the same way, and the sou
 again at its own pace.
 
 A source that fails is marked `ok: false` in `sources` with a short reason, and its `facts`
-section is `null`. The error text never carries a URL, and any secret value that turns up in
-it is replaced with `***` before it is written. Before a source's first read has finished, its
+section is `null`, unless it holds a reading: the weather's section then carries the last good
+reading for its location, and `sources` still says why there is no fresh one. The error text
+never carries a URL, and any secret value that turns up in it is replaced with `***` before it is
+written. Before a source's first read has finished, its
 entry says `first read still running`.
 
 ### Credentials refused
@@ -467,6 +475,7 @@ its own fitting. The line is built from the same parts, so the two always agree.
 | `host` | `host.py` | `/proc/stat`, `/proc/meminfo`, `/proc/loadavg` under `proc_root`, and `statvfs` on each configured disk | `host` |
 | `containers` | `containers.py` | `GET /containers/json?all=1` on a read-only Docker API proxy | `containers` |
 | `wan` | `wan.py` | each URL in turn until one answers with a 2xx | `wan` |
+| `weather` | `weather.py` | one `GET` to Open-Meteo's forecast API, or the address `url` names, for the weather now, the wind and the sun times at the rounded location ([below](#the-weather)) | `weather` |
 | `dns` | `dns.py` | one A query over UDP to the configured server, with a random id, from a socket connected to it so that a reply from another address is dropped | `dns` |
 | `backup` | `backup.py` | the tail of the backup log | `backup` |
 | `pi` | `devices.py` | a TCP connection to every port at once; a refusal counts as an answer | `pi` |
@@ -488,6 +497,89 @@ The `updates` source never opens the maintenance scripts' lock files. Probing a 
 and a bind mount of a lock file that does not exist yet makes Docker create a folder in its
 place, which would break the script. Reading `/proc/locks` avoids both: a holder is found by
 matching its command line against the configured patterns.
+
+### The weather
+
+`[sources.weather]` gives the page the weather and the sun times it draws the sky from
+([state.md](./state.md#fields), `facts.weather`). It is off until the table is written, and every
+key of it is set in `config.toml` alone: the admin page shows them and cannot change them, and the
+collector refuses each of them in `admin.json`, since together they decide where the location goes
+([configuration.md](./configuration.md#the-weather)). It reads Open-Meteo, whose free API needs no
+key, and reads no provider: one module, `collector/sources/weather.py`.
+
+**The request** is one `GET` through `collector/net.py`, as every source's (no proxy, no redirect,
+`User-Agent: knightwatcher` and nothing else of the host, the reply capped and read within
+`http_timeout_s`), to the address below, written on one line, its parameters in this order:
+
+```
+{url}/v1/forecast?latitude=51.50&longitude=-0.12
+  &current=weather_code,wind_speed_10m
+  &daily=sunrise,sunset,daylight_duration
+  &wind_speed_unit=kmh&timezone=auto&timeformat=unixtime
+  &past_days=1&forecast_days=7
+  [&apikey=<KW_WEATHER_API_KEY>]
+```
+
+`url` is `https://api.open-meteo.com` by default, with a trailing `/` dropped and a path kept. The
+latitude and the longitude are rounded to two decimal places, half away from zero, as the address
+is built (51.505 is 51.51, -0.125 is -0.13, -0.004 is 0.00), so the location sent is good to about
+a kilometre, and nothing more precise is sent, logged or kept. The key goes in `apikey` only when
+`KW_WEATHER_API_KEY` holds one, and is scrubbed from every error as every credential is.
+`timezone=auto` divides the days at the location's own midnight, so each day's sunrise and sunset
+belong together, and `timeformat=unixtime` gives every time as seconds since the epoch, so the
+collector never converts a time zone.
+
+**The reply.** Only `current.time`, `current.weather_code`, `current.wind_speed_10m` and the
+daily `sunrise`, `sunset` and `daylight_duration` are read. A reply that is not JSON fails with
+`response is not JSON`; one that lacks a field, gives it the wrong type, or gives daily lists of
+different lengths fails with `reply is not Open-Meteo's`. The weather code becomes one of ten
+states:
+
+| WMO code | State |
+|---|---|
+| 0, 1 | `clear` |
+| 2 | `cloud` |
+| 3 | `overcast` |
+| 45, 48 | `fog` |
+| 51, 53, 55 | `drizzle` |
+| 56, 57, 66, 67 (freezing drizzle and freezing rain) | `sleet` |
+| 61, 63, 80, 81 | `rain` |
+| 65, 82 | `heavy_rain` |
+| 71, 73, 75, 77, 85, 86 | `snow` |
+| 95, 96, 99 | `thunder` |
+
+Any other code reads `now` as `null`, and the read is ok with the note `weather code 42 not known`.
+The wind is rounded half up to a whole km/h, written as `wind_kmh`, and mapped to `calm` (0 to 11),
+`breezy` (12 to 38) or `strong` (39 and above); a negative or missing speed fails the read. Each
+day's sunrise and sunset are rounded to the minute. A day whose `daylight_duration` is 0 or at
+least 86 340 seconds (a minute short of a whole day) has no sunrise or no sunset, and both are
+written `null`, since Open-Meteo gives such a day midnight to midnight; a time out of order fails
+the read. The first nine days are kept: yesterday and the coming week. A day with no sunrise and a
+day with no sunset are written alike, so under a midnight sun the page cannot tell the day from a
+polar night and draws night until the sun sets again, a known limit
+([state.md](./state.md#fields)).
+
+**Kept through a restart and an outage.** After every good read, `observe()` keeps the reading in
+the source's part of `memory.json`, in the state folder, with the rounded location it is for. While
+the source has no fresh reading (the first read after a start, a failed or timed-out read, a pause
+after a refused key) the runner writes that kept reading, if it is for the location configured now
+and still keeps the contract, and nothing otherwise. `sources.weather` meanwhile says why there is
+no fresh one. A changed location drops the kept reading rather than show another place's sky. So a
+restart draws the right sky from the first file, an outage keeps the sun times for a week, and the
+page alone judges how old the weather is.
+
+| What happens | `sources.weather` | `facts.weather` |
+|---|---|---|
+| a good read | `ok: true`, `error: ""` | the new reading |
+| an unknown code | `ok: true`, `error: "weather code 42 not known"` | the reading, `now` `null` |
+| 400 (a bad parameter, or a wrong key on Open-Meteo's paid API) | `ok: false`, `HTTP 400` | the kept reading |
+| 401, 403 or 429 (a key refused or missing, an allowance spent) | `ok: false`, `HTTP 429: credentials refused; paused until 14:20`, for `auth_backoff_s` | the kept reading |
+| any other status, a timeout, a refused connection, a name not resolved, a TLS error | `ok: false`, `net.py`'s words | the kept reading |
+| not JSON, or not Open-Meteo's shape | `ok: false`, `response is not JSON` or `reply is not Open-Meteo's` | the kept reading |
+
+Open-Meteo's own reason for a 400 is not passed on, since it may quote the location. The weather is
+read every `every_s` seconds (900 by default, at least 600) plus an offset of up to three minutes
+drawn afresh at each read, so that no install waits on Open-Meteo's quarter hours.
 
 ## Kinds and providers
 
@@ -602,7 +694,8 @@ that breaks it is not sent, and the collector says why. Its parts:
   underscores (`kw.base/main.longsword` is `main_longsword`); anything else is `custom`. A swatch
   counts only in its own family, so a plume's colour named as a hair is `custom`. The devices' prop
   sets are not sent;
-- the sources of `config.sources`: one read by code of its own by its name (`host`), one read
+- the sources of `config.sources`: one read by code of its own by its name (`host`, `weather`,
+  never the weather's location, address or key), one read
   through a built-in provider as `<kind>:<provider>` (`streams:jellyfin`, `imports:sonarr`), one
   through a provider file of the user's own as `<kind>:custom`. The entries of
   `[[sources.imports]]` and `[[sources.json]]` are counted; an entry of `[[sources.usage]]` is sent
@@ -648,6 +741,14 @@ class ExampleSource(Source):
         return []
 ```
 
+Two more are optional. `held(memory, now)` returns a reading kept from an earlier read, given while
+the source has no fresh one (the first read running, a failed or timed-out read, a pause after
+refused credentials), with its status in `sources` left saying why; it is never observed, and
+returns `None` unless the source overrides it, as `weather.py` does with the reading `observe` kept
+in `memory`. The class attribute `jitter_s` (0 unless set; 180 for the weather) is the most
+seconds of an offset drawn afresh as each read begins and added to `every_s` before the next is
+due.
+
 Then:
 
 1. Describe its settings in `collector/settings-schema.json`: a `sources.<name>` table with
@@ -656,7 +757,11 @@ Then:
    `SOURCE_DEFAULTS` and `REQUIRED` from the schema. A service that logs in is read through a
    provider, whose file names its credentials (above); each is an entry in `env`, named
    `KW_<SECRET>_<FIELD>`, added to `.env.example` and to the `environment` list in
-   `compose.yaml`. Register the class in `build_sources` in `collector/sources/__init__.py`.
+   `compose.yaml`. A source read by code of its own may read an optional credential: an entry in
+   `env` with `"required": false` and the source's default `secret`, which the collector reads
+   when it holds a value and goes without, unremarked, when it does not (`OPTIONAL_CREDENTIALS` in
+   `collector/config.py`; `KW_WEATHER_API_KEY` is one). Register the class in `build_sources` in
+   `collector/sources/__init__.py`.
 2. If it brings a new `facts` section or event type, change [state.md](./state.md) and the
    lists in `collector/contract.py` in the same commit. An event type whose caption the page may
    word for itself lists its part names in `EVENT_PARTS` there, and its events carry `parts`.

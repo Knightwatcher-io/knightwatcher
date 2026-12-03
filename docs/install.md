@@ -147,6 +147,11 @@ imports. To turn one on, remove the `# ` before its lines, point it at your own 
 its credential in `.env`. [Configuration](configuration.md) describes every source, and
 [Providers](providers.md) how to read a service Knightwatcher does not know yet.
 
+The weather is written out the same way, as `[sources.weather]`. Turned on with your latitude and
+longitude, it gives the scenes a real day and night and the weather outside, from Open-Meteo; it
+sends the location, rounded to about a kilometre, so it stays off until you turn it on
+([The weather](configuration.md#the-weather)). Without it the scenes are drawn at night.
+
 ### A Docker API proxy for the containers
 
 `[sources.containers]` never touches the Docker socket. It asks a proxy in front of it for one

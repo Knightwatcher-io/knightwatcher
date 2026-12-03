@@ -44,6 +44,8 @@ tests/
                      the port proof holds the engine to byte for byte; the Tautulli polls with no
                      stream count were recorded again since (tests.md)
     fixtures/providers/  each built-in provider's exchanges and fill, every value invented
+    fixtures/weather/    the weather source's replies in Open-Meteo's shape: a week near London, a
+                     polar night and a midnight sun, every figure invented
   server/            unittest tests for the server, the displays and the stamp
   web/               node tests for the page's scripts
     fixtures/knight/ the stored call record of the knight's drawing
@@ -59,7 +61,9 @@ tests/
                      1.4.0, the long and close hair as redrawn in 1.6.0
                      (base-free-items.json), its crossbow of 1.5.0
                      (base-crossbow.json), a world pack of format 1.1 for the library's tests
-                     (world-1.1.json), the base pack's read, first stored from the library
+                     (world-1.1.json), one of format 1.5 with a sky set and the scenes' sky,
+                     light and ground (world-1.5.json), the weather's section of a state file
+                     (weather-facts.json), the base pack's read, first stored from the library
                      before format 1.1 (base-read.json), a state file with the settings'
                      defaults (state-defaults.json), and crossbow.js, the trial crossbow of
                      format 1.2 that the tests of weapons that fire make in memory
@@ -118,7 +122,9 @@ README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example 
 - **A change to the medieval art is made in both copies, in the same commit.** A scene the medieval
   world's pack holds (today every scene) is drawn from the pack and, as the fallback, from its code in
   `web/js/scenes/`. Change both, write the carrier, and `node --test 'tests/web/**/*.test.js'` holds the two to the
-  same call records. See [world-loading.md](./world-loading.md#two-copies-held-equal). The mouser cat is written
+  same call records. See [world-loading.md](./world-loading.md#two-copies-held-equal). The sky set
+  `sky.medieval` has two copies in the same way, in `web/js/sky.js` and in the pack, which
+  `tests/web/sky.test.js` holds equal value for value. The mouser cat is written
   into the pack by a tool: after a change to `web/js/cat.js`, run `node tools/cat-stamps.js` and
   then `node tools/pack-carrier.js`, and `node --test 'tests/tools/**/*.test.js'` fails while the pack and the
   code differ.
@@ -401,7 +407,8 @@ process:
 
 1. The commit to sign is pushed to `main`, with its pack files unsigned or carrying an old `sig`.
 2. The release process takes `web/js/pack.js`, `web/js/effects.js` (which `pack.js` needs to read a
-   pack that names an effect), `web/js/ed25519.js`, `tools/sign-pack.js`, `tools/pack-carrier.js`
+   pack that names an effect), `web/js/sky.js` (which `pack.js` costs a format 1.5 pack's sky and
+   weather with), `web/js/ed25519.js`, `tools/sign-pack.js`, `tools/pack-carrier.js`
    and `web/packs/` from that commit, runs
    `node tools/sign-pack.js web/packs/*.pack.json` with the key in `PACK_KEY_KW1`, and hands back
    the signed pack files and the commit they were signed at.
@@ -434,7 +441,9 @@ hammer, the bellows and the quench, was signed on 24 November; the base pack is 
 medieval world's pack, which redraws the goblin, both with the licence line naming CC BY-SA 4.0,
 were signed on 25 November. Version 0.10.0 of the medieval world's pack, which moves it to format
 `[1, 4]` for the knight's patrol, the television in every scene and the devices' resting places,
-was signed on 25 November as well; the base pack is unchanged. A signed version is drawn from by a deployed
+was signed on 25 November as well; the base pack is unchanged. Version 0.11.0 of the medieval
+world's pack, which moves it to format `[1, 5]` for the sky, the weather, the light and the
+shadows, carries no signature until its signing run; the base pack is unchanged. A signed version is drawn from by a deployed
 page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
 overlay; a version changed after signing ships unsigned until its next run, and meanwhile a deployed
 page draws every scene from code and shows the collector's own words ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The page's tests hold in either state, so carrying a signature

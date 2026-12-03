@@ -4,8 +4,8 @@ For contributors: how the page is built. The page is static files under `web/`, 
 and no dependencies. It opens from disk in a browser, so the scripts are classic scripts loaded in
 order by `index.html`, and they share one global object, `KW`. ES modules would fail from `file://`.
 
-This page gives the files, the grid, the scene interface, the effects, the words over the scene,
-the devices, the cast and the engine's input. The knight's rig and drawing are in
+This page gives the files, the grid, the scene interface, the sky, the effects, the words over
+the scene, the devices, the cast and the engine's input. The knight's rig and drawing are in
 [rig.md](./rig.md), the pack library in [library.md](./library.md), how a world is loaded in
 [world-loading.md](./world-loading.md), and the tests and screenshots in [tests.md](./tests.md) and
 [shots.md](./shots.md). What the page does on a wall, its modes, settings, settings screen and
@@ -22,7 +22,7 @@ world rule, the shared settings and the screen.
 | `css/display.css` | the display, the text colours by status, the review bar. The colours and the font of the words over the scene are read through CSS custom properties that the world's overlay sets, with today's values as their fallback; see [The words over the scene](#the-words-over-the-scene) |
 | `css/settings.css` | the settings screen and the cue of the hold that opens it |
 | `fonts/` | the VT323 typeface and its licence |
-| `js/draw.js` | `KW.view` (the grid and the canvas's real edges), the palette, the drawing primitives |
+| `js/draw.js` | `KW.view` (the grid and the canvas's real edges), the palette, the drawing primitives. `glow` draws one smooth sprite of its colour, as strong as the three discs of falling strength it replaced, at the strength `glowScale(k)` sets for the glows after it (the phase's `fire` outdoors; the devices' lamps always at full) |
 | `js/sprites.js` | small symbols drawn by code: `mark`, `heart`, `zed`, `drum`, `spark`, `stroke` |
 | `js/effects.js` | `KW.effects`: the effects, drawings the engine owns that a scene names with numbers (sky, stars, bricks, flame and the rest), each with its table of fields, its cost and its drawing; see [The effects](#the-effects) |
 | `js/props.js` | props used by more than one scene or drawn by the engine: the greatsword (`swordHD`), `bricksHD` (the bricks effect under its old name, for the previews of the settings screen and the admin page), `barrelHD`, `tableHD`, `sconceHD`, the pie and the other devices (`KINDS`, the code's drawings and the fallback for the pack's, and `pieShapes`, the maps of the pie's lamp and its last slice), their lamps (`LAMP`, `lampLevel`, `lampHD`, `LAMP_REDS`), the fly (`flyHD`, `deadFlyHD` and `CRITTERS`, the code's critters and the fallback for the pack's; see [The cast](#the-cast)), the crate and its parachute, and the foes (`FOES`: the goblin, its poses painted once each, its measures, its crown and its exit, the code's foes and the fallback for the pack's) with the smoke, the sparkles and the hole they come and go by; the devices' rests (`stoolHD`, `satchelHD`, `matHD`, `shadowHD`) and the television (`TV`, its set, table and crate), the code's and the fallback for the pack's |
@@ -32,13 +32,14 @@ world rule, the shared settings and the screen.
 | `js/ed25519.js` | `KW.ed25519.verify`: checks a pack's Ed25519 signature, and does nothing else. See [library.md](./library.md#the-verifier) |
 | `js/pack.js` | the pack library: reads, checks and compiles packs and draws from them; see [packs.md](./packs.md) |
 | `js/world.js` | `KW.world`, the scene compiler: turns a scene of a world pack into the scene interface below, and puts the scenes of the medieval world's pack in place of the code scenes of the same names, its devices in `KW.kinds` and its cast in `KW.cast`, which the engine draws them from, and compiles its words and its overlay (`KW.world.words`, `KW.world.overlay`) and builds the quiet line and the captions from the collector's parts; a part that throws while drawing gives way to its code copy alone; see [worlds.md](./worlds.md) |
+| `js/sky.js` | `KW.sky`: the sky, the weather, the light and the shadows of a scene that gives a `sky` or a `light`. From the sun times and the clock it works out the phase, the sun's and the moon's places and the fades; it keeps the slow state (snow lying, the ground wet, the rainbow); it paints the sky and the backdrop per state, a slice at a time, and draws the moving weather and the shadow layer; it holds the code's copy of the sky set `sky.medieval` and the weather's cost functions, which `pack.js` costs a pack by. See [The sky](#the-sky) |
 | `packs/base.pack.js` | the carrier of the base pack: one line that pushes the text of `packs/base.pack.json` onto `KW.packText`. The JSON file is the source and is not loaded itself; see [library.md](./library.md#carriers) |
 | `packs/medieval.pack.js` | the carrier of the medieval world's pack, `packs/medieval.pack.json`, which holds every scene, the devices and the cast as data; see [worlds.md](./worlds.md) |
-| `js/state.js` | reading `data/state.json` and turning it into what the engine needs, the words for the streams (`streamWords`), deciding when to reload for a new version, and the display's id it posts to the server (`displayId`, `reportDisplay`) |
+| `js/state.js` | reading `data/state.json` and turning it into what the engine needs, the words for the streams (`streamWords`), the weather (`weatherOf`, and `skyOf`, what the sky draws from a file at a moment), the sky's hooks (`skyHooks`, `todOf`), the demo's sun day (`sunDay`) and the engine's `input.sky` (`skyInput`), deciding when to reload for a new version, and the display's id it posts to the server (`displayId`, `reportDisplay`) |
 | `js/engine.js` | the frame: scene choice, the patrol and its walk, the television, the swat, the pet's catch (`KW.engine.pet`), events and the foe player that plays a foe's entrance, strike and exit, and the shot of a foe that fires (`KW.engine.foe`), the shots of a weapon that fires, their flash and their burst (`KW.engine.shots`; see [The effects](#the-effects)), drawing order, and the devices in their places (`KW.devices`) |
-| `js/demo.js` | the invented conditions and streams, the review bar and the demo loop |
+| `js/demo.js` | the invented conditions and streams, the review bar with its Sky row, and the demo loop, four of whose steps have a sky of their own |
 | `js/settings.js` | `KW.settings`: the levels the display's settings come from, the saved settings (the server's, shared by every display, or this browser's own), keeping them in step with the server (`connect`), the look and the engine's input made from them, the clock's words, and the settings screen (see [Settings](./display.md#settings)) |
-| `js/main.js` | start-up (starting the knight and then the world from the medieval world's pack, setting the overlay's custom properties on the display, reading the address's hooks, applying the settings and mounting their screen, asking the server for the shared settings, fetching the downloaded packs and starting the world again with them, posting the display's id to the server, sizing), the clock and the words over the scene, the choice of mode (a demo forced by `?demo` asks the server nothing), the hash listener that opens the settings screen, the check for a new version |
+| `js/main.js` | start-up (starting the knight and then the world from the medieval world's pack, setting the overlay's custom properties on the display, reading the address's hooks, applying the settings and mounting their screen, asking the server for the shared settings, fetching the downloaded packs and starting the world again with them, posting the display's id to the server, sizing), the clock and the words over the scene, the sky's clock and `input.sky` each frame, the choice of mode (a demo forced by `?demo` asks the server nothing), the hash listener that opens the settings screen, the check for a new version |
 | `admin/index.html`, `admin/admin.js`, `admin/admin.css` | the admin page, served by the bundled server alone; see [The admin page](./display.md#the-admin-page) |
 
 The tools under `tools/` are listed in [development.md](./development.md#layout), and every test
@@ -50,7 +51,10 @@ earlier file put on `KW` at load time, and anything at all when its functions ru
 comes before `props.js`, the scenes and `pack.js`, which use it; `cat.js` comes after `props.js`,
 which makes `KW.props`. `world.js` comes after the scenes
 and `pack.js`, and does nothing at load but define `KW.world`, and `KW.kinds` and `KW.cast` filled
-with the code's devices and cast.
+with the code's devices and cast. `sky.js` comes after `world.js` and before the carriers and
+`state.js`, and does nothing at load but define `KW.sky`; under Node `pack.js` asks for it beside
+itself the first time a pack gives a scene a sky or a light. A page without it draws every scene with
+no sky, weather or shadows, and gives the engine no `input.sky`.
 
 ## One grid
 
@@ -70,7 +74,7 @@ a backdrop's while it is painted. The shapes fill whole pixels. `Rh` fills a rec
 colour and `Rv` fills one in bands from top to bottom. `ell`, `rrect`, `poly` and `strip` (a
 tapering bar between two points) take a colour or a list of `[fraction, colour]` bands across the
 shape. `pix` draws a shape given pixel by pixel, painting each pixel once so that the shape can
-fade without seams. `glow` lays a soft light and `dith` a dithered band. The palette is
+fade without seams. `glow` lays a soft light, one smooth sprite of its colour as strong as the three discs of falling strength it replaced, and `dith` a dithered band. The palette is
 `KW.draw.C`, with lists of bands for steel, gold and leather.
 
 ## The scene interface
@@ -116,6 +120,9 @@ the interface.
 | `struck()` | with `target` | the moment the target was last struck, for the tests |
 | `can` | no | the conditions the scene can act out, by the contract's ids, such as `['disk_full', 'backup_overdue', 'cpu_hot']` for the cellar: plain data, which a world pack carries as the scene's `can`. A condition plays in a scene the settings chose for it only when that scene lists it, and the settings offer a choice only between scenes that list it (see [Settings](./display.md#settings)); a scene without it is never chosen. [design.md](./design.md#scenes-chosen-per-condition) gives the table and the reasons |
 | `drawn(mon)` | no | each patron's own hair and robe colours, `{ hair, robe }`, for the settings screen's "As drawn" choices; the settings and the admin page read it off `KW.scenes.court` by that name. A compiled scene with a `seat` gives it |
+| `sky`, `light`, `ground` | no | where the scene's sky shows, what lights it and casts shadows, and where weather lands, as plain data in the form of format 1.5 ([scenes.md](./scenes.md#the-sky-the-light-and-the-ground)). A scene with a `sky` paints the `sky` mark, `KW.sky.mark(sky)`, in its backdrop where the sky shows through. Without them the scene has no sky, weather or shadows. Every medieval scene gives a `light`, and the battlement, the camp, the yard and the house a `sky` |
+| `paintLayer(s, i)`, `stillLayers` | no | a compiled scene of format 1.5: each still layer alone and how many there are, which the sky paints a layer at a time |
+| `cost` | no | a compiled scene of format 1.5: its own frame cost, which the sky thins the falling weather to leave room for |
 
 `s` is the same object for every call in a frame:
 
@@ -133,6 +140,8 @@ the interface.
 | `here` | the stop of the patrol the knight stands at, `{ act, el }` with `el` the ms spent there (`act` `watch` at the television), or `null` while it walks or holds |
 | `inBed`, `helmOff` | whether the knight is in bed, and whether the helmet is off |
 | `strike` | free for a scene's `act` to pass to its `draw` (the smithy's hammer blow) |
+| `phase` | the sky's phase, `dawn`, `day`, `dusk` or `night`: the frame's for `draw` and `over`, and for `paint` the phase of the backdrop being painted; `night` without `sky.js` or a sky |
+| `fair` | whether the weather is fair, `clear` or `cloud` without a strong wind; `true` without `sky.js` or a sky |
 | `patron` | the patron at court, the monarch, from the engine's input (the settings): `{ id, skin, hair, robe }`; the admin page's previews give `skin`, `hair` and `robe` as `undefined` |
 | `patron.id` | `a`, `b` or `c`, or the long name of another world's patron, `<pack>/<patron>` |
 | `patron.skin` | the monarch's skin, `{ id, face, cheek }` from one of the base pack's skin swatches, or `null` for the court's own, which is the warm swatch's colours |
@@ -165,7 +174,8 @@ fires shoots at the dummy (`KW.engine.shots.practice`).
 the grid's transform set on the display's canvas (the grid's corner at `X0` plus the picture's
 drift, and `Y0`). `paint(s)` runs only when the cache misses: it draws into a backdrop canvas 32
 pixels wider than the view, made the drawing context with `KW.draw.setCtx()`, with the grid's corner
-16 pixels in, and the backdrop is laid 16 pixels left of the drift. Besides the key, the screen's
+16 pixels in, and the backdrop is laid 16 pixels left of the drift. A scene with a `sky` has its
+backdrop painted by `sky.js` instead, per state of the sky ([The still layers](#the-still-layers)). Besides the key, the screen's
 shape and `KW.world.changes`, the engine drops every cached backdrop (`KW.engine.invalidate()`) when
 `main.js` changes the prop set in use, changes the knight's look, or adds downloaded packs.
 `act(t, s)` runs after the patrol and before the foe's plan, the swat and the events, with the
@@ -260,6 +270,102 @@ a wide pool in the picture's blue round the set, four faint lights one inside th
 fades out with no edge, and a smaller one on the bed on a clock of its own. The headline still shows the stream. Streaming has no pose of its own: the knight is posed as
 when all is quiet, and the watching is a stop of the patrol.
 
+## The sky
+
+`js/sky.js`, `KW.sky`, draws the sky, the weather, the light and the shadows of a scene that gives a
+`sky` or a `light`, from the world's sky set ([worlds.md](./worlds.md#format-15)) and the engine's
+`input.sky` ([The engine's input](#the-engines-input)). Everything above its drawing is pure and
+loads under Node: the phase and the arcs, the slow state, a scene's parts worked out on a screen
+(`partsOf`), and the costs (`costOf`, `setCost`) that `pack.js` costs a pack by.
+
+**The clock.** Every frame, from the sun times and the sky's clock: the phase (dawn and dusk the
+30 minutes either side of a sunrise and a sunset, `WINDOW`; day after a sunrise and night after a
+sunset; night when no time lies at or before the clock and one after it); the sun's place, from
+its fraction of the day, shown from -0.07 to 1.07 of it; the moon's, from the last sunset to the
+next sunrise, or at the scene's own `sky.moon` with no usable times; the moon's phase from the
+date; and a phase's fade, the new phase coming in over the set's `slow.fade` from its boundary.
+Each is a function of the clock, so every display, and a still taken with the hooks, agree. With
+time frozen by `t=` and no `tod=`, the sky's clock stands at 22:00 on 3 December 2026, local
+(`FROZEN`).
+
+**The slow state** is the page's own: snow lying, the ground's wetness and the time since rain
+stopped advance with the clock's steps, capped at ten minutes a frame. A weather that changes
+between two fresh readings fades in over `slow.fade` from when the page saw it, and rain that
+stops starts the ground drying and the rainbow's timer. The first weather seen, a reading going
+stale or coming back fresh, a jump of the clock by more than ten minutes and `wxa=` start again
+from the steady state of the weather now (snow lying in full while it snows, the ground wet while
+it rains), with nothing fading; `wxa=` works out the state as if the change had happened that many
+minutes ago. Nothing of it survives a reload.
+
+### The draw order
+
+The engine's frame, with the sky's calls in it (`engine.js`, `draw`):
+
+1. Clear to black.
+2. **The sky**, before the backdrop (`under`): the sky's canvas of the state now, and while one
+   state fades into the next the old one under the new at its strength; then the twinkling and
+   shooting stars, the clouds, the far fall, the drops on a window's glass, and the flash and the
+   bolt, over the sky alone.
+3. **The backdrop** (`backdrop`): for a scene with a `sky`, painted per state with its grade and
+   the sky's box cleared by the mark, two blended while a fade runs, and the boxes that sway
+   redrawn in bands of four rows; for any other scene, the engine's cached backdrop as before.
+4. **Behind the knight** (`mid`): the clouds' shadows on the floor, ripples and the lamps'
+   reflections in the puddles, the far fog banks, the smoke.
+5. The scene's `draw`, its glows at the phase's `fire` outdoors (`glowScale`), the devices behind
+   the knight at full strength.
+6. **The shadow layer** (`shadows`), for a scene with a `light`: one layer the width of the canvas,
+   covering the floor band from the top of `light.floor` down. The scene's casters are projected
+   into it, cached until the light moves; then the knight, the pet, the foe and the devices in
+   front are each drawn once into a canvas of its own box (the knight's 720 wide round it, the
+   pet's 240 round its spot, the devices in front in their band at the foot, the foe's the whole
+   screen) and laid as a silhouette sheared from the strongest light where it stands, with the
+   contact shadows. The whole is multiplied over the floor, under every figure, so nothing drawn
+   after it is darkened and two shadows that overlap are no darker than one. It comes before the
+   foe.
+7. The foe, the crate, the knight, the pet and the devices in front: each figure drawn into a canvas
+   in step 6 is blitted from it in its place (`figure`), so it is drawn once; one that was not is
+   drawn as before.
+8. The flies, the shots and the foe's effects, as before.
+9. **The near weather** (`over`): the near fall, the splashes and the near fog banks; in a room
+   with a window, the flash's light on the window and the floor.
+10. The attack's tint, the dark of bed at night, the scene's `over`, the outlines and the scene's
+    fade, as before.
+
+The knight is never tinted or darkened by the weather or a shadow: the grade is the backdrop's
+alone, and the shadow layer lies under the figures. The rule each shadow follows, the faint one of
+the open sky among them, is in [scenes.md](./scenes.md#the-sky-the-light-and-the-ground). Outdoors
+the wind leans the flames of the effect `flame` and pushes the embers of `drift`
+(`KW.sky.lean()` and `KW.sky.push()`, 0 indoors and without `sky.js`).
+
+### The still layers
+
+The sky and the backdrop are each painted into a canvas of their own for a state of the sky, and
+kept by a key. The sky's key holds the scene, the sky set, the phase, the weather, the sun's and
+the moon's places in steps of four minutes of the clock, the date, the rainbow in tenths, the snow
+in a window in eighths, the screen's shape and `KW.world.changes`; the backdrop's the scene's own
+key, the sky set, the phase, the weather, the golden light's ten-minute step, the wetness in
+sixths, the snow in eighths, the screen's shape and `KW.world.changes`.
+
+Painting is spread over frames, so a new state never makes a frame hitch. A canvas is a job that
+paints in slices and stops once a frame has given it 4 ms (`SLICE_MS`): the sky a few rows at a
+time, the backdrop a still layer at a time for a compiled scene (`paintLayer`), or a code scene's
+`paint` whole, then the haze, the wet ground, the snow on sixteen ledges at a time and the light
+pass. The state the clock reaches next is painted ahead, and swapped in when it comes due. A change
+nobody could foresee, new weather from the file or a choice on the settings screen, leaves the old
+canvas on screen while the new one is painted, and the fade starts when it is ready. The first
+frame of a scene, and every frame with time frozen, paints what it needs at once. At most four
+canvases of each kind are kept: the one now, the one fading out, the one painted ahead and a spare.
+No worker is used, since a page opened from disk cannot start one.
+
+### When the sky throws
+
+Each of the engine's calls into the sky is guarded. One that throws turns the sky off for that
+scene: the frame goes on as for a scene without a sky, the knight drawn as ever, and from the next
+frame the scene is drawn with no sky, weather or shadows until `KW.world.changes` next moves, as
+it does when the world starts again. The fault goes to `KW.world.skyFell`, which puts it in the status with the
+step `sky` and writes one line to the console, `knightwatcher: the sky of the scene camp is not
+drawn: it threw while drawing: <message>` ([world-loading.md](./world-loading.md#when-a-part-throws)).
+
 ## The effects
 
 `js/effects.js` holds the procedural drawing the scenes share, which no fixed list of shapes can
@@ -339,7 +445,7 @@ Where the weapon is put away and the scene shows it at no rest place, the engine
 in its scene, as plain shapes, loops of fixed shapes (the world format's tiles) or the engine's own:
 
 - loops with a hash of a fixed index, which a pack writes out as the fixed shapes they are: the
-  stars in the house's window, the grain of the camp's log, the ash by the smithy's forge, the straw
+  grain of the camp's log, the ash by the smithy's forge, the straw
   of the yard's bales, and the grain of the table (`tableHD`, in `props.js`);
 - tiles: floors, planks, posts, rafters, merlons, the yard's pebbles, the court's pillars and floor
   squares, the cellar's brackets and piers (each pier's bricks an effect inside the tile);
@@ -680,5 +786,18 @@ choose (`words`, `overlay`) are not the engine's: `main.js` puts them in use wit
 under the same rule, else the condition's own in code (`w.scene`, from `KW.state.CONDITIONS`), else
 the quiet scene of the moment. A condition with no scene of its own follows the quiet scenes
 whatever `scenes` and `homes` say. A `turns` list that names a scene the page has not loaded is
-passed over for `TURNS`. The frame and the events both ask it. The demo's `apply()` and `main.js` add them with `KW.ui.extras(ownMs)` whenever they
+passed over for `TURNS`. The frame and the events both ask it.
+
+`input.sky` is what the sky draws from, which `main.js` sets every frame while `sky.js` is loaded
+(`KW.state.skyInput`): `{ off, sun, now, wind, fresh, clock, flash, ago }`. `off` is no weather at
+all, the sky then night, clear and calm; `sun` the sun times as `[[rise, set], ...]` in ms, `null`
+for a time the day has not, or `null` with none; `now` and `wind` the weather and the wind to draw,
+`clear` and `calm` for a reading that is stale or not known; `fresh` whether `now` is a fresh
+reading's own, since only a change between two fresh readings fades and starts the drying and the
+rainbow; `clock` the sky's clock in ms; `flash` the display's resolved lightning setting; and `ago`
+`wxa=`'s `{ from, min }`, or `null`. Live, it comes from the last valid state file
+(`KW.state.skyOf`) at the wall clock, the sky moving on by the clock under NO SIGNAL; in the demo,
+from the Sky row and the loop's step (`KW.demo.sky()`); and the address's sky hooks lie over either
+([display.md](./display.md#the-address)). The frame's `s.phase` and `s.fair` come back from the
+sky ([The scene interface](#the-scene-interface)). The demo's `apply()` and `main.js` add them with `KW.ui.extras(ownMs)` whenever they
 build the input.

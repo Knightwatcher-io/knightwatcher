@@ -37,6 +37,7 @@ Knightwatcher turns a tablet on the wall into a window on your homelab. A small 
 - While Plex, Jellyfin, Tautulli or Tracearr reports a stream, a television stands in the scene and the knight stops by to watch.
 - The knight trains when a machine is under strain: this host, or a device read through Prometheus, Beszel or Glances.
 - Devices stand in the scene as medieval things and break when they go down. Faults change the scene: the cellar for a full disk, the smithy during updates, the royal court while someone has a shell open.
+- With the weather turned on, the sky follows the real day and night where you live, the sun and the moon crossing it, and the rain, snow, fog, wind and storms outside come into the scene. Weather data by [Open-Meteo.com](https://open-meteo.com/), under CC BY 4.0. Without it the scenes are drawn at night.
 - Any other service that answers with JSON can be read through a provider file or a generic check, with no code.
 
 ## Quick start

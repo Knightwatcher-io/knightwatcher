@@ -228,13 +228,52 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
 }
 ```
 
+A house with the weather turned on, on a wet afternoon: the weather and the wind of the reading
+the collector last had, and the sunrise and sunset of yesterday and the coming week. The display's
+defaults turn the lightning flash off. Only the weather's sections of `facts` and `sources` are
+shown:
+
+```json
+{
+  "schema": 1,
+  "generated_at": "2026-12-03T14:05:10Z",
+  "interval_s": 10,
+  "conditions": [],
+  "quiet_line": "ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked",
+  "events": [],
+  "facts": {
+    "weather": {
+      "at": "2026-12-03T14:00:00Z",
+      "now": "rain",
+      "wind": "breezy",
+      "code": 61,
+      "wind_kmh": 22,
+      "sun": [
+        { "rise": "2026-12-02T07:46:00Z", "set": "2026-12-02T15:53:00Z" },
+        { "rise": "2026-12-03T07:47:00Z", "set": "2026-12-03T15:53:00Z" },
+        { "rise": "2026-12-04T07:48:00Z", "set": "2026-12-04T15:52:00Z" },
+        { "rise": "2026-12-05T07:50:00Z", "set": "2026-12-05T15:52:00Z" },
+        { "rise": "2026-12-06T07:51:00Z", "set": "2026-12-06T15:52:00Z" },
+        { "rise": "2026-12-07T07:52:00Z", "set": "2026-12-07T15:52:00Z" },
+        { "rise": "2026-12-08T07:53:00Z", "set": "2026-12-08T15:51:00Z" },
+        { "rise": "2026-12-09T07:54:00Z", "set": "2026-12-09T15:51:00Z" }
+      ]
+    }
+  },
+  "sources": {
+    "weather": { "ok": true, "at": "2026-12-03T14:02:31Z", "error": "" }
+  },
+  "defaults": { "look": {}, "display": { "lightning": false }, "quiet": {}, "scenes": {} }
+}
+```
+
 ## Fields
 
 - **`schema`** is `1`. A page that meets a number it does not know shows NO SIGNAL once it has had
   a valid file; see [page.md](./page.md). Fields added later without changing it, such as
-  `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `analytics` and `machines` on
-  `cpu_hot`, are optional: a page from before them ignores them, and a
-  file from a collector before them lacks them. So are the conditions `check:<name>`, which a
+  `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
+  `defaults.display.lightning`, `analytics` and `machines` on `cpu_hot`, are optional: a page
+  from before them ignores them, and a file from a collector before them lacks them. So are the conditions `check:<name>`, which a
   page from before them skips as ids it does not know.
 - **`generated_at`** and **`interval_s`**: when the file was written and how often it should be,
   the collector's real interval (10 seconds by default). The page treats the file as stale once
@@ -339,7 +378,8 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
   and joins the values, and shows `text` when an event has no `parts` or the page has no words
   for its type. `text` is the same whether or not `parts` is there.
 - **`facts`** are the figures behind the conditions, for a page that wants to show them. Any
-  section is `null` when its source is unavailable or not enabled. A source read less often than
+  section is `null` when its source is unavailable or not enabled, but for `weather`, which keeps
+  the collector's last good reading while its source fails (below). A source read less often than
   the file is written keeps its section from its last read until the next. `host.cpu_pct` is the
   CPU use averaged over Under strain's window, `conditions.cpu_hot.window_s` (30 seconds by
   default); `host.mem_pct` is the latest reading of memory used, not the average. `adblock.blocked_today` counts the blocked queries since midnight in the
@@ -393,6 +433,55 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
     the moment it was judged down), and `null` for `unknown`.
 
   Nothing about the devices is kept across a restart: each starts `unknown` again.
+- **`facts.weather`** is the weather at the household's location and the sun times there, from
+  `[sources.weather]` ([collector.md](./collector.md#the-weather)). It is `null` while that source
+  is off, and while it has never had a reading for the location set; otherwise an object with
+  exactly these six keys:
+
+  | Key | Is |
+  |---|---|
+  | `at` | the time the reading describes, as a UTC timestamp: Open-Meteo's `current.time`, the start of its 15-minute interval. `null` when no reading of the weather has been had for the location |
+  | `now` | the weather now: `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` or `thunder`, mapped from `code`. `null` with `at`, and for a code the collector does not know |
+  | `wind` | the wind's strength: `calm` (0 to 11 km/h), `breezy` (12 to 38) or `strong` (39 and above), mapped from `wind_kmh`. `null` with `at` |
+  | `code` | the WMO weather code Open-Meteo gave, a whole number from 0 to 99, for the status page; the page never draws from it. `null` with `at` |
+  | `wind_kmh` | the wind at 10 metres, rounded to a whole km/h from 0 to 500, for the status page. `null` with `at` |
+  | `sun` | 1 to 9 days, yesterday first, each `{ "rise", "set" }`: that day's sunrise and sunset at the location as UTC timestamps to the minute (the seconds always `00`), or `null` for a day the sun does not rise or does not set |
+
+  `at`, `wind`, `code` and `wind_kmh` are all `null` or all set, and `now` is `null` whenever `at`
+  is. Every time in `sun` is later than the time given before it in the list, so a day's `rise`
+  comes before its `set`. The collector keeps its last good reading in its memory file and writes
+  it while the source has no fresh one: while the first read runs after a start, after a failed or
+  timed-out read, and while the source is paused after a refused key. Its entry in `sources` still
+  says why, so the status page shows the source failing while the sky stays right.
+
+  The page decides how the sky looks from it, every frame, against its own clock:
+
+  - **The phase.** Dawn is the 30 minutes either side of a sunrise, dusk the 30 minutes either
+    side of a sunset, and otherwise it is day after a sunrise and night after a sunset. The sun
+    times are usable while one of them lies at or before the page's clock and one after it, so a
+    reading lasts a week when the collector has no newer one. With none usable the page draws
+    night.
+  - **The weather.** A reading whose `at` is within two hours of the page's clock, either way, is
+    fresh, and the page draws its `now` and `wind`. A stale reading, or one with `at` `null`, is
+    drawn clear and calm, with the sun times still used. A `now` or a `wind` the page does not know
+    is drawn clear or calm. Only a change between two fresh readings is weather changing: the sky
+    fades into the new weather, and rain that stops starts the ground drying and the rainbow.
+    Going stale, and coming back fresh, start again from the weather now with nothing fading.
+  - **What it refuses.** A section that lacks one of the six keys, or whose `at`, `now`, `wind`,
+    `code` or `wind_kmh` breaks the rules above, is refused whole: the sky is night, clear and
+    calm, as with no weather, and the status page says the state file's weather breaks the
+    contract. A `sun` that breaks its rules is set aside alone, the reading's weather still read,
+    and the sky is then night. A key the page does not know is ignored.
+  - **With no weather**, the section `null` or absent (the source off, or a collector from before
+    it), the page draws night, clear and calm, with the moon in each scene's own place.
+
+  **Known limit: midnight sun.** A day with no sunrise and a day with no sunset are both written
+  `null`, so the file cannot tell a polar day from a polar night. Far enough north, or south, that
+  the sun stays up for days, every day of `sun` is `null`, no time is usable, and the wall draws
+  night until the sun sets again.
+
+  The whole file going stale is unchanged: NO SIGNAL over the last scene, and under it the sky
+  goes on moving by the page's clock from the last valid file's sun times.
 - **`sources`** says, for each enabled source, whether its last read worked, when it began, and
   why not. Between reads the entry stays as the last read left it, so `at` can be older than
   `generated_at` by the source's own pace (a minute for the backup log), and by longer while a
@@ -404,7 +493,9 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
   which fails when its address cannot be read or its path finds nothing, its check then not
   raised. `error` is empty while `ok` is true, but for a usage source whose reply left out a
   machine it lists: the read is ok, and `error` names the machines that had no reading
-  (`no reading for NAS`). A device's
+  (`no reading for NAS`), and for the weather when Open-Meteo gave a code the collector does not
+  know: the read is ok, `facts.weather.now` is `null`, and `error` says `weather code 42 not
+  known`. A device's
   check that ran but got no answer is `ok: true`, since the check worked; its `ok` is
   false only while its first check is still running (`first read still running`) and when a
   check ran out of time (`timed out`, then `previous read still running` while it hangs on).
@@ -447,7 +538,8 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
     every key of `scenes` at the level it is set at ([display.md](./display.md#worlds)), so beside it in
     `defaults` a key set here keeps its value.
   - `display`: `headline` is `small`, `medium` or `large`; `clock` is the number `24` or `12`;
-    `helmet_indoors` is `true` or `false`.
+    `helmet_indoors` is `true` or `false`; `lightning` is `true` or `false`, whether thunder
+    lights the sky with a flash.
   - `quiet`: `scenes` is a list of one or more of `battlement`, `camp`, `house` and `yard`, or
     long names of quiet scenes, with no repeats, in the order they take turns; `minutes` is a whole number from 1 to 240, how long
     each quiet scene shows.
@@ -469,7 +561,8 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
   and a long name in `quiet.scenes` or `scenes` as a value it does not know; a page from before
   other worlds could be drawn ignores a long name in `build`, `skin`, `hair`, `tabard` and
   `plume` the same way, and a page from before parts could be mixed on the screen one in
-  `monarch_skin`, `monarch_hair`, `monarch_robe` and `pet_coat`.
+  `monarch_skin`, `monarch_hair`, `monarch_robe` and `pet_coat`. A page from before the weather
+  ignores `display.lightning` as a key it does not know.
 
 - **`config`** says which settings the collector is using, for the bundled server's admin page:
   - `admin`: the version of the admin page's `admin.json` laid over `config.toml` (20 hex
@@ -521,3 +614,9 @@ The quiet line and the captions are the places the page may choose words of its 
 own time zone, and the page only picks the words around them and joins them. The detail line of
 `streaming` is built on the page from `facts.streams.sessions`, so that it can take each stream in
 turn, in the collector's words: the same rule as the collector's `detail`, and no world's words yet.
+
+The weather follows the same split. The collector decides the weather and the wind from the
+provider's figures, and the sun times; the page decides the phase, where the sun and the moon
+stand, the fades, the slow changes (snow lying, the ground wet, the rainbow) and what each scene
+shows. Weather never changes a headline, a scene, a condition or the knight's alert level: the
+`night` condition stays on the quiet hours.

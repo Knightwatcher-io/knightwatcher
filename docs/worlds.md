@@ -6,8 +6,10 @@ that mirrors the homelab, and in the medieval world it is the knight ([design.md
 This page is for anyone making a world pack. It gives format 1.1, the version of the pack format
 that carries a world as data, its sections, costs and limits, the words, the overlay and the
 presets, and what happens when the settings mix parts of different worlds; format 1.2, which
-adds weapons and foes that fire; and format 1.3, which adds a scene's quench and bellows. Format 1.0, the checks
-and signing, which hold for every pack, are in [packs.md](./packs.md).
+adds weapons and foes that fire; format 1.3, which adds a scene's quench and bellows; format 1.4,
+which adds the patrol and the television; and format 1.5, which adds the sky, the weather, the
+light and the shadows. Format 1.0, the checks and signing, which hold for every pack, are in
+[packs.md](./packs.md).
 
 | Part | Section | Described in |
 |---|---|---|
@@ -17,6 +19,7 @@ and signing, which hold for every pack, are in [packs.md](./packs.md).
 | the quiet line's and the captions' words, the settings screen's labels | `words` | [below](#words-and-the-overlay) |
 | the colours and the font of the words over the scene | `overlays` | [below](#words-and-the-overlay) |
 | one of each part, chosen as a whole | `worlds` | [below](#worlds-as-presets) |
+| the sky, the sun, the moon, the weather and the wind | `skies` | [below](#a-sky-set) |
 | the watcher's body, outfit and colours | `builds`, `items`, `swatches` | [packs.md](./packs.md) |
 
 The page ships one world, the medieval world, in its own pack, `kw.medieval`, beside the base pack
@@ -27,8 +30,9 @@ three monarchs, the goblin, the fly and the mouser cat), the words, the overlay 
 `world.medieval` ([The medieval world's pack](#the-medieval-worlds-pack)). The page builds the
 quiet line and the events' captions from the parts the collector sends, in the world's words, and
 takes the colours and the font of the words over the scene from the world's overlay. Version
-0.10.0, which adds the patrol, the television in every scene and the devices' resting places
-(format 1.4), is signed, so a deployed page and a `dev` page alike draw everything from it.
+0.11.0, which adds the sky set `sky.medieval` and gives every scene its sky, its light and its
+ground (format 1.5), ships unsigned until its signing run, so a `dev` page draws everything from it
+and a deployed page draws every scene, device and member of the cast from code meanwhile.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
 the wall through the settings: its scenes, cast, words, overlay, body, swatches and items, under
@@ -42,9 +46,9 @@ refused or throws, is in [world-loading.md](./world-loading.md); a small world m
 
 Format 1.1 adds the sections a world needs: the scenes, the supporting cast, the drawings of the
 devices, shared shape groups, flavour words, the overlay's look and presets that name one of each.
-The library reads `[1, 1]` beside `[1, 0]`, [`[1, 2]`](#format-12) and [`[1, 3]`](#format-13), and
-refuses `[1, 4]` and anything newer at the `format` step (`pack.format: is 1.4, newer than this
-engine's 1.3`). It checks
+The library reads `[1, 1]` beside `[1, 0]`, [`[1, 2]`](#format-12), [`[1, 3]`](#format-13),
+[`[1, 4]`](#format-14) and [`[1, 5]`](#format-15), and refuses `[1, 6]` and anything newer at the
+`format` step (`pack.format: is 1.6, newer than this engine's 1.5`). It checks
 every new section by the same steps as the rest, in the same order, and keeps it as data in the
 loaded pack's `data`.
 
@@ -81,6 +85,7 @@ What 1.1 changes for the sections 1.0 has:
 | `words` | flavour lines and the settings screen's labels | 8 per pack |
 | `overlays` | the overlay's colours and font | 8 per pack |
 | `worlds` | presets, one of each part | 8 per pack |
+| `skies` | sky sets, from format 1.5 ([A sky set](#a-sky-set)) | 4 per pack |
 | `sounds` | reserved: checked to be an object, signed, never read | |
 
 Ids in each section match the local pattern, `^[a-z][a-z0-9.-]{0,47}$`. The counts per pack are
@@ -108,9 +113,41 @@ colour.
 | a pet | 8 000 for each pose of each coat, its stamp's shapes |
 | a kind | 4 000 for each state's still part, 600 for its moving part and its own lamp |
 
+From format 1.5 a scene with a `sky` or a `light` is costed with the weather the engine draws over
+it ([Format 1.5](#format-15)). The counts step works out, with the engine's sky library, `sky.js`,
+the worst frame each of the pack's own sky sets, and the code's `sky.medieval`, draws over the
+scene: every weather state at every wind strength, alone and at every twentieth of the way through
+a fade between two of them, at the widest screen the caps allow, 1 400 by 600 (a canvas of 1 432
+with the 32 of sway). It takes the worst of each figure, since a scene may be drawn under any
+world's sky. A fall's count is fixed at the grid's size, `min(w, 960) * min(h, 600)`. A glow still
+costs 3 fills and 1 glow, though it is drawn as one smooth sprite, as strong as the three discs of falling strength it replaced, so a pack of any format costs the same.
+
+| What, from format 1.5 | Limit |
+|---|---|
+| one frame of a scene, the weather's fills and glows added to its moving and over layers' | 16 000 fills and 24 glows, as above |
+| blits in one frame: the sky and the backdrop (two of each while a fade runs), the shadow layer and its figures, fog banks, cloud shadows, smoke, one for each four rows that sway, and one for each of the scene's own glows | 256 |
+| pixel visits to repaint one state's still layers: the sky over its box, the low sun's band, the sun's bloom, the moon's halo, the rainbow, and the backdrop's light over each light's reach, the golden wash and a window's light | 4 000 000 |
+| a scene's still layers, with the snow lying, the wet ground and its puddles and the haze | 200 000 fills, as above |
+| the rows a scene's `ground` and `light` lay out at the widest screen | 128 ledges, 96 casters, and a ledge at most 2 912 wide |
+
+Each sky set is also costed on its own, against two reference scenes fixed in `sky.js`
+(`REFERENCE`), whatever scenes its pack gives, since a world's sky is drawn over the base world's
+scenes too: an outdoor scene with the medieval world's largest sky, four puddles and a fire, and a
+window as large as the house's with the weather at full scale. What it draws there must leave room
+for a scene's own moving layers, so a set is refused over 13 900 fills, 4 glows, 192 blits or
+4 000 000 pixel visits (`SET_ROOM`), with the reason `pack.skies.sky.storm: costs up to 14102
+fills in one frame over the reference scenes, more than 13900`. At run time the engine thins the
+fall so that a frame stays within 16 000 fills whatever mix of worlds is on screen.
+
+The sky library is loaded by the page and, under Node, asked for beside `pack.js` the first time a
+pack gives a scene a sky or a light. A page without `sky.js` draws no weather, so there the scene is
+costed by its own layers alone and drawn as before.
+
 `WORLD_LIMITS` in `pack.js` holds these. A loaded 1.1 pack carries `world`, the costs the counts
 step found: each scene's still and frame shapes, cost and glows, each cast member's, each kind's
-and each stamp's. The depth of nesting stays 12 and is checked before the format, so a world pack
+and each stamp's. A scene costed with the weather also carries the weather's fills in its still
+layers (`still.weather`), its frame's weather (`frame.weather`, `{ cost, glows }`), its blits
+(`frame.blits`) and its pixel visits (`frame.visits`). The depth of nesting stays 12 and is checked before the format, so a world pack
 must keep within it: a hash or a wave in a point of a tile's shape would sit 13 deep and is refused
 at the `json` step, while one in a length of a tile's shape, or in a point outside a tile, is not.
 
@@ -218,6 +255,126 @@ The effect `picture`, a television's picture, is the engine's, as every effect i
 format from 1.1 may name it; a page from before it refuses it at `fields`.
 `tests/web/world.test.js`, `tests/web/format-1.1.test.js` and `tests/web/patrol.test.js` check the
 parts and their refusal before 1.4.
+
+## Format 1.5
+
+Format 1.5 carries the sky, the weather, the light and the shadows. As before, a field a pack of
+1.0 to 1.4 does not have is refused there at `fields` by name (`pack.scenes.battlement.sky: is not
+a field here`), a pack of 1.1 to 1.4 reads exactly as before on a page of 1.5, and a page of 1.4
+refuses a pack of 1.5 at the `format` step (`pack.format: is 1.5, newer than this engine's 1.4`),
+so that every part it would have set takes the base world's. What 1.5 adds:
+
+- `skies`, a section of sky sets, at most 4 to a pack, each the sky, the sun, the moon, the
+  weather, the wind and the slow changes of a world ([A sky set](#a-sky-set));
+- on a preset, `sky`: the sky set the world uses, a local id or a long name;
+- on a scene, `sky`, `light` and `ground`: where its sky shows, what lights it and casts shadows,
+  and where weather lands ([scenes.md](./scenes.md#the-sky-the-light-and-the-ground));
+- the mark `sky`, in a still layer, where the sky shows through the backdrop, and the predicates
+  `dawn`, `dusk` and `fair`, with `day` and `night` holding in their phase of the sky
+  ([scenes.md](./scenes.md#how-a-scene-compiles)).
+
+Nothing in a sky set or the new scene fields runs: every field is a number, a hex colour, a pair or
+a word from a closed list, held to its range at `fields` and `rules`. The costs of the weather are
+counted with the scene's ([Costs and limits](#costs-and-limits)). `tests/web/format-1.5.test.js`
+checks every rule of the format.
+
+**The sky in use** is the chosen world's: its preset's `sky`. A preset that names none, and every
+preset of a format before 1.5, takes the base world's, `sky.medieval`, which `world.medieval` names.
+A scene's own `sky`, `light` and `ground` say where the sky shows, so a scene of one world under
+another world's sky draws that sky in its own box. There is no setting for the sky apart from the
+world. Where a preset's sky cannot be had, the base world's is used, and the code's copy of
+`sky.medieval` in `sky.js` where `kw.medieval` is not loaded
+([world-loading.md](./world-loading.md#the-sky-set)).
+
+**On the wall.** The page draws a scene of 1.5 from the state file's weather and sun times and its
+own clock ([state.md](./state.md#fields)): dawn and dusk are the 30 minutes either side of a
+sunrise and a sunset, a rule of the engine's and no field of the set. With no weather, as on a wall
+whose collector reads none, the scene is drawn at night, clear and calm, the moon in the scene's
+own place, with its lamplight and its shadows. A scene of a pack before 1.5, or one that gives no
+`sky`, `light` or `ground`, has no sky of the engine's, no weather and no shadows; its glows are
+drawn smooth, as every glow is.
+
+### A sky set
+
+In `skies`, under a local id. All eight fields are required:
+
+```json
+"sky.medieval": {
+  "name": "Medieval",
+  "phases": {
+    "dawn": { "stops": [[0, "#22336c"], [0.42, "#6a68a4"], [0.74, "#d695a6"], [1, "#f8d2a0"]],
+              "stars": 0.3, "starsTop": 0.4, "moon": 0.45, "sun": true, "lamps": true, "fire": 0.8,
+              "grade": { "gamma": 1.5, "gain": [1.06, 1, 1.02], "sat": 0.9, "air": ["#e8b9a6", 0.07] },
+              "cloud": { "fair": ["#ffd2bd", "#a77d97"], "storm": ["#8a7d8f", "#564b60"], "snow": ["#e8d3d0", "#b29ba3"] },
+              "rain": "#e6cfd2", "snow": "#ffe9e4", "lying": "#dcc8cc", "fog": "#cdb1ae",
+              "window": ["#ffb08a", 0.22], "shadow": "#6a4a78", "reflect": "#c792a6" },
+    "day": { "...": "the same fields" }, "dusk": { "...": "the same fields" },
+    "night": { "stops": null, "stars": 1, "moon": 1, "sun": false, "lamps": true, "fire": 1, "grade": null, "...": "the rest" }
+  },
+  "sun": { "high": { "r": 34, "core": "#ffffff", "rim": "#fff0b8", "bloom": ["#fff3c8", 0.75, 210], "halo": ["#ffffff", 0.9, 2.1] },
+           "low": { "r": 46, "core": "#fff6d8", "rim": "#ff9e4c", "bloom": ["#ff8a40", 0.75, 300], "halo": ["#ffd8a0", 0.8, 1.8], "band": ["#ff9a50", 0.4] } },
+  "moon": { "lit": ["#fffbe6", "#fff3a8", "#e6d47e"], "halo": ["#cfdcff", 0.2, 2.6] },
+  "light": { "gold": ["#ffb060", 0.26], "pool": ["#ffb048", 0.2], "rainbow": ["#ff4a3d", "#ff9a3d", "#ffe05a", "#6fd06a", "#5a8cff", "#9a6aff"] },
+  "weather": { "clear": { "stars": 1, "moon": 1, "sun": 1, "ambient": 0.15 }, "...": "all ten states" },
+  "wind": { "calm": { "slant": 0, "drift": 0.08, "sway": 7, "cloud": 3, "lean": 0, "push": 0, "speed": 1, "trees": 0.6 }, "...": "breezy and strong" },
+  "slow": { "fade": 1.5, "snowBuild": 60, "snowMelt": 120, "wet": 10, "dry": 45, "rainbow": 20 }
+}
+```
+
+`name` is 1 to 48 characters. **A phase**, each of `dawn`, `day`, `dusk` and `night`:
+
+| Field | Rule | Default | What it is |
+|---|---|---|---|
+| `stops` | 2 to 8 `[f, colour]`, `f` from 0 to 1 and rising, the first 0 and the last 1; or `null`, in `night` alone | required | the sky from top to bottom. At night each scene's own `sky.night` is drawn instead |
+| `stars`, `moon` | 0 to 1 | 0 | how strongly the stars and the moon show |
+| `starsTop` | 0 to 1 | 1 | the share of the star field, from the top, that shows |
+| `sun` | `true` or `false` | `false` | whether the sun shows |
+| `lamps` | `true` or `false` | `false` | whether the lamps are lit: their light, their pools on the walls and the floor, their shadows and a torch's smoke |
+| `fire` | 0 to 1 | 1 | how strongly an outdoor scene's own glows and its fire's light burn |
+| `grade` | `null`, or `{ gamma, gain, sat, air }`: `gamma` 0.5 to 3, `gain` three of 0.5 to 1.5, `sat` 0 to 2, and `air`, optional, `[colour, 0 to 1]` | `null` | how the backdrop's colours are graded as it is painted, outdoors and never at night |
+| `cloud` | `{ fair, storm, snow }`, each `[light, shade]` | required | the clouds' colours |
+| `rain`, `snow`, `lying`, `fog`, `shadow`, `reflect` | a colour each | required | falling rain, falling snow, snow lying, fog, the tint of the shadows the sky's lights throw, and the puddles' reflection |
+| `window` | `[colour, 0 to 1]` | required | the light a window throws into a room |
+
+**The sun**: `high`, by day, and `low`, at dawn and dusk and while the sun stands low by day, each
+`{ r, core, rim, bloom, halo, band }`: `r` 4 to 96, `core` and `rim` colours, `bloom`
+`[colour, 0 to 1, reach 8 to 480]`, `halo` `[colour, 0 to 1, size 0.5 to 4]`, and `band`, optional
+and read on `low` alone, `[colour, 0 to 1]`, the warm band along the horizon. The sun travels its
+arc from sunrise to sunset whenever the sun times are known. **The moon**: `lit`, three colours,
+and `halo`, `[colour, 0 to 1, size 1 to 4]`. It crosses the night from sunset to sunrise, and its
+phase always comes from the date. **`light`**: `gold`, `[colour, 0 to 1]`, the golden light of the
+low sun; `pool`, `[colour, 0 to 1]`, the lamplight on the walls and the floor; and `rainbow`, 2 to 8
+colours, the outermost first.
+
+**A weather state**, each of `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`,
+`sleet`, `snow` and `thunder`, every field optional:
+
+| Field | Rule | Default | What it is |
+|---|---|---|---|
+| `stars`, `moon`, `sun` | 0 to 1 | 0 | how much of each shows through |
+| `ambient` | 0 to 0.5 | 0 | the faint, soft shadow the open sky leaves under everything outdoors, times the phase's share of it: 1 by day, 0.7 at dawn and dusk, 0.3 at night ([scenes.md](./scenes.md#the-sky-the-light-and-the-ground)) |
+| `sky` | `null`, or `[tone, 0 to 1]`, `tone` `fair`, `storm`, `snow` or `fog` | `null` | the sky washed toward the clouds' colours, or the fog's |
+| `grade` | `null`, or `{ mul, sat, lift }`, each optional: `mul` 0 to 1.5, `sat` 0 to 2, `lift` 0 to 1 | `null` | the backdrop darkened, its colour drained and lifted; half as much at night |
+| `clouds` | `null`, or `{ per, tone, size }`: `per` 0 to 16, `tone` `fair`, `storm` or `snow`, `size` `[least, greatest]`, each 0.2 to 3 | `null` | clouds for each 1 000 pixels of the sky's width, their colours and their size |
+| `haze` | `null`, or `[top, bottom]`, each 0 to 1 | `null` | a veil of the fog's colour over the backdrop |
+| `banks` | `null`, or `{ far, near }`, each whole, 0 to 16 | `null` | fog banks behind the watcher and in front of it |
+| `fall` | 0 to 4 layers `{ layer, kind, per, len, speed, a }`: `layer` `far` or `near`, `kind` `streak`, `pellet` or `flake`, `per` 0 to 10 for each 10 000 square pixels, `len` 1 to 32 pixels, `speed` 1 to 1 000 pixels a second, `a` 0 to 1 | `[]` | what falls |
+| `splash` | 0 to 120 | 0 | splashes for each 1 000 pixels of ground |
+| `pane` | 0 to 40 | 0 | drops for each 10 000 square pixels of a window's glass |
+| `wets`, `settle` | `true` or `false` | `false` | whether it wets the ground, and whether snow lies |
+| `flash` | absent, or `{ every, jitter, bolt, keys, colour, core, glow }`: `every` 2 000 to 60 000 ms, `jitter` 0 to `every`, `bolt` 0 to 1 000 ms, `keys` 2 to 8 `[ms, strength]`, `ms` 0 to 2 000 and rising, strength 0 to 1, the last 0, and three colours | absent | lightning: one strike in each `every` ms, at a hashed offset within `jitter`; the bolt shows for `bolt` ms, `keys` give the flash's strength over time, `colour` lights the sky, `core` is the bolt and `glow` its halo. A display's lightning setting may turn the flash off |
+
+**A wind strength**, each of `calm`, `breezy` and `strong`, all fields required: `slant` -2 to 2,
+the rain's slant; `drift` 0 to 4 and `sway` 0 to 16, the snow's; `cloud` 0 to 60, the clouds' speed
+in pixels a second; `lean` 0 to 1, how far the flames lean; `push` 0 to 120, how far the smoke and
+the embers are pushed; `speed` 0.5 to 2, a factor on the speed of what falls; and `trees` 0 to 12, how far the parts that
+sway move, in pixels. The collector says which strength blows ([collector.md](./collector.md#the-weather)).
+
+**`slow`**, in minutes of the wall's own time, all required: `fade` 0.25 to 10, how long a phase or
+the weather takes to fade into the next; `snowBuild` and `snowMelt`, 1 to 600, how long snow takes
+to lie in full and to melt; `wet`, 1 to 120, and `dry`, 1 to 600, how long the ground takes to wet
+and to dry; and `rainbow`, 0 to 120, how long a rainbow lasts after rain stops, by day, at dawn and
+at dusk, in clear or broken cloud.
 
 ## Words and the overlay
 
@@ -328,10 +485,11 @@ engine does not ship. Everything else the library has already refused.
 ## Worlds as presets
 
 A preset, in `worlds`, is `{ name, body, outfit, scenes, cast, props, overlay, words, picture }`,
-with the reserved `sound` and `companion` (objects, never read). `name` is 1 to 48 characters,
+from format 1.5 `sky` beside them, with the reserved `sound` and `companion` (objects, never read). `name` is 1 to 48 characters,
 `body` names a build, `outfit` its `items` by slot and its `swatches` by set, `scenes` its `quiet`
 scenes and the scene `for` each condition, `cast` its `patron`, `foe`, `critter` and `pet`, and
-`picture` the scene the settings screen draws the world's card from. A name in it is a local id or
+`picture` the scene the settings screen draws the world's card from, and `sky`, optional, the sky
+set the world uses ([Format 1.5](#format-15)). A name in it is a local id or
 `<pack id>/<id>`. A local name, or one that names this pack by its id, must exist here, of the right
 slot or role, at `references`; one that names another pack is checked for its form alone.
 
@@ -427,6 +585,7 @@ world's by the standard sizes the checks hold it to. What the page does when the
 | a condition given a scene from another world | it plays there, when that scene lists the condition in `can`, by `[scenes]` or by a world's preset |
 | a condition with no scene in the chosen world | it plays in the base world's own scene for it, which always exists |
 | a part named but not loaded | the base world's part |
+| a scene under another world's sky | the chosen world's sky set, drawn where the scene's own `sky`, `light` and `ground` say |
 | words without a template for a part | the collector's own line |
 
 So two styles may share a screen: a condition with no scene in the chosen world, or given a scene
@@ -437,38 +596,48 @@ preset is complete.
 
 ## The medieval world's pack
 
-`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 4]`,
-version 0.10.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
+`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 5]`,
+version 0.11.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
 `tools/pack-carrier.js` like the base pack's ([library.md](./library.md#carriers)), and `index.html`
 loads it after the base pack's. It holds:
 
 - the scene `battlement`, the battlement of `web/js/scenes/battlement.js` written as data. Its first
-  still layer holds, in the code's order, the sky, the stars, the two ridges of hills, the far keep
-  with its crenels and lit windows, the moon, the parapet's bricks and coping, the merlons, the
-  walkway and its flagstones, and the torch's bracket. Its second still layer, drawn while the WAN is
-  down (`"when": ["cond:wan_down"]`), holds the cut rope of the bell, its frayed end and the length
-  of rope on the walkway. Its first moving layer holds the stars that blink, the torch's light, its
-  flame and the mark where the devices are drawn; its second, also while the WAN is down, the three
-  sparks at the rope's end, which blink on a keyframe clock. Its places, spot, rounds (the stops of
+  still layer holds, in the code's order, the `sky` mark, the two ridges of hills and the far keep
+  with its crenels; its second (`"when": ["!day"]`) the keep's lit windows, and its third (`["day"]`)
+  the same windows dark; its fourth the parapet's bricks and coping, the merlons, the walkway and its
+  flagstones, and the torch's bracket. Its fifth, drawn while the WAN is down
+  (`"when": ["cond:wan_down"]`), holds the cut rope of the bell, its frayed end and the length of
+  rope on the walkway. Its first moving layer (`["!day"]`) holds the torch's light and its flame;
+  its second the mark where the devices are drawn; its third, while the WAN is down, the three
+  sparks at the rope's end, which blink on a keyframe clock. Its `sky` gives the night's four
+  bands, the stars, the stars that blink and the moon's place; its `light` the torch, the parapet
+  and the merlons as casters; its `ground` the splashes' band, the merlons' and the walkway's ledges,
+  four puddles and the torch's smoke. Its places, spot, rounds (the stops of
   the patrol), `tv` and `can` are the code scene's. It is quiet, hosts the flies, the crate, the feast and the foe, gives the foe
   the code scene's zone, left of the knight, and a wall, the merlons and the parapet between them,
   which the goblin climbs over, and gives the crate the stretch `[150, 384]`;
 - the scene `camp`, the camp of `web/js/scenes/camp.js` written as data. Its one still layer holds,
-  in the code's order, the sky, the stars, the two rows of pines, the four broad trees, the ground
+  in the code's order, the `sky` mark, the two rows of pines, the four broad trees, the ground
   and the worn patch round the fire, the tufts of grass, the tent with its pole and guy ropes, the
   stone the pie warms on, the eight stones of the fire ring, the two crossed logs and the bough of
-  the right-hand tree over the fire, where the cat rests. Its one moving layer holds the fire's light, the three flames, the embers, the mark where the
-  devices are drawn and the fireflies. Its places, spot, rounds, `tv` and `can` are the code
+  the right-hand tree over the fire, where the cat rests. Its first moving layer holds the fire's
+  light, the three flames, the embers and the mark where the devices are drawn; its second
+  (`["!day", "!dawn", "fair"]`) the fireflies. Its `light` is the fire, with the tent and the trees
+  as casters, and its `ground` gives ledges for the snow on the ground, on a bough and on the tent's
+  two slopes, two puddles, the two canopies that sway in the wind and the fire's smoke. Its places, spot, rounds, `tv` and `can` are the code
   scene's. It is quiet, hosts the flies, the crate, the feast and the foe, gives the foe the code scene's zone,
   left of the knight, with no wall, so the goblin digs out of the ground, and gives the crate the
   stretch `[298, 436]`;
 - the scene `yard`, the training yard of `web/js/scenes/yard.js` written as data. Its one still layer
-  holds, in the code's order, the sky, the stars, the merlons of the curtain wall as a tile, the
+  holds, in the code's order, the `sky` mark, the merlons of the curtain wall as a tile, the
   wall's bricks and coping, the two arrow slits, the door under its stone arch (the arch's rows
   clipped where the door begins), the sconce, the beaten earth, its pebbles (the effect `pebbles`)
   and tufts, the shadow under the dummy, the rack of spare arms, the tall barrel the pie stands on
-  (the stamp `barrel.tall`), the three bales of hay and the dummy's post. Its one moving layer holds the sconce's light and flame,
-  the mark where the devices are drawn, and the practice dummy: the lean of its pole, then its arms,
+  (the stamp `barrel.tall`), the three bales of hay and the dummy's post. Its first moving layer
+  (`["!day"]`) holds the sconce's light and flame, and its second the mark where the devices are
+  drawn and the practice dummy. Its `light` is the sconce, with the barrel, the hay, the dummy and
+  the rack as casters, and its `ground` gives ledges for the snow on the merlons, the hay, the rack
+  and the ground, three puddles and the sconce's smoke. The dummy is drawn as the lean of its pole, then its arms,
   sack, head and shield in the group `dummy`, and last the straw it sheds. Its places, spot, rounds
   (the first of them `train`), `tv` and `can` are the code scene's. It is quiet and hosts the flies, the
   crate and the feast, but no foe, gives the crate the stretch `[298, 436]`, and its `target` is `{ "group": "dummy", "hitAt": 420, "every":
@@ -479,7 +648,7 @@ loads it after the base pack's. It holds:
   their seams, the two crate stacks and the barrel. Its one moving layer holds the sconce's light,
   the flame and the mark where the devices are drawn. Its places, spot, rounds, `tv` (on a crate,
   never watched) and `can` are the code scene's, and it keeps the weapon away (`"weapon": "away"`)
-  and the helmet on;
+  and the helmet on. Its `light`, `indoor`, is the sconce;
 - the scene `smithy`, the smithy of `web/js/scenes/smithy.js` written as data. Its one still layer
   holds, in the code's order, the wall's bricks and its beam, the tool board with the hammer, the
   tongs and the two horseshoes (the effect `horseshoe`), the quench barrel and the glint on its
@@ -501,20 +670,22 @@ loads it after the base pack's. It holds:
   scene's, and so are its rests, `anvil`, `{ "from": "spot", "x": 50, "y": 425, "a": "flat" }`,
   and `wall`, `{ "kind": "hang", "x": 145, "y": 312, "w": 100, "h": 132 }`. It takes the helmet
   off, keeps the weapon away (the hammer's act lays it on the anvil), is quiet and hosts nothing.
+  Its `light`, `indoor`, is the forge's fire.
   Its `anvil` is `{ "rest": "anvil" }`, which gives it the anvil's act, its `bellows` `{ "stand":
   612, "handle": [682, 414], "travel": 30, "div": 100 }` and its `quench` `{ "water": [172, 452],
   "stand": [650, 228] }` (format 1.3). Its rounds are a look round at the spot and one loop of the
   quench at the forge, `{ "x": 130, "act": "quench", "dur": 15 }` (format 1.4);
 - the scene `house`, the knight's house of `web/js/scenes/house.js` written as data. Its first still
   layer holds, in the code's order, the roof's underside and its rafters (the effect `rafters`), the
-  plank wall (the effect `planks`) and its posts as a tile, the beam, the moonlight and the window
-  with its stars and moon, the weapon on its pegs and the shield beside them (`rest` marks), the
+  plank wall (the effect `planks`) and its posts as a tile, the beam, the `sky` mark in the window's
+  glass and the window, the weapon on its pegs and the shield beside them (`rest` marks), the
   hearth of stone with its logs, mantel, jug and cup, the floor of boards with its seams as tiles,
   the rug, the bed, the stool and the table. Its second still layer, while the television is on
   (`"when": ["tv"]`), holds the television on the table; its third (`"!tv"`) the candlestick. Its
   moving layers hold, in order: the hearth's fire; while the television is on, its picture in the
   colour a palette track gives and, in a layer of its own, the figure crossing it on a `dx` track
-  and the scan lines; while it is off, the candle's light and flame (the effect `candle`); the mark
+  and the scan lines; while it is off, and not by day (`["!tv", "!day"]`), the candle's light and
+  flame (the effect `candle`); the mark
   where the devices are drawn; in bed, the `sleeper` mark and the blanket, which breathes by two
   copies of its shapes shown in turn; out of bed, the blanket made up; and while the helmet is off,
   the helmet on the stool (a `rest` mark). Its over layer, at night with the television on
@@ -525,7 +696,9 @@ loads it after the base pack's. It holds:
   `pegs`, `{ "x": 618, "y": 228, "a": "flat", "stamp": "peg" }`, and `wall`, `{ "kind": "hang", "x":
   844, "y": 164, "w": 100, "h": 140 }`. It takes the helmet off, keeps the weapon away, is quiet and
   hosts the feast. Its `bed` is `{ "head": [-15, 262], "blanket": "blanket", "zeds": [150, 270] }`
-  and its `screen` `{ "group": "tv" }`;
+  and its `screen` `{ "group": "tv" }`. Its `sky` is the window's four panes, the weather in them
+  at a third of its size (`"scale": 0.32`), and its `light`, `indoor`, the hearth's fire, the
+  candle and the window, with the bed, the stool and the table as casters;
 - the scene `court`, the royal court of `web/js/scenes/court.js` written as data. Its one still
   layer holds, in the code's order, the wall's bricks, the pillars every 480 with their ledges and
   sconces (a tile), the two banners, the floor and its squares (three tiles, one for each row), the
@@ -535,7 +708,8 @@ loads it after the base pack's. It holds:
   where the monarch's mouth is drawn and the `bubble` mark. Its places, spot, `tv` (never watched)
   and `can` (`ssh_session` alone) are the code scene's. It is not quiet and hosts nothing, and its
   `seat` is `{ "x": 770, "y": 490, "bubble": [622, 180], "turn": 3200, "mouth": 230 }`, which gives
-  it the seat's act. Its one round, at its spot, is not compiled (a scene with a seat gives none);
+  it the seat's act. Its one round, at its spot, is not compiled (a scene with a seat gives none).
+  Its `light`, `indoor`, is the three sconces, with the throne as a caster;
 - the prop set `props.medieval`, the devices of `props.js` written as data: the five kinds `pi`
   (the raspberry pie), `camera` (a barn owl), `machine` (a scrying crystal on its stool), `vm` (a
   potion flask beside the satchel) and `box` (an iron-bound chest on its mat), each up and gone,
@@ -574,21 +748,47 @@ loads it after the base pack's. It holds:
 - the preset `world.medieval`, the medieval world whole: the base pack's Classic build and its
   default outfit, the quiet scenes `battlement`, `camp`, `house`, `yard` and `smithy`, the scene of each
   condition that has one (none for `streaming`, format 1.4), `patron.a`, `foe.goblin`, `critter.fly` and `pet.cat`, `props.medieval`, `overlay.phosphor`,
-  `words.medieval`, and the camp as its picture, below ([Worlds as presets](#presets-on-the-page)).
+  `words.medieval`, the camp as its picture and `sky.medieval` as its sky, below ([Worlds as presets](#presets-on-the-page));
+- the sky set `sky.medieval`: the four phases, the sun, the moon, the ten weather states, the
+  three winds and the slow changes, value for value the code's copy in `sky.js`, which
+  `tests/web/sky.test.js` holds equal ([A sky set](#a-sky-set)).
 
 At the widest screen they assume, the checks find:
 
-| Scene | Still layers | One frame of the moving and over layers |
-|---|---|---|
-| battlement | 342 shapes, 25 879 fills | 7 shapes, 185 fills, 1 glow |
-| camp | 57 shapes, 57 073 fills | 7 shapes, 718 fills, 8 glows |
-| yard | 298 shapes, 29 049 fills | 44 shapes, 2 086 fills, 1 glow |
-| cellar | 440 shapes, 76 803 fills | 3 shapes, 120 fills, 1 glow |
-| smithy | 339 shapes, 15 300 fills | 54 shapes, 2 053 fills, 4 glows |
-| house | 370 shapes, 71 245 fills | 52 shapes, 2 146 fills, 9 glows |
-| court | 413 shapes, 50 743 fills | 19 shapes, 904 fills, 8 glows |
+| Scene | Still layers | One frame of the moving and over layers | The weather over it, at its worst |
+|---|---|---|---|
+| battlement | 342 shapes, 9 741 fills, and 1 080 of the weather's | 6 shapes, 171 fills, 1 glow | 13 330 fills, 1 glow; 64 blits; 3 149 821 pixel visits |
+| camp | 56 shapes, 41 210 fills, and 1 081 of the weather's | 7 shapes, 718 fills, 8 glows | 13 164 fills, 1 glow; 195 blits; 3 314 822 pixel visits |
+| yard | 297 shapes, 13 186 fills, and 1 115 of the weather's | 44 shapes, 2 086 fills, 1 glow | 11 926 fills, 1 glow; 64 blits; 2 176 740 pixel visits |
+| cellar | 440 shapes, 76 803 fills | 3 shapes, 120 fills, 1 glow | 33 blits |
+| smithy | 339 shapes, 15 300 fills | 54 shapes, 2 053 fills, 4 glows | 36 blits |
+| house | 358 shapes, 71 163 fills | 52 shapes, 2 146 fills, 9 glows | 1 474 fills, 2 glows; 47 blits; 1 076 109 pixel visits |
+| court | 413 shapes, 50 743 fills | 19 shapes, 904 fills, 8 glows | 40 blits |
 
-against limits of 200 000 fills for the still layers, and 16 000 fills and 24 glows for a frame.
+against limits of 200 000 fills for the still layers, the weather's among them, 16 000 fills, 24
+glows and 256 blits for a frame, its own and the weather's together, and 4 000 000 pixel visits to
+repaint the still layers. The blits are the weather's and one for each of the scene's own glows;
+the cellar, the smithy and the court show no weather, and their blits are the shadow layer's. The
+weather's figures are the worst the counts step allows for, every state at every wind and every
+fade between two states, at 1 400 by 600. `sky.medieval` on its own costs up to 13 330 fills, 2
+glows, 58 blits and 3 390 102 pixel visits over the reference scenes, against 13 900, 4, 192 and
+4 000 000.
+
+Drawn by the engine, the worst frame of each scene through every phase, weather state, wind and
+fade, at 1 400 by 600, comes to:
+
+| Scene | Fills | The worst frame |
+|---|---|---|
+| battlement | 11 679 | heavy rain fading into thunder |
+| camp | 11 998 | heavy rain fading into thunder |
+| yard | 12 103 | heavy rain fading into thunder |
+| house | 1 922 | |
+| cellar | 138 | |
+| smithy | 1 278 | |
+| court | 563 | |
+
+with glows at 5 at the most and blits at 41. `tests/web/sky.test.js` measures them, and prints
+them with `SKY_COSTS=1` ([tests.md](./tests.md#what-each-test-file-checks)).
 The shapes are counted with each tile's repeats and each stamp's shapes written out. The camp's
 glows are the fire's light and the seven fireflies, the smithy's the calm fire's light, the flared
 fire's two and the sparks', counted together though the calm and the flared never show at once,
@@ -613,7 +813,7 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 384 056 bytes, against the 512 KiB a pack may;
+court counts none of them. The whole file weighs 393 531 bytes, against the 512 KiB a pack may;
 the cat's stamps are 106 KB of it and the lamps' 15 KB. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each
 frame and 1 for what falls, against a limit of 200 for each. The cat's poses cost from 621 fills
@@ -636,7 +836,12 @@ blade) and makes it a quiet scene of the preset, and is signed too. Version 0.9.
 goblin as the pot-thief and puts the pack's art under CC BY-SA 4.0; it is signed too. Version
 0.10.0, of format `[1, 4]`, gives the quiet scenes the stops of the knight's patrol and every scene
 a place for the television, raises the yard's and the court's pies, moves the smithy's `g3` before
-the bellows and gives the ground devices their rests; it is signed too. A copy changed after signing is refused by a
+the bellows and gives the ground devices their rests; it is signed too. Version 0.11.0, of format
+`[1, 5]`, adds the sky set `sky.medieval`, gives every scene its sky, its light and its ground,
+lights the torch, the sconce, the candle and the keep's windows but by day, shows the camp's
+fireflies at dusk and at night in fair weather, and names `sky.medieval` in the preset; it is
+unsigned until its signing run. A
+copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s
 colours, while a `dev` page reads it all from the pack.

@@ -1,8 +1,8 @@
 # Scenes as data
 
-For anyone making a world pack: a scene of format 1.1 as data, with the parts formats 1.3 and 1.4 add. It gives the shapes, coordinates
-and terms the world sections share, the fields of a scene, how the page compiles a scene and acts
-it out, and how the medieval world's scenes were written from their code. The sections of format
+For anyone making a world pack: a scene of format 1.1 as data, with the parts formats 1.3, 1.4 and 1.5 add. It gives the shapes, coordinates
+and terms the world sections share, the fields of a scene, its sky, light and ground, how the page
+compiles a scene and acts it out, and how the medieval world's scenes were written from their code. The sections of format
 1.1, its costs and limits, and the presets that name scenes are in [worlds.md](./worlds.md); the
 cast and the devices a scene shows are in [cast.md](./cast.md); the engine's side of the scene
 interface, for contributors, is in [page.md](./page.md#the-scene-interface).
@@ -120,7 +120,8 @@ loaded`).
 | `rests`, `decor` | optional: places for gear at rest and for decorations |
 | `bed`, `screen`, `seat`, `anvil`, `target` | optional: the parts an act needs |
 | `quench`, `bellows` | optional, format 1.3 and later: the parts of the smith's quiet act and of the CPU running hot ([worlds.md](./worlds.md#format-13)) |
-| `tv` | optional, format 1.4 alone: where the television stands while something streams, `{ x, stand, watch }` (below) |
+| `tv` | optional, format 1.4 and later: where the television stands while something streams, `{ x, stand, watch }` (below) |
+| `sky`, `light`, `ground` | optional, format 1.5: where the scene's sky shows, what lights it and casts shadows, and where weather lands ([The sky, the light and the ground](#the-sky-the-light-and-the-ground)) |
 | `foe` | optional: where a foe may stand |
 | `pole` | optional: 1 to 16 shapes |
 | `sound`, `companion` | reserved: an object or absent, never read |
@@ -135,8 +136,10 @@ list it in their quiet scenes, and a new pack may list it too.
 **Layers.** `{ when, groups, anim, shapes }`, only `shapes` required: 1 to 2000 shapes in a still
 layer, 1 to 400 in a moving or over one. A still layer takes `when` and `shapes` alone. `when` holds
 1 to 8 predicates, each named once whether or not it carries a `!`, so `tv` and `!tv` cannot share a
-layer: `cond:<condition>`, `tv`, `inBed`, `helmOff`, `strike`, and the
-reserved `day` and `night`, each after an optional `!`. `tv` needs the scene's `screen`, `inBed` its
+layer: `cond:<condition>`, `tv`, `inBed`, `helmOff`, `strike`, `day` and `night`, and from format
+1.5 `dawn`, `dusk` and `fair`, each after an optional `!`. A pack before 1.5 that names `dawn`,
+`dusk` or `fair` is refused at `fields` by name (`"fair" is a predicate of format 1.5, and this
+pack is of format 1.4`). `tv` needs the scene's `screen`, `inBed` its
 `bed` and `strike` its `anvil`. `groups` is as a decoration's, pivots within 2048, and a group's name
 is declared in one layer of a scene only. The compiler uses a group to say which shapes a track
 moves, and does not read its pivot.
@@ -160,6 +163,7 @@ whole pixels. No two tracks of a layer drive one thing.
 | `bubble` | | `seat` | moving or over |
 | `sleeper` | | `bed` | moving or over |
 | `target` | | `target` | moving or over |
+| `sky` | | `sky` (format 1.5) | still, exactly once in a scene with a `sky` |
 
 **Places.** `things` holds exactly `pie`, `h1` to `h3` and `g1` to `g3`, each `{ cls, kind, x, y,
 w, h }` with optional `front`, `flip` (booleans) and `pole` (0 to 600). `cls` is the place's class,
@@ -239,6 +243,79 @@ set on a stand keeps its box, `[-56, -176, 56, 2]` from `(x, 530)`, on the grid 
 place's class box, and of the watcher's boots, 52 either side, at the spot and at `watch`. The
 medieval world's are in [page.md](./page.md#the-patrol).
 
+### The sky, the light and the ground
+
+Format 1.5 gives a scene three parts of plain data, which the engine's sky library, `sky.js`,
+draws from ([page.md](./page.md#the-sky)): `sky`, where the scene's sky shows; `light`, what lights
+it and casts shadows; and `ground`, where weather lands. The world's sky set says what the sky
+looks like in each phase and weather ([worlds.md](./worlds.md#format-15)); these parts say where it
+shows in this scene. A scene that gives none of them, and every scene of a pack before 1.5, is
+drawn as it always was: no sky of the engine's, no weather and no shadows.
+
+A scalar in them is a number, or a term object of `c` and the screen's edges `L`, `R`, `T` and `W`,
+each a multiple of 1/8, held to its range at both ends at `rules`. No other term is allowed here.
+Colours are hex.
+
+**`sky`**, on a scene that shows the sky, outdoors in full or through a window:
+
+| Field | Rule |
+|---|---|
+| `box` | `{ p, w, h }`, a point and two lengths of 1 or more: where the sky is painted, and where the `sky` mark clears the backdrop |
+| `night` | 1 to 8 stops `[f, colour]`, `f` from 0 to 1 and rising: the scene's own night sky, drawn at night whatever the sky set's night gives |
+| `stars` | the fields of the effect `stars`: the star field, faded by the phase and the weather |
+| `twinkle` | optional, the fields of the effect `twinkle`: the stars that blink |
+| `moon` | `[x, y, r]`, whole numbers on the 960 by 600 grid and `r` 4 to 64: the moon's place when the sun times are not known, and always in a window |
+| `horizon` | a y where the sun and the moon rise and set; required on a sky with no `window` |
+| `window` | optional, `{ panes, scale }`: 1 to 8 panes `[x, y, w, h]`, whole numbers lying on the grid, and `scale` 0.1 to 1, the size the weather is drawn at through them |
+
+A scene with a `sky` and no `window` is outdoors: it shows the sun and the moon on their arcs, the
+weather, the wind and the slow changes. A scene with a `window` shows the sky, the weather and the
+flash through its panes, with the moon fixed at `moon`, no sun, the window's light on the floor and
+the rain on the glass. Its still layers hold exactly one `sky` mark, which clears the sky's box as
+the backdrop is painted: what the layer draws after it (the ridges, the keep, the window's frame)
+lies over the sky.
+
+**`light`**, on any scene, outdoors or in:
+
+| Field | Rule |
+|---|---|
+| `floor` | `[y0, y1]`: the band of floor shadows fall on |
+| `indoor` | optional, `true` or `false` (`false`): a room. Its fires burn at full strength whatever the phase, and in a room with no `sky` its lamps are always lit. A scene that is not outdoors casts shadows from its lights only when it is `indoor` |
+| `lights` | 1 to 8 `[x, y, kind, reach]`, `kind` `lamp`, `fire` or `window` and `reach` 40 to 1 000: a lamp is lit while the phase's `lamps` is, a fire always burns, and a window lets in the sun or the moon |
+| `casters` | 0 to 32 `{ pts, base, every }`, `every` optional: `pts` 3 to 12 `[x, h]`, `h` from 0 to 600 above `base`, a convex outline in order; `every`, `{ step, phase, from, to }` (`step` 4 to 960 and `phase` -960 to 960, whole), repeats it along a row as a tile does |
+
+The watcher, the pet, a foe and the devices in front are the engine's casters, and need no entry.
+
+**`ground`**, on a scene outdoors alone (a `sky` with no `window`), every field optional:
+
+| Field | Rule |
+|---|---|
+| `band` | `[y0, y1]`: where splashes land |
+| `ledges` | 0 to 64, each `[x, y, w, d]` (`d` 1 to 16, whole: how deep snow lies at most), `{ "slope": [x0, y0, x1, y1] }` for a roof, or `{ "every": { step, phase, from, to }, "at": [...] }` with 1 to 8 `[dx, y, w, d]` for a row, as the merlons: where snow settles |
+| `puddles` | 0 to 8 `[x, y, rx, ry]`: where puddles form in the wet |
+| `sway` | 0 to 4 `[x, y, w, h]`, at most 600 rows high in all: parts of the backdrop redrawn in bands, so they bend in the wind |
+| `smoke` | 0 to 4 `[x, y, kind]`, `kind` `fire` or `torch`: where smoke rises, a torch's only while the lamps are lit |
+
+At the widest screen the checks assume, the rows a scene lays out may come to 128 ledges and 96
+casters, and a ledge may be 2 912 wide ([worlds.md](./worlds.md#costs-and-limits)).
+
+**The shadows.** Every caster, the scene's own and the engine's, is cast by the light strongest
+where it stands: the sun by day, the moon at night, a lamp or a fire within its reach, a window by
+the sun or the moon, the lightning's flash, or, outdoors, the open sky. A strong light throws the
+caster's outline along the floor band, sheared away from the light and longer the lower the light
+stands; outdoors by day a lamp or a fire counts for 0.3 of its strength. Under diffuse light
+outdoors every caster and figure throws a faint, soft shadow nearly straight down: its strength is
+the weather state's `ambient` (0 to 0.5) times the phase's share of it (1 by day, 0.7 at dawn and
+dusk, 0.3 at night), and the sun, the moon, a lamp, a fire or the flash win wherever they are
+stronger. There the foe standing on the floor and the devices in front also get a soft contact
+shadow, as the watcher and the pet always do. Indoors, a room or a window's, the open sky throws
+nothing. The shadows lie under the figures, so the watcher is never darkened.
+
+The medieval world's battlement, camp and yard are outdoors, the house shows the sky through its
+window, and the cellar, the smithy and the court give a `light` alone, `indoor`, so they show their
+own lights' shadows and no weather. Each code scene in `web/js/scenes/` carries the same three
+parts as the pack's, held equal by the tests ([world-loading.md](./world-loading.md#two-copies-held-equal)).
+
 ## The effects
 
 An `fx` shape draws one of the engine's effects: a drawing `web/js/effects.js` owns, which no fixed
@@ -263,8 +340,8 @@ the shipped packs does ([page.md](./page.md#the-acts-with-a-weapon-that-fires)).
 
 | Effect | Fields (default) | Cost, at most | Drawn by |
 |---|---|---|---|
-| `sky` | `p`, `w`, `h`, `of` (1 to 8) | one fill a band, the dither between bands, one fill below | battlement, camp, yard |
-| `stars` | `p`, `w`, `h`, `n` (190), `seed` (1), `of` (three colours) | 3 a star | battlement, camp, yard |
+| `sky` | `p`, `w`, `h`, `of` (1 to 8) | one fill a band, the dither between bands, one fill below | no medieval scene: a scene's `sky` and the world's sky set paint its sky |
+| `stars` | `p`, `w`, `h`, `n` (190), `seed` (1), `of` (three colours) | 3 a star | the sky, through a scene's `sky.stars`: the battlement, the camp, the yard and the house's window |
 | `ridge` | `p`, `w`, `amp`, `step`, `seed` (0), `colour` | one fill a pixel of `w` | battlement |
 | `bricks` | `p`, `w`, `h`, `size`, `of` (1 to 16), `mortar`, `seed` (0), `lit` (0.06) | 3 a block, one more than fit in a course, and the mortar | battlement (`lit` 0.07), house, yard, cellar, smithy, court, and `bricksHD` |
 | `pines` | `p`, `w`, `step` (120), `phase` (0), `off` ([40, 50]), `tall` ([240, 130]), `seed` (5), `colour` | each pine's tiers at its tallest, times the pines across `w` | camp, two rows |
@@ -280,7 +357,7 @@ the shipped packs does ([page.md](./page.md#the-acts-with-a-weapon-that-fires)).
 | `rafters` | `y`, `top`, `step` (120), `lean` (90), `past` (120), `hw` ([7, 5]), `of` (two colours) | two strips a rafter, from a step before the left edge to `past` beyond the right | the house as data; `house.js` keeps its own loop |
 | `flame` | `p`, `size` (1), `dt` (0) | three tongues, each an ell and a triangle at their largest | every scene |
 | `candle` | `p`, `sway` ([190, 1.5]), `of` (two colours) | two ells and a triangle | the house as data, the candle's flame; `house.js` keeps its own drawing |
-| `twinkle` | `p`, `w`, `h`, `n` (14), `seed` (41), `ms` (1100), `gap` (0.7), `cycle` (6), `lit` (0.9), `size` (3), `colour` | 1 a point | battlement |
+| `twinkle` | `p`, `w`, `h`, `n` (14), `seed` (41), `ms` (1100), `gap` (0.7), `cycle` (6), `lit` (0.9), `size` (3), `colour` | 1 a point | the sky, through the battlement's `sky.twinkle` |
 | `drift` | `p`, `n` (4), `gap` (6), `period` (2300), `sway` ([5, 14]), `rise` (130), `size` (3), `colour` | 1 a particle | camp, the embers; smithy, the embers up the chimney while the bellows work |
 | `wander` | `p`, `w`, `h`, `n` (7), `seed` (31), `ms` (900), `gap` (1.3), `cycle` (4), `lit` (1.4), `sway`, `bob`, `glow` ([9, 0.18]), `size` (3), `colour` | a glow and a fill a light, one glow each | camp, the fireflies |
 | `coals` | `p`, `n` (9), `gap` (14), `seed` (61), `ms` (170), `part` (`bed` or `sparks`), `of` | an ell of 15 rows a coal, or 1 a spark | smithy, the bed and the sparks over its flames |
@@ -362,6 +439,9 @@ What a compiled scene gives, from the pack's fields ([page.md](./page.md#the-sce
 | `over(t, s)` | the over layers, the sleeper's Zs in a scene with a `bed`, and the quench's steam, drips and glint in a scene with a `quench`; only when there is any of them, as a code scene without `over` has none |
 | `key(s)` | worked out by the compiler, below |
 | `drawn(mon)` | `seat`: each patron's own hair and robe colours, from `KW.cast.patrons`, as `court.js` gives them for the settings' "As drawn" |
+| `sky`, `light`, `ground` | the same fields, as plain data, in a pack of format 1.5 |
+| `paintLayer(s, i)`, `stillLayers` | each still layer alone and how many there are, in a pack of format 1.5, for the sky's backdrop, which paints them a layer at a time |
+| `cost` | the scene's own frame cost from the counts step, in a pack of format 1.5, which the weather's fall is thinned to leave room for |
 
 `name` and `quiet` are not read by the engine: the settings take the quiet scenes in turn from the
 world's preset. `hosts` is given as it is, and the engine plays an event only in a scene that hosts
@@ -439,8 +519,16 @@ and for the arming sword at 680 and 748; a weapon that gives neither gets the gr
 
 **Layers and the key.** A layer is drawn when every predicate of its `when` holds:
 `cond:<id>` when the winning condition is `id`, `tv`, `inBed`, `helmOff` and `strike` from the
-frame, each after an optional `!`. `night` always holds and `day` never does, since the medieval
-world is drawn at night and nothing yet decides between them. The backdrop's key is worked out
+frame, each after an optional `!`. In a pack of format 1.5, `dawn`, `day`, `dusk` and `night` hold
+in that phase of the sky, for the state being drawn: the moving and over layers by the phase of
+the frame, and the still layers by the phase of the backdrop being painted, so while one phase
+fades into the next each of the two backdrops is painted by its own. `fair` holds while the weather
+is `clear` or `cloud` and the wind is not `strong`. With no weather the phase is night and the
+weather fair, so a scene looks as it does on a clear, calm night. In a pack before 1.5, `night`
+always holds and `day` never does, whatever the sky, so an older pack looks as it always did. The
+medieval world's layers say: the battlement's torch, the yard's sconce and the house's candle
+`!day`, the far keep's lit windows `!day` and their dark copies `day`, and the camp's fireflies
+`!day`, `!dawn` and `fair`. The backdrop's key is worked out
 from what the still layers read: one character for each predicate their `when` names, in the order
 first named, `1` where it holds. A scene writes no key of its own, so the key cannot miss something
 the backdrop reads. Where the still layers paint gear at rest, the key goes on with the spot's x,
