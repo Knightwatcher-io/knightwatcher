@@ -418,9 +418,9 @@ test('starting again with the same version of the pack keeps a part that threw o
   assert.ok(s.lines.some(l => l[1] === 'knightwatcher: the scene camp is drawn from code: it threw while drawing: ' + again.faults[0].reason.split('drawing: ')[1]));
   assert.notEqual(s.KW.scenes.yard, s.code.scenes.yard, 'the rest is the pack\'s');
   // a different version of the pack is tried afresh, and what does not throw is drawn from it
-  const newer = edited(p => { p.version = '0.11.0'; });
+  const newer = edited(p => { p.version = '0.12.0'; });
   const fresh = s.W.start([TEXT, newer], true);
-  assert.equal(fresh.pack.version, '0.11.0');
+  assert.equal(fresh.pack.version, '0.12.0');
   assert.deepEqual(plain(fresh.faults), []);
   assert.equal(s.W.cast.members['critter.fly'], 'pack');
   assert.equal(s.W.words.source, 'pack');
@@ -453,29 +453,29 @@ function served(texts, dl, dev, o) {
 }
 
 test('a downloaded kw.medieval of a higher version takes the place of the shipped one at once; a lower or equal one is passed over', () => {
-  const higher = edited(p => { p.version = '0.11.0'; p.scenes.camp.can = p.scenes.camp.can.slice(); });
+  const higher = edited(p => { p.version = '0.12.0'; p.scenes.camp.can = p.scenes.camp.can.slice(); });
   const s = served([BASE_TEXT, TEXT], got({ 'medieval.pack.json': higher }), true);
-  assert.deepEqual(plain(s.first.pack), { id: 'kw.medieval', version: '0.10.0', signed: false });
-  assert.deepEqual(plain(s.st.pack), { id: 'kw.medieval', version: '0.11.0', signed: false });
-  assert.match(s.st.note, /drawn from the pack kw\.medieval 0\.11\.0, unsigned$/);
+  assert.deepEqual(plain(s.first.pack), { id: 'kw.medieval', version: '0.11.0', signed: false });
+  assert.deepEqual(plain(s.st.pack), { id: 'kw.medieval', version: '0.12.0', signed: false });
+  assert.match(s.st.note, /drawn from the pack kw\.medieval 0\.12\.0, unsigned$/);
   for (const n of SCENES) assert.equal(s.KW.scenes[n], s.KW.scenes['kw.medieval/' + n], n);
-  for (const v of ['0.9.0', '0.10.0']) {
+  for (const v of ['0.10.0', '0.11.0']) {
     const t = served([BASE_TEXT, TEXT], got({ 'medieval.pack.json': edited(p => { p.version = v; }) }), true);
-    assert.equal(t.st.pack.version, '0.10.0', v);
+    assert.equal(t.st.pack.version, '0.11.0', v);
   }
 });
 
 test('a downloaded world pack is read under the knight\'s rule: a deployed page refuses it unsigned, and the knight alone says so, once', () => {
-  const higher = edited(p => { p.version = '0.10.0'; });
+  const higher = edited(p => { p.version = '0.11.0'; });
   const s = served([signedText(BASE_TEXT), signedText(TEXT)], got({ 'medieval.pack.json': higher }), false, { keys: true });
-  assert.deepEqual(plain(s.st.pack), { id: 'kw.medieval', version: '0.10.0', signed: true }, 'the shipped copy stays');
+  assert.deepEqual(plain(s.st.pack), { id: 'kw.medieval', version: '0.11.0', signed: true }, 'the shipped copy stays');
   assert.equal(s.st.refused, null);
   const said = s.after.filter(l => /refused/.test(l[1]));
   assert.deepEqual(plain(said), [['warn', 'knightwatcher: the pack kw.medieval was refused at the signature step: ' + MISSING]]);
   assert.deepEqual(plain(s.KW.knight.status.refused.map(r => [r.id, r.file, r.step])), [['kw.medieval', 'medieval.pack.json', 'signature']]);
   // signed with the key the page knows, it is drawn
   const t = served([signedText(BASE_TEXT), signedText(TEXT)], got({ 'medieval.pack.json': signedText(higher) }), false, { keys: true });
-  assert.deepEqual(plain(t.st.pack), { id: 'kw.medieval', version: '0.10.0', signed: true });
+  assert.deepEqual(plain(t.st.pack), { id: 'kw.medieval', version: '0.11.0', signed: true });
   // with no copy shipped, the refused download leaves every part on code, the refusal said once
   const u = served([signedText(BASE_TEXT)], got({ 'medieval.pack.json': higher }), false, { keys: true });
   assert.deepEqual([u.st.source, u.st.refused.step], ['code', 'signature']);
@@ -490,6 +490,8 @@ function extraPack() {
   const pre = JSON.parse(JSON.stringify(MED.worlds['world.medieval'])), M = 'kw.medieval/';
   const long = v => (typeof v === 'string' && v.indexOf('/') < 0 ? M + v : v);
   pre.name = 'Extra';
+  // format 1.4 names no sky set, which a preset may from 1.5
+  delete pre.sky;
   pre.scenes = { quiet: pre.scenes.quiet.map(long), for: Object.fromEntries(Object.entries(pre.scenes.for).map(([c, n]) => [c, long(n)])) };
   pre.cast = Object.fromEntries(Object.entries(pre.cast).map(([k, v]) => [k, long(v)]));
   Object.assign(pre, { props: 'props.extra', overlay: long(pre.overlay), words: long(pre.words), picture: long(pre.picture) });

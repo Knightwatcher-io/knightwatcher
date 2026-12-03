@@ -15,8 +15,10 @@
      fires (docs/packs.md, Weapons that fire). 1.3 adds a scene's quench and bellows, and the named
      value pump the bellows give its moving and over layers (docs/worlds.md, Format 1.3). 1.4 adds a
      scene's television, the round act quench, a prop set's television, the taller ground class box
-     and streaming as a condition of the quiet scene of the moment (docs/worlds.md, Format 1.4). */
-  const FORMAT = Object.freeze([1, 4]);
+     and streaming as a condition of the quiet scene of the moment (docs/worlds.md, Format 1.4). 1.5
+     adds the sky sets, a preset's sky, a scene's sky, light and ground, the sky mark and the
+     predicates dawn, dusk and fair (docs/worlds.md, Format 1.5). */
+  const FORMAT = Object.freeze([1, 5]);
   /* Signed ahead of the pack's canonical form, so that a signature made for anything else cannot
      pass as a pack's. */
   const PREFIX = 'knightwatcher pack v1\n';
@@ -587,19 +589,24 @@
   /* Format 1.1's sections, each listed in provides when it holds anything. */
   const WORLD_SECTIONS = ['scenes', 'cast', 'props', 'words', 'overlays', 'worlds', 'sounds', 'stamps'];
   const PACK_KEYS_11 = PACK_KEYS.concat(WORLD_SECTIONS), PROVIDES_11 = PROVIDES.concat(WORLD_SECTIONS);
-  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 4]. */
+  /* Format 1.5's section, the sky sets, listed in provides as the others are. */
+  const PACK_KEYS_15 = PACK_KEYS_11.concat(['skies']), PROVIDES_15 = PROVIDES_11.concat(['skies']);
+  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 5]. */
   const is11 = pack => pack.format[1] >= 1;
   /* Whether a pack is of format 1.2 or later, which adds the fields of weapons and foes that fire. */
   const is12 = pack => pack.format[1] >= 2;
-  /* Whether a pack is of format 1.3, which adds a scene's quench and bellows. */
-  const is13 = pack => pack.format[1] >= 3;
   /* Whether a pack is of format 1.4, which adds a scene's television and the round act quench, a
      prop set's television and the taller ground class box, and plays streaming in the quiet scene
      of the moment. */
   const is14 = pack => pack.format[1] >= 4;
+  /* Whether a pack is of format 1.5, which adds the sky sets, a preset's sky, a scene's sky, light
+     and ground, the sky mark and the predicates dawn, dusk and fair. */
+  const is15 = pack => pack.format[1] >= 5;
+  /* The sections a pack may provide, by its format. */
+  const providable = pack => (is15(pack) ? PROVIDES_15 : is11(pack) ? PROVIDES_11 : PROVIDES);
   function fields(pack) {
-    const P = 'pack', m1 = is11(pack), PV = m1 ? PROVIDES_11 : PROVIDES;
-    obj(pack, P, m1 ? PACK_KEYS_11 : PACK_KEYS, ['id', 'name', 'version', 'format', 'licence', 'provides']);
+    const P = 'pack', m1 = is11(pack), PV = providable(pack);
+    obj(pack, P, is15(pack) ? PACK_KEYS_15 : m1 ? PACK_KEYS_11 : PACK_KEYS, ['id', 'name', 'version', 'format', 'licence', 'provides']);
     id(pack.id, key(P, 'id'), PACK_ID);
     text(pack.name, key(P, 'name'), 1, 48);
     if (typeof pack.version !== 'string' || !VERSION.test(pack.version)) fail(key(P, 'version'), 'must be major.minor.patch, each 0 to 999');
@@ -955,12 +962,16 @@
     const framed = s.pts.filter(q => isObj(q) && has(q, 'frame')).length, pairs = s.pts.filter(Array.isArray).length;
     if (framed !== s.pts.length && pairs !== s.pts.length) fail(key(path, 'pts'), 'must be all pairs or all framed points');
     if (framed && s.pts.some(q => has(q, 'x') || has(q, 'y'))) fail(key(path, 'pts'), 'framed points of a polygon cannot carry a screen offset');
-    const at0 = framed ? s.pts.map(q => [q.p, -q.s]) : s.pts.map(q => [form(q[0]).c, form(q[1]).c]);
+    convexRule(framed ? s.pts.map(q => [q.p, -q.s]) : s.pts.map(q => [form(q[0]).c, form(q[1]).c]), key(path, 'pts'));
+  }
+  /* A polygon's points, at pts, each a pair of numbers: no point the same as the one before it, and
+     the whole convex. */
+  function convexRule(at0, pts) {
     for (let i = 0; i < at0.length; i++) {
       const a = at0[i], b = at0[(i + 1) % at0.length];
-      if (a[0] === b[0] && a[1] === b[1]) fail(idx(key(path, 'pts'), (i + 1) % at0.length), 'is the same point as the one before it');
+      if (a[0] === b[0] && a[1] === b[1]) fail(idx(pts, (i + 1) % at0.length), 'is the same point as the one before it');
     }
-    if (!convex(at0)) fail(key(path, 'pts'), 'must be a convex polygon, its points in order');
+    if (!convex(at0)) fail(pts, 'must be a convex polygon, its points in order');
   }
   function eachShape(pack, fn) {
     const P = 'pack', items = pack.items || {};
@@ -991,7 +1002,7 @@
   }
   function rules(pack) {
     const P = 'pack', items = pack.items || {};
-    const have = (is11(pack) ? PROVIDES_11 : PROVIDES).filter(s => nonEmpty(pack[s]));
+    const have = providable(pack).filter(s => nonEmpty(pack[s]));
     for (const s of have) if (!pack.provides.includes(s)) fail(key(P, 'provides'), 'must list "' + s + '", which the pack holds');
     for (const s of pack.provides) if (!have.includes(s)) fail(key(P, 'provides'), 'lists "' + s + '", which the pack does not hold');
     for (const i of live(items)) {
@@ -1180,9 +1191,22 @@
   const HOSTS = ['flies', 'crate', 'feast', 'foe'];
   /* The crate's width, the least a scene's crate span may be. */
   const CRATE_W = 60;
-  const PREDICATES = ['tv', 'inBed', 'helmOff', 'strike', 'day', 'night'];
-  const MARKS = ['things', 'rest', 'patron', 'sleeper', 'target', 'bubble'];
+  const PREDICATES_14 = ['tv', 'inBed', 'helmOff', 'strike', 'day', 'night'];
+  const MARKS_14 = ['things', 'rest', 'patron', 'sleeper', 'target', 'bubble'];
+  /* Format 1.5 adds the predicates of the sky's phase and the weather, dawn, dusk and fair (day and
+     night are named in every format), and the sky mark, where the sky shows through the backdrop. */
+  const PREDICATES = PREDICATES_14.concat(['dawn', 'dusk', 'fair']);
+  const MARKS = MARKS_14.concat(['sky']);
   const TRIGGERS = ['hit', 'strike'];
+  /* The sky's lists (format 1.5): a sky set's phases, weather states and wind strengths, which it
+     gives all of; the tones of its clouds, and of a weather state's wash over the sky, which may also
+     be the fog's; what falls and in which layer; the kinds of a scene's lights; and of its smoke. */
+  const SKY_PHASES = ['dawn', 'day', 'dusk', 'night'];
+  const SKY_STATES = ['clear', 'cloud', 'overcast', 'fog', 'drizzle', 'rain', 'heavy_rain', 'sleet', 'snow', 'thunder'];
+  const SKY_WINDS = ['calm', 'breezy', 'strong'];
+  const CLOUD_TONES = ['fair', 'storm', 'snow'], WASH_TONES = CLOUD_TONES.concat(['fog']);
+  const FALL_LAYERS = ['far', 'near'], FALL_KINDS = ['streak', 'pellet', 'flake'];
+  const LIGHT_KINDS = ['lamp', 'fire', 'window'], SMOKE_KINDS = ['fire', 'torch'];
   /* The effects: drawings the engine owns, each named here and given its table of fields, its cost
      and its drawing by the effects library, effects.js (KW.effects). The page loads that file before
      this one; under Node this file asks for it beside itself, the first time a pack names an
@@ -1259,7 +1283,11 @@
   const WORLD_LIMITS = freeze({ scenes: 16, cast: 16, props: 8, overlays: 8, words: 8, worlds: 8, stamps: 64, stampShapes: 64,
     layers: 32, tiles: 64, effects: 48, tileShapes: 32, stillShapes: 2000, frameShapes: 400, stillCost: 200000, frameCost: 16000,
     glows: 24, patronStill: 16000, patronState: 400, poseCost: 8000, sprite: 256, critterFrame: 200, kindStill: 4000, kindMoving: 600, coats: 8, spots: 16, floors: 8,
-    mark: 184, offset: 2048, length: 4096 });
+    mark: 184, offset: 2048, length: 4096,
+    // format 1.5: sky sets in a pack; blits in one frame and pixel visits to repaint one state's
+    // still layers, at the widest screen; and how many of each a sky set and a scene's sky, light
+    // and ground may hold
+    skies: 4, blits: 256, visits: 4000000, laidLedges: 128, laidCasters: 96, ledgeWidth: 2912, stops: 8, fall: 4, flashKeys: 8, lights: 8, casters: 32, ledges: 64, puddles: 8, sway: 4, swayRows: 600, smoke: 4 });
   /* Where a shape of the world sections is, for the reasons. */
   const WWHERE = { still: 'a still layer', moving: 'a moving layer', over: 'an over layer', pole: 'a pole', stamp: 'a stamp', patron: 'the cast', foe: 'the cast', critter: 'the cast', pet: 'the cast', prop: 'a prop' };
   const LAYERED = ['still', 'moving', 'over'];
@@ -1377,11 +1405,12 @@
      groups (a group may be named). Points are pairs. */
   function wshape(s, path, ctx) {
     if (!isObj(s)) fail(path, 'must be an object');
-    const kp = key(path, 'k'), top = ctx.layer && !ctx.tile;
+    const kp = key(path, 'k'), top = ctx.layer && !ctx.tile, marks = ctx.minor >= 5 ? MARKS : MARKS_14;
     if (s.k === 'tile' && ctx.tile) fail(kp, 'a tile cannot hold a tile');
-    if ((s.k === 'tile' || MARKS.includes(s.k)) && !top) fail(kp, quote(s.k) + ' is allowed only in a layer of a scene, outside tiles');
-    if (!WKINDS.includes(s.k) && !(top && (s.k === 'tile' || MARKS.includes(s.k)))) fail(kp, 'must be one of ' + WKINDS.concat(top ? ['tile'].concat(MARKS) : []).map(quote).join(', '));
-    if (MARKS.includes(s.k)) { mark(s, path, ctx); return; }
+    if (top && !marks.includes(s.k) && MARKS.includes(s.k)) fail(kp, quote(s.k) + ' is a mark of format 1.5, and this pack is of format 1.' + ctx.minor);
+    if ((s.k === 'tile' || marks.includes(s.k)) && !top) fail(kp, quote(s.k) + ' is allowed only in a layer of a scene, outside tiles');
+    if (!WKINDS.includes(s.k) && !(top && (s.k === 'tile' || marks.includes(s.k)))) fail(kp, 'must be one of ' + WKINDS.concat(top ? ['tile'].concat(marks) : []).map(quote).join(', '));
+    if (marks.includes(s.k)) { mark(s, path, ctx); return; }
     if (s.k === 'fx') { effect(s, path, ctx); return; }
     const extra = [].concat(ctx.groups ? ['g'] : [], ctx.tile ? ['only'] : [], ctx.where === 'patron' ? ['at'] : []);
     obj(s, path, ['k'].concat(WSHAPE_KEYS[s.k], extra), ['k'].concat(WSHAPE_REQ[s.k]));
@@ -1426,7 +1455,8 @@
   }
   /* A mark: where in a scene's order the engine draws something of its own. The things, the
      sleeper, the target and the speech bubble change each frame, so they go in a moving or over
-     layer; the patron and the gear at rest go in any layer. */
+     layer; the patron and the gear at rest go in any layer. The sky (format 1.5) clears the sky's
+     box in the backdrop as it is painted, so it goes in a still layer. */
   function mark(s, path, ctx) {
     if (s.k === 'rest') {
       obj(s, path, ['k', 'slot', 'at'], ['k', 'slot', 'at']);
@@ -1434,6 +1464,7 @@
       id(s.at, key(path, 'at'), LOCAL_ID);
     } else obj(s, path, ['k'], ['k']);
     if (['things', 'sleeper', 'target', 'bubble'].includes(s.k) && ctx.where === 'still') fail(key(path, 'k'), 'the ' + s.k + ' mark is drawn each frame, so it goes in a moving or over layer');
+    if (s.k === 'sky' && ctx.where !== 'still') fail(key(path, 'k'), 'the sky mark is painted into the backdrop, so it goes in a still layer');
   }
   /* The effects library, or null where it cannot be had. */
   function effectsLib() {
@@ -1491,10 +1522,12 @@
   function shapeList(v, path, min, max, ctx) {
     arr(v, path, min, max).forEach((s, i) => wshape(s, idx(path, i), ctx));
   }
-  /* A predicate a layer waits on: cond:<id>, or one of PREDICATES, either after a "!". */
-  function predicate(v, path) {
-    const name = typeof v === 'string' ? v.replace(/^!/, '') : '';
-    if (!(PREDICATES.includes(name) || (name.startsWith('cond:') && CONDITIONS.includes(name.slice(5))))) fail(path, 'must be a predicate: cond:<condition>, ' + PREDICATES.map(quote).join(', ') + ', each after an optional "!"');
+  /* A predicate a layer waits on: cond:<id>, or one of PREDICATES, either after a "!". minor is the
+     pack's minor format: before 1.5 dawn, dusk and fair are refused by name. */
+  function predicate(v, path, minor) {
+    const name = typeof v === 'string' ? v.replace(/^!/, '') : '', list = minor >= 5 ? PREDICATES : PREDICATES_14;
+    if (!list.includes(name) && PREDICATES.includes(name)) fail(path, quote(name) + ' is a predicate of format 1.5, and this pack is of format 1.' + minor);
+    if (!(list.includes(name) || (name.startsWith('cond:') && CONDITIONS.includes(name.slice(5))))) fail(path, 'must be a predicate: cond:<condition>, ' + list.map(quote).join(', ') + ', each after an optional "!"');
     return name;
   }
   function wanim(a, path) {
@@ -1520,16 +1553,17 @@
       } else track(t, p, ms ? (v, q) => int(v, q, 0, a.period) : null);
     });
   }
-  function layer(v, path, kind) {
+  /* A layer of a scene; minor is the pack's minor format. */
+  function layer(v, path, kind, minor) {
     const still = kind === 'still';
     obj(v, path, still ? ['when', 'shapes'] : ['when', 'groups', 'anim', 'shapes'], ['shapes']);
     if (has(v, 'when')) {
       const wp = key(path, 'when'), seen = [];
-      arr(v.when, wp, 1, 8).forEach((w, i) => { const n = predicate(w, idx(wp, i)); if (seen.includes(n)) fail(idx(wp, i), 'names a predicate already named'); seen.push(n); });
+      arr(v.when, wp, 1, 8).forEach((w, i) => { const n = predicate(w, idx(wp, i), minor); if (seen.includes(n)) fail(idx(wp, i), 'names a predicate already named'); seen.push(n); });
     }
     if (has(v, 'groups')) groupTable(v.groups, key(path, 'groups'), WORLD_LIMITS.offset);
     if (has(v, 'anim')) wanim(v.anim, key(path, 'anim'));
-    shapeList(v.shapes, key(path, 'shapes'), 1, still ? WORLD_LIMITS.stillShapes : WORLD_LIMITS.frameShapes, { where: kind, wide: true, layer: true, groups: !still });
+    shapeList(v.shapes, key(path, 'shapes'), 1, still ? WORLD_LIMITS.stillShapes : WORLD_LIMITS.frameShapes, { where: kind, wide: true, layer: true, groups: !still, minor });
   }
   function gridPair(v, path) { pair(v, path, -WORLD_LIMITS.offset, WORLD_LIMITS.offset); }
   function ms(v, path) { int(v, path, 1, 600000); }
@@ -1570,12 +1604,18 @@
   const SCENE_KEYS_13 = ['quench', 'bellows'];
   /* The part of a scene format 1.4 adds: where the television stands while something streams. */
   const SCENE_KEYS_14 = ['tv'];
-  /* A scene. m3 is whether the pack is of format 1.3 or later, which alone takes the parts of
-     SCENE_KEYS_13, and m4 whether it is of 1.4, which alone takes SCENE_KEYS_14 and the round act
-     quench. */
-  function scene(v, path, m3, m4) {
-    obj(v, path, SCENE_KEYS.concat(m3 ? SCENE_KEYS_13 : [], m4 ? SCENE_KEYS_14 : []), SCENE_REQ);
+  /* The parts of a scene format 1.5 adds: where its sky shows, what lights it and casts shadows,
+     and where the weather lands. */
+  const SCENE_KEYS_15 = ['sky', 'light', 'ground'];
+  /* A scene. minor is the pack's minor format: 1.3 or later alone takes the parts of SCENE_KEYS_13,
+     1.4 SCENE_KEYS_14 and the round act quench, and 1.5 SCENE_KEYS_15. */
+  function scene(v, path, minor) {
+    const m4 = minor >= 4;
+    obj(v, path, SCENE_KEYS.concat(minor >= 3 ? SCENE_KEYS_13 : [], m4 ? SCENE_KEYS_14 : [], minor >= 5 ? SCENE_KEYS_15 : []), SCENE_REQ);
     const f = k => key(path, k);
+    if (has(v, 'sky')) sceneSky(v.sky, f('sky'));
+    if (has(v, 'light')) sceneLight(v.light, f('light'));
+    if (has(v, 'ground')) sceneGround(v.ground, f('ground'));
     text(v.name, f('name'), 1, 32);
     int(v.spot, f('spot'), 30, 162);
     arr(v.rounds, f('rounds'), 1, 6).forEach((r, i) => {
@@ -1597,7 +1637,7 @@
     setOf(v.hosts, f('hosts'), HOSTS);
     oneOf(v.helmet, f('helmet'), ['on', 'off']);
     oneOf(v.weapon, f('weapon'), ['held', 'away']);
-    for (const k of LAYERED) arr(v[k], f(k), 0, WORLD_LIMITS.layers).forEach((l, i) => layer(l, idx(f(k), i), k));
+    for (const k of LAYERED) arr(v[k], f(k), 0, WORLD_LIMITS.layers).forEach((l, i) => layer(l, idx(f(k), i), k, minor));
     obj(v.things, f('things'), Object.keys(PLACE_CLASS), Object.keys(PLACE_CLASS));
     for (const k of Object.keys(PLACE_CLASS)) thingPlace(v.things[k], key(f('things'), k));
     if (has(v, 'rests')) for (const r of table(v.rests, f('rests'), LOCAL_ID, 0, 8, 'rests')) restPlace(v.rests[r], key(f('rests'), r));
@@ -1688,6 +1728,231 @@
     if (has(v, 'pole')) shapeList(v.pole, f('pole'), 1, 16, { where: 'pole' });
     for (const k of ['sound', 'companion']) if (has(v, k) && !isObj(v[k])) fail(f(k), 'must be an object');
   }
+  /* ---- Step 5 for 1.5: the sky set, and a scene's sky, light and ground ----
+
+     Nothing here runs: every field is a number, a hex colour, a pair or a word from a closed list.
+     The engine's sky library, sky.js (KW.sky), works out what a sky set draws over a scene at the
+     counts step; the page loads it before this file, and under Node this file asks for it beside
+     itself, the first time a pack gives a scene a sky or a light. */
+  function skyLib() {
+    if (!KW.sky && typeof module === 'object' && module.exports && typeof require === 'function') {
+      try { KW.sky = require('./sky.js'); } catch (e) { return null; }
+    }
+    return KW.sky || null;
+  }
+  function hexColour(v, path) { if (typeof v !== 'string' || !HEX.test(v)) fail(path, 'must be a hex colour'); }
+  /* A fixed list of values, as form says it, each checked by its own function. */
+  function tuple(v, path, form, checks) {
+    if (!Array.isArray(v) || v.length !== checks.length) fail(path, 'must be ' + form);
+    checks.forEach((c, i) => c(v[i], idx(path, i)));
+  }
+  const inNum = (lo, hi) => (v, p) => num(v, p, lo, hi), inInt = (lo, hi) => (v, p) => int(v, p, lo, hi);
+  /* [colour, strength]: a hex colour and how strong it is, 0 to 1. */
+  const tint = (v, path) => tuple(v, path, '[colour, strength]', [hexColour, inNum(0, 1)]);
+  /* A scalar of a scene's sky, light or ground: a number, or a term object of c and the screen's
+     edges L, R, T and W, each a multiple of 1/8. lo and hi bound c here; the whole scalar is held to
+     its range at both ends at rules. */
+  function sscalar(v, path, lo, hi) {
+    if (typeof v === 'number') { eighth(v, path, lo, hi); return; }
+    if (!isObj(v)) fail(path, 'must be a number or a term object');
+    for (const k of Object.keys(v)) {
+      const p = key(path, k);
+      if (k === 'c') eighth(v.c, p, lo, hi);
+      else if (has(SCENE_RANGE, k)) eighth(v[k], p, -8, 8);
+      else fail(p, 'is not a term here: a scalar of a scene\'s sky, light or ground takes c, L, R, T and W alone');
+    }
+  }
+  const soff = (v, p) => sscalar(v, p, -WORLD_LIMITS.offset, WORLD_LIMITS.offset), slen = (v, p) => sscalar(v, p, 0, WORLD_LIMITS.length);
+  const spair = (v, p) => tuple(v, p, 'a pair [x, y]', [soff, soff]);
+  /* Stops [f, colour], f from 0 to 1 and rising; whole, a sky's stops from top to bottom, the first
+     at 0 and the last at 1. */
+  function stops(v, path, min, whole) {
+    arr(v, path, min, WORLD_LIMITS.stops);
+    let prev = -1;
+    v.forEach((s, i) => {
+      const p = idx(path, i);
+      tuple(s, p, 'a [fraction, colour] pair', [inNum(0, 1), hexColour]);
+      if (!(s[0] > prev)) fail(idx(p, 0), 'the fractions must rise');
+      prev = s[0];
+    });
+    if (whole && v[0][0] !== 0) fail(idx(idx(path, 0), 0), 'the first fraction must be 0');
+    if (whole && prev !== 1) fail(path, 'the last fraction must be 1');
+  }
+  /* Each listed field of an object, if given, by its own function. */
+  function each(v, path, checks) { for (const k of Object.keys(checks)) if (has(v, k)) checks[k](v[k], key(path, k)); }
+  const orNull = fn => (v, p) => { if (v !== null) fn(v, p); };
+
+  const PHASE_KEYS = ['stops', 'stars', 'starsTop', 'moon', 'sun', 'lamps', 'fire', 'grade', 'cloud', 'rain', 'snow', 'lying', 'fog', 'shadow', 'reflect', 'window'];
+  const PHASE_REQ = ['stops', 'cloud', 'rain', 'snow', 'lying', 'fog', 'shadow', 'reflect', 'window'];
+  const STATE_KEYS = ['stars', 'moon', 'sun', 'sky', 'grade', 'clouds', 'haze', 'banks', 'fall', 'splash', 'pane', 'wets', 'settle', 'flash'];
+  /* A wind strength's fields and the range of each: the rain's slant, the snow's drift and sway,
+     the clouds' speed, the flames' lean, the smoke's push, the fall's speed factor, the trees' sway. */
+  const WIND_RANGE = { slant: [-2, 2], drift: [0, 4], sway: [0, 16], cloud: [0, 60], lean: [0, 1], push: [0, 120], speed: [0.5, 2], trees: [0, 12] };
+  /* The slow changes, in minutes of the wall's own time. */
+  const SLOW_RANGE = { fade: [0.25, 10], snowBuild: [1, 600], snowMelt: [1, 600], wet: [1, 120], dry: [1, 600], rainbow: [0, 120] };
+  function skyPhase(v, path, phase) {
+    obj(v, path, PHASE_KEYS, PHASE_REQ);
+    if (v.stops === null) { if (phase !== 'night') fail(key(path, 'stops'), 'may be null only in night'); } else stops(v.stops, key(path, 'stops'), 2, true);
+    each(v, path, { stars: inNum(0, 1), starsTop: inNum(0, 1), moon: inNum(0, 1), sun: bool, lamps: bool, fire: inNum(0, 1),
+      grade: orNull((g, p) => {
+        obj(g, p, ['gamma', 'gain', 'sat', 'air'], ['gamma', 'gain', 'sat']);
+        num(g.gamma, key(p, 'gamma'), 0.5, 3);
+        tuple(g.gain, key(p, 'gain'), 'three gains [r, g, b]', [inNum(0.5, 1.5), inNum(0.5, 1.5), inNum(0.5, 1.5)]);
+        num(g.sat, key(p, 'sat'), 0, 2);
+        if (has(g, 'air')) tint(g.air, key(p, 'air'));
+      }),
+      cloud: (c, p) => { obj(c, p, CLOUD_TONES, CLOUD_TONES); for (const t of CLOUD_TONES) tuple(c[t], key(p, t), '[light, shade], two hex colours', [hexColour, hexColour]); },
+      rain: hexColour, snow: hexColour, lying: hexColour, fog: hexColour, shadow: hexColour, reflect: hexColour, window: tint });
+  }
+  function sunAt(v, path) {
+    obj(v, path, ['r', 'core', 'rim', 'bloom', 'halo', 'band'], ['r', 'core', 'rim', 'bloom', 'halo']);
+    num(v.r, key(path, 'r'), 4, 96);
+    hexColour(v.core, key(path, 'core')); hexColour(v.rim, key(path, 'rim'));
+    tuple(v.bloom, key(path, 'bloom'), '[colour, strength, reach]', [hexColour, inNum(0, 1), inNum(8, 480)]);
+    tuple(v.halo, key(path, 'halo'), '[colour, strength, size]', [hexColour, inNum(0, 1), inNum(0.5, 4)]);
+    if (has(v, 'band')) tint(v.band, key(path, 'band'));
+  }
+  function weatherState(v, path) {
+    obj(v, path, STATE_KEYS, []);
+    each(v, path, { stars: inNum(0, 1), moon: inNum(0, 1), sun: inNum(0, 1),
+      sky: orNull((s, p) => tuple(s, p, '[tone, strength]', [(t, q) => oneOf(t, q, WASH_TONES), inNum(0, 1)])),
+      grade: orNull((g, p) => { obj(g, p, ['mul', 'sat', 'lift'], []); each(g, p, { mul: inNum(0, 1.5), sat: inNum(0, 2), lift: inNum(0, 1) }); }),
+      clouds: orNull((c, p) => {
+        obj(c, p, ['per', 'tone', 'size'], ['per', 'tone', 'size']);
+        num(c.per, key(p, 'per'), 0, 16); oneOf(c.tone, key(p, 'tone'), CLOUD_TONES);
+        tuple(c.size, key(p, 'size'), '[least, greatest]', [inNum(0.2, 3), inNum(0.2, 3)]);
+      }),
+      haze: orNull((h, p) => tuple(h, p, '[top, bottom]', [inNum(0, 1), inNum(0, 1)])),
+      banks: orNull((b, p) => { obj(b, p, ['far', 'near'], ['far', 'near']); int(b.far, key(p, 'far'), 0, 16); int(b.near, key(p, 'near'), 0, 16); }),
+      fall: (l, p) => arr(l, p, 0, WORLD_LIMITS.fall).forEach((x, i) => {
+        const q = idx(p, i), all = ['layer', 'kind', 'per', 'len', 'speed', 'a'];
+        obj(x, q, all, all);
+        oneOf(x.layer, key(q, 'layer'), FALL_LAYERS); oneOf(x.kind, key(q, 'kind'), FALL_KINDS);
+        num(x.per, key(q, 'per'), 0, 10); num(x.len, key(q, 'len'), 1, 32); num(x.speed, key(q, 'speed'), 1, 1000); num(x.a, key(q, 'a'), 0, 1);
+      }),
+      splash: inNum(0, 120), pane: inNum(0, 40), wets: bool, settle: bool,
+      flash: (x, p) => {
+        const all = ['every', 'jitter', 'bolt', 'keys', 'colour', 'core', 'glow'];
+        obj(x, p, all, all);
+        int(x.every, key(p, 'every'), 2000, 60000); int(x.jitter, key(p, 'jitter'), 0, x.every); int(x.bolt, key(p, 'bolt'), 0, 1000);
+        const kp = key(p, 'keys');
+        let prev = -1;
+        arr(x.keys, kp, 2, WORLD_LIMITS.flashKeys).forEach((k, i) => {
+          tuple(k, idx(kp, i), '[ms, strength]', [inInt(0, 2000), inNum(0, 1)]);
+          if (!(k[0] > prev)) fail(idx(idx(kp, i), 0), 'the times must rise');
+          prev = k[0];
+        });
+        if (x.keys[x.keys.length - 1][1] !== 0) fail(idx(idx(kp, x.keys.length - 1), 1), 'the last key must be 0, the flash over');
+        for (const c of ['colour', 'core', 'glow']) hexColour(x[c], key(p, c));
+      } });
+  }
+  /* A sky set (format 1.5): the sky, the sun, the moon, the weather, the wind and the slow changes of
+     a world. Each phase, weather state and wind strength is required; a field of a phase or a state
+     with a default may be left out. */
+  function skySet(v, path) {
+    const all = ['name', 'phases', 'sun', 'moon', 'light', 'weather', 'wind', 'slow'], f = k => key(path, k);
+    obj(v, path, all, all);
+    text(v.name, f('name'), 1, 48);
+    obj(v.phases, f('phases'), SKY_PHASES, SKY_PHASES);
+    for (const ph of SKY_PHASES) skyPhase(v.phases[ph], key(f('phases'), ph), ph);
+    obj(v.sun, f('sun'), ['high', 'low'], ['high', 'low']);
+    for (const k of ['high', 'low']) sunAt(v.sun[k], key(f('sun'), k));
+    obj(v.moon, f('moon'), ['lit', 'halo'], ['lit', 'halo']);
+    tuple(v.moon.lit, key(f('moon'), 'lit'), 'three hex colours', [hexColour, hexColour, hexColour]);
+    tuple(v.moon.halo, key(f('moon'), 'halo'), '[colour, strength, size]', [hexColour, inNum(0, 1), inNum(1, 4)]);
+    obj(v.light, f('light'), ['gold', 'pool', 'rainbow'], ['gold', 'pool', 'rainbow']);
+    tint(v.light.gold, key(f('light'), 'gold')); tint(v.light.pool, key(f('light'), 'pool'));
+    arr(v.light.rainbow, key(f('light'), 'rainbow'), 2, 8).forEach((c, i) => hexColour(c, idx(key(f('light'), 'rainbow'), i)));
+    obj(v.weather, f('weather'), SKY_STATES, SKY_STATES);
+    for (const s of SKY_STATES) weatherState(v.weather[s], key(f('weather'), s));
+    obj(v.wind, f('wind'), SKY_WINDS, SKY_WINDS);
+    const wk = Object.keys(WIND_RANGE);
+    for (const w of SKY_WINDS) { const p = key(f('wind'), w); obj(v.wind[w], p, wk, wk); for (const k of wk) num(v.wind[w][k], key(p, k), WIND_RANGE[k][0], WIND_RANGE[k][1]); }
+    const sk = Object.keys(SLOW_RANGE);
+    obj(v.slow, f('slow'), sk, sk);
+    for (const k of sk) num(v.slow[k], key(f('slow'), k), SLOW_RANGE[k][0], SLOW_RANGE[k][1]);
+  }
+  /* The stars or the twinkle of a scene's sky: the fields of that effect's table (effects.js), each
+     of its kind, its scalars a scene's sky's and its colours hex. */
+  function skyEffect(v, path, name) {
+    const F = effectOf(name, path).fields;
+    if (!isObj(v)) fail(path, 'must be an object');
+    for (const k of Object.keys(v)) if (!has(F, k)) fail(key(path, k), 'is not a field of the effect ' + quote(name));
+    for (const k of Object.keys(F)) if (!has(F[k], 'def') && !has(v, k)) fail(key(path, k), 'is missing');
+    for (const k of Object.keys(F)) {
+      if (!has(v, k)) continue;
+      const fk = F[k], p = key(path, k);
+      if (fk.kind === 'point') spair(v[k], p);
+      else if (fk.kind === 'offset') soff(v[k], p);
+      else if (fk.kind === 'length') slen(v[k], p);
+      else if (fk.kind === 'term') sscalar(v[k], p, fk.lo, fk.hi);
+      else if (fk.kind === 'colour') hexColour(v[k], p);
+      else if (fk.kind === 'colours') arr(v[k], p, fk.min, fk.max).forEach((c, i) => hexColour(c, idx(p, i)));
+      else fxField(v[k], p, fk, { wide: true });
+    }
+  }
+  /* A row, as a tile runs one: every step from from to to, shifted by phase. */
+  function sceneRow(v, path) {
+    obj(v, path, ['step', 'phase', 'from', 'to'], ['step', 'phase', 'from', 'to']);
+    int(v.step, key(path, 'step'), 4, 960); int(v.phase, key(path, 'phase'), -960, 960);
+    soff(v.from, key(path, 'from')); soff(v.to, key(path, 'to'));
+  }
+  /* A scene's sky (format 1.5): where the sky is painted, the scene's own night, its stars, its
+     twinkle, its moon, its horizon, or the window it is seen through. */
+  function sceneSky(v, path) {
+    obj(v, path, ['box', 'night', 'stars', 'twinkle', 'moon', 'horizon', 'window'], ['box', 'night', 'stars', 'moon']);
+    const f = k => key(path, k);
+    obj(v.box, f('box'), ['p', 'w', 'h'], ['p', 'w', 'h']);
+    spair(v.box.p, key(f('box'), 'p')); slen(v.box.w, key(f('box'), 'w')); slen(v.box.h, key(f('box'), 'h'));
+    stops(v.night, f('night'), 1, false);
+    skyEffect(v.stars, f('stars'), 'stars');
+    if (has(v, 'twinkle')) skyEffect(v.twinkle, f('twinkle'), 'twinkle');
+    tuple(v.moon, f('moon'), '[x, y, r]', [inInt(0, 960), inInt(0, 600), inNum(4, 64)]);
+    if (has(v, 'horizon')) soff(v.horizon, f('horizon'));
+    if (has(v, 'window')) {
+      const p = f('window');
+      obj(v.window, p, ['panes', 'scale'], ['panes', 'scale']);
+      arr(v.window.panes, key(p, 'panes'), 1, 8).forEach((q, i) => tuple(q, idx(key(p, 'panes'), i), '[x, y, w, h], whole numbers on the grid', [inInt(0, 960), inInt(0, 600), inInt(1, 960), inInt(1, 600)]));
+      num(v.window.scale, key(p, 'scale'), 0.1, 1);
+    }
+  }
+  /* A scene's light (format 1.5): the band shadows fall on, whether its lights burn by day as well,
+     its lights, and its own shapes that cast shadows, each a convex outline of [x, height] above its
+     base, repeated along a row with every. */
+  function sceneLight(v, path) {
+    obj(v, path, ['floor', 'indoor', 'lights', 'casters'], ['floor', 'lights']);
+    const f = k => key(path, k);
+    tuple(v.floor, f('floor'), '[y0, y1]', [soff, soff]);
+    if (has(v, 'indoor')) bool(v.indoor, f('indoor'));
+    arr(v.lights, f('lights'), 1, WORLD_LIMITS.lights).forEach((l, i) => tuple(l, idx(f('lights'), i), '[x, y, kind, reach]', [soff, soff, (k, p) => oneOf(k, p, LIGHT_KINDS), inNum(40, 1000)]));
+    if (has(v, 'casters')) arr(v.casters, f('casters'), 0, WORLD_LIMITS.casters).forEach((c, i) => {
+      const p = idx(f('casters'), i);
+      obj(c, p, ['pts', 'base', 'every'], ['pts', 'base']);
+      arr(c.pts, key(p, 'pts'), 3, 12).forEach((q, j) => tuple(q, idx(key(p, 'pts'), j), '[x, h]', [soff, inNum(0, 600)]));
+      soff(c.base, key(p, 'base'));
+      if (has(c, 'every')) sceneRow(c.every, key(p, 'every'));
+    });
+  }
+  /* A scene's ground (format 1.5): where splashes land, the ledges snow settles on, the puddles, the
+     parts that sway and the smoke. */
+  function sceneGround(v, path) {
+    obj(v, path, ['band', 'ledges', 'puddles', 'sway', 'smoke'], []);
+    const f = k => key(path, k), depth = inInt(1, 16);
+    if (has(v, 'band')) tuple(v.band, f('band'), '[y0, y1]', [soff, soff]);
+    if (has(v, 'ledges')) arr(v.ledges, f('ledges'), 0, WORLD_LIMITS.ledges).forEach((l, i) => {
+      const p = idx(f('ledges'), i);
+      if (Array.isArray(l)) { tuple(l, p, '[x, y, w, d]', [soff, soff, slen, depth]); return; }
+      if (isObj(l) && has(l, 'slope')) { obj(l, p, ['slope'], ['slope']); tuple(l.slope, key(p, 'slope'), '[x0, y0, x1, y1]', [soff, soff, soff, soff]); return; }
+      if (!isObj(l) || !has(l, 'every')) fail(p, 'must be [x, y, w, d], { "slope": [x0, y0, x1, y1] } or { "every", "at" }');
+      obj(l, p, ['every', 'at'], ['every', 'at']);
+      sceneRow(l.every, key(p, 'every'));
+      arr(l.at, key(p, 'at'), 1, 8).forEach((q, j) => tuple(q, idx(key(p, 'at'), j), '[dx, y, w, d]', [soff, soff, slen, depth]));
+    });
+    if (has(v, 'puddles')) arr(v.puddles, f('puddles'), 0, WORLD_LIMITS.puddles).forEach((q, i) => tuple(q, idx(f('puddles'), i), '[x, y, rx, ry]', [soff, soff, slen, slen]));
+    if (has(v, 'sway')) arr(v.sway, f('sway'), 0, WORLD_LIMITS.sway).forEach((q, i) => tuple(q, idx(f('sway'), i), '[x, y, w, h]', [soff, soff, slen, slen]));
+    if (has(v, 'smoke')) arr(v.smoke, f('smoke'), 0, WORLD_LIMITS.smoke).forEach((q, i) => tuple(q, idx(f('smoke'), i), '[x, y, kind]', [soff, soff, (k, p) => oneOf(k, p, SMOKE_KINDS)]));
+  }
+
   /* The entries of one of the user's sets, as a swatch gives them: literal colours, band lists
      where the set has them. */
   function setEntries(v, path, set) {
@@ -1902,11 +2167,13 @@
     const s = split(v);
     if (!(typeof v === 'string' && (LOCAL_ID.test(v) || (s && PACK_ID.test(s[0]) && LOCAL_ID.test(s[1]))))) fail(path, 'must be a local id or "<pack id>/<id>"');
   }
-  function preset(v, path) {
-    obj(v, path, ['name', 'body', 'outfit', 'scenes', 'cast', 'props', 'overlay', 'words', 'picture', 'sound', 'companion'], []);
+  /* A preset. m5 is whether the pack is of format 1.5, which alone takes sky, the sky set the world
+     uses. */
+  function preset(v, path, m5) {
+    obj(v, path, ['name', 'body', 'outfit', 'scenes', 'cast', 'props', 'overlay', 'words', 'picture', 'sound', 'companion'].concat(m5 ? ['sky'] : []), []);
     const f = k => key(path, k);
     if (has(v, 'name')) text(v.name, f('name'), 1, 48);
-    for (const k of ['body', 'props', 'overlay', 'words', 'picture']) if (has(v, k)) wname(v[k], f(k));
+    for (const k of ['body', 'props', 'overlay', 'words', 'picture', 'sky']) if (has(v, k)) wname(v[k], f(k));
     if (has(v, 'outfit')) {
       const op = f('outfit');
       obj(v.outfit, op, ['items', 'swatches'], []);
@@ -1929,12 +2196,13 @@
     };
     // how many each section may hold is checked at counts, as for items and decorations
     sec('stamps', (v, p) => shapeList(v, p, 1, WORLD_LIMITS.stampShapes, { where: 'stamp' }), 'stamps');
-    sec('scenes', (v, p) => scene(v, p, is13(pack), is14(pack)), 'scenes');
+    sec('skies', skySet, 'sky sets');
+    sec('scenes', (v, p) => scene(v, p, pack.format[1]), 'scenes');
     sec('cast', (v, p) => castMember(v, p, is12(pack)), 'members');
     sec('props', (v, p) => propSet(v, p, is14(pack)), 'prop sets');
     sec('words', wordsSet, 'word sets');
     sec('overlays', overlay, 'overlays');
-    sec('worlds', preset, 'worlds');
+    sec('worlds', (v, p) => preset(v, p, is15(pack)), 'worlds');
     if (has(pack, 'sounds') && !isObj(pack.sounds)) fail(key(P, 'sounds'), 'must be an object');
   }
 
@@ -2110,7 +2378,7 @@
       if (s.slot === 'main' && !frameRest(r)) fail(key(path, 'at'), 'the weapon lies on a frame, { x, y, a }, and ' + quote(s.at) + ' is a place');
       if (s.slot !== 'main' && frameRest(r)) fail(key(path, 'at'), 'a rest view goes in a place, { kind, x, y, w, h }, and ' + quote(s.at) + ' is a frame');
     }
-    const part = { patron: 'seat', bubble: 'seat', sleeper: 'bed', target: 'target' }[s.k];
+    const part = { patron: 'seat', bubble: 'seat', sleeper: 'bed', target: 'target', sky: 'sky' }[s.k];
     if (part && !has(sc, part)) fail(key(path, 'k'), 'the ' + s.k + ' mark needs the scene\'s ' + part);
   }
   function worldReferences(pack) {
@@ -2227,6 +2495,7 @@
     if (has(v, 'overlay')) look(v.overlay, f('overlay'), 'overlays', 'an overlay');
     if (has(v, 'words')) look(v.words, f('words'), 'words', 'a word set');
     if (has(v, 'picture')) look(v.picture, f('picture'), 'scenes', 'a scene');
+    if (has(v, 'sky')) look(v.sky, f('sky'), 'skies', 'a sky set');
   }
 
   /* ---- Step 7 for 1.1: rules ---- */
@@ -2377,6 +2646,76 @@
     if (sc.foe && sc.foe.wall && !(sc.foe.wall.high[0] < sc.foe.wall.period)) fail(key(key(key(sp, 'foe'), 'wall'), 'high'), 'the width must be less than the period');
     if (sc.target && !(sc.target.hitAt < sc.target.every)) fail(key(key(sp, 'target'), 'hitAt'), 'must be less than every');
   }
+  /* Calls fn(scalar, path, what, lo, hi) for every scalar of a scene's sky, light and ground, what
+     'the offset' or 'the length', lo and hi its range: a length of the sky's box, a puddle's radius
+     or a part that sways is at least 1, and an effect's lengths take the least its table gives. */
+  function eachPartScalar(sc, sp, fn) {
+    const O = WORLD_LIMITS.offset, Lg = WORLD_LIMITS.length;
+    const off = (v, p) => fn(v, p, 'the offset', -O, O), len = (v, p, lo) => fn(v, p, 'the length', lo, Lg);
+    const pr = (q, p) => { off(q[0], idx(p, 0)); off(q[1], idx(p, 1)); };
+    const row = (e, p) => { off(e.from, key(p, 'from')); off(e.to, key(p, 'to')); };
+    if (sc.sky) {
+      const s = sc.sky, p = key(sp, 'sky'), bp = key(p, 'box');
+      pr(s.box.p, key(bp, 'p')); len(s.box.w, key(bp, 'w'), 1); len(s.box.h, key(bp, 'h'), 1);
+      for (const name of ['stars', 'twinkle']) {
+        if (!s[name]) continue;
+        const F = effectOf(name, key(p, name)).fields, q = key(p, name);
+        for (const k of Object.keys(F)) {
+          if (!has(s[name], k)) continue;
+          if (F[k].kind === 'point') pr(s[name][k], key(q, k));
+          else if (F[k].kind === 'offset') off(s[name][k], key(q, k));
+          else if (F[k].kind === 'length') len(s[name][k], key(q, k), F[k].lo || 0);
+          else if (F[k].kind === 'term') fn(s[name][k], key(q, k), 'the value', F[k].lo, F[k].hi);
+        }
+      }
+      if (has(s, 'horizon')) off(s.horizon, key(p, 'horizon'));
+    }
+    if (sc.light) {
+      const l = sc.light, p = key(sp, 'light');
+      l.floor.forEach((y, i) => off(y, idx(key(p, 'floor'), i)));
+      l.lights.forEach((L, i) => pr(L, idx(key(p, 'lights'), i)));
+      (l.casters || []).forEach((c, i) => {
+        const q = idx(key(p, 'casters'), i);
+        c.pts.forEach((pt, j) => off(pt[0], idx(idx(key(q, 'pts'), j), 0)));
+        off(c.base, key(q, 'base'));
+        if (c.every) row(c.every, key(q, 'every'));
+      });
+    }
+    if (sc.ground) {
+      const g = sc.ground, p = key(sp, 'ground');
+      if (g.band) g.band.forEach((y, i) => off(y, idx(key(p, 'band'), i)));
+      (g.ledges || []).forEach((l, i) => {
+        const q = idx(key(p, 'ledges'), i);
+        if (Array.isArray(l)) { pr(l, q); len(l[2], idx(q, 2), 1); } else if (l.slope) l.slope.forEach((x, j) => off(x, idx(key(q, 'slope'), j)));
+        else { row(l.every, key(q, 'every')); l.at.forEach((a, j) => { pr(a, idx(key(q, 'at'), j)); len(a[2], idx(idx(key(q, 'at'), j), 2), 1); }); }
+      });
+      (g.puddles || []).forEach((x, i) => { const q = idx(key(p, 'puddles'), i); pr(x, q); len(x[2], idx(q, 2), 1); len(x[3], idx(q, 3), 1); });
+      (g.sway || []).forEach((x, i) => { const q = idx(key(p, 'sway'), i); pr(x, q); len(x[2], idx(q, 2), 1); len(x[3], idx(q, 3), 1); });
+      (g.smoke || []).forEach((x, i) => pr(x, idx(key(p, 'smoke'), i)));
+    }
+  }
+  /* A scene's rules for its sky, light and ground (format 1.5): every scalar in its range at both
+     ends over the screen's edges; a sky with no window gives its horizon, and its window's panes lie
+     on the grid; a scene with a sky has exactly one sky mark; the ground is for a scene outdoors; the
+     parts that sway are 600 rows high at most in all; and each caster's outline is convex. */
+  function partRules(sc, sp) {
+    eachPartScalar(sc, sp, (v, p, what, lo, hi) => within(form(v), lo, hi, p, what, null, SCENE_RANGE));
+    const s = sc.sky;
+    if (s && !s.window && !has(s, 'horizon')) fail(key(key(sp, 'sky'), 'horizon'), 'is required on a sky with no window');
+    if (s && s.window) s.window.panes.forEach((q, i) => {
+      const b = [q[0], q[1], q[0] + q[2], q[1] + q[3]];
+      if (b[2] > 960 || b[3] > 600) fail(idx(key(key(key(sp, 'sky'), 'window'), 'panes'), i), 'the pane, ' + b.join(' ') + ', leaves the 960 by 600 grid');
+    });
+    let marks = 0;
+    for (const l of sc.still) for (const x of l.shapes) if (x.k === 'sky') marks++;
+    if (s && marks !== 1) fail(sp, 'a scene shows its sky through the backdrop once: it needs exactly one sky mark, not ' + marks);
+    if (sc.ground && (!s || s.window)) fail(key(sp, 'ground'), 'is only for a scene outdoors, with a sky and no window');
+    if (sc.ground && sc.ground.sway) {
+      const rows = sc.ground.sway.reduce((n, b) => n + bound(form(b[3]), true, null, SCENE_RANGE), 0);
+      if (rows > WORLD_LIMITS.swayRows) fail(key(key(sp, 'ground'), 'sway'), 'holds ' + rows + ' rows in all, more than ' + WORLD_LIMITS.swayRows);
+    }
+    if (sc.light && sc.light.casters) sc.light.casters.forEach((c, i) => convexRule(c.pts.map(q => [form(q[0]).c, q[1]]), key(idx(key(key(sp, 'light'), 'casters'), i), 'pts')));
+  }
   /* Whether every colour a list of shapes uses is one of the down lamp's reds, @lamp.down,
      @lamp.downLo or @lamp.downHi. */
   function downRedOnly(list) {
@@ -2482,7 +2821,10 @@
       worldShapeRanges(s, p, ctx);
       if (s.k === 'poly') polyRule(s, p);
     });
-    for (const n of Object.keys(pack.scenes || {})) sceneRules(pack.scenes[n], key(key(P, 'scenes'), n), is14(pack));
+    for (const n of Object.keys(pack.scenes || {})) {
+      sceneRules(pack.scenes[n], key(key(P, 'scenes'), n), is14(pack));
+      partRules(pack.scenes[n], key(key(P, 'scenes'), n));
+    }
     for (const n of Object.keys(pack.cast || {})) {
       const v = pack.cast[n], cp = key(key(P, 'cast'), n);
       if (v.role === 'patron') for (const a of PATRON_ANCHORS) {
@@ -2585,7 +2927,20 @@
     // fail at path when got passes lim: "<before> <got> <after>, more than <lim>"
     const cap = (p, got, lim, before, after) => { if (got > lim) fail(p, before + ' ' + got + ' ' + after + ', more than ' + lim); };
     for (const [sec, lim, what] of [['stamps', L.stamps, 'stamps'], ['scenes', L.scenes, 'scenes'], ['cast', L.cast, 'cast members'], ['props', L.props, 'prop sets'],
-      ['words', L.words, 'word sets'], ['overlays', L.overlays, 'overlays'], ['worlds', L.worlds, 'worlds']]) cap(key(P, sec), Object.keys(pack[sec] || {}).length, lim, 'holds', what);
+      ['words', L.words, 'word sets'], ['overlays', L.overlays, 'overlays'], ['worlds', L.worlds, 'worlds'], ['skies', L.skies, 'sky sets']]) cap(key(P, sec), Object.keys(pack[sec] || {}).length, lim, 'holds', what);
+    // a scene can be drawn under any world's sky: its costs are the worst of the pack's sky sets
+    // and the code's
+    const skies = Object.keys(pack.skies || {}).map(k => pack.skies[k]);
+    // and each sky set is costed over the sky library's reference scenes, whatever scenes its own pack
+    // gives, since a preset's sky is drawn over the base world's scenes too: what it draws must leave
+    // room for a scene's own moving layers
+    if (skyLib()) for (const id of Object.keys(pack.skies || {})) {
+      const S = skyLib(), c = S.setCost(pack.skies[id]), R = S.SET_ROOM, sp = key(key(P, 'skies'), id), over = 'over the reference scenes';
+      cap(sp, c.fills, R.fills, 'costs up to', 'fills in one frame ' + over);
+      cap(sp, c.glows, R.glows, 'draws', 'glows in one frame ' + over);
+      cap(sp, c.blits, R.blits, 'draws', 'blits in one frame ' + over);
+      cap(sp, c.visits, R.visits, 'visits', 'pixels to repaint the still layers ' + over);
+    }
     for (const n of Object.keys(pack.stamps || {})) out.stamps[n] = listCost(pack, pack.stamps[n], { where: 'stamp' }).cost;
     for (const n of Object.keys(pack.scenes || {})) {
       const v = pack.scenes[n], sp = key(key(P, 'scenes'), n);
@@ -2603,6 +2958,29 @@
       cap(sp, frame.cost, L.frameCost, 'costs up to', 'fills in one frame of its moving and over layers');
       cap(sp, frame.glows, L.glows, 'draws', 'glows in one frame');
       out.scenes[n] = { still: { n: still.n, cost: still.cost }, frame: { n: frame.n, cost: frame.cost, glows: frame.glows } };
+      if ((v.sky || v.light) && skyLib()) {
+        // format 1.5: the weather over the scene, its worst frame at every state and wind and its
+        // worst repaint of the still layers, at the widest screen. The weather is drawn by the
+        // engine's sky library, sky.js, which costs it; a page without it draws no weather, and so
+        // reads the scene's own costs alone, as the admin page does
+        const S = skyLib(), parts = S.partsOf(v, S.WIDE), wx = { fills: 0, glows: 0, blits: 0, visits: 0, still: 0 };
+        // the ledges and casters the scene's rows lay out, at the widest screen the checks assume, and
+        // the widest ledge: the snow and the shadows repaint every one of them
+        const R = SCENE_RANGE, widest = S.laidOut(v, { HL: R.L[0], HR: R.R[1], HT: R.T[0] });
+        cap(key(sp, 'ground'), widest.ledges, L.laidLedges, 'lays out', 'ledges at the widest screen');
+        cap(key(sp, 'light'), widest.casters, L.laidCasters, 'lays out', 'casters at the widest screen');
+        cap(key(sp, 'ground'), widest.width, L.ledgeWidth, 'has a ledge', 'wide at the widest screen');
+        for (const set of skies.concat([S.MEDIEVAL])) { const c = S.costOf(set, parts); for (const k of Object.keys(wx)) wx[k] = Math.max(wx[k], c[k]); }
+        // the snow lying, the wet ground and the haze, painted into the backdrop with its still layers
+        cap(key(sp, 'still'), still.cost + wx.still, L.stillCost, 'costs up to', 'fills with the weather\'s');
+        out.scenes[n].still.weather = wx.still;
+        const blits = wx.blits + frame.glows;
+        cap(sp, frame.cost + wx.fills, L.frameCost, 'costs up to', 'fills in one frame of its moving and over layers and the weather');
+        cap(sp, frame.glows + wx.glows, L.glows, 'draws', 'glows in one frame');
+        cap(sp, blits, L.blits, 'draws', 'blits in one frame');
+        cap(sp, wx.visits, L.visits, 'visits', 'pixels to repaint its still layers');
+        Object.assign(out.scenes[n].frame, { weather: { cost: wx.fills, glows: wx.glows }, blits, visits: wx.visits });
+      }
     }
     for (const n of Object.keys(pack.cast || {})) {
       const v = pack.cast[n], cp = key(key(P, 'cast'), n), c = { where: v.role, member: v };
@@ -3201,7 +3579,10 @@
     TV_STANDS: TV_STANDS.slice(), TV_BOX: TV_BOX.slice(), BOOTS, FLOOR, HOSTS: HOSTS.slice(), PREDICATES: PREDICATES.slice(), MARKS: MARKS.slice(),
     TRIGGERS: TRIGGERS.slice(), EFFECTS: EFFECTS.slice(), ROLES: ROLES.slice(), EXITS: EXITS.slice(), FOE_POSES: FOE_POSES.slice(), PET_POSES: PET_POSES.slice(), FONTS: FONTS.slice(),
     PROP_KINDS: PROP_KINDS.slice(), CLASS_OF: Object.assign({}, CLASS_OF), CLASS_BOX: JSON.parse(JSON.stringify(CLASS_BOX)), PLACE_SIZE: JSON.parse(JSON.stringify(PLACE_SIZE)), CRATE_W, LABELS: LABELS.slice(),
-    QUIET_PARTS: JSON.parse(JSON.stringify(QUIET_PARTS)), CAPTIONS: JSON.parse(JSON.stringify(CAPTIONS)), LEVELS: JSON.parse(JSON.stringify(LEVELS)) });
+    QUIET_PARTS: JSON.parse(JSON.stringify(QUIET_PARTS)), CAPTIONS: JSON.parse(JSON.stringify(CAPTIONS)), LEVELS: JSON.parse(JSON.stringify(LEVELS)),
+    // format 1.5's: the predicates and marks before it, and the sky's lists
+    PREDICATES_14: PREDICATES_14.slice(), MARKS_14: MARKS_14.slice(), SKY_PHASES: SKY_PHASES.slice(), SKY_STATES: SKY_STATES.slice(), SKY_WINDS: SKY_WINDS.slice(),
+    CLOUD_TONES: CLOUD_TONES.slice(), WASH_TONES: WASH_TONES.slice(), FALL_LAYERS: FALL_LAYERS.slice(), FALL_KINDS: FALL_KINDS.slice(), LIGHT_KINDS: LIGHT_KINDS.slice(), SMOKE_KINDS: SMOKE_KINDS.slice() });
   /* The closed lists format 1.2 adds, for weapons and foes that fire. */
   const FIRE_LISTS = freeze({ USES: USES.slice(), SHOT_KINDS: SHOT_KINDS.slice(), STOWED_LAYERS: STOWED_LAYERS.slice(), STOWED_AT: SLOT_AT.stowed.slice(), FOE_AIM });
   const api = { FORMAT, PREFIX, BASE_ID, LIMITS, ANCHOR_SPAN, RANGE, STEPS, SLOTS, ANCHORS, ANCHOR, FRAME_SX, FRAME_SY, FRAME_FL, VALUES, VALUE, MEASURES, TORSO, BASE, KEYS, ORDERS,

@@ -56,6 +56,21 @@ function sandbox() {
   return { box, KW, W: KW.world, log, lines, code: Object.assign({}, KW.scenes) };
 }
 
+/* The pack's parts of format 1.5 taken off, for a pack of an older format: the sky set and the
+   preset's sky, each scene's sky, light and ground, the sky mark, and the predicates 1.5 adds. */
+function before15(p) {
+  delete p.skies; p.provides = p.provides.filter(k => k !== 'skies');
+  for (const w of Object.values(p.worlds || {})) delete w.sky;
+  for (const sc of Object.values(p.scenes || {})) {
+    for (const k of ['sky', 'light', 'ground']) delete sc[k];
+    for (const l of [].concat(sc.still, sc.moving, sc.over)) {
+      l.shapes = l.shapes.filter(x => x.k !== 'sky');
+      if (l.when) { l.when = l.when.filter(w => !['dawn', 'dusk', 'fair'].includes(w.replace(/^!/, ''))); if (!l.when.length) delete l.when; }
+    }
+  }
+  return p;
+}
+
 /* The pack's text with its pack changed by edit. */
 function edited(edit) {
   const env = JSON.parse(TEXT);
@@ -76,11 +91,13 @@ const CODE = 'knightwatcher: the scenes of kw.medieval are drawn from code: ';
 
 // ---- The pack ---------------------------------------------------------------------------------------
 
-test('the medieval world\'s pack reads clean: kw.medieval 0.10.0, format 1.4, the battlement, the camp, the yard, the cellar, the smithy, the house, the court and their stamps, the words, the overlay and the preset', () => {
+test('the medieval world\'s pack reads clean: kw.medieval 0.11.0, format 1.5, the battlement, the camp, the yard, the cellar, the smithy, the house, the court and their stamps, the words, the overlay and the preset', () => {
   const r = PK.read(TEXT, { allowUnsigned: true });
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual([r.id, r.version, plain(r.format), r.signed], ['kw.medieval', '0.10.0', [1, 4], false]);
-  assert.deepEqual(plain(r.provides), ['palettes', 'scenes', 'cast', 'props', 'words', 'overlays', 'stamps', 'worlds']);
+  assert.deepEqual([r.id, r.version, plain(r.format), r.signed], ['kw.medieval', '0.11.0', [1, 5], false]);
+  assert.deepEqual(plain(r.provides), ['palettes', 'scenes', 'cast', 'props', 'words', 'overlays', 'stamps', 'worlds', 'skies']);
+  assert.deepEqual(Object.keys(r.data.skies), ['sky.medieval']);
+  assert.equal(r.data.worlds['world.medieval'].sky, 'sky.medieval');
   assert.deepEqual(Object.keys(r.data.worlds), ['world.medieval']);
   assert.deepEqual(Object.keys(r.data.words), ['words.medieval']);
   assert.deepEqual(Object.keys(r.data.overlays), ['overlay.phosphor']);
@@ -90,18 +107,23 @@ test('the medieval world\'s pack reads clean: kw.medieval 0.10.0, format 1.4, th
     'chest.up.lit', 'chest.up.dark'].concat(['calico', 'ginger'].flatMap(c => ['rest', 'settle', 'alert0', 'alert1', 'stalk0', 'stalk1', 'pounce', 'land', 'pleased', 'walk0', 'walk1'].map(n => 'cat.' + c + '.' + n))));
   assert.deepEqual(plain(r.data.palettes), { house: { screen: '#7fe9ff' } });
   // the costs the counts step found, at the widest screen the checks assume
-  assert.deepEqual(plain(r.world.scenes.battlement), { still: { n: 342, cost: 25879 }, frame: { n: 7, cost: 185, glows: 1 } });
-  assert.deepEqual(plain(r.world.scenes.camp), { still: { n: 57, cost: 57073 }, frame: { n: 7, cost: 718, glows: 8 } });
-  assert.deepEqual(plain(r.world.scenes.yard), { still: { n: 298, cost: 29049 }, frame: { n: 44, cost: 2086, glows: 1 } });
-  assert.deepEqual(plain(r.world.scenes.cellar), { still: { n: 440, cost: 76803 }, frame: { n: 3, cost: 120, glows: 1 } });
-  assert.deepEqual(plain(r.world.scenes.smithy), { still: { n: 339, cost: 15300 }, frame: { n: 54, cost: 2053, glows: 4 } });
-  assert.deepEqual(plain(r.world.scenes.house), { still: { n: 370, cost: 71245 }, frame: { n: 52, cost: 2146, glows: 9 } });
-  assert.deepEqual(plain(r.world.scenes.court), { still: { n: 413, cost: 50743 }, frame: { n: 19, cost: 904, glows: 8 } });
+  // and, from format 1.5, the weather over each scene with a sky or a light: its worst frame of
+  // fills and glows through every fade, the blits of a frame, the pixels a repaint of its still
+  // layers visits, and the fills of the snow, the wet ground and the haze it paints with them
+  const indoors = (n, cost, glows, blits) => ({ n, cost, glows, weather: { cost: 0, glows: 0 }, blits, visits: 0 });
+  assert.deepEqual(plain(r.world.scenes.battlement), { still: { n: 342, cost: 9741, weather: 1080 }, frame: { n: 6, cost: 171, glows: 1, weather: { cost: 13330, glows: 1 }, blits: 50, visits: 3149821 } });
+  assert.deepEqual(plain(r.world.scenes.camp), { still: { n: 56, cost: 41210, weather: 1081 }, frame: { n: 7, cost: 718, glows: 8, weather: { cost: 13164, glows: 1 }, blits: 181, visits: 3314822 } });
+  assert.deepEqual(plain(r.world.scenes.yard), { still: { n: 297, cost: 13186, weather: 1115 }, frame: { n: 44, cost: 2086, glows: 1, weather: { cost: 11926, glows: 1 }, blits: 50, visits: 2176740 } });
+  assert.deepEqual(plain(r.world.scenes.cellar), { still: { n: 440, cost: 76803, weather: 0 }, frame: indoors(3, 120, 1, 19) });
+  assert.deepEqual(plain(r.world.scenes.smithy), { still: { n: 339, cost: 15300, weather: 0 }, frame: indoors(54, 2053, 4, 22) });
+  assert.deepEqual(plain(r.world.scenes.house), { still: { n: 358, cost: 71163, weather: 0 }, frame: { n: 52, cost: 2146, glows: 9, weather: { cost: 1474, glows: 2 }, blits: 33, visits: 1076109 } });
+  assert.deepEqual(plain(r.world.scenes.court), { still: { n: 413, cost: 50743, weather: 0 }, frame: indoors(19, 904, 8, 26) });
   // the whole file, against the 512 KiB a pack may weigh: since 0.7.0 the cat's stamps take it past
   // half of that, to about 346 000 bytes with the redesigned devices, 352 000 with the smithy's
-  // bellows, 365 000 with the pot-thief goblin and 384 000 with the devices' rests and the
-  // television, three quarters of it
-  assert.ok(Buffer.byteLength(SHIPPED) < 512 * 1024 * 0.75, Buffer.byteLength(SHIPPED) + ' bytes');
+  // bellows, 365 000 with the pot-thief goblin, 384 000 with the devices' rests and the
+  // television, three quarters of it, and 393 000 with the sky set and the scenes' skies, lights
+  // and grounds of format 1.5
+  assert.ok(Buffer.byteLength(SHIPPED) < 512 * 1024 * 0.8, Buffer.byteLength(SHIPPED) + ' bytes');
   // a deployed page refuses it unsigned
   assert.deepEqual([PK.read(TEXT).ok, PK.read(TEXT).step, PK.read(TEXT).reason], [false, 'signature', MISSING]);
 });
@@ -109,7 +131,7 @@ test('the medieval world\'s pack reads clean: kw.medieval 0.10.0, format 1.4, th
 test('the pack as it ships: signed, a deployed page draws its scenes from it; unsigned, from code', () => {
   const s = sandbox(), st = s.W.start([SHIPPED], false);
   if (Object.prototype.hasOwnProperty.call(JSON.parse(SHIPPED), 'sig')) {
-    assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.10.0', signed: true }, st.note);
+    assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.11.0', signed: true }, st.note);
     assert.deepEqual(plain(st.scenes), { battlement: 'pack', camp: 'pack', yard: 'pack', cellar: 'pack', smithy: 'pack', house: 'pack', court: 'pack' });
   } else {
     assert.deepEqual([st.source, st.refused.step], ['code', 'signature']);
@@ -137,9 +159,9 @@ test('a dev page draws every scene, the court among them, from kw.medieval unsig
   const s = sandbox(), before = Object.keys(s.KW.scenes);
   const st = s.W.start([TEXT], true);
   assert.equal(s.W.status, st);
-  assert.deepEqual(plain(st), { source: 'pack', pack: { id: 'kw.medieval', version: '0.10.0', signed: false }, refused: null,
+  assert.deepEqual(plain(st), { source: 'pack', pack: { id: 'kw.medieval', version: '0.11.0', signed: false }, refused: null,
     scenes: { battlement: 'pack', camp: 'pack', yard: 'pack', cellar: 'pack', smithy: 'pack', house: 'pack', court: 'pack' }, faults: [],
-    note: 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.10.0, unsigned' });
+    note: 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.11.0, unsigned' });
   assert.deepEqual(s.lines, [['info', st.note]]);
   for (const n of GIVEN) {
     const sc = s.KW.scenes[n];
@@ -165,8 +187,8 @@ test('a deployed page refuses kw.medieval unsigned and draws its scenes from cod
 test('a deployed page draws every scene from kw.medieval once it is signed with a key it knows', () => {
   const s = sandbox(), st = s.W.start([signedText(TEXT)], false, { keys: keysIn(s) });
   assert.equal(st.source, 'pack', st.note);
-  assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.10.0', signed: true });
-  assert.equal(st.note, 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.10.0, signed');
+  assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.11.0', signed: true });
+  assert.equal(st.note, 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.11.0, signed');
   for (const n of GIVEN) assert.notEqual(s.KW.scenes[n], s.code[n], n);
   // a signature that does not verify is refused, as for any pack
   const bad = s.W.start([signedText(TEXT).replace('"Cellar"', '"Cellars"')], false, { keys: keysIn(s) });
@@ -183,11 +205,11 @@ test('a compile that throws leaves that scene the code scene, with the reason in
   s.KW.pack = Object.assign({}, lib, { read: () => Object.assign({}, real, { data: broken }) });
   const st = s.W.start([TEXT], true);
   assert.equal(st.source, 'pack', 'the other scenes are still drawn from the pack');
-  assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.10.0', signed: false });
+  assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.11.0', signed: false });
   assert.deepEqual(plain(st.scenes), { battlement: 'pack', camp: 'pack', yard: 'pack', cellar: 'code', smithy: 'pack', house: 'pack', court: 'pack' });
   assert.deepEqual(plain(st.faults), [{ scene: 'cellar', reason: 'scenes.cellar.still[0].shapes[3].k: the shape kind "zz" is not built in this engine yet' }]);
   assert.deepEqual(s.lines, [['warn', 'knightwatcher: the scene cellar is drawn from code: it could not be compiled: ' + st.faults[0].reason],
-    ['info', 'knightwatcher: the scenes battlement, camp, yard, smithy, house and court are drawn from the pack kw.medieval 0.10.0, unsigned']]);
+    ['info', 'knightwatcher: the scenes battlement, camp, yard, smithy, house and court are drawn from the pack kw.medieval 0.11.0, unsigned']]);
   assert.equal(s.KW.scenes.cellar, s.code.cellar);
   assert.equal(s.KW.scenes['kw.medieval/cellar'], undefined);
   assert.notEqual(s.KW.scenes.camp, s.code.camp);
@@ -233,9 +255,9 @@ test('starting again puts the code scenes back first, and of two copies of kw.me
     assert.equal(s.KW.scenes[n], s.code[n], n);
     assert.equal(s.KW.scenes['kw.medieval/' + n], undefined, n);
   }
-  const newer = edited(p => { p.version = '0.10.0'; });
+  const newer = edited(p => { p.version = '0.11.0'; });
   const st = s.W.start([TEXT, newer], true);
-  assert.equal(st.pack.version, '0.10.0');
+  assert.equal(st.pack.version, '0.11.0');
 });
 
 // ---- What the compiler builds ------------------------------------------------------------------------
@@ -274,7 +296,8 @@ test('terms add up in the order they are written, a translucent colour is spelt 
   s.log.length = 0;
   sc.draw(1234, frameOf({}));
   const a = .09 + .025 * Math.sin(1234 / 150);
-  assert.deepEqual(s.log.slice(0, 2), ['fillStyle #ffb000', 'a ' + a * .5].map(l => l.replace(/^fillStyle/, 's')));
+  // a glow is one smooth sprite, as strong as the three discs it replaced
+  assert.deepEqual(s.log.slice(0, 2), ['imageSmoothingEnabled true', 'a ' + a * 1.55]);
   assert.equal(s.log[s.log.length - 1], 'devices', 'the things mark draws the devices');
   s.log.length = 0;
   sc.paint(frameOf({}));
@@ -283,15 +306,15 @@ test('terms add up in the order they are written, a translucent colour is spelt 
 });
 
 /* The battlement's layer of the rope's sparks, in a pack being edited. */
-const sparks = p => p.scenes.battlement.moving[1];
+const sparks = p => p.scenes.battlement.moving[2];
 
 test('what the compiler does not build yet it refuses by name, and the reason names the field', () => {
   const cases = [
     // keyframes: a clock in ms with show, dx, dy, wave and palette tracks, stepped, is built, and
     // nothing else of them yet
-    ['a clock in seconds', p => { sparks(p).anim = { period: 0.45, loop: true, tracks: [{ g: 'sparks', ch: 'show', keys: [[0, 1], [0.333, 0]] }] }; }, 'scenes.battlement.moving[1].anim: a clock in seconds is not built in this engine yet', 'battlement'],
-    ['an ease but step', p => { sparks(p).anim.tracks[0] = { g: 'sparks', ch: 'dy', ease: 'linear', keys: [[0, 0], [150, -2]] }; }, 'scenes.battlement.moving[1].anim.tracks[0].ease: the ease "linear" is not built in this engine yet', 'battlement'],
-    ['a channel but show, dx and dy', p => { sparks(p).anim.tracks[0] = { g: 'sparks', ch: 'alpha', ease: 'step', keys: [[0, 1], [150, 0.5]] }; }, 'scenes.battlement.moving[1].anim.tracks[0].ch: the channel "alpha" is not built in this engine yet', 'battlement'],
+    ['a clock in seconds', p => { sparks(p).anim = { period: 0.45, loop: true, tracks: [{ g: 'sparks', ch: 'show', keys: [[0, 1], [0.333, 0]] }] }; }, 'scenes.battlement.moving[2].anim: a clock in seconds is not built in this engine yet', 'battlement'],
+    ['an ease but step', p => { sparks(p).anim.tracks[0] = { g: 'sparks', ch: 'dy', ease: 'linear', keys: [[0, 0], [150, -2]] }; }, 'scenes.battlement.moving[2].anim.tracks[0].ease: the ease "linear" is not built in this engine yet', 'battlement'],
+    ['a channel but show, dx and dy', p => { sparks(p).anim.tracks[0] = { g: 'sparks', ch: 'alpha', ease: 'step', keys: [[0, 1], [150, 0.5]] }; }, 'scenes.battlement.moving[2].anim.tracks[0].ch: the channel "alpha" is not built in this engine yet', 'battlement'],
     ['"only" on a shape', p => { p.scenes.cellar.still[0].shapes[5].shapes[0].only = [31, 5]; }, 'scenes.cellar.still[0].shapes[5].shapes[0].only: "only" on a shape is not built in this engine yet'],
     ['a pole', p => { p.scenes.cellar.pole = [{ k: 'rect', p: [0, 0], w: 4, h: 8, fill: '#000000' }]; }, 'scenes.cellar.pole: the scene\'s pole is not built in this engine yet'],
     // a triggered effect runs on the clock of the scene's one act
@@ -372,7 +395,9 @@ test('the compiled cellar and camp give paint, draw and key, and neither over no
   assert.equal(camp.key(frameOf({})), '', 'the camp\'s still layer waits on nothing, so its backdrop has one key');
   // the battlement's rope is painted while the WAN is down, so its key has one place for it
   const bat = compiled(TEXT, 'battlement'), painted = id => { bat.s.log.length = 0; bat.sc.paint(frameOf({ w: { id } })); return bat.s.log.length; };
-  assert.deepEqual(['idle', 'wan_down', 'attack'].map(id => bat.sc.key(frameOf({ w: { id } }))), ['0', '1', '0']);
+  // and the keep's windows, lit unless it is day and dark by day: '!day', 'day', then the rope
+  assert.deepEqual(['idle', 'wan_down', 'attack'].map(id => bat.sc.key(frameOf({ w: { id } }))), ['100', '101', '100']);
+  assert.equal(bat.sc.key(frameOf({ w: { id: 'idle' }, phase: 'day' })), '010');
   assert.ok(painted('wan_down') > painted('idle'));
 });
 
@@ -394,11 +419,11 @@ const trained = extra => edited(p => {
 test('the pack library reads targetDx, the target\'s, with three decimals on its coefficient, only in a moving or over layer of a scene with a target', () => {
   assert.equal(PK.read(trained(), { allowUnsigned: true }).ok, true, PK.read(trained(), { allowUnsigned: true }).reason);
   const no = (text, step, reason) => { const r = PK.read(text, { allowUnsigned: true }); assert.deepEqual([r.ok, r.step, r.reason], [false, step, reason]); };
-  no(trained(sc => { delete sc.target; sc.rounds[0].act = 'sniff'; sc.moving[1].shapes = sc.moving[1].shapes.slice(1, 2); delete sc.moving[1].groups; }),
-    'references', 'pack.scenes.camp.moving[1].shapes[0].p1[0].targetDx: is the target\'s dx, and needs the scene\'s target');
+  no(trained(sc => { delete sc.target; sc.rounds[0].act = 'sniff'; sc.moving[2].shapes = sc.moving[2].shapes.slice(1, 2); delete sc.moving[2].groups; }),
+    'references', 'pack.scenes.camp.moving[2].shapes[0].p1[0].targetDx: is the target\'s dx, and needs the scene\'s target');
   no(trained(sc => { sc.still[0].shapes.push({ k: 'rect', p: [{ c: 1, targetDx: 1 }, 1], w: 1, h: 1, fill: '#000000' }); }),
-    'references', 'pack.scenes.camp.still[0].shapes[57].p[0].targetDx: cannot be used in a still layer');
-  no(trained(sc => { sc.moving[1].shapes[1].p1[0].targetDx = 9; }), 'fields', 'pack.scenes.camp.moving[1].shapes[1].p1[0].targetDx: must be a number from -8 to 8');
+    'references', 'pack.scenes.camp.still[0].shapes[56].p[0].targetDx: cannot be used in a still layer');
+  no(trained(sc => { sc.moving[2].shapes[1].p1[0].targetDx = 9; }), 'fields', 'pack.scenes.camp.moving[2].shapes[1].p1[0].targetDx: must be a number from -8 to 8');
   // the costs bound the lean over targetDx's range, ACT_RANGE
   assert.deepEqual(plain(PK.ACT_RANGE), { targetDx: [-15, 15], spot: [150, 810], pump: [0, 1] });
 });
@@ -445,8 +470,8 @@ test('an ell\'s clip keeps the rows between its ys, and a tile\'s pick takes a c
 test('the yard\'s pieces refuse what they do not build by name', () => {
   const cases = [
     ['a burst without a target', p => { p.scenes.cellar.moving[0].shapes.push({ k: 'fx', fx: 'burst', p: [1, 1], piece: 'straw' }); }, 'cellar', /^scenes\.cellar\.moving\[0\]\.shapes\[3\]\.fx: the triggered effect "burst" in a scene without a target or an anvil is not built in this engine yet$/],
-    ['sparks on the target\'s hit', null, 'camp', /^scenes\.camp\.moving\[1\]\.shapes\[2\]\.piece: a burst of sparks on the target's hit is not built in this engine yet$/, sc => { sc.moving[1].shapes[2].piece = 'spark'; }],
-    ['"g" on an effect', null, 'camp', /^scenes\.camp\.moving\[1\]\.shapes\[2\]\.g: "g" on an effect is not built in this engine yet$/, sc => { sc.moving[1].shapes[2].g = 'dummy'; }],
+    ['sparks on the target\'s hit', null, 'camp', /^scenes\.camp\.moving\[2\]\.shapes\[2\]\.piece: a burst of sparks on the target's hit is not built in this engine yet$/, sc => { sc.moving[2].shapes[2].piece = 'spark'; }],
+    ['"g" on an effect', null, 'camp', /^scenes\.camp\.moving\[2\]\.shapes\[2\]\.g: "g" on an effect is not built in this engine yet$/, sc => { sc.moving[2].shapes[2].g = 'dummy'; }],
     ['a pick in a band list', p => { const t = p.scenes.cellar.still[0].shapes[5]; t.pick = { wood: { seed: 1, of: ['#000000', '#111111'] } }; t.shapes[0].fill = [[0.5, '@pick.wood'], [1, '#222222']]; }, 'cellar', /^scenes\.cellar\.still\[0\]\.shapes\[5\]\.shapes\[0\]\.fill\[0\]\[1\]: a pick inside a band list is not built in this engine yet$/],
   ];
   for (const [what, edit, id, reason, camp] of cases) {
@@ -520,7 +545,7 @@ test('the anvil\'s act hammers as smithy.js does, the sparks fly only while it s
   const drawn = (t, over) => { const f = at440(t, Object.assign({}, up, over)); sc.act(t, f); s.log.length = 0; sc.draw(t, f); return s.log; };
   // struck for the first tenth of each 1 400 ms blow: the sparks' glow, 44 across, where the
   // hammer's face meets the greatsword's top edge, at the spot plus 148 and at 412
-  const glowAt = (log, x, y) => log.some(l => l.startsWith(`arc ${x} ${y} 44 `));
+  const glowAt = (log, x, y) => log.some(l => l.startsWith(`drawImage [object Object] ${x - 44} ${y - 44} 88 88`));
   assert.ok(glowAt(drawn(0), 588, 412) && glowAt(drawn(2804), 588, 412), 'the sparks\' glow at the spot plus 148');
   assert.ok(!glowAt(drawn(300), 588, 412) && !glowAt(drawn(1000), 588, 412), 'no sparks while the hammer rises and falls');
   assert.ok(glowAt(drawn(0, { kx: 300 }), 448, 412), 'the sparks follow the spot');
@@ -585,7 +610,7 @@ test('format 1.3: a scene\'s bellows and quench, and pump, read in 1.3 alone, pu
   assert.equal(PK.read(TEXT, { allowUnsigned: true }).ok, true);
   // refused by name in 1.2 and 1.1, each part on its own
   // (with the parts of 1.4 taken off, which a pack of 1.2 or 1.1 refuses first)
-  const before14 = (p, f) => { p.format = f; for (const n of Object.keys(p.scenes)) delete p.scenes[n].tv; };
+  const before14 = (p, f) => { before15(p); p.format = f; for (const n of Object.keys(p.scenes)) delete p.scenes[n].tv; };
   for (const f of [[1, 2], [1, 1]]) {
     no(edited(p => { before14(p, f); delete p.scenes.smithy.quench; }), 'fields', 'pack.scenes.smithy.bellows: is not a field here');
     no(edited(p => { before14(p, f); delete p.scenes.smithy.bellows; }), 'fields', 'pack.scenes.smithy.quench: is not a field here');
@@ -630,17 +655,17 @@ test('keyframes move a group by a step track and a wave track, rounded where it 
   const fillOf = (log, r) => log[log.indexOf(r) - 1];
   assert.deepEqual([fillOf(at(0), 'r 700 400 4 4'), fillOf(at(500), 'r 700 400 4 4'), fillOf(at(1250), 'r 700 400 4 4')], ['s #aa0000', 's #00bb00', 's #aa0000']);
   // a wave track: 1.5 * sin(t / 190) rounded, as the candle's tip sways, and one left as it is; a
-  // glow's arc is drawn where it falls, unrounded
+  // glow's sprite is drawn where it falls, unrounded, its radius either side
   const wave = compiled(tracked([{ g: 'pot', ch: 'dx', wave: [1.5, 190, 0], round: true }, { g: 'pot', ch: 'dy', wave: [2, 100, 0] }]), 'camp');
   for (const t of [0, 100, 300, 600, 1234.5]) {
     wave.s.log.length = 0; wave.sc.draw(t, frameOf({}));
-    const want = `arc ${500 + Math.round(Math.sin(t / 190) * 1.5)} ${300 + 2 * Math.sin(t / 100)} 10 `;
+    const want = `drawImage [object Object] ${500 + Math.round(Math.sin(t / 190) * 1.5) - 10} ${300 + 2 * Math.sin(t / 100) - 10} 20 20`;
     assert.ok(wave.s.log.some(l => l.startsWith(want)), `t ${t}: ${want}`);
   }
   // a palette track's colour inside a band list is not built
-  const band = tracked([{ pal: 'camp.glow', ease: 'step', keys: [[0, '#aa0000']] }], p => { p.scenes.camp.moving[1].shapes[2].fill = [[0.5, '@camp.glow'], [1, '#000000']]; });
+  const band = tracked([{ pal: 'camp.glow', ease: 'step', keys: [[0, '#aa0000']] }], p => { p.scenes.camp.moving[2].shapes[2].fill = [[0.5, '@camp.glow'], [1, '#000000']]; });
   const s = sandbox();
-  assert.throws(() => s.W.compile(s.KW.pack.read(band, { allowUnsigned: true }), 'camp'), /^Error: scenes\.camp\.moving\[1\]\.shapes\[2\]\.fill\[0\]\[1\]: a colour a palette track drives, inside a band list is not built in this engine yet$/);
+  assert.throws(() => s.W.compile(s.KW.pack.read(band, { allowUnsigned: true }), 'camp'), /^Error: scenes\.camp\.moving\[2\]\.shapes\[2\]\.fill\[0\]\[1\]: a colour a palette track drives, inside a band list is not built in this engine yet$/);
 });
 
 test('the house\'s screen: its group is drawn only while the television is on, and its picture takes the palette track\'s colour every 400 ms', () => {

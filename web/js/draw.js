@@ -15,11 +15,50 @@
   const setCtx = c => { ctx = c; }, getCtx = () => ctx;
 
   function alpha(a) { ctx.globalAlpha = a; }
-  /* A soft light: three discs of falling strength. */
+  /* A soft light: one smooth sprite of its colour, its light falling off with no rings, as strong as
+     the three discs of falling strength it replaces (docs/page.md, The effects). The sprite is made
+     once for each colour, as pixels with a 4 by 4 ordered dither, and drawn scaled to the radius.
+     glowScale(k) sets how strongly the glows drawn after it burn, the phase's fire outdoors, and
+     returns the scale before. A glow costs a pack 3 fills and 1 glow, as before. */
+  const GLOW = 128, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const glows = new Map();
+  let glowK = 1;
+  /* How many glows have been drawn, and the colour of the last, for the tests (tests/web/sky.test.js,
+     world-props.test.js). */
+  const stats = { glows: 0, colour: null };
+  function glowScale(k) { const was = glowK; glowK = k; return was; }
+  function glowSprite(c) {
+    if (glows.has(c)) return glows.get(c);
+    const cv = document.createElement('canvas'); cv.width = GLOW; cv.height = GLOW;
+    const g = cv.getContext('2d'), img = g.createImageData ? g.createImageData(GLOW, GLOW) : null;
+    if (img && img.data) {
+      // a hex colour, or rgb(r,g,b) as the device lamps spell theirs
+      const m = /^#([0-9a-f]{6})$/i.exec(c), r = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(c);
+      const rgb = m ? [parseInt(m[1], 16) >> 16 & 255, parseInt(m[1], 16) >> 8 & 255, parseInt(m[1], 16) & 255] : r ? [+r[1], +r[2], +r[3]] : [255, 255, 255];
+      const px = img.data;
+      for (let y = 0; y < GLOW; y++) for (let x = 0; x < GLOW; x++) {
+        const u = (x + .5) / GLOW * 2 - 1, v = (y + .5) / GLOW * 2 - 1, d = Math.sqrt(u * u + v * v), p = (y * GLOW + x) * 4;
+        px[p] = rgb[0]; px[p + 1] = rgb[1]; px[p + 2] = rgb[2];
+        px[p + 3] = Math.max(0, Math.min(255, Math.floor((d >= 1 ? 0 : Math.pow(1 - d, 1.7) * .95) * 255 + (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16)));
+      }
+      g.putImageData(img, 0, 0);
+    }
+    if (glows.size > 64) glows.clear();
+    glows.set(c, cv); return cv;
+  }
   function glow(x, y, r, c, a) {
-    ctx.fillStyle = c;
-    for (const [k, f] of [[1, .5], [.7, .8], [.42, 1]]) { ctx.globalAlpha = a * f; ctx.beginPath(); ctx.arc(x, y, r * k, 0, 6.2832); ctx.fill(); }
-    ctx.globalAlpha = 1;
+    stats.glows++; stats.colour = c;
+    // without a document to make the sprite in (the tests' bare sandboxes), the three discs
+    if (typeof document === 'undefined') {
+      ctx.fillStyle = c;
+      for (const [k, f] of [[1, .5], [.7, .8], [.42, 1]]) { ctx.globalAlpha = a * f * glowK; ctx.beginPath(); ctx.arc(x, y, r * k, 0, 6.2832); ctx.fill(); }
+      ctx.globalAlpha = 1; return;
+    }
+    const k = a * 1.55 * glowK; if (!(k > 0) || !(r > 0)) return;
+    const s0 = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, k);
+    ctx.drawImage(glowSprite(c), x - r, y - r, r * 2, r * 2);
+    ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = s0;
   }
   function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return n >>> 0; }
   const lerp = (a, b, q) => a + (b - a) * q, clamp01 = q => Math.max(0, Math.min(1, q)), ease = q => 1 - (1 - q) * (1 - q);
@@ -106,6 +145,6 @@
   function dith(x, y, w, h, c) { ctx.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let j = 0; j < h; j += 2) for (let i = (j / 2 % 2) * 2; i < w; i += 4) ctx.fillRect(x + i, y + j, 2, 2); }
 
   KW.draw = { C, STEEL, STEEL2, STEEL3, GOLD, LEATHER, setCtx, getCtx,
-    alpha, glow, hash, lerp, clamp01, ease, Rh, Rv, hrow, hcol, ell, rrect, poly, strip, pix, hsh, dith };
+    alpha, glow, glowScale, stats, hash, lerp, clamp01, ease, Rh, Rv, hrow, hcol, ell, rrect, poly, strip, pix, hsh, dith };
   KW.scenes = KW.scenes || {};
 })(window.KW = window.KW || {});

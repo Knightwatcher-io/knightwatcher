@@ -63,14 +63,42 @@
   /* The collector's own words for the quiet line (quiet_line() in collector/runner.py), which write
      the demo's quiet_line, the text shown without a world's words. */
   const COLLECTOR_QUIET = { quiet: ['ALL QUIET'], up: ['{n} up'], backup: ['backup {at}'], ads: ['{n} ads blocked', '{short} ads blocked', '{short} blocked'] };
+  /* The demo loop's steps. A step with sky shows that time, weather and wind, as the Sky row would
+     set them ([time, weather, wind], the wind calm when left out); the rest show no weather, the
+     night of a wall without the source. */
   const DEMO = [
     { on: '', is: 'battlement', dur: 9000, flies: 4, swat: 3200 }, { on: '', is: 'battlement', dur: 6000, ev: 'goblin' },
-    { on: '', is: 'camp', dur: 9000, ev: 'crate' }, { on: '', is: 'yard', dur: 8000 }, { on: '', is: 'smithy', dur: 31000 },
+    { on: '', is: 'battlement', dur: 8000, sky: ['day', 'clear'] },
+    { on: '', is: 'camp', dur: 9000, ev: 'crate' }, { on: '', is: 'camp', dur: 9000, sky: ['dusk', 'rain', 'breezy'] },
+    { on: '', is: 'yard', dur: 8000 }, { on: '', is: 'yard', dur: 8000, sky: ['day', 'snow'] }, { on: '', is: 'smithy', dur: 31000 },
     { on: 'ssh_session', dur: 9000 }, { on: 'cpu_hot', dur: 7000 }, { on: 'mem', dur: 7000 },
     { on: 'streaming', dur: 12000 }, { on: 'container_unhealthy', dur: 7000 }, { on: 'backup_overdue', dur: 7000 }, { on: '', is: 'house', dur: 6500, ev: 'feast' },
     { on: 'disk_full', dur: 8000 }, { on: 'pi_silent', dur: 7000 }, { on: 'device_down', is: 'camp', dur: 8000, dv: 'pi,camera,camera,machine!,vm,box' },
-    { on: 'updating', dur: 8000 }, { on: 'wan_down', dur: 6500 },
+    { on: 'updating', dur: 8000 }, { on: 'wan_down', dur: 6500 }, { on: '', is: 'battlement', dur: 9000, sky: ['night', 'thunder', 'strong'] },
     { on: 'attack,mem,ssh_session', dur: 8000 }, { on: 'night', dur: 8000 } ];
+
+  /* ---- The sky ----------------------------------------------------------------------------------
+     The review bar's Sky row: the time (Off, Dawn, Day, Dusk, Night or Live clock), the weather
+     and the wind. Off, as the demo starts, is no weather, as a wall without the source: the night,
+     clear and calm. Dawn, Day, Dusk and Night are 07:47, 12:00, 15:53 and 22:00 on the display's
+     date, on the demo's sun day (KW.state.sunDay), and Live clock the display's own clock on it.
+     The row sets S.tod, S.wx and S.wn, which the demo writes into the address as tod=, wx= and wn=
+     while they are set; main.js reads them back as the hooks of the same names. A weather or a wind
+     chosen while the time is Off brings in the night. */
+  const TIMES = [['off', 'Off', ''], ['dawn', 'Dawn', '07:47'], ['day', 'Day', '12:00'], ['dusk', 'Dusk', '15:53'], ['night', 'Night', '22:00'], ['live', 'Live clock', '']];
+  const TOD_OF = {}; for (const [k, , tod] of TIMES) TOD_OF[k] = tod;
+  const WEATHERS = { clear: 'Clear', cloud: 'Cloud', overcast: 'Overcast', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', heavy_rain: 'Heavy rain', sleet: 'Sleet', snow: 'Snow', thunder: 'Thunder' };
+  const WINDS = { calm: 'Calm', breezy: 'Breezy', strong: 'Strong' };
+  const SKY_KEYS = ['tod', 'wx', 'wn'], NO_SKY = Object.freeze({ tod: null, wx: null, wn: null });
+  /* Whether a sky asked for ({ tod, wx, wn }) is no weather at all. */
+  const skyOff = k => k.wx === 'off' || (!k.tod && !k.wx);
+  /* The sky the demo asks for: the loop's step's while the loop runs, none for a step without one,
+     and the Sky row's otherwise. */
+  function skyAsked() {
+    if (!S) return NO_SKY;
+    if (S.demo === '1') return stepSky || NO_SKY;
+    return { tod: S.tod || null, wx: S.wx || null, wn: S.wn || null };
+  }
 
   /* How long each quiet scene lasts while they take turns in the demo, unless the settings set a
      length (docs/display.md). */
@@ -194,7 +222,7 @@
   const storage = () => window.localStorage;
 
   let streams = streamsFor(3, 'names');
-  let S = null, E = null, running = false, built = false, flyTimer = 0, demoAt = 0, demoI = -1, swatNote = null, stepDevices = null;
+  let S = null, E = null, running = false, built = false, flyTimer = 0, demoAt = 0, demoI = -1, swatNote = null, stepDevices = null, stepSky = null, skyEl = null;
   /* The panel's set of devices, loaded when the demo starts, and its group in the review bar. */
   let devSet = null, devsEl = null;
   let ads = 4812;
@@ -249,6 +277,7 @@
     document.querySelectorAll('.rv .grp[data-key]').forEach(g => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(S[g.dataset.key] === b.dataset.v))));
     document.querySelectorAll('#conds button[data-id]').forEach(b => b.setAttribute('aria-pressed', String(isOn(b.dataset.id))));
     document.getElementById('demo').setAttribute('aria-pressed', String(S.demo === '1'));
+    renderSky();
     document.body.classList.toggle('nobar', S.bar === '0');
     // bar=dev shows the review bar's Devices row alone, as the website's Your devices button asks
     const rv = document.getElementById('rv');
@@ -263,9 +292,9 @@
     KW.ui.show({ st: w.st, hl: w.hl, sub: w.sub, quiet: idleLine(), more: { n: others.length, crit: others.some(c => c.lv >= 4) },
       id: w.id, streams: ST.streamsOf(streams), behind: isOn('streaming') && w.id !== 'streaming' });
     // the helmet and the headline size go into the address only when the address or this bar set
-    // them; otherwise they are the settings' (KW.hooks.fixed)
-    const inHash = ([k]) => (k !== 'h' && k !== 'hs') || KW.hooks.fixed.has(k);
-    history.replaceState(null, '', '#' + Object.entries(S).filter(inHash).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&'));
+    // them, otherwise they are the settings' (KW.hooks.fixed); the sky's only while it is set
+    const inHash = ([k, v]) => (SKY_KEYS.includes(k) ? !!v : (k !== 'h' && k !== 'hs') || KW.hooks.fixed.has(k));
+    history.replaceState(null, '', '#' + Object.entries(S).filter(inHash).map(([k, v]) => k + '=' + encodeURIComponent(v).replace(/%3A/g, ':')).join('&'));
   }
 
   /* The list of devices: that of the demo loop's step, else that of the address's dv= hook, else
@@ -336,6 +365,31 @@
     if (had) refocus([had]);
   }
 
+  /* The Sky row's buttons pressed for the sky the demo asks for: the loop's step while it runs. */
+  function renderSky() {
+    if (!skyEl) return;
+    const k = skyAsked(), off = skyOff(k), time = off ? 'off' : k.tod ? (TIMES.find(t => t[2] && t[2] === k.tod) || [''])[0] : 'live';
+    for (const b of skyEl.querySelectorAll('button')) {
+      const [g, v] = b.dataset.key.split(':');
+      b.setAttribute('aria-pressed', String(g === 'time' ? v === time : !off && v === (g === 'wx' ? k.wx || 'clear' : k.wn || 'calm')));
+    }
+  }
+  /* A press of the Sky row: stops the demo loop, as the quiet scene's buttons do, and sets the time
+     (by its name in TIMES), the weather or the wind. */
+  function setSky(group, v) {
+    if (!running) return;
+    S.demo = '0';
+    const off = skyOff(S);
+    if (group === 'time') {
+      if (v === 'off') { S.tod = S.wx = S.wn = ''; }
+      else { S.tod = TOD_OF[v]; if (S.wx === 'off' || (v === 'live' && !S.wx)) S.wx = v === 'live' ? 'clear' : ''; }
+    } else {
+      if (off) { S.tod = TOD_OF.night; if (S.wx === 'off') S.wx = ''; }
+      S[group] = v;
+    }
+    apply();
+  }
+
   /* Device down in the conditions, while the panel's set is drawn: the condition follows the set,
      so the button sets every device up while one is down, and otherwise sets the first device
      down that the silent Pi is not. With no such device it says so. */
@@ -362,7 +416,19 @@
     const condsEl = document.getElementById('conds');
     for (const c of CONDS) { const b = document.createElement('button'); b.textContent = c.name; b.dataset.id = c.key; b.addEventListener('click', () => { S.demo = '0'; if (c.id === 'device_down' && usesSet()) downButton(); else toggle(c.key); }); condsEl.appendChild(b); }
     { const b = document.createElement('button'); b.textContent = 'Clear'; b.addEventListener('click', () => { S.demo = '0'; if (running && usesSet()) allUp(); set('on', ''); }); condsEl.appendChild(b); }
-    // the Devices panel, a row of its own before the reviewer's notes
+    // the Sky row and the Devices panel, rows of their own before the reviewer's notes
+    skyEl = el('div', { className: 'grp sky', id: 'sky' });
+    skyEl.setAttribute('role', 'group'); skyEl.setAttribute('aria-label', 'Sky');
+    for (const [group, label, list] of [['time', 'Time', TIMES.map(t => [t[0], t[1]])], ['wx', 'Weather', Object.entries(WEATHERS)], ['wn', 'Wind', Object.entries(WINDS)]]) {
+      skyEl.appendChild(el('span', { textContent: label }));
+      for (const [v, name] of list) {
+        const b = el('button', { type: 'button', textContent: name });
+        b.dataset.key = group + ':' + v;
+        b.addEventListener('click', () => setSky(group, v));
+        skyEl.appendChild(b);
+      }
+    }
+    document.getElementById('rv').insertBefore(skyEl, document.getElementById('rv').querySelector('details'));
     devsEl = el('div', { className: 'grp devs', id: 'devs' });
     devsEl.setAttribute('role', 'group'); devsEl.setAttribute('aria-label', 'Devices');
     const rv = document.getElementById('rv'); rv.insertBefore(devsEl, rv.querySelector('details'));
@@ -397,7 +463,9 @@
   function tick(t) {
     if (S.demo !== '1' || t < demoAt) return;
     demoI = (demoI + 1) % DEMO.length; const d = DEMO[demoI]; demoAt = t + d.dur;
-    if (d.is) S.is = d.is; stepDevices = d.dv ? ST.listFromHook(d.dv) : null; set('on', d.on);
+    if (d.is) S.is = d.is; stepDevices = d.dv ? ST.listFromHook(d.dv) : null;
+    stepSky = d.sky ? { tod: TOD_OF[d.sky[0]] || null, wx: d.sky[1], wn: d.sky[2] || null } : null;
+    set('on', d.on);
     if (d.flies) for (let i = 0; i < d.flies; i++) setTimeout(() => addFly(performance.now() - 1000), 200 + i * 250);
     if (d.swat) setTimeout(() => { if (running && S.demo === '1') E.startSwat(performance.now()); }, d.swat);
     if (d.ev) setTimeout(() => { if (running && S.demo === '1') fire(d.ev); }, 1500);
@@ -435,12 +503,18 @@
       const swat = () => { if (running && hv('sw')) E.startSwat(freeze ? KW.hooks.t : performance.now()); };
       if (freeze) { event(); flies(); swat(); } else { flies(); setTimeout(() => { event(); swat(); }, 300); }
     },
-    stop() { running = false; clearInterval(flyTimer); S.demo = '0'; stepDevices = null; },
+    stop() { running = false; clearInterval(flyTimer); S.demo = '0'; stepDevices = null; stepSky = null; },
+    /* The sky the demo asks for, { tod, wx, wn }, each a string or null, which main.js turns into
+       the engine's input.sky (KW.state.skyInput): the loop's step's while it runs, else the Sky
+       row's. Nothing set is no weather. */
+    sky: skyAsked,
     /* Applies the demo's settings again, after the settings screen changed something. */
     refresh() { if (running) apply(); },
     tick,
     /* The quiet line, the events and the streams, for the tests. */
     quietFor, captionOf, EVENTS, STREAMS, streamsFor, detailFor,
+    /* The Sky row's times and the loop, for the tests. */
+    TIMES, DEMO,
     /* The devices, for the tests: the kinds and the default set, the rules the panel keeps, and
        the panel's set as it stands. */
     SET_KEY, KINDS, DEFAULT_SET, nameMax, cleanName, freshName, fits, readSet, loadSet, listOf, named, downWords, fullNote,

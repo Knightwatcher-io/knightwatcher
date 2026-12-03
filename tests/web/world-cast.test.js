@@ -303,10 +303,13 @@ test('the goblin from the pack gives the code\'s interface and measures, and eac
 
 /* The engine's frames of the goblin's event, from 0 to its end every step ms, on the page s, in the
    scene with the knight at its spot and the pie alone, time frozen as the address's t= freezes it.
-   The goblin's canvases are written with their calls, the other canvases by size. */
+   The goblin's canvases are written with their calls, the other canvases by size. The sky is left
+   out (KW.sky): with it the goblin is drawn into a canvas of its own for its shadow and blitted from
+   there (docs/page.md, The draw order), which hides its calls from the record. */
 function goblin(s, scene, step) {
   const KW = s.KW, E = KW.engine, out = [], log = [];
   KW.hooks = { frozen: true, t: 0 };
+  KW.sky = undefined;
   E.init(context(log, img => img.width === 256 && img.height === 250));
   E.reset();
   E.input = { w: KW.state.IDLE, is: scene, turnMs: 60000, devices: [{ place: 'pie', kind: 'pi', ok: true, alert: true }], tv: false, helmet: 'auto' };

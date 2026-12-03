@@ -33,6 +33,19 @@
 (function (KW) {
   'use strict';
   const D = KW.draw, V = KW.view, K = KW.knight, P = KW.props, SP = KW.sprites, C = D.C, U = V.U;
+  /* The sky, the weather, the light and the shadows (sky.js), for a scene that gives a sky or a
+     light; a page without it draws every scene as before. */
+  const SK = () => KW.sky || null;
+  /* A call into the sky for the scene name, f(): a throw there turns the sky off for that scene,
+     reported as a scene's drawing fault is (KW.sky.fail, KW.world.skyFell), and the frame goes on
+     as for a scene without a sky, the knight drawn as ever. dflt is what the call gives then. */
+  function skyDo(name, f, dflt) {
+    try { return f(); } catch (e) {
+      if (SK()) SK().fail(name, e);
+      D.setCtx(main); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1; main.globalCompositeOperation = 'source-over';
+      return dflt;
+    }
+  }
   const { alpha, Rh, strip, lerp, clamp01, ease, hash } = D;
 
   const E = KW.engine = {
@@ -1083,8 +1096,9 @@
 
   KW.devices = {
     /* For a scene's draw: the television while it is on in a scene that stands one (s.set), then the
-       devices behind the knight. */
-    draw(t, s) { if (s.tv && s.set && s.set.stand !== 'none') tvHD(s.set, t); placesHD(t, s, false); },
+       devices behind the knight. Their lights carry the devices' state, so they are drawn at full
+       strength whatever the phase does to the scene's own glows (D.glowScale). */
+    draw(t, s) { const g = D.glowScale(1); if (s.tv && s.set && s.set.stand !== 'none') tvHD(s.set, t); placesHD(t, s, false); D.glowScale(g); },
     /* The x of a place with a device in it, or null. */
     placeX(s, name) { const pl = s.places && name ? s.places[name] : null; return pl && s.devices.some(dv => dv && dv.place === name) ? pl.x : null; }
   };
@@ -1095,6 +1109,8 @@
      painted, which the count taken before the painting catches). */
   const worldChanges = () => (KW.world && typeof KW.world.changes === 'number' ? KW.world.changes : 0);
   function backdrop(key, sc, s, sway) {
+    // a scene with a sky: painted per state by sky.js, with its grade, two blended while a fade runs
+    if (SK() && skyDo(curScene, () => SK().backdrop(key, sc, s, sway), false)) return;
     const n = worldChanges();
     if (bgCache.key !== key || bgCache.changes !== n) {
       bgCache.cv.width = V.LW + 32; bgCache.cv.height = V.LH; const c = bgCache.cv.getContext('2d');
@@ -1110,6 +1126,11 @@
     // it, and the patrol starts again from its first stop
     if (scene !== curScene) { if (curScene) { flies.length = 0; swat = null; ev = null; fadeAt = t; catches.length = 0; leaving.length = 0; pendingFlies = 0; petFree = -1e9; clearShots(); } curScene = scene; kx = +(KW.hooks.kx || sc.spot) * U; pat = null; }
     const serious = w.lv >= 3, inBed = !!sc.bed && (w.id === 'night' || w.id === 'container_unhealthy');
+    // the sky's state for this frame: the phase and the weather, which the scene's layers read, and
+    // how strong its glows burn outdoors. Night, fair and at full strength without sky.js
+    let sky = SK() ? skyDo(scene, () => SK().frame(t, scene, sc), null) : null;
+    // the rest of the frame's calls into the sky, each of which turns it off for the frame on a throw
+    const skyOn = f => { if (!sky) return false; const ok = skyDo(scene, f, false); if (ok === false && SK() && !SK().on(scene)) sky = null; return ok; };
     if (serious) leaveAll(t);
     // the pet's spot: a catch worked out from another spot in this scene (by the bed, or not) is
     // worked out again from here, from now
@@ -1146,6 +1167,7 @@
     }
     const pr = inp.patron || {};
     const s = { w, devices, places: sc.places || null, tv: inp.tv, set: sc.tv || null, spot: sc.spot * U, kx, o, here, inBed, helmOff: inBed || o.helmet === false, strike: false, dx: 0,
+      phase: sky ? sky.phase : 'night', fair: sky ? sky.fair : true,
       patron: { id: pr.id || 'a', skin: pr.skin || null, hair: pr.hair || null, robe: pr.robe || null } };
     // a device down: the knight stays put and looks towards its place, or straight ahead
     // when it is not drawn
@@ -1197,18 +1219,38 @@
     const sway = freeze ? 0 : Math.round(Math.sin(t / 61000) * 8);
     const fine = () => main.setTransform(1, 0, 0, 1, V.X0 + sway, V.Y0);
     D.setCtx(main); main.setTransform(1, 0, 0, 1, 0, 0); main.imageSmoothingEnabled = false; alpha(1); main.fillStyle = '#000'; main.fillRect(0, 0, V.LW, V.LH);
+    // the sky under the backdrop, the backdrop, and what lies behind the knight (docs/page.md, The
+    // draw order)
+    if (sky) { fine(); skyOn(() => { SK().under(t, s); return true; }); main.setTransform(1, 0, 0, 1, 0, 0); }
     if (sc.paint) backdrop(scene + '|' + (sc.key ? sc.key(s) : ''), sc, s, sway);
-    fine(); sc.draw(t, s); fine();
-    if (foe) foeHD(plan, foe, el);
+    if (sky) { fine(); skyOn(() => { SK().mid(t); return true; }); }
+    // outdoors the scene's own glows burn at the phase's strength: the camp's fire is fainter by day
+    fine(); const g0 = D.glowScale(sky ? sky.fire : 1); (sky ? SK().counted : (c, f) => f())(main, () => sc.draw(t, s)); D.glowScale(g0); fine();
+    // the weapon put away where the scene shows it at no rest place: its stowed view on the body
+    if (o.sword === false && !restsWeapon(sc)) o.stowed = true;
+    // the shadows, one layer over the backdrop and the scene's moving layers and under the figures:
+    // the foe, the knight, the pet and the devices in front are each drawn once into a canvas of
+    // their own, laid as their shadows and then blitted in their places below, so none of them is
+    // ever darkened
+    const at = spot ? petAt(spot, t) : null;
+    if (sky && sky.light) {
+      fine();
+      const into = f => c => { const m = main; main = c; D.setCtx(c); try { f(); } finally { main = m; D.setCtx(main); } };
+      skyOn(() => SK().shadows(t, { kx: o.x, petAt: at,
+        knight: inBed ? null : into(() => K.draw(o)),
+        pet: spot ? into(() => petHD(pet, E.input.pet && E.input.pet.coat, at)) : null,
+        foe: foe ? into(() => foeHD(plan, foe, el)) : null,
+        front: into(() => placesHD(t, s, true)) }));
+      fine();
+    }
+    if (foe && !skyOn(() => SK().figure('foe'))) foeHD(plan, foe, el);
     if (live === 'crate') {
       const q = Math.min(1, p / .6), y = HT - 130 + (HFL - 50 - HT + 130) * q, x = crX + Math.sin(p * 14) * 15 * (1 - q);
       if (p < .9 || Math.floor(t / 110) % 2) { if (q < 1) P.chuteHD(x + 30, y); P.crateHD(x, y); }
     }
-    // the weapon put away where the scene shows it at no rest place: its stowed view on the body
-    if (o.sword === false && !restsWeapon(sc)) o.stowed = true;
-    if (!inBed) K.draw(o);
-    if (spot) petHD(pet, E.input.pet && E.input.pet.coat, petAt(spot, t));
-    placesHD(t, s, true);
+    if (!inBed && !skyOn(() => SK().figure('knight'))) K.draw(o);
+    if (spot && !skyOn(() => SK().figure('pet'))) petHD(pet, E.input.pet && E.input.pet.coat, at);
+    if (!skyOn(() => SK().figure('front'))) placesHD(t, s, true);
     const fly = critterNow();
     for (const f of flies) {
       if (!f.dead) { const [x, y] = flyPos(f, t); fly.draw(x, y, Math.floor(t / 90 + f.ph) % 2); }
@@ -1228,6 +1270,8 @@
     for (let i = leaving.length - 1; i >= 0; i--) if (t - leaving[i].t0 > PET.leave) leaving.splice(i, 1);
     shotsHD(t);
     if (foe) foeFxHD(plan, foe);
+    // the near weather: what falls in front, the splashes, the near fog, the flash's light indoors
+    if (sky) { fine(); skyOn(() => { SK().over(t); return true; }); alpha(1); fine(); }
     if (w.id === 'attack') { alpha(.08 + .07 * Math.sin(t / 220)); Rh(HL, HT, HR - HL, HH - HT + 20, D.C.R1); alpha(1); }
     if (w.id === 'night' && inBed) { alpha(.5); Rh(HL, HT, HR - HL, HH - HT + 20, '#000'); alpha(1); }
     if (sc.over) { fine(); sc.over(t, s); fine(); }
@@ -1264,10 +1308,10 @@
     /* Starts the quiet scenes' turns again from the first, from time t. */
     restartTurns(t) { sceneT0 = t; },
     /* Forgets the cached backdrop, after the screen changes shape. */
-    invalidate() { bgCache.key = ''; },
+    invalidate() { bgCache.key = ''; if (SK()) SK().invalidate(); },
     /* Clears the flies, the swat, any event, the shots and the scene, when the page turns to live
        data, so the first live scene comes in without a fade. */
-    reset() { flies.length = 0; swat = null; ev = null; pendingFlies = 0; curScene = ''; pat = null; catches.length = 0; leaving.length = 0; petFree = -1e9; clearShots(); },
+    reset() { if (SK()) SK().reset(); flies.length = 0; swat = null; ev = null; pendingFlies = 0; curScene = ''; pat = null; catches.length = 0; leaving.length = 0; petFree = -1e9; clearShots(); },
     /* The pet's catches and the flies leaving, for the tests. */
     pet: { PET, catches: () => catches.slice(), leaving: () => leaving.slice(), pending: () => pendingFlies, flies: () => flies.slice(), at: petAt, prey: preyAt, plan: catchPlan, now: petNow }
   });

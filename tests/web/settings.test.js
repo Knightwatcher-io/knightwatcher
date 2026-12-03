@@ -873,3 +873,72 @@ test('the status page says whether the usage counts are on, read only, and how .
   assert.equal(s.choose('analytics', 'on', false), false);
   assert.ok(!Object.keys(SET.SCHEMA).includes('analytics'));
 });
+
+/* ---- The weather: the lightning flash and the status page ----------------------------------------- */
+
+test('the lightning flash comes from each level in turn: lt= in the address, the saved choice, the state file, the page\'s own on', () => {
+  const level = (hook, own, file) => {
+    const st = storage(own === undefined ? undefined : saved({ display: { lightning: own } }));
+    const { s, lines } = store({ storage: st, hooks: hook === undefined ? undefined : { display: { lightning: hook } } });
+    if (file !== undefined) s.defaults({ display: { lightning: file } });
+    const r = s.now();
+    return [r.values.display.lightning, r.from.display.lightning, lines.length];
+  };
+  assert.deepEqual(level(), [true, 'built-in', 0]);
+  assert.deepEqual(level(undefined, undefined, false), [false, 'defaults', 0]);
+  assert.deepEqual(level(undefined, true, false), [true, 'saved', 0]);
+  assert.deepEqual(level(false, true, true), [false, 'hook', 0]);
+  // a value a level does not know falls to the next, with a line: "off" is lt=off only once main.js reads it
+  assert.deepEqual(level('maybe', 'off', false), [false, 'defaults', 2]);
+  const { s, lines } = store({ hooks: { display: { lightning: 'maybe' } } });
+  s.now();
+  assert.ok(lines.some(l => l.includes('display.lightning "maybe" in the address')), lines.join('\n'));
+  // chosen on the screen, it is saved as the other display settings are
+  const st = storage(), a = store({ storage: st });
+  assert.equal(a.s.choose('display', 'lightning', false), true);
+  assert.equal(a.s.choose('display', 'lightning', 'off'), false);
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)).display, { lightning: false });
+  // the Display page offers it beside the helmet, under the schema's label
+  const text = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8');
+  assert.match(text, /row\('lightning', 'Lightning flash', \[\{ id: true, chip: 'On'/);
+  assert.match(text, /choose\('display', 'lightning'\), hookNote\(r, 'display', 'lightning'\)/);
+});
+
+test('the status page\'s Weather entry: off, the reading in the display\'s clock, the sun times, the stale line and the credit', () => {
+  const at = new Date(2026, 11, 3, 14).getTime(), now = at + 5 * 60000;
+  const view = over => ({ weather: Object.assign({ at, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: ST.sunDay(at) }, over) });
+  const lines = (v, hours = 24, t = now, mode = 'live') => SET.weatherLines(v, mode, hours, v ? ST.skyOf(v, t) : null, t);
+  assert.deepEqual(lines(null, 24, now, 'demo'), [['quiet', 'Not known. The display is showing the demo.']]);
+  assert.deepEqual(lines(null, 24, now, 'wait'), [['quiet', 'Not known yet.']]);
+  assert.deepEqual(lines({ weather: null }), [['', 'Off. The sky is night, as the collector reads no weather.']]);
+  // a section the page refused for a breach of the contract is not said to be off
+  assert.deepEqual(lines({ weather: null, weatherRefused: true }), [['warn', 'Refused: the state file\'s weather breaks the contract, so the sky is night.']]);
+  assert.deepEqual(lines(view()), [['', 'Rain, breezy (22 km/h), as of 14:00.'], ['', 'Sunrise 07:47, sunset 15:53.']]);
+  assert.deepEqual(lines(view(), 12), [['', 'Rain, breezy (22 km/h), as of 2:00 PM.'], ['', 'Sunrise 7:47 AM, sunset 3:53 PM.']]);
+  // more than two hours from the display's clock, either way
+  assert.deepEqual(lines(view(), 24, at + 2 * 3600000).length, 2);
+  for (const t of [at + 2 * 3600000 + 1, at - 2 * 3600000 - 1]) assert.deepEqual(lines(view(), 24, t)[1], ['warn', 'Weather from more than two hours ago is not drawn.']);
+  // an unknown code, a wind the page does not know, and no reading yet
+  assert.equal(lines(view({ now: null, code: 42 }))[0][1], 'Not known (weather code 42), breezy (22 km/h), as of 14:00.');
+  assert.equal(lines(view({ wind: null }))[0][1], 'Rain, wind not known (22 km/h), as of 14:00.');
+  assert.deepEqual(lines(view({ at: null, now: null, wind: null, code: null, kmh: null }))[0], ['quiet', 'No reading of the weather yet.']);
+  // a day the sun does not rise or set is found by its place in the list; a list that has run out, or none, is night
+  const days = ST.sunDay(at).map(p => p.slice());
+  days[1] = [null, null]; assert.equal(lines(view({ sun: days }))[1][1], 'The sun does not rise or set today.');
+  days[1] = [null, days[2][1] - 864e5]; assert.equal(lines(view({ sun: days }))[1][1], 'No sunrise today, sunset 15:53.');
+  days[1] = [days[2][0] - 864e5, null]; assert.equal(lines(view({ sun: days }))[1][1], 'Sunrise 07:47, no sunset today.');
+  for (const sun of [null, ST.sunDay(at - 10 * 864e5)]) assert.deepEqual(lines(view({ sun }))[1], ['quiet', 'No sun times for today, so the sky is night.']);
+  // the words for every state and wind the page knows
+  assert.deepEqual(Object.keys(SET.WEATHER_WORDS), ST.SKY_STATES);
+  assert.deepEqual(Object.values(SET.WEATHER_WORDS), ['Clear', 'Cloud', 'Overcast', 'Fog', 'Drizzle', 'Rain', 'Heavy rain', 'Sleet', 'Snow', 'Thunder']);
+  assert.deepEqual(Object.values(SET.WIND_WORDS), ['calm', 'breezy', 'strong']);
+  // the credit, shown whenever the source is on, its links opened beside the display as the source code's is
+  assert.deepEqual([SET.weatherOn(view()), SET.weatherOn({ weather: null }), SET.weatherOn(null)], [true, false, false]);
+  assert.deepEqual(plain(SET.WEATHER_CREDIT), { text: 'Weather data by ', name: 'Open-Meteo.com', url: 'https://open-meteo.com/', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/' });
+  const text = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), entry = text.slice(text.indexOf("stat('Weather'"), text.indexOf("stat('Usage counts'"));
+  assert.ok(text.indexOf("stat('Sources'") < text.indexOf("stat('Weather'") && entry.length > 0, 'after Sources, before Usage counts');
+  assert.match(entry, /if \(!creditOn\(view\)\) return;/);
+  assert.deepEqual([SET.creditOn(view()), SET.creditOn({ weather: null, weatherRefused: true }), SET.creditOn({ weather: null }), SET.creditOn(null)], [true, true, false, false]);
+  assert.match(entry, /a\.target = '_blank'; a\.rel = 'noopener noreferrer';/);
+  assert.match(entry, /p\.appendChild\(link\(C\.name, C\.url\)\); p\.appendChild\(document\.createTextNode\(', '\)\); p\.appendChild\(link\(C\.licence, C\.licenceUrl\)\);/);
+});

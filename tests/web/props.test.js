@@ -33,6 +33,7 @@ function fakeCanvas() {
    window is an empty object, drawing into a context that keeps what each call covers, with the
    alpha it was drawn at. */
 function load() {
+  // arcs: the glows, each [x, y, r, colour, alpha]
   const rects = [], arcs = [], images = [];
   let calls = 0, galpha = 1, colour = null;
   const ctx = new Proxy({}, {
@@ -40,7 +41,13 @@ function load() {
     get(_, k) {
       if (k === 'fillRect') return (x, y, w, h) => { calls++; rects.push([x, y, w, h, colour]); };
       if (k === 'arc') return (x, y, r) => { calls++; arcs.push([x, y, r, colour, galpha]); };
-      if (k === 'drawImage') return (cv, x, y) => { calls++; images.push([cv, x, y, galpha]); };
+      // a glow is one smooth sprite drawn scaled round its middle, at 1.55 times the glow's alpha
+      // (draw.js): kept with the glows, as its middle, its radius, its colour and that alpha
+      if (k === 'drawImage') return (cv, x, y, w, h) => {
+        calls++;
+        if (w === undefined) images.push([cv, x, y, galpha]);
+        else arcs.push([x + w / 2, y + h / 2, w / 2, box.window.KW.draw.stats.colour, Math.round(galpha / 1.55 * 1e9) / 1e9]);
+      };
       return () => { calls++; };
     },
   });
@@ -92,10 +99,10 @@ test('the moving part of each new kind up is a lamp of its own, inside its box; 
       assert.deepEqual([m.rects.length, m.arcs.length, m.images.length], [0, 0, 0], k);
       continue;
     }
-    // the dark drawing and the lit one over it, and its light of radius 24 round it
+    // the dark drawing and the lit one over it, and its light of radius 24 round it, one smooth glow
     assert.equal(m.rects.length, 0, k);
     assert.equal(m.images.length, 2, k);
-    assert.equal(m.arcs.length, 3, k);
+    assert.equal(m.arcs.length, 1, k);
     const [[dark, dx, dy], [lit, lx, ly]] = m.images;
     assert.deepEqual([lx, ly, lit.width, lit.height], [dx, dy, dark.width, dark.height], k);
     assert.equal(Math.max(...m.arcs.map(g => g[2])), 24, k);
@@ -107,7 +114,8 @@ test('the engine\'s own lamp fades to black and back: green over 3.6 s while up,
   const fills = [];
   const ctx = new Proxy({}, { set(_, k, v) { if (k === 'fillStyle') fills.push(v); return true; }, get() { return () => {}; } });
   KW.draw.setCtx(ctx);
-  const core = (ok, t) => { fills.length = 0; P.lampHD(X, Y, t, ok); return fills[1]; };
+  // the core's fill, the first colour set: its light round it is a smooth glow, which sets none
+  const core = (ok, t) => { fills.length = 0; P.lampHD(X, Y, t, ok); return fills[0]; };
   assert.equal(core(true, 0), 'rgb(143,224,122)');
   assert.equal(core(true, 1800), 'rgb(0,0,0)');
   assert.equal(core(true, 3600), 'rgb(143,224,122)');
@@ -255,7 +263,7 @@ test('while up the pie lights red through its lattice, to a dimmer red, never un
   // the light round it is red, strongest when it is brightest and gone when it is darkest
   assert.ok(at(0).glow.every(g => g[3] === '#ff4a3d'), 'a red light');
   assert.equal(Math.max(...at(0).glow.map(g => g[4])), .3);
-  assert.equal(Math.max(...at(1800).glow.map(g => g[4])), 0);
+  assert.deepEqual(at(1800).glow, [], 'no light at all at its darkest');
 });
 
 test('while down the pie has no lamp and no steam: its moving part draws nothing', () => {

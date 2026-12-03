@@ -1,4 +1,4 @@
-/* Knightwatcher scene: the training yard at night, on the fine grid. A quiet scene, where the knight
+/* Knightwatcher scene: the training yard under the sky of the moment, on the fine grid. A quiet scene, where the knight
    trains on the practice dummy, and the scene for a hot CPU, where the training goes on without
    rest. The scene interface is in docs/page.md. */
 (function (KW) {
@@ -54,9 +54,35 @@
     for (const f of [.3, .7]) Rh(x + Math.round(w * f), y + 3, 3, h - 6, '#6b4a1c');
   }
 
+  /* Where the sky shows and what it holds, where the light falls and what casts shadows, and where
+     weather lands (docs/scenes.md, The sky, the light and the ground): the data of format 1.5, as
+     the medieval world's pack gives it. The sky, its stars and the moon are drawn by sky.js, in the
+     box the mark clears. */
+  const LEFT = { L: 1 }, TOP = { T: 1 }, WIDE = { W: 1 };
+  const SKY = {
+    box: { p: [LEFT, TOP], w: WIDE, h: { c: 226, T: -1 } },
+    night: [[0.125, '#020208'], [0.375, '#04050f'], [0.625, '#070917'], [0.875, '#0c0d20']],
+    stars: { p: [LEFT, TOP], w: WIDE, h: { c: 196, T: -1 } },
+    moon: [377, 88, 30], horizon: 226
+  };
+  const LIGHT = {
+    floor: [530, 620], lights: [[346, 314, 'lamp', 340]],
+    casters: [{ pts: [[60, 0], [144, 0], [144, 96], [60, 96]], base: 530 }, { pts: [[828, 0], [956, 0], [956, 56], [924, 106], [856, 106], [828, 56]], base: 530 },
+      { pts: [[50, 0], [62, 0], [62, 152], [50, 152]], base: 530 }, { pts: [[180, 0], [192, 0], [192, 152], [180, 152]], base: 530 },
+      { pts: [[704, 0], [722, 0], [722, 90], [704, 90]], base: 530 }, { pts: [[673, 74], [753, 74], [753, 166], [673, 166]], base: 530 },
+      { pts: [[686, 166], [740, 166], [740, 230], [686, 230]], base: 530 }]
+  };
+  const GROUND = {
+    band: [534, 590],
+    ledges: [{ every: { step: 100, phase: 0, from: LEFT, to: { R: 1 } }, at: [[-2, 180, 56, 3], [54, 221, 44, 3]] },
+      [828, 474, 66, 3], [890, 474, 66, 3], [856, 424, 68, 3], [48, 398, 146, 2], [LEFT, 530, WIDE, 5]],
+    puddles: [[560, 572, 62, 7], [300, 552, 40, 5], [800, 590, 44, 5]],
+    smoke: [[346, 300, 'torch']]
+  };
+
   function paint() {
-    const { HL, HR, HT, HH, HFL } = V;
-    E.sky.draw({ p: [HL, HT], w: HR - HL, h: 226 - HT, of: ['#020208', '#04050f', '#070917', '#0c0d20'] }); E.stars.draw({ p: [HL, HT], w: HR - HL, h: 196 - HT });
+    const { HL, HR, HH, HFL } = V;
+    if (KW.sky) KW.sky.mark(SKY);
     // the curtain wall with its merlons, and a slit for archers on each side
     for (let x = Math.floor(HL / 100) * 100; x < HR; x += 100) {
       E.bricks.draw({ p: [x, 186], w: 52, h: 40, size: [26, 13], of: STONE, mortar: '#120f18', seed: x }); Rh(x + 44, 186, 8, 40, 'rgba(0,0,0,.3)');
@@ -109,7 +135,8 @@
   }
 
   function draw(t, s) {
-    glow(346, 314, 120, '#ffb000', .09 + .025 * Math.sin(t / 140)); E.flame.draw({ p: [346, 330], size: .62 }, t);
+    // the sconce by the door burns while the lamps do
+    if (s.phase !== 'day') { glow(346, 314, 120, '#ffb000', .09 + .025 * Math.sin(t / 140)); E.flame.draw({ p: [346, 330], size: .62 }, t); }
     KW.devices.draw(t, s);
     dummy(t);
   }
@@ -142,6 +169,7 @@
     // stands on, and where the knight watches it from, in units of U as the spot
     tv: { x: 330, stand: 'table', watch: 90 },
     act, paint, draw,
+    sky: SKY, light: LIGHT, ground: GROUND,
     // where a shot at the dummy aims, and so where the knight trains from with a weapon that fires
     target: TARGET,
     // the moment the dummy was last struck, for the tests

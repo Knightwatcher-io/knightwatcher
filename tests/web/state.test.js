@@ -561,3 +561,108 @@ test('the page posts its id to api/displays at load and every 30 minutes, and a 
   assert.doesNotThrow(() => ST.reportDisplay({ storage: idStorage().get, random: bytes, every: () => {}, fetch: () => { throw new Error('refused'); } }));
   await new Promise(r => setTimeout(r, 0));
 });
+
+// ---- The weather (facts.weather) and the sky -------------------------------------------------------
+
+// The section of the weather draft's example (every place and figure invented), read 5 s after it was written.
+const WEATHER = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/weather-facts.json'), 'utf8'));
+const AT = Date.parse(WEATHER.at), HOUR = 3600 * 1000;
+const wx = over => Object.assign(JSON.parse(JSON.stringify(WEATHER)), over);
+const ms = s => Date.parse(s);
+const SUN = WEATHER.sun.map(d => [ms(d.rise), ms(d.set)]);
+
+test('facts.weather is read into the view, a key the page does not know ignored, and no section is null', () => {
+  const v = ST.map(file({ facts: Object.assign({}, EXAMPLE.facts, { weather: Object.assign(wx(), { pressure_hpa: 1012 }) }) }), at(5));
+  assert.deepEqual(v.weather, { at: AT, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: SUN });
+  for (const facts of [EXAMPLE.facts, Object.assign({}, EXAMPLE.facts, { weather: null })]) assert.equal(ST.map(file({ facts }), at(5)).weather, null);
+  assert.equal(ST.map(file({ facts: 'none' }), at(5)).weather, null);
+  // a section given and refused for a breach is marked so, for the status page; none, or null, is not
+  const refused = ST.map(file({ facts: Object.assign({}, EXAMPLE.facts, { weather: wx({ code: '61' }) }) }), at(5));
+  assert.deepEqual([refused.weather, refused.weatherRefused], [null, true]);
+  for (const facts of [EXAMPLE.facts, Object.assign({}, EXAMPLE.facts, { weather: null })]) assert.equal(ST.map(file({ facts }), at(5)).weatherRefused, false);
+  assert.equal(v.weatherRefused, false);
+});
+
+test('a facts.weather that breaks section 2.1 reads as none, and a value the page does not know as null', () => {
+  const none = { at: null, now: null, wind: null, code: null, wind_kmh: null };
+  const refused = [[], 'rain', 5, ...['at', 'now', 'wind', 'code', 'wind_kmh', 'sun'].map(k => { const o = wx(); delete o[k]; return o; }),
+    ...['2026-12-03 14:00:00Z', '2026-12-03T14:00:00+01:00', '2026-12-03T14:00:00.000Z', '2026-02-30T14:00:00Z', 1796306400000].map(a => wx({ at: a })),
+    ...[100, -1, 1.5, '61'].map(code => wx({ code })), ...[501, -1, 2.5, '22'].map(k => wx({ wind_kmh: k })), wx({ now: 5 }), wx({ wind: true }),
+    // at, wind, code and wind_kmh all null or all set, and now null whenever at is
+    wx({ at: null }), wx({ code: null }), wx({ wind: null }), wx({ wind_kmh: null }), wx(Object.assign({}, none, { now: 'rain' }))];
+  for (const sec of refused) assert.equal(ST.weatherOf(sec), null, JSON.stringify(sec).slice(0, 90));
+  // no reading yet, an unknown code (now null) and values the page does not know are read
+  assert.deepEqual(ST.weatherOf(wx(none)), { at: null, now: null, wind: null, code: null, kmh: null, sun: SUN });
+  assert.equal(ST.weatherOf(wx({ now: null, code: 42 })).now, null);
+  assert.deepEqual([ST.weatherOf(wx({ now: 'hail', wind: 'gale' })).now, ST.weatherOf(wx({ now: 'hail', wind: 'gale' })).wind], [null, null]);
+  // a sun list that breaks its rules is no sun times, the reading kept
+  const day = (rise, set) => ({ rise, set });
+  for (const sun of [[], null, WEATHER.sun.concat(WEATHER.sun.slice(0, 2)), [5], [{ rise: WEATHER.sun[0].rise }], [day('2026-12-02T07:46:30Z', null)],
+    [day(WEATHER.sun[0].set, WEATHER.sun[0].rise)], [WEATHER.sun[1], WEATHER.sun[0]], [day(WEATHER.sun[0].rise, WEATHER.sun[0].rise)], [day('07:46', null)]]) {
+    const w = ST.weatherOf(wx({ sun }));
+    assert.deepEqual([w.now, w.sun], ['rain', null], JSON.stringify(sun).slice(0, 90));
+  }
+  // a day the sun does not rise or set, one day alone, and nine
+  assert.deepEqual(ST.weatherOf(wx({ sun: [day(null, null), day(null, '2026-12-03T10:02:00Z'), day('2026-12-04T09:58:00Z', null)] })).sun, [[null, null], [null, ms('2026-12-03T10:02:00Z')], [ms('2026-12-04T09:58:00Z'), null]]);
+  assert.equal(ST.weatherOf(wx({ sun: WEATHER.sun.slice(0, 1) })).sun.length, 1);
+  assert.equal(ST.weatherOf(wx({ sun: WEATHER.sun.concat([day('2026-12-10T07:55:00Z', '2026-12-10T15:51:00Z')]) })).sun.length, 9);
+});
+
+test('the sky follows section 2.4: off without weather, the reading while within 2 hours either way, clear and calm otherwise', () => {
+  const view = sec => ({ weather: ST.weatherOf(sec) });
+  const OFF = { off: true, sun: null, now: 'clear', wind: 'calm', at: null, stale: false, fresh: false };
+  for (const v of [null, {}, { weather: null }]) assert.deepEqual(ST.skyOf(v, AT), OFF);
+  // exactly 2 hours from the clock is fresh, either way; 2 hours and 1 ms is stale, the sun times kept,
+  // and the clear and calm it then draws is no fresh reading, so no change of weather
+  for (const t of [AT, AT - 2 * HOUR, AT + 2 * HOUR]) assert.deepEqual(ST.skyOf(view(wx()), t), { off: false, sun: SUN, now: 'rain', wind: 'breezy', at: AT, stale: false, fresh: true }, String(t - AT));
+  for (const t of [AT - 2 * HOUR - 1, AT + 2 * HOUR + 1]) assert.deepEqual(ST.skyOf(view(wx()), t), { off: false, sun: SUN, now: 'clear', wind: 'calm', at: AT, stale: true, fresh: false }, String(t - AT));
+  // no reading yet; an unknown code or state is clear, and a wind the page does not know calm; a
+  // state not known is no fresh reading either
+  assert.deepEqual(ST.skyOf(view(wx({ at: null, now: null, wind: null, code: null, wind_kmh: null })), AT), { off: false, sun: SUN, now: 'clear', wind: 'calm', at: null, stale: false, fresh: false });
+  assert.deepEqual([ST.skyOf(view(wx({ now: null })), AT).now, ST.skyOf(view(wx({ now: 'hail', wind: 'gale' })), AT).wind], ['clear', 'calm']);
+  assert.deepEqual([ST.skyOf(view(wx({ now: null })), AT).fresh, ST.skyOf(view(wx({ wind: 'gale' })), AT).fresh], [false, true]);
+  assert.equal(ST.skyOf(view(wx({ now: 'thunder', wind: 'strong' })), AT).now, 'thunder');
+});
+
+test('the sky\'s hooks: tod= in its three forms, wx=, wn= and wxa=, and a value the page does not know ignored with a line', () => {
+  const lines = [], hooks = h => ST.skyHooks(k => h[k], l => lines.push(l));
+  assert.deepEqual(hooks({}), { tod: null, wx: null, wn: null, ago: null });
+  assert.deepEqual(hooks({ tod: '12:00', wx: 'off', wn: 'strong', wxa: 'rain:0.75' }), { tod: '12:00', wx: 'off', wn: 'strong', ago: { from: 'rain', min: 0.75 } });
+  for (const s of ST.SKY_STATES) assert.equal(hooks({ wx: s }).wx, s);
+  assert.deepEqual(lines, []);
+  const day = new Date(2026, 11, 3, 9, 30).getTime();
+  assert.equal(ST.todOf('07:47', day), new Date(2026, 11, 3, 7, 47).getTime());
+  assert.equal(ST.todOf('15:53:20', day), new Date(2026, 11, 3, 15, 53, 20).getTime());
+  assert.equal(ST.todOf('2026-06-21T04:43', day), new Date(2026, 5, 21, 4, 43).getTime());
+  assert.equal(ST.todOf('2026-06-21T04:43:07', day), new Date(2026, 5, 21, 4, 43, 7).getTime());
+  for (const t of ['24:00', '12:60', '12:00:60', '1200', '7:47', '2026-02-30T12:00', '2026-6-21T04:43', '12:00Z']) assert.equal(ST.todOf(t, day), null, t);
+  const bad = hooks({ tod: '25:00', wx: 'hail', wn: 'gale', wxa: 'rain' });
+  assert.deepEqual(bad, { tod: null, wx: null, wn: null, ago: null });
+  assert.deepEqual([hooks({ wxa: 'hail:5' }).ago, hooks({ wxa: 'rain:-1' }).ago, hooks({ wxa: 'off:5' }).ago], [null, null, null]);
+  assert.equal(lines.length, 7);
+  assert.match(lines[0], /^knightwatcher: sky: tod= "25:00" in the address is ignored: /);
+  assert.ok(['wx= "hail"', 'wn= "gale"', 'wxa= "rain"'].every((w, i) => lines[i + 1].includes(w)), lines.join('\n'));
+});
+
+test('input.sky: the file\'s weather, the hooks over it, the demo\'s sun day, and nothing asked for is off', () => {
+  const base = ST.skyOf({ weather: ST.weatherOf(wx()) }, AT), clock = new Date(2026, 11, 3, 12).getTime(), off = ST.skyOf(null, AT);
+  const sky = (b, spec, demo) => ST.skyInput({ base: b, spec, clock, demo, flash: false, ago: { from: 'cloud', min: 30 } });
+  const OFF = { off: true, sun: null, now: 'clear', wind: 'calm', clock, flash: false, ago: null };
+  assert.deepEqual(sky(base, {}), { off: false, sun: SUN, fresh: true, now: 'rain', wind: 'breezy', clock, flash: false, ago: { from: 'cloud', min: 30 } });
+  // a stale reading is no fresh one, unless the address gives the weather
+  const stale = ST.skyOf({ weather: ST.weatherOf(wx()) }, AT + 3 * HOUR);
+  assert.deepEqual([sky(stale, {}).fresh, sky(stale, { wx: 'rain' }).fresh, sky(null, { tod: '12:00' }, true).fresh], [false, true, true]);
+  for (const [b, spec, demo] of [[off, {}], [null, {}, true], [base, { wx: 'off', tod: '12:00' }], [null, { wn: 'strong' }, true], [off, { wn: 'strong' }]]) assert.deepEqual(sky(b, spec, demo), OFF);
+  // wx= and wn= over the file's; wn= is calm when wx= comes without it
+  assert.deepEqual([sky(base, { wx: 'snow' }).now, sky(base, { wx: 'snow' }).wind, sky(base, { wx: 'snow', wn: 'strong' }).wind, sky(base, { wn: 'strong' }).now], ['snow', 'calm', 'strong', 'rain']);
+  // with no weather in the file, tod= draws a clear, calm sky on the demo's sun day, and wx= alone one with no sun times
+  const days = ST.sunDay(clock);
+  assert.deepEqual(sky(off, { tod: '12:00' }), { off: false, sun: days, fresh: true, now: 'clear', wind: 'calm', clock, flash: false, ago: { from: 'cloud', min: 30 } });
+  assert.deepEqual([sky(off, { wx: 'rain' }).sun, sky(off, { wx: 'rain' }).now], [null, 'rain']);
+  assert.deepEqual(sky(base, { tod: '12:00' }).sun, SUN, 'the file\'s sun times stand');
+  assert.equal(sky(null, { wx: 'fog' }, true).sun, days);
+  // the demo's sun day: 07:47 to 15:53, local, from the day before the clock's to a week after
+  assert.equal(days.length, 9);
+  days.forEach(([r, s], i) => assert.deepEqual([r, s], [new Date(2026, 11, 2 + i, 7, 47).getTime(), new Date(2026, 11, 2 + i, 15, 53).getTime()]));
+  assert.equal(ST.sunDay(clock + 3600 * 1000), days, 'the same day gives the same list');
+});

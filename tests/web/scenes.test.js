@@ -47,11 +47,11 @@ const MODE = process.env.SCENES_LOG || '';
 
 /* The scripts index.html loads that the scenes need, in its order: the drawing primitives, the
    sprites, the effects, the props, the cat (so that the pack's pet has the code's to take the place
-   of), the knight, the scenes, the state library (for the places of the devices) and the engine
-   (for KW.devices). Not the pack library: the knight is drawn from code, and the scenes read from it
+   of), the knight, the scenes, the sky (whose mark clears a scene's sky box), the state library (for
+   the places of the devices) and the engine (for KW.devices). Not the pack library: the knight is drawn from code, and the scenes read from it
    only where its gear rests (KW.knight.rest.reach), which is the same on both paths
    (knight.test.js). */
-const NEEDED = ['js/draw.js', 'js/sprites.js', 'js/effects.js', 'js/props.js', 'js/cat.js', 'js/knight.js', 'js/state.js', 'js/engine.js'];
+const NEEDED = ['js/draw.js', 'js/sprites.js', 'js/effects.js', 'js/props.js', 'js/cat.js', 'js/knight.js', 'js/sky.js', 'js/state.js', 'js/engine.js'];
 /* And for the scenes drawn from kw.medieval: the verifier, the pack library and the scene compiler. */
 const FOR_PACK = ['js/ed25519.js', 'js/pack.js', 'js/world.js'];
 
@@ -151,7 +151,8 @@ function load(src, size, from) {
    it: id the winning condition (idle when left out), tv, helmet (true on, false off; the scene's
    own when left out), kx the knight's x on the grid (the scene's spot when left out), devices the
    address's dv= list (the Pi alone, gone while pi_silent is up, when left out), mon, skin, hair and
-   robe the monarch's, and times the moments drawn.
+   robe the monarch's, phase the sky's (night when left out), fair whether the weather is (true when
+   left out), and times the moments drawn.
 
    The times cover what moves: the flames, the stars and the fireflies at every moment; the smithy's
    hammer strikes at 0 and not at the others, and falls at 1250; the monarch talks from 3200 to 6400, mouth
@@ -205,6 +206,11 @@ function statesOf(KW, pack, name) {
   }
   // the helmet the other way from the scene's own
   if (sc.helmet === false) add('helmet on', { helmet: true }); else add('helmet off', { helmet: false });
+  // the sky's phases other than night (format 1.5), in each scene that shows a sky or lights a lamp
+  // by it: the keep's windows dark by day, the torch, the sconce and the candle out, the fireflies
+  // out but at night; and the camp's fireflies gone in weather that is not fair
+  if (sc.sky) for (const phase of ['dawn', 'day', 'dusk']) add(phase, { phase });
+  if (name === 'camp') add('night, not fair', { fair: false });
   // the television on while all is quiet, in every scene that stands one (the house's on its own
   // table); streaming has it on already. And the house at night with a stream: the set's light over
   // the dark room
@@ -264,7 +270,7 @@ function frame(KW, name, st, t) {
   const kx = st.kx === undefined ? sc.spot * V.U : st.kx;
   o.x = kx;
   return { w, devices: ST.arrange(list).devices, places: sc.places || null, tv: st.tv === undefined ? id === 'streaming' : st.tv, set: sc.tv || null, spot: sc.spot * V.U, kx, o, here, inBed,
-    helmOff: inBed || o.helmet === false, strike: false,
+    helmOff: inBed || o.helmet === false, strike: false, phase: st.phase || 'night', fair: st.fair !== false,
     patron: { id: st.mon || 'a', skin: st.skin || null, hair: st.hair || null, robe: st.robe || null } };
 }
 
@@ -442,13 +448,18 @@ if (MODE === 'write') {
       assert.notEqual(code, pack);
       // target: where a shot at the training target aims, the middle of the target's group; tv: where
       // the television stands
-      const DATA = ['spot', 'places', 'rests', 'rounds', 'tv', 'can', 'hosts', 'outdoors', 'bed', 'helmet', 'sword', 'foeZone', 'crate', 'target'];
+      // sky, light and ground: where the scene's sky is, what lights it and where weather lands (format
+      // 1.5), the same data as the code scene's
+      const DATA = ['spot', 'places', 'rests', 'rounds', 'tv', 'can', 'hosts', 'outdoors', 'bed', 'helmet', 'sword', 'foeZone', 'crate', 'target', 'sky', 'light', 'ground'];
       for (const k of DATA) assert.deepEqual(plain(pack[k]), plain(code[k]), `${name}.${k}`);
       // key may be given by either, since a scene without one keeps one backdrop
       // drawn, the court's colours of each patron for the settings' "As drawn", in the court alone
       for (const k of ['paint', 'draw', 'act', 'over', 'wallAt', 'drawn', 'struck']) assert.equal(typeof pack[k], typeof code[k], `${name}.${k}`);
       if (code.drawn) for (const mon of ['a', 'b', 'c', 'z']) assert.deepEqual(plain(pack.drawn(mon)), plain(code.drawn(mon)), `${name}.drawn(${mon})`);
-      const known = DATA.concat(['paint', 'draw', 'act', 'over', 'wallAt', 'key', 'drawn', 'struck']);
+      // cost: the compiled scene's own frame cost (format 1.5), which the weather thins its fall to leave
+      // room for; a code scene gives none
+      // and paintLayer and stillLayers, the still layers one at a time for the sky's backdrop
+      const known = DATA.concat(['paint', 'draw', 'act', 'over', 'wallAt', 'key', 'drawn', 'struck', 'cost', 'paintLayer', 'stillLayers']);
       assert.deepEqual(Object.keys(pack).filter(k => !known.includes(k)), [], 'the compiled scene has no field the interface lacks');
     });
 

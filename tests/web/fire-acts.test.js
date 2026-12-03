@@ -71,6 +71,9 @@ const PIE = { place: 'pie', kind: 'pi', ok: true, alert: true };
 function engine(m, id, is, extra) {
   const { KW, E } = m, w = id ? Object.assign({ id, hl: '', sub: '' }, KW.state.CONDITIONS[id]) : KW.state.IDLE;
   KW.hooks = Object.assign({ frozen: true, t: 0 }, extra && extra.hooks);
+  // without the sky (KW.sky), whose shadows draw the knight into a canvas of its own and blit it,
+  // which would hide the knight's calls from the record (docs/page.md, The draw order)
+  KW.sky = undefined;
   m.log.length = 0;
   E.init(context(m.log)); E.reset();
   E.input = Object.assign({ w, is: is || 'auto', devices: [PIE], tv: false, helmet: 'auto' }, extra && extra.input);

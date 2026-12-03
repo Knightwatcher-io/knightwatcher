@@ -331,6 +331,11 @@
     }
   };
 
+  /* The wind outdoors: how far it leans a flame's tip over (lean, a share of the flame's height) and
+     how far it pushes the embers (push, pixels over their rise), from the sky's state (sky.js); 0
+     indoors, with no wind, and wherever sky.js is not loaded. */
+  const wind = k => (KW.sky && typeof KW.sky[k] === 'function' ? KW.sky[k]() : 0);
+
   /* flame: a flame of three tongues standing at p, size times the torch's, its points moving by two
      sines of the time plus dt. */
   const TONGUES = [[1, '#ff5a1e', 0], [.7, '#ffb000', 1.7], [.42, '#fff3a0', 3.1]];
@@ -339,9 +344,9 @@
     fields: { p: { kind: 'point' }, size: { kind: 'num', lo: .05, hi: 8, def: 1 }, dt: { kind: 'term', lo: -60000, hi: 60000, def: 0 } },
     cost: b => TONGUES.reduce((n, [q]) => n + B.ell(14 * b.size * q) + B.poly(53 * b.size * q), 0),
     draw(f, t) {
-      const [x, y] = f.p, k = f.size, tt = t + f.dt;
+      const [x, y] = f.p, k = f.size, tt = t + f.dt, lean = wind('lean');
       for (const [q, c, ph] of TONGUES) {
-        const h = (46 + 7 * Math.sin(tt / 110 + ph)) * k * q, w = 14 * k * q, sw = Math.sin(tt / 170 + ph) * 5 * k, by = y - w * .6;
+        const h = (46 + 7 * Math.sin(tt / 110 + ph)) * k * q, w = 14 * k * q, sw = Math.sin(tt / 170 + ph) * 5 * k * (lean ? 1.6 : 1) + lean * h, by = y - w * .6;
         ell(x, by, w, w, c); poly([[x - w, by], [x + sw, by - h], [x + w, by]], c);
       }
     }
@@ -385,8 +390,8 @@
       rise: { kind: 'num', lo: -1024, hi: 1024, def: 130 }, size: { kind: 'int', lo: 1, hi: 16, def: 3 }, colour: { kind: 'colour', def: '#ffb000' } },
     cost: b => b.n,
     draw(f, t) {
-      const [x0, y0] = f.p, { n, gap, period, rise, size } = f, [k, amp] = f.sway;
-      for (let i = 0; i < n; i++) { const ph = ((t / period) + i / n) % 1; alpha(1 - ph); Rh(x0 + i * gap + Math.sin(ph * k + i) * amp, y0 - ph * rise, size, size, f.colour); alpha(1); }
+      const [x0, y0] = f.p, { n, gap, period, rise, size } = f, [k, amp] = f.sway, push = wind('push');
+      for (let i = 0; i < n; i++) { const ph = ((t / period) + i / n) % 1; alpha(1 - ph); Rh(x0 + i * gap + Math.sin(ph * k + i) * amp + push * ph, y0 - ph * rise, size, size, f.colour); alpha(1); }
     }
   };
 

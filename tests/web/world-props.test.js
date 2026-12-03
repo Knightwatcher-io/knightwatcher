@@ -50,16 +50,22 @@ function context(log) {
     },
   });
 }
-let canvases = 0;
+const made = [];
 function canvas() {
   const log = [];
   let w = 300, h = 150;
-  canvases++;
   const cv = { [LOG]: log, get width() { return w; }, set width(v) { w = v; log.length = 0; }, get height() { return h; }, set height(v) { h = v; log.length = 0; } };
   const ctx = context(log);
   cv.getContext = () => ctx;
+  made.push(cv);
   return cv;
 }
+/* The canvases made since the count from, but the smooth glows' sprites, which draw.js makes once
+   for each colour (docs/page.md, The effects): a sprite is known by its making, a canvas of 128 by
+   128 whose one call is for its pixels (which the recording context does not give, so it draws
+   nothing more). Any other canvas, of whatever size, is counted. */
+const isGlowSprite = c => c.width === 128 && c.height === 128 && c[LOG].length === 1 && c[LOG][0] === 'createImageData 128 128';
+const madeSince = from => made.slice(from).filter(c => !isGlowSprite(c)).length;
 
 /* The page's scripts in a sandbox, the knight from code, with the console's lines as [level, text].
    With texts, KW.world.start(texts, allowUnsigned) is called as main.js calls it. */
@@ -212,22 +218,28 @@ test('a page started from the pack and then from code draws the code\'s devices:
 
 test('a lamp of the kind\'s own is painted once into each of its two canvases, the lit drawing laid over the dark one', () => {
   const s = page([TEXT], true), K = s.KW.kinds.box;
-  const before = canvases;
+  const before = made.length;
   for (const t of MOMENTS) record(s.KW, () => K.draw(480, 594, t, true, 'moving'));
-  assert.equal(canvases - before, 2, 'the up lamp\'s dark and lit canvases, once');
+  assert.equal(madeSince(before), 2, 'the up lamp\'s dark and lit canvases, once');
   // each canvas holds its own drawing
   const colours = log => {
     const images = [];
-    for (const l of log) if (l.startsWith('drawImage')) images.push([]); else if (l.startsWith('| s ')) images[images.length - 1].push(l.slice(4));
+    // the lamp's two canvases; its light round it is a glow's sprite, 128 by 128, left out
+    for (let i = 0; i < log.length; i++) {
+      const l = log[i];
+      if (l.startsWith('drawImage canvas 128x128')) { while (log[i + 1] && log[i + 1].startsWith('| ')) i++; continue; }
+      if (l.startsWith('drawImage')) images.push([]); else if (l.startsWith('| s ')) images[images.length - 1].push(l.slice(4));
+    }
     assert.equal(images.length, 2);
     return images.map(c => [...new Set(c)].sort());
   };
   // the up lamp's: the dark one a deeper gold, still lit, and the lit one the gold
   const up = record(s.KW, () => K.draw(480, 594, 0, true, 'moving'));
   assert.deepEqual(colours(up), [['#c98600', '#ffb000'], ['#ffb000', '#ffe28a']]);
-  // the light round it: the chest's own gold
-  assert.ok(up.includes('s #ffb000'));
-  assert.equal(canvases - before, 2, 'and no more');
+  // the light round it: the chest's own gold, a smooth glow
+  assert.ok(up.some(l => l.startsWith('drawImage canvas 128x128')));
+  assert.equal(s.KW.draw.stats.colour, '#ffb000');
+  assert.equal(madeSince(before), 2, 'and no more');
   // no kind has a lamp while gone, so none draws anything that moves
   for (const k of KINDS) assert.deepEqual(record(s.KW, () => s.KW.kinds[k].draw(480, 594, 0, false, 'moving')), [], k);
 });

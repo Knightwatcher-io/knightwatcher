@@ -82,3 +82,18 @@ test('the conditions the page offers, and the scenes that can act each, are the 
   assert.deepEqual(plain(offered), want);
   for (const s of settings('scenes')) assert.deepEqual(s.values, SET.ALL_SCENES, s.key + ': the collector takes any scene');
 });
+
+test('every display setting is offered on the wall\'s Display page and the admin page\'s Household display, under the schema\'s labels', () => {
+  const wall = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), admin = fs.readFileSync(path.join(WEB, 'admin/admin.js'), 'utf8');
+  const page = wall.slice(wall.indexOf("display: { label: 'Display'"), wall.indexOf("quiet: { label: 'Quiet scenes'"));
+  const card = admin.slice(admin.indexOf('function pageDisplay('), admin.indexOf('function pageQuiet('));
+  for (const s of settings('display')) {
+    assert.equal(s.gui.wall.section, 'Display', s.key);
+    assert.equal(s.gui.admin.section, 'Household display', s.key);
+    assert.ok(page.includes("row('" + s.key + "', '" + s.gui.wall.label + "'"), 'the Display page offers ' + s.key);
+    assert.ok(page.includes("choose('display', '" + s.key + "')"), 'the Display page saves ' + s.key);
+    assert.ok(card.includes("row(D + '" + s.key + "'"), 'the admin page offers ' + s.key);
+  }
+  // the boolean ones are switches on the admin page that save the opposite of what they show
+  for (const s of settings('display').filter(x => x.type === 'boolean')) assert.ok(card.includes("apply({ [D + '" + s.key + "']: !"), s.key);
+});

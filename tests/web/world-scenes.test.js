@@ -283,7 +283,7 @@ function loadPlaces() {
     set() { return true; },
     get(_, k) {
       if (k === 'fillRect') return (x, y, w, h) => grow(x, y, x + w, y + h);
-      if (k === 'drawImage') return (cv, x, y) => grow(x, y, x + cv.width, y + cv.height);
+      if (k === 'drawImage') return (cv, x, y, w) => { if (w === undefined) grow(x, y, x + cv.width, y + cv.height); };
       return () => {};
     },
   });

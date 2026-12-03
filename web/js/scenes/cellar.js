@@ -53,7 +53,13 @@
     g3: { cls: 'ground', kind: 'floor', x: 70, y: 594, w: 132, h: 112, front: true }
   };
 
+  /* What lights the cellar and casts shadows in it (docs/scenes.md, The sky, the light and the ground):
+     the data of format 1.5, as the medieval world's pack gives it. It has no sky and no weather;
+     sky.js lays the shadows of its own lights under the figures. */
+  const LIGHT = { floor: [530, 620], indoor: true, lights: [[478, 170, 'lamp', 520]], casters: [] };
+
   KW.scenes.cellar = {
+    light: LIGHT,
     spot: 124, places: PLACES, sword: false,
     // The conditions this scene can act out (docs/page.md): the crate carried among the stacks,
     // hunger, and running hot. Not the attack, with the weapon put away, nor the stare at the empty
