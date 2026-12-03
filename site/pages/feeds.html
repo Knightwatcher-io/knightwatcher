@@ -39,6 +39,7 @@
     <li class="src"><h3>Bans</h3><ul class="chips"><li>fail2ban, from its own database</li></ul></li>
     <li class="src"><h3>This machine</h3><ul class="chips"><li>CPU</li><li>Memory</li><li>Disks</li><li>Backup log</li><li>Updates running</li><li>SSH sessions</li></ul></li>
     <li class="src"><h3>The network</h3><ul class="chips"><li>Internet</li><li>DNS</li><li>Up to 32 devices</li><li class="wide">Docker containers, through a read-only Docker API proxy that you run (the compose file has none, and the collector gets no Docker socket)</li></ul></li>
+    <li class="src"><h3>The weather</h3><ul class="chips"><li>Open-Meteo, for your location</li><li class="wide">Free for non-commercial use. A business sets Open-Meteo's paid API, with its key in <code>KW_WEATHER_API_KEY</code>, or runs its own copy</li></ul></li>
     <li class="src wide"><h3>Anything else</h3><p>A generic check reads one value from any address that answers with JSON, tests it, and shows your own words when the test holds. For a whole service, write a provider file: it's data, read by the same rules as the built-in ones, and never runs as code.</p></li>
   </ul>
   <div class="links-row">
