@@ -474,6 +474,7 @@ class InterfaceTest(unittest.TestCase):
             raw["sources"][name]["url"] = "http://192.0.2.1"
         raw["sources"]["pi"]["host"] = "192.0.2.4"
         raw["sources"]["updates"]["holders"] = [{"name": "x", "pattern": "x"}]
+        raw["sources"]["weather"].update(latitude=51.5, longitude=-0.12)
         config = make_config(raw, SECRETS)
         built = build_sources(config)
         self.assertEqual(sorted(s.name for s in built), sorted(SOURCE_DEFAULTS))

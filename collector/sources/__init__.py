@@ -154,6 +154,15 @@ class KindSource(Source):
         self.provider.close()
 
 
+class WeatherNotBuilt(Source):
+    """[sources.weather] while its module is still to be written: it fails at every read."""
+
+    name = "weather"
+
+    def fetch(self, now: dt.datetime) -> Reading:
+        raise SourceError("not built yet")
+
+
 def _variables(problems: list[str]) -> list[str]:
     """The variables named by the problems of Config.missing: ".env: NAME missing (for x)"."""
     return [p.split(": ", 1)[1].split(" ", 1)[0] for p in problems]
@@ -180,6 +189,7 @@ def build_sources(config: Config) -> list[Source]:
         "backup": backup.BackupSource,
         "updates": updates.UpdatesSource,
         "ssh": ssh.SshSource,
+        "weather": WeatherNotBuilt,
     }
     built: list[Source] = []
     for name, settings in config.sources.items():

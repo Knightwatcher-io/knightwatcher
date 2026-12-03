@@ -62,7 +62,7 @@ test('with nothing set, every value is the page\'s own and the knight\'s look is
     look: { world: 'medieval', build: 'a', weapon: 'greatsword', skin: 'warm', hair: 'brown', hair_style: 'short', tabard: 'blue', plume: 'red',
       shield: 'heater', helmet: 'open', plume_style: 'crest', body: 'tabard', shoulders: 'plate', arms: 'plate', hands: 'plate', legs: 'plate', feet: 'leather', back: 'none',
       monarch: 'a', monarch_skin: 'warm', monarch_hair: null, monarch_robe: null, pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} },
-    display: { headline: 'medium', clock: 24, helmet_indoors: false },
+    display: { headline: 'medium', clock: 24, helmet_indoors: false, lightning: true },
     quiet: { scenes: ['battlement', 'camp', 'house', 'yard', 'smithy'], minutes: 10 },
     scenes: { attack: 'battlement', disk_full: 'cellar', backup_overdue: 'house', pi_silent: 'house', cpu_hot: 'yard' } });
   for (const sec of Object.keys(r.from)) for (const k of Object.keys(r.from[sec])) if (!SET.TABLES[k]) assert.equal(r.from[sec][k], 'built-in', sec + '.' + k);
@@ -315,7 +315,7 @@ test('the state file\'s defaults reach the store through KW.state.map, with its 
     monarch: 'b', monarch_skin: 'brown', monarch_hair: 'silver', monarch_robe: 'teal', pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} });
   for (const k of ['shield', 'helmet', 'plume_style', 'body', 'shoulders', 'arms', 'hands', 'legs', 'feet', 'back']) assert.equal(r.from.look[k], 'built-in', k);
   assert.deepEqual([r.values.scenes.cpu_hot, r.from.scenes.cpu_hot, r.values.scenes.pi_silent, r.from.scenes.pi_silent], ['camp', 'defaults', 'battlement', 'defaults']);
-  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, helmet_indoors: true });
+  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, helmet_indoors: true, lightning: true });
   assert.deepEqual(r.values.quiet, { scenes: ['battlement', 'yard'], minutes: 15 });
   assert.deepEqual(SET.knightLook(r), { build: 'kw.base/build.a', items: { main: 'kw.base/main.arming', off: 'kw.base/off.heater', hair: 'kw.base/hair.curls' },
     swatches: { skin: 'kw.base/deep', hair: 'kw.base/black', tabard: 'kw.base/sable', plume: 'kw.base/gold' } });

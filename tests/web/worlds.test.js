@@ -177,7 +177,7 @@ test('a world counts as setting every part at the level it was chosen at: config
   for (const k of ['build', 'weapon', 'skin', 'monarch', 'props', 'helmet']) assert.equal(r.from.look[k], 'world', k);
   assert.deepEqual([r.values.quiet.scenes, r.from.quiet.scenes, r.from.quiet.minutes], [['camp', 'yard'], 'world', 'built-in']);
   assert.deepEqual([r.values.scenes.cpu_hot, r.from.scenes.cpu_hot, r.values.scenes.attack], ['camp', 'world', 'battlement']);
-  assert.deepEqual(r.from.display, { headline: 'built-in', clock: 'built-in', helmet_indoors: 'built-in' }, 'the display\'s preferences are not parts');
+  assert.deepEqual(r.from.display, { headline: 'built-in', clock: 'built-in', helmet_indoors: 'built-in', lightning: 'built-in' }, 'the display\'s preferences are not parts');
   assert.deepEqual([r.masked, r.faults, lines], [[], [], []]);
   // the knight wears the world's outfit, in the coat set beside it
   assert.deepEqual(SET.knightLook(r), { build: 'kw.base/build.b', items: { main: 'kw.base/main.arming', off: 'kw.base/off.round', hair: 'kw.base/hair.short', helmet: 'kw.base/helm.open',

@@ -54,7 +54,8 @@
     display: {
       headline: { values: ['small', 'medium', 'large'], page: 'medium' },
       clock: { values: [24, 12], page: 24 },
-      helmet_indoors: { values: [true, false], page: false }
+      helmet_indoors: { values: [true, false], page: false },
+      lightning: { values: [true, false], page: true }
     },
     quiet: {
       scenes: { values: ['battlement', 'camp', 'house', 'yard', 'smithy'], long: true, page: ['battlement', 'camp', 'house', 'yard', 'smithy'] },
