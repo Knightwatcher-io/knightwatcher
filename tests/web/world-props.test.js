@@ -61,7 +61,7 @@ function canvas() {
   return cv;
 }
 /* The canvases made since the count from, but the smooth glows' sprites, which draw.js makes once
-   for each colour (docs/page.md, The effects): a sprite is known by its making, a canvas of 128 by
+   for each colour and level of alpha (docs/page.md, The effects): a sprite is known by its making, a canvas of 128 by
    128 whose one call is for its pixels (which the recording context does not give, so it draws
    nothing more). Any other canvas, of whatever size, is counted. */
 const isGlowSprite = c => c.width === 128 && c.height === 128 && c[LOG].length === 1 && c[LOG][0] === 'createImageData 128 128';

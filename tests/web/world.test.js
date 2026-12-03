@@ -296,8 +296,10 @@ test('terms add up in the order they are written, a translucent colour is spelt 
   s.log.length = 0;
   sc.draw(1234, frameOf({}));
   const a = .09 + .025 * Math.sin(1234 / 150);
-  // a glow is one smooth sprite, as strong as the three discs it replaced
-  assert.deepEqual(s.log.slice(0, 2), ['imageSmoothingEnabled true', 'a ' + a * 1.55]);
+  // a glow is one smooth sprite, made for the level of alpha at or above its own in 64ths
+  // (draw.js), and drawn at the alpha that brings that level down to its own
+  const n = Math.max(1, Math.ceil(a * 64 - 1e-9));
+  assert.deepEqual(s.log.slice(0, 2), ['imageSmoothingEnabled true', 'a ' + Math.min(1, a / (n / 64))]);
   assert.equal(s.log[s.log.length - 1], 'devices', 'the things mark draws the devices');
   s.log.length = 0;
   sc.paint(frameOf({}));
@@ -545,7 +547,7 @@ test('the anvil\'s act hammers as smithy.js does, the sparks fly only while it s
   const drawn = (t, over) => { const f = at440(t, Object.assign({}, up, over)); sc.act(t, f); s.log.length = 0; sc.draw(t, f); return s.log; };
   // struck for the first tenth of each 1 400 ms blow: the sparks' glow, 44 across, where the
   // hammer's face meets the greatsword's top edge, at the spot plus 148 and at 412
-  const glowAt = (log, x, y) => log.some(l => l.startsWith(`drawImage [object Object] ${x - 44} ${y - 44} 88 88`));
+  const glowAt = (log, x, y) => { const R = 44 * 1.03; return log.some(l => l.startsWith(`drawImage [object Object] ${x - R} ${y - R} ${R * 2} ${R * 2}`)); };
   assert.ok(glowAt(drawn(0), 588, 412) && glowAt(drawn(2804), 588, 412), 'the sparks\' glow at the spot plus 148');
   assert.ok(!glowAt(drawn(300), 588, 412) && !glowAt(drawn(1000), 588, 412), 'no sparks while the hammer rises and falls');
   assert.ok(glowAt(drawn(0, { kx: 300 }), 448, 412), 'the sparks follow the spot');
@@ -655,11 +657,11 @@ test('keyframes move a group by a step track and a wave track, rounded where it 
   const fillOf = (log, r) => log[log.indexOf(r) - 1];
   assert.deepEqual([fillOf(at(0), 'r 700 400 4 4'), fillOf(at(500), 'r 700 400 4 4'), fillOf(at(1250), 'r 700 400 4 4')], ['s #aa0000', 's #00bb00', 's #aa0000']);
   // a wave track: 1.5 * sin(t / 190) rounded, as the candle's tip sways, and one left as it is; a
-  // glow's sprite is drawn where it falls, unrounded, its radius either side
+  // glow's sprite is drawn where it falls, unrounded, 1.03 of its radius either side (draw.js)
   const wave = compiled(tracked([{ g: 'pot', ch: 'dx', wave: [1.5, 190, 0], round: true }, { g: 'pot', ch: 'dy', wave: [2, 100, 0] }]), 'camp');
   for (const t of [0, 100, 300, 600, 1234.5]) {
     wave.s.log.length = 0; wave.sc.draw(t, frameOf({}));
-    const want = `drawImage [object Object] ${500 + Math.round(Math.sin(t / 190) * 1.5) - 10} ${300 + 2 * Math.sin(t / 100) - 10} 20 20`;
+    const R = 10 * 1.03, want = `drawImage [object Object] ${500 + Math.round(Math.sin(t / 190) * 1.5) - R} ${300 + 2 * Math.sin(t / 100) - R} ${R * 2} ${R * 2}`;
     assert.ok(wave.s.log.some(l => l.startsWith(want)), `t ${t}: ${want}`);
   }
   // a palette track's colour inside a band list is not built

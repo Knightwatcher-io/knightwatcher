@@ -305,3 +305,95 @@ test('the world fixture of format 1.1 still reads clean, its effects checked aga
   walk(WORLD());
   assert.equal(n, 13);
 });
+
+// ---- The glow's light -------------------------------------------------------------------------------
+
+/* draw.js alone in a sandbox whose canvases give pixels, so a glow's sprite can be read back: each
+   glow drawn as [sprite's pixels, the alpha it was drawn at, its box]. */
+function glowBox() {
+  const drawn = [];
+  let galpha = 1;
+  const sprite = () => {
+    const cv = { width: 0, height: 0, px: null };
+    cv.getContext = () => ({ createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), putImageData: img => { cv.px = img.data; } });
+    return cv;
+  };
+  const ctx = new Proxy({}, {
+    set(_, k, v) { if (k === 'globalAlpha') galpha = v; return true; },
+    get(_, k) { return k === 'drawImage' ? (cv, x, y, w, h) => drawn.push([cv, galpha, x, y, w, h]) : () => {}; },
+  });
+  const box = vm.createContext({ window: {}, document: { createElement: sprite } });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'js/draw.js'), 'utf8'), box, { filename: 'js/draw.js' });
+  const D = box.window.KW.draw;
+  D.setCtx(ctx);
+  return { D, drawn };
+}
+/* The three discs a glow replaced: radius 1, 0.7 and 0.42 at a times 0.5, 0.8 and 1, stacked. */
+const DISCS = [[1, .5], [.7, .8], [.42, 1]];
+const discs = (a, d) => 1 - DISCS.reduce((clear, [k, f]) => clear * (d <= k ? 1 - a * f : 1), 1);
+/* Their light in all, as opacity times area, the radius 1. */
+const discLight = a => [[0, .42], [.42, .7], [.7, 1]].reduce((s, [d0, d1]) => s + discs(a, (d0 + d1) / 2) * Math.PI * (d1 * d1 - d0 * d0), 0);
+/* A sprite read as the opacity it lays down at each pixel, with the distance from its middle as a
+   share of the glow's radius: the sprite is drawn over 1.03 of it, as the outer disc's softened
+   edge reaches there. */
+const REACH = 1.03;
+function opacities([cv, galpha]) {
+  const n = cv.width, out = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = (x + .5) / n * 2 - 1, v = (y + .5) / n * 2 - 1;
+    out.push([Math.sqrt(u * u + v * v) * REACH, galpha * cv.px[(y * n + x) * 4 + 3] / 255]);
+  }
+  return out;
+}
+
+test('a glow is as strong as the three stacked discs it replaced, in its falloff and in its light in all, from faint to full', () => {
+  const { D, drawn } = glowBox();
+  // the profile is the discs' opacity exactly, away from their softened edges
+  for (const a of [.05, .1, .3, .6, 1]) for (let d = 0; d <= 1.1; d += .01) {
+    if ([.42, .7, 1].some(k => Math.abs(d - k) < .035)) continue;
+    assert.ok(Math.abs(D.glowProfile(a, d) - discs(a, d)) < 1e-12, `profile at a ${a}, d ${d}`);
+  }
+  for (const a of [.05, .1, .2, .3, .45, .6, .8, 1]) {
+    drawn.length = 0;
+    D.glow(100, 100, 50, '#ffb000', a);
+    const [g] = drawn, px = opacities(g), cell = 4 * REACH * REACH / (g[0].width * g[0].width);
+    assert.deepEqual(g.slice(2), [100 - 50 * REACH, 100 - 50 * REACH, 100 * REACH, 100 * REACH], 'drawn over 1.03 of the glow\'s box');
+    // the light in all, within 2 in 100 of the discs'
+    const light = px.reduce((s, [, o]) => s + o * cell, 0), want = discLight(a);
+    assert.ok(Math.abs(light / want - 1) < .02, `a ${a}: light ${light.toFixed(4)} against the discs' ${want.toFixed(4)}`);
+    // the falloff: each ring a sixteenth of the radius wide, clear of the discs' edges, within 3 in
+    // 100 of the discs' opacity there
+    for (let i = 0; i < 16; i++) {
+      const d0 = i / 16, d1 = (i + 1) / 16;
+      if ([.42, .7, 1].some(k => d0 < k + .04 && d1 > k - .04)) continue;
+      const ring = px.filter(([d]) => d >= d0 && d < d1), got = ring.reduce((s, [, o]) => s + o, 0) / ring.length, at = discs(a, (d0 + d1) / 2);
+      assert.ok(Math.abs(got / at - 1) < .03, `a ${a}, ring ${d0} to ${d1}: ${got.toFixed(4)} against the discs' ${at.toFixed(4)}`);
+    }
+  }
+});
+
+test('a glow\'s alpha is scaled by glowScale before its sprite is chosen, and is never drawn above full', () => {
+  const { D, drawn } = glowBox();
+  D.glow(0, 0, 10, '#ffb000', .3);
+  const was = D.glowScale(.5);
+  D.glow(0, 0, 10, '#ffb000', .6);
+  D.glowScale(4);
+  D.glow(0, 0, 10, '#ffb000', .6);
+  D.glowScale(was);
+  D.glow(0, 0, 10, '#ffb000', 1);
+  assert.equal(drawn[1][0], drawn[0][0], 'the same sprite for 0.6 at half as for 0.3');
+  assert.equal(drawn[1][1], drawn[0][1]);
+  assert.equal(drawn[2][0], drawn[3][0], 'a glow past full is drawn as one at full');
+  assert.deepEqual([drawn[2][1], drawn[3][1]], [1, 1]);
+});
+
+test('the sprites kept for the glows stay bounded, however many levels and colours are drawn', () => {
+  const { D, drawn } = glowBox();
+  // 600 colours at one alpha, then the first again: it was let go, so it is made anew
+  for (let i = 0; i < 600; i++) D.glow(0, 0, 10, '#' + (0x100000 + i).toString(16), .5);
+  D.glow(0, 0, 10, '#100000', .5);
+  assert.notEqual(drawn[600][0], drawn[0][0]);
+  // and the most recent, drawn again, is the one kept
+  D.glow(0, 0, 10, '#100257', .5);
+  assert.equal(drawn[601][0], drawn[599][0]);
+});
