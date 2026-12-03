@@ -494,3 +494,109 @@ class StreamsContractTest(unittest.TestCase):
                 "facts.streams.sessions[1] has a who or a title that is empty or too long",
             ],
         )
+
+
+WEATHER = {
+    "at": "2026-12-03T14:00:00Z",
+    "now": "rain",
+    "wind": "breezy",
+    "code": 61,
+    "wind_kmh": 22,
+    "sun": [
+        {"rise": "2026-12-02T07:46:00Z", "set": "2026-12-02T15:53:00Z"},
+        {"rise": "2026-12-03T07:47:00Z", "set": "2026-12-03T15:53:00Z"},
+    ],
+}
+
+
+def weather(change=None) -> list[str]:
+    section = copy.deepcopy(WEATHER)
+    if change is not None:
+        change(section)
+    return broken(lambda s: s["facts"].update(weather=section))
+
+
+class WeatherContractTest(unittest.TestCase):
+    def test_a_valid_section_passes(self):
+        self.assertIn("weather", contract.FACT_SECTIONS)
+        self.assertEqual(weather(), [])
+        self.assertEqual(broken(lambda s: s["facts"].update(weather=None)), [])
+        # No current reading yet: the sun times alone.
+        none = {"at": None, "now": None, "wind": None, "code": None, "wind_kmh": None}
+        self.assertEqual(weather(lambda w: w.update(none)), [])
+        # An unknown code: no state, the rest set.
+        self.assertEqual(weather(lambda w: w.update(now=None, code=42)), [])
+        # A polar night, and a list from 1 to 9 days.
+        self.assertEqual(weather(lambda w: w.update(sun=[{"rise": None, "set": None}] * 9)), [])
+        self.assertEqual(weather(lambda w: w["sun"].pop()), [])
+        for state in contract.WEATHER_STATES:
+            self.assertEqual(weather(lambda w, s=state: w.update(now=s)), [], state)
+        for wind in ("calm", "breezy", "strong"):
+            self.assertEqual(weather(lambda w, v=wind: w.update(wind=v)), [], wind)
+        for code, kmh in ((0, 0), (99, 500)):
+            self.assertEqual(weather(lambda w, c=code, k=kmh: w.update(code=c, wind_kmh=k)), [])
+
+    def test_each_rule(self):
+        w = "facts.weather"
+        shape = f"{w} is not null or an object of at, now, wind, code, wind_kmh and sun"
+        together = f"{w}: at, wind, code and wind_kmh are not all null or all set"
+        for change, problems in (
+            (lambda x: x.update(extra=1), [shape]),
+            (lambda x: x.pop("code"), [shape]),
+            (lambda x: x.update(at="2026-12-03 14:00"), [f"{w}.at is not null or a UTC timestamp"]),
+            (lambda x: x.update(now="hail"), [f"{w}.now is not null or a weather state"]),
+            (lambda x: x.update(wind="gale"), [f"{w}.wind is not null, calm, breezy or strong"]),
+            (
+                lambda x: x.update(code=100),
+                [f"{w}.code is not null or a whole number from 0 to 99"],
+            ),
+            (
+                lambda x: x.update(code=61.0),
+                [f"{w}.code is not null or a whole number from 0 to 99"],
+            ),
+            (
+                lambda x: x.update(code=True),
+                [f"{w}.code is not null or a whole number from 0 to 99"],
+            ),
+            (
+                lambda x: x.update(wind_kmh=501),
+                [f"{w}.wind_kmh is not null or a whole number from 0 to 500"],
+            ),
+            (
+                lambda x: x.update(wind_kmh=-1),
+                [f"{w}.wind_kmh is not null or a whole number from 0 to 500"],
+            ),
+            (lambda x: x.update(wind=None), [together]),
+            (lambda x: x.update(at=None), [together, f"{w}.now is set while at is null"]),
+            (
+                lambda x: x.update(at=None, wind=None, code=None, wind_kmh=None),
+                [f"{w}.now is set while at is null"],
+            ),
+            (lambda x: x.update(sun=[]), [f"{w}.sun is not a list of 1 to 9 days"]),
+            (lambda x: x.update(sun=x["sun"] * 5), [f"{w}.sun is not a list of 1 to 9 days"]),
+            (
+                lambda x: x["sun"].__setitem__(0, None),
+                [f"{w}.sun[0] is not an object of rise and set"],
+            ),
+            (
+                lambda x: x["sun"][0].pop("set"),
+                [f"{w}.sun[0] is not an object of rise and set"],
+            ),
+            (
+                lambda x: x["sun"][0].update(rise="2026-12-02T07:46:10Z"),
+                [f"{w}.sun[0].rise is not null or a UTC timestamp to the minute"],
+            ),
+            (
+                lambda x: x["sun"][0].update(rise="2026-12-02T15:53:00Z"),
+                [f"{w}.sun[0].set is not later than the time before it"],
+            ),
+            (
+                lambda x: x["sun"][1].update(rise="2026-12-02T15:00:00Z"),
+                [f"{w}.sun[1].rise is not later than the time before it"],
+            ),
+        ):
+            self.assertEqual(weather(change), problems)
+        self.assertIn(
+            "facts.weather is neither an object nor null",
+            broken(lambda s: s["facts"].update(weather=[])),
+        )

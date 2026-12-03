@@ -1,0 +1,69 @@
+{
+ "latitude": -77.84291,
+ "longitude": 166.68664,
+ "generationtime_ms": 0.12,
+ "utc_offset_seconds": 46800,
+ "timezone": "Antarctica/McMurdo",
+ "timezone_abbreviation": "GMT+13",
+ "elevation": 24.0,
+ "current_units": {
+  "time": "unixtime",
+  "interval": "seconds",
+  "weather_code": "wmo code",
+  "wind_speed_10m": "km/h"
+ },
+ "current": {
+  "time": 1796261400,
+  "interval": 900,
+  "weather_code": 2,
+  "wind_speed_10m": 41.7
+ },
+ "daily_units": {
+  "time": "unixtime",
+  "sunrise": "unixtime",
+  "sunset": "unixtime",
+  "daylight_duration": "s"
+ },
+ "daily": {
+  "time": [
+   1796122800,
+   1796209200,
+   1796295600,
+   1796382000,
+   1796468400,
+   1796554800,
+   1796641200,
+   1796727600
+  ],
+  "sunrise": [
+   1796122800,
+   1796209200,
+   1796295600,
+   1796382000,
+   1796468400,
+   1796554800,
+   1796641200,
+   1796727600
+  ],
+  "sunset": [
+   1796209200,
+   1796295600,
+   1796382000,
+   1796468400,
+   1796554800,
+   1796641200,
+   1796727600,
+   1796814000
+  ],
+  "daylight_duration": [
+   86400.0,
+   86400.0,
+   86400.0,
+   86400.0,
+   86400.0,
+   86400.0,
+   86400.0,
+   86400.0
+  ]
+ }
+}

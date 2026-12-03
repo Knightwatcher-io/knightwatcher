@@ -1,0 +1,69 @@
+{
+ "latitude": 69.64712,
+ "longitude": 18.95871,
+ "generationtime_ms": 0.12,
+ "utc_offset_seconds": 3600,
+ "timezone": "Europe/Oslo",
+ "timezone_abbreviation": "GMT+1",
+ "elevation": 12.0,
+ "current_units": {
+  "time": "unixtime",
+  "interval": "seconds",
+  "weather_code": "wmo code",
+  "wind_speed_10m": "km/h"
+ },
+ "current": {
+  "time": 1796296500,
+  "interval": 900,
+  "weather_code": 73,
+  "wind_speed_10m": 9.0
+ },
+ "daily_units": {
+  "time": "unixtime",
+  "sunrise": "unixtime",
+  "sunset": "unixtime",
+  "daylight_duration": "s"
+ },
+ "daily": {
+  "time": [
+   1796166000,
+   1796252400,
+   1796338800,
+   1796425200,
+   1796511600,
+   1796598000,
+   1796684400,
+   1796770800
+  ],
+  "sunrise": [
+   1796166000,
+   1796252400,
+   1796338800,
+   1796425200,
+   1796511600,
+   1796598000,
+   1796684400,
+   1796770800
+  ],
+  "sunset": [
+   1796166000,
+   1796252400,
+   1796338800,
+   1796425200,
+   1796511600,
+   1796598000,
+   1796684400,
+   1796770800
+  ],
+  "daylight_duration": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

@@ -4,7 +4,8 @@ as [[sources.imports]], the source "imports:<name>", or [[sources.json]], "json:
 
 Every source follows the interface of `Source`. The runner calls `fetch` in a worker thread with
 a deadline, and `observe` afterwards in the main thread. A source that raises is marked not ok
-for that poll, its facts section becomes null, and the others carry on.
+for that poll, its facts section becomes null unless it holds a reading (Source.held), and the
+others carry on.
 """
 
 from __future__ import annotations
@@ -48,6 +49,9 @@ class Source:
     name: str = ""
     #: Key in the `facts` section, or None when the source has no facts of its own.
     section: str | None = None
+    #: Seconds of offset drawn afresh at each read, from 0 to this, and added to every_s before
+    #: the next read is due; 0 for most sources.
+    jitter_s: float = 0.0
 
     def __init__(self, settings: dict[str, Any], config: Config):
         self.settings = settings
@@ -69,6 +73,12 @@ class Source:
         cleans and caps both as it writes them.
         """
         return []
+
+    def held(self, memory: dict, now: dt.datetime) -> Reading | None:
+        """A reading kept from an earlier read, shown while there is no fresh one: while the first
+        read runs, after a failed or timed-out read, and while the source is paused. Its status
+        still says why there is none. Never observed. None for most sources."""
+        return None
 
     def close(self) -> None:
         """End anything the source holds open, such as a session. Best effort; never raises."""
@@ -154,15 +164,6 @@ class KindSource(Source):
         self.provider.close()
 
 
-class WeatherNotBuilt(Source):
-    """[sources.weather] while its module is still to be written: it fails at every read."""
-
-    name = "weather"
-
-    def fetch(self, now: dt.datetime) -> Reading:
-        raise SourceError("not built yet")
-
-
 def _variables(problems: list[str]) -> list[str]:
     """The variables named by the problems of Config.missing: ".env: NAME missing (for x)"."""
     return [p.split(": ", 1)[1].split(" ", 1)[0] for p in problems]
@@ -179,6 +180,7 @@ def build_sources(config: Config) -> list[Source]:
         ssh,
         updates,
         wan,
+        weather,
     )
 
     classes: dict[str, type[Source]] = {
@@ -189,7 +191,7 @@ def build_sources(config: Config) -> list[Source]:
         "backup": backup.BackupSource,
         "updates": updates.UpdatesSource,
         "ssh": ssh.SshSource,
-        "weather": WeatherNotBuilt,
+        "weather": weather.WeatherSource,
     }
     built: list[Source] = []
     for name, settings in config.sources.items():

@@ -8,7 +8,8 @@
 # changed on the bundled server's admin page is kept there, over this file, and its Download
 # config.toml writes them all. A source that sends a credential (streams, adblock, sonarr, radarr,
 # lidarr) takes its url, from and verify_tls from this file alone, since they decide where the
-# credential goes: set it up here, and the admin page can turn it on or off.
+# credential goes: set it up here, and the admin page can turn it on or off. The weather, which
+# sends the location, is set here alone, its switch included.
 
 [collector]
 interval_s = 10

@@ -633,6 +633,10 @@ def _section(raw: dict, table: str) -> dict | None:
     return here if isinstance(here, dict) else None
 
 
+# What an absent table shows for a required number, as config.example.toml writes it.
+_NUMBER_EXAMPLES = {"sources.weather.latitude": "51.50", "sources.weather.longitude": "-0.12"}
+
+
 def _variables(found: providers.Providers, provider: str | None, secret: str) -> list[str]:
     """The variables a section reads its provider's credentials from, under its secret."""
     spec = found.get(provider) if provider else None
@@ -741,15 +745,21 @@ def export_toml(
                 out.append(f"# {key} = {toml_value(shown, s['type'])}   # left out: {said}")
                 continue
             elif s.get("default") is None:
-                out.append(f'# {key} = ""   # required when the source is on')
+                shown = _NUMBER_EXAMPLES.get(f"{table}.{key}", '""')
+                out.append(f"# {key} = {shown}   # required when the source is on")
                 continue
             else:
                 value = s["default"]
             line = _line(key, value, s["type"], lead)
             if key == "secret" and isinstance(value, str):
                 names = _variables(found, provider, value)
+                # A source read by code of its own may read an optional key ([sources.weather]).
+                optional = config_mod.OPTIONAL_CREDENTIALS.get(source or "", ())
                 if names:
                     line[-1] += f"   # reads {' and '.join(names)} from .env"
+                elif optional:
+                    keys = " and ".join(schema.env_name(value, f) for f in optional)
+                    line[-1] += f"   # reads {keys} from .env when it is set"
             out += line
         # The settings the section's provider declares, as the section sets them.
         spec = found.get(provider) if source is not None and provider else None

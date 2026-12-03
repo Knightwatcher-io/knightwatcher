@@ -5,6 +5,7 @@ never logged, answered or written."""
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import io
 import json
@@ -586,6 +587,52 @@ class SettingsTest(AdminCase):
         ):
             status, _, body = self.patch({"set": {path: value}})
             self.assertEqual((status, body["error"]), (400, f"{path}: not set on the admin page"))
+
+    def test_the_weather_is_config_tomls_alone_and_the_lightning_is_set_here(self):
+        # Every key of [sources.weather] decides whether, where or what of the location is sent.
+        for path, value in (
+            ("sources.weather.enabled", True),
+            ("sources.weather.latitude", 51.5),
+            ("sources.weather.longitude", -0.12),
+            ("sources.weather.every_s", 900),
+            ("sources.weather.url", "http://203.0.113.9/open-meteo"),
+            ("sources.weather.verify_tls", False),
+            ("sources.weather.secret", "other"),
+        ):
+            status, _, body = self.patch({"set": {path: value}})
+            self.assertEqual((status, body["error"]), (400, f"{path}: not set on the admin page"))
+        # The lightning is a display setting, saved for every display as the others are, and
+        # held to config.toml's rules.
+        status, _, body = self.s.put({"v": 1, "display": {"lightning": False}})
+        self.assertEqual((status, body["display"]), (200, {"lightning": False}))
+        status, _, data = self.s.json_call("GET", "/api/admin/export", cookie=self.cookie)
+        self.assertEqual(
+            config.build(tomllib.loads(data.decode())).defaults["display"], {"lightning": False}
+        )
+        status, _, _ = self.s.put({"v": 1, "display": {"lightning": "off"}})
+        self.assertEqual(status, 400)
+
+    def test_the_export_writes_the_weather_ready_to_uncomment_and_names_its_key(self):
+        when = dt.datetime(2026, 12, 3, tzinfo=dt.UTC)
+        text = admin.export_toml({}, {}, when)
+        block = text.split("# [sources.weather]\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("# latitude = 51.50   # required when the source is on", block)
+        self.assertIn("# longitude = -0.12   # required when the source is on", block)
+        self.assertIn(
+            '# secret = "weather"   # reads KW_WEATHER_API_KEY from .env when it is set', block
+        )
+        # Uncommented as the export says, the table is one the collector takes.
+        table = "[sources.weather]\n" + "\n".join(
+            line[2:] for line in block.splitlines() if line.startswith("# ")
+        )
+        weather = config.build(tomllib.loads(table)).sources["weather"]
+        self.assertEqual((weather["latitude"], weather["longitude"]), (51.5, -0.12))
+        raw = {"sources": {"weather": {"latitude": 0, "longitude": 0, "secret": "om_paid"}}}
+        text = admin.export_toml(raw, {}, when)
+        self.assertIn(
+            'secret = "om_paid"   # reads KW_OM_PAID_API_KEY from .env when it is set', text
+        )
+        self.assertEqual(config.build(tomllib.loads(text)).sources["weather"]["latitude"], 0)
 
     def test_a_source_config_toml_sets_up_is_turned_on_here(self):
         with open(self.s.config_path, "a", encoding="utf-8") as fh:

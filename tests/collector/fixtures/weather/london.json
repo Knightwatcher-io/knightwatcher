@@ -1,0 +1,69 @@
+{
+ "latitude": 51.49827,
+ "longitude": -0.11963,
+ "generationtime_ms": 0.12,
+ "utc_offset_seconds": 0,
+ "timezone": "Europe/London",
+ "timezone_abbreviation": "GMT",
+ "elevation": 21.0,
+ "current_units": {
+  "time": "unixtime",
+  "interval": "seconds",
+  "weather_code": "wmo code",
+  "wind_speed_10m": "km/h"
+ },
+ "current": {
+  "time": 1796306400,
+  "interval": 900,
+  "weather_code": 61,
+  "wind_speed_10m": 22.3
+ },
+ "daily_units": {
+  "time": "unixtime",
+  "sunrise": "unixtime",
+  "sunset": "unixtime",
+  "daylight_duration": "s"
+ },
+ "daily": {
+  "time": [
+   1796169600,
+   1796256000,
+   1796342400,
+   1796428800,
+   1796515200,
+   1796601600,
+   1796688000,
+   1796774400
+  ],
+  "sunrise": [
+   1796197565,
+   1796284035,
+   1796370505,
+   1796456975,
+   1796543445,
+   1796629915,
+   1796716385,
+   1796802855
+  ],
+  "sunset": [
+   1796226820,
+   1796313200,
+   1796399580,
+   1796485960,
+   1796572340,
+   1796658720,
+   1796745100,
+   1796831480
+  ],
+  "daylight_duration": [
+   29255.25,
+   29165.25,
+   29075.25,
+   28985.25,
+   28895.25,
+   28805.25,
+   28715.25,
+   28625.25
+  ]
+ }
+}

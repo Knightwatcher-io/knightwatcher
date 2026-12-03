@@ -418,6 +418,20 @@ class TemplatesAgreeTest(unittest.TestCase):
                 if not e["required"]:
                     self.assertEqual(default.group(1), e["default"], f"{name}: {e['name']}")
 
+    def test_the_weather_is_off_in_the_templates_and_its_key_reaches_the_collector_alone(self):
+        # The weather sends the location out, so the example leaves its table commented, and
+        # .env.example leaves its optional key empty.
+        with open(os.path.join(ROOT, "config.example.toml"), encoding="utf-8") as fh:
+            example = fh.read()
+        self.assertIn("\n# [sources.weather]\n", example)
+        self.assertNotIn("weather", tomllib.loads(example).get("sources", {}))
+        self.assertIn("lightning", example_keys()["display"])
+        with open(os.path.join(ROOT, ".env.example"), encoding="utf-8") as fh:
+            self.assertIn("\nKW_WEATHER_API_KEY=\n", fh.read())
+        blocks = services(compose_text())
+        self.assertIn("      KW_WEATHER_API_KEY: ${KW_WEATHER_API_KEY:-}\n", blocks["collector"])
+        self.assertNotIn("KW_WEATHER_API_KEY", blocks["server"])
+
     def test_both_services_run_the_published_image_and_can_build_it(self):
         # One image for both, at the release KW_VERSION names, and build: . for a checkout.
         version = next(e for e in S["env"] if e["name"] == "KW_VERSION")
