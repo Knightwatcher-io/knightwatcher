@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR` | opens the page from disk once for each of the 321 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names |
+| `take DIR` | opens the page from disk once for each of the 386 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -312,7 +312,7 @@ the most where it rests (the curl), the `cat-` shots more, and the settings shot
 where the pet's page was added, which on a small window now has its entries 48 pixels tall and 6
 apart, so that eight fit.
 
-The nine `streams-` shots that end the set show the streams, with the demo's three invented
+The nine `streams-` shots show the streams, with the demo's three invented
 streams (`st=` how many play, `sm=` the collector's setting `show`). In the house, at the medium
 headline: three streams on the first (`streams-three-1`, `t=2300`) and the second
 (`streams-three-2`, `t=10300`), since the line takes each for eight seconds by the clock; one
@@ -324,6 +324,32 @@ sessions these nine are missing, and the nine shots that show streaming differ i
 `on-plex`, whose headline was `NOW SHOWING`, and the eight `cat-house-` shots, where the line now
 names whoever watches and moves on to the next stream by the frozen time.
 
+The 65 `sky-` shots that end the set show the sky, the weather, the light and the shadows. Each
+freezes time at 0 and sets the sky with the address's hooks ([display.md](./display.md#the-address)):
+`tod=` on 3 December 2026, the demo's sun day (sunrise 07:47, sunset 15:53), `wx=` and `wn=`. The
+other shots name no sky, so they show the night every wall draws with no weather, the moon in its
+scene's own place and in its phase of 3 December 2026. The `sky-` shots:
+
+- `sky-phase-<scene>-<phase>`: the battlement, the camp, the yard and the house at dawn (07:47),
+  by day (12:00), at dusk (15:53) and at night (22:00), clear and calm, 16 shots;
+- `sky-wx-battlement-<state>-noon` and `-night`: each of the ten weather states at 12:00 and at
+  22:00, calm, 20 shots;
+- `sky-wind-camp-<wind>`: rain at noon in each wind, the trees and the smoke, 3 shots;
+- `sky-flash-on` and `sky-flash-off`: the battlement at 22:00 in a storm at the first flicker of
+  the first strike (`t=1620`), with `lt=on` and `lt=off`;
+- `sky-shadow-`: the battlement's shadows at 08:40, at noon, at 15:15, overcast, by the moon and by
+  the torch (`kx=` beside it); the camp's fire; the yard's sconce at 18:00; the house at noon and at
+  night; and the smithy, the cellar and the court by their own lights, 13 shots;
+- `sky-slow-`: the yard with snow half settled (`wxa=cloud:30`), the battlement drying under a
+  rainbow (`wxa=rain:5`), dusk half faded in (`tod=` at 15:23:45) and rain half faded into clear
+  (`wxa=rain:0.75`), 4 shots;
+- `sky-house-`: the window at 08:00 in fog, at dusk in rain, at night in snow and in a storm, and at
+  noon in cloud, 5 shots;
+- `sky-asleep-dawn` and `sky-asleep-night-rain`: the knight asleep at dawn in clear weather, and at
+  night in the rain.
+
+Against a reference from before the sky, the 65 `sky-` shots are missing.
+
 Headless Chromium paints few animation frames, and how many depends on how busy the machine is.
 Freeze time with `t=` for screenshots, and never make the first frame wait on elapsed time or fade
 in. With time frozen the events and the swat start before the first frame and nothing advances from
@@ -333,8 +359,9 @@ out byte for byte the same, on a busy machine too, apart from the clock when the
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.10.0 are both
-signed, so a deployed copy draws everything from them, words and overlay included.
+from code otherwise: today the base pack 1.6.0 is signed and the medieval world's pack 0.11.0 is
+not, so a deployed copy draws the knight from the base pack and every scene, device and member of
+the cast from code, with the collector's own words, until the medieval pack's signing run.
 `shots.sh` shoots only from disk, so to look at a deployed copy and its downloaded packs, serve it
 on the loopback address and point the headless browser at `index.html?demo#<hash>` by hand: `?demo`
 starts the demo at once instead of waiting for a state file, and a served page fetches

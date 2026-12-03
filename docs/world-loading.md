@@ -2,7 +2,8 @@
 
 For contributors: how the page reads the world packs, puts their parts in place of the code's,
 lists them for the settings, and falls back to the code-drawn copy of the medieval world when a
-part is refused, fails to compile or throws. It covers `web/js/world.js`, the scene compiler. What
+part is refused, fails to compile or throws, and how the sky set is chosen. It covers
+`web/js/world.js`, the scene compiler. What
 a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.md),
 [scenes.md](./scenes.md) and [cast.md](./cast.md); how the knight's own packs load, in
 [library.md](./library.md#on-the-page).
@@ -33,6 +34,8 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `quietLine(parts, text)`, `caption(type, parts, text)` | the quiet line and an event's caption the page shows: built from the parts in the words in use, or `text` as it is |
 | `words`, `overlay` | the word set and the overlay in use: what the last `start` found, or the one `useWords` or `useOverlay` put in use since, or `null` before it |
 | `useWords(name)`, `useOverlay(name)` | put in use the word set or the overlay the settings choose: `'medieval'` for the base world's, or another pack's by its long name ([Other worlds](./worlds.md#other-worlds)) |
+| `useSky(name)`, `sky` | put in use the sky set of the world the settings choose, `'medieval'` or a preset's long name, and say which: `{ source, set }`, `pack` with the set's long name, or `code` with `null` ([The sky set](#the-sky-set)) |
+| `skyFell(name, e)` | what `sky.js` calls when the sky of the scene `name` throws while drawing ([When a part throws](#when-a-part-throws)) |
 | `others` | what the last `start` found of the other world packs, `{ packs, parts, faults }`, or `null` before it |
 | `MEDIEVAL`, `PROPS`, `WORDS`, `OVERLAY` | `'kw.medieval'`, `'props.medieval'`, `'words.medieval'`, `'overlay.phosphor'` |
 | `QUIET_MAX`, `CAPTION_MAX` | 52 and 44, the longest quiet line and caption, as the collector's |
@@ -66,7 +69,7 @@ A scene is drawn from code when:
 | that scene threw while drawing, in this version of the pack ([When a part throws](#when-a-part-throws)) | `knightwatcher: the scene camp is drawn from code: it threw while drawing: <message>` |
 
 Otherwise the line is `knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn
-from the pack kw.medieval 0.10.0, signed` (or `unsigned`), written with `console.info`; the others
+from the pack kw.medieval 0.11.0, signed` (or `unsigned`), written with `console.info`; the others
 are `console.warn`. The line lists the scenes drawn from the pack in the pack's order, so with the
 cellar failing to compile it is `the scenes battlement, camp, yard, smithy, house and court are drawn ...`, after
 the cellar's own line. Of two copies of `kw.medieval` the higher
@@ -172,6 +175,7 @@ is a part at a time rather than the whole pack. It mirrors rule 4 of the knight'
 | a kind of another prop set | the same | the base world's drawing of that kind | `knightwatcher: the device kind camera of the prop set kw.example/props.neon is drawn from the base world's: it threw while drawing: <message>` |
 | a member of the cast | a critter's `draw` and `dead`, a patron's `draw` and `mouth`, a foe's or a pet's `pose` | the code's member | `knightwatcher: the cast member critter.fly is drawn from code: it threw while drawing: <message>` |
 | the word set | the filling of its templates (`quietLine`, `caption`) | the collector's own words | `knightwatcher: the words are the collector's: the word set words.medieval threw while filling: <message>` |
+| the sky of a scene | `sky.js`'s calls in the engine's frame: the sky, the backdrop, what lies behind the knight, the shadows, the figures and the near weather | no sky, weather or shadows for that scene, the scene and the knight drawn as ever, until `KW.world.changes` next moves | `knightwatcher: the sky of the scene camp is not drawn: it threw while drawing: <message>` |
 
 On the call that throws, a drawing draws no more, and a call whose result the engine uses (a
 scene's key or the foe's wall, a pose's canvas, a line of words) gives the code copy's. The fault
@@ -180,7 +184,9 @@ drawing: <message>` (`the device kind pi`, `the cast member critter.fly`, `the w
 words.medieval threw while filling`), its source becomes `'code'`, and `source` follows: `'pack'`
 while any other part of its kind is still drawn from the pack. A kind of another prop set goes into
 `KW.world.devices.faults` as `{ kind, set, reason: 'it threw while drawing: <message>', step: 'draw' }`.
-The line is written once, and `status.note` takes it. The message is cut to 120 characters, in
+A scene's sky goes into `status.faults` as `{ scene, reason, step: 'sky' }`, the reason `the sky
+of the scene camp threw while drawing: <message>`, and turns the sky off for that scene alone,
+whichever copy of the scene is drawn. The line is written once, and `status.note` takes it. The message is cut to 120 characters, in
 the reason as in the line. Nothing is drawn on the wall about it: the settings screen's status page
 lists it under Fallbacks, "Camp: drawn from code. The scene camp threw while drawing: ...", and the
 console has the line.
@@ -208,6 +214,24 @@ version of the pack is in use, with its fault in the status and its line written
 version of the pack, a downloaded one of a higher version among them, is tried afresh. A part of an
 earlier `start()` that throws in a held copy gives way to code without touching what the world now
 holds.
+
+## The sky set
+
+The sky set in use is the chosen world's ([worlds.md](./worlds.md#format-15)). Whenever `main.js`
+applies the settings it calls `KW.world.useSky()` with the world they resolve to. A preset of
+another pack that names a `sky` puts that set in use, from its own pack or, by a long name, from
+`kw.medieval` or another loaded pack. Otherwise (the preset names none, its pack is of a format
+before 1.5, or the set it names is not loaded) the base world's is used, `kw.medieval/sky.medieval`,
+which `world.medieval` names. Where `kw.medieval` is not loaded, was refused, or gives no sky set,
+the code's copy of `sky.medieval` in `sky.js` stands in, and `KW.world.sky` is `{ source: 'code',
+set: null }`. A sky set is plain data the pack library has checked, so nothing of it compiles or can
+fail to: a pack refused at any step gives no set at all. The set goes to `KW.sky.use()`, which
+forgets every canvas painted for another. `start()` puts the base world's set in use again. The
+status page does not list the sky set.
+
+A page without `sky.js` draws no sky, weather or shadows, whatever the packs give: every scene is
+drawn by its own layers alone, and the engine is given no `input.sky`. The pack library then
+costs a scene by its own layers alone ([worlds.md](./worlds.md#costs-and-limits)).
 
 ## Downloaded world packs
 
@@ -309,8 +333,13 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
   pack when, and only when, they share it from code. The keys themselves may differ. The check walks
   every scene the pack gives, so each later scene comes under it as it is added.
 - The same test checks that the compiled scene gives the code scene's interface: the same spot,
-  places, rests, rounds, `can`, weapon and helmet, `outdoors`, `foeZone`, `crate` and the `target` a
-  shot aims at, and the same parts drawn, `wallAt` and `struck` among them.
+  places, rests, rounds, `can`, weapon and helmet, `outdoors`, `foeZone`, `crate`, the `target` a
+  shot aims at, and the `sky`, `light` and `ground` of format 1.5, and the same parts drawn,
+  `wallAt` and `struck` among them. Its recorded states include the sky's phases other than night
+  in every scene with a sky, and the camp at night in weather that is not fair.
+- `tests/web/sky.test.js` holds the code's copy of the sky set, `sky.medieval` in `sky.js`, equal
+  to the pack's, value for value, and draws every scene through every phase and weather from code
+  and from the pack within the same frame budget.
 - An act changes the knight's pose and the drawing from one moment to the next, and the target's
   keeps the time of its last blow from one frame for the next, so `tests/web/world-scenes.test.js`
   also runs every scene of the pack that has a `target`, an `anvil`, a `bed`, a `screen` or a `seat`

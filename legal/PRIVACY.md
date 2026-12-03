@@ -5,7 +5,8 @@ Contact: support@knightwatcher.io.
 
 The notice covers three things: the usage counts that Knightwatcher's collector sends (the
 heartbeat) if you turn them on, visits to the website at knightwatcher.io, and mail sent to
-support@knightwatcher.io. Nothing else in Knightwatcher sends anything to Valtora.
+support@knightwatcher.io. Nothing else in Knightwatcher sends anything to Valtora. It also says
+what the weather sends, if you turn it on, though none of that reaches Valtora.
 
 ## The usage counts
 
@@ -82,6 +83,24 @@ To turn them off, set `KW_ANALYTICS=off`, or remove the line, and run `docker co
 again. With anything but `on` the collector sends nothing, opens no connection to the receiver and
 makes no install id. It is the only switch. Blocking `telemetry.knightwatcher.io` at your DNS or
 firewall also stops the heartbeat from arriving.
+
+## The weather, if you turn it on
+
+The weather is off unless you turn it on, by writing a `[sources.weather]` table with your
+latitude and longitude in `config.toml`. While it is off, the collector asks no one for the
+weather and sends your location nowhere.
+
+With it on, the collector asks for the weather and the sunrise and sunset at your location every
+15 minutes or so. Each request carries your latitude and longitude rounded to two decimal places,
+about a kilometre, and nothing more precise. Apart from what you wrote in `config.toml`, the
+collector logs and keeps the location only at that precision. It goes to Open-Meteo (open-meteo.com) by default, or to the address you set in its place,
+such as Open-Meteo's paid service with your own key or a copy of Open-Meteo you run yourself. It
+never goes to Valtora, and Valtora never sees it: the usage counts name the weather as a source
+that is on and nothing of its settings.
+
+The provider you send it to handles the request under its own terms and privacy policy, not this
+notice. To stop it, remove the table or set `enabled = false` in it.
+[docs/configuration.md](../docs/configuration.md#the-weather) describes the settings.
 
 ## The website
 

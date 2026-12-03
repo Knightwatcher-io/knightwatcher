@@ -188,7 +188,10 @@ Address, Check the certificate and, for streams and adverts blocked, Read from w
 be changed: the three decide where the credential is sent, so they are set in `config.toml`, as the
 credential is in `.env`, and the page can turn the source on or off and change its pace. Each
 source names the credential variables its provider reads. The settings a provider file declares
-are set in `config.toml` alone. Security shows its Read from,
+are set in `config.toml` alone. The weather shows every key of `[sources.weather]`, its switch
+included, without letting any be changed, since together they decide whether the location is sent
+and where. The page's Download config.toml writes the table commented when `config.toml` has none,
+ready to uncomment, and names `KW_WEATHER_API_KEY` as the key read from `.env` when it is set. Security shows its Read from,
 Address and Database without letting them be changed: reading fail2ban's database needs a mount
 and a read grant on the host, and only a provider file of the user's own reads an address, so all
 three are set in `config.toml` ([configuration.md](./configuration.md#fail2bans-database)). The
@@ -270,7 +273,7 @@ list of devices: set here, each replaces `config.toml`'s whole. A path into a so
 `config.toml` does not set up creates its table. Only the collector's settings that the schema
 marks editable can be set; the folders, `proc_root`, the backup log, each source's `secret`, the
 `url`, `from` and `verify_tls` of every source that sends a credential, the backup's `pattern`
-and the lock `holders`, and every setting of `[[sources.imports]]` and `[[sources.json]]` are fixed (`sources.imports.url: not set on the admin page`), and the look, display, quiet scenes and scenes are set through `PUT /api/settings`, as the
+and the lock `holders`, every key of `[sources.weather]`, and every setting of `[[sources.imports]]` and `[[sources.json]]` are fixed (`sources.imports.url: not set on the admin page`), and the look, display, quiet scenes and scenes are set through `PUT /api/settings`, as the
 walls set them.
 
 ### The check before a change is kept

@@ -58,8 +58,13 @@ usage counts' install id, made only when they are on).
   network instead, which keeps it off the loopback at the price of a few settings
   ([configuration.md](./configuration.md#the-collector-off-the-hosts-network)).
 - It opens no listening port.
-- It connects only to the addresses in its configuration, the services it reads and the
-  machines listed as devices, and, only when you turn the usage counts on with
+- It connects only to the addresses in its configuration, the services it reads, the machines
+  listed as devices and, by default, `https://1.1.1.1/cdn-cgi/trace` for the internet check
+  (`[sources.wan]`). With the weather on (`[sources.weather]`, off by default) it also asks
+  Open-Meteo, or the address its `url` names, every 15 minutes: one `GET` carrying the latitude and
+  the longitude rounded to two decimal places, about a kilometre, and the optional key
+  `KW_WEATHER_API_KEY`, and nothing else of the household, its services or the host
+  ([configuration.md](./configuration.md#the-weather)). And, only when you turn the usage counts on with
   `KW_ANALYTICS=on` in `.env`, to one address of the project's own: the usage counts go to
   `https://telemetry.knightwatcher.io/v1/heartbeat` at start and every six hours, a `POST` of a
   few counts and built-in ids with no name, address, title or credential in it, its certificate
@@ -267,7 +272,13 @@ The page fetches `state.json` and, served, `api/settings` from its own origin an
 loads no third-party script, and sends nothing anywhere but the settings chosen on its screen and
 its random display id, to its own server. Forced into the demo by `?demo`, as on the website, it
 asks nothing under `api/` and sends nothing at all. Only the collector contacts anything outside the
-host, for the usage counts when they are turned on; the page and the server never do.
+host: the internet check's addresses (`https://1.1.1.1/cdn-cgi/trace` by default), the weather's
+address when the weather is on, and the usage counts when they are on. The page and the server
+never do. The status page's credit to Open-Meteo is a link, opened only when someone taps it.
+
+With the weather on, `state.json` holds the sunrise and sunset of a week at the household's
+location, from which anyone who can read it could work out where the house is to within some tens
+of kilometres.
 
 `state.json` is not public information. The bundled server is open to anyone who can reach its
 port, with no login, by default; put authentication in front of it, or bind it to the loopback

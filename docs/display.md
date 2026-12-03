@@ -75,6 +75,18 @@ The address's `dv=` hook takes the set's place while the address holds it, and t
 greyed and says so. The row is in every demo, from disk, served or forced by `?demo`, and never
 in live mode, where the bar is hidden and the devices are the state file's.
 
+**The demo's sky.** The demo starts with no weather, as a wall without the weather source: night,
+clear and calm. The review bar's **Sky** row sets the time, the weather and the wind. Time is Off
+(no weather), Dawn, Day, Dusk or Night, which are 07:47, 12:00, 15:53 and 22:00 on the display's
+date, or Live clock, the display's own clock; the sun times are the demo's sun day, sunrise at
+07:47 and sunset at 15:53 every day (`KW.state.DEMO_SUN`, London's on 3 December). Weather is one
+of the ten states and Wind one of the three. A weather or a wind chosen while the time is Off brings
+in the night. A press stops the demo loop, and the row writes its choice into the address as
+`tod=`, `wx=` and `wn=` while it is set. The demo loop has four steps of its own with a sky: the
+battlement by day in clear weather, the camp at dusk in rain with a breeze, the yard by day in
+snow, and the battlement at night in a storm with a strong wind. Its other steps show no weather,
+the night every shot is compared against.
+
 **Wait.** Served over HTTP, the page draws the quiet scene with no words and no bar until the
 first answer for the state file arrives.
 
@@ -128,6 +140,12 @@ hides the review bar and drives the display:
   scene the set the engine stands there ([The television](./page.md#the-television)). Streaming
   plays in the quiet scene of the moment. With `night` also up, `map` marks streaming with `night`
   and the knight sleeps in the house with the set playing, while the headline shows the stream.
+- The sky comes from `facts.weather` ([state.md](./state.md#fields)): the phase and the sun's and
+  the moon's places from the sun times and the display's own clock, and the weather and the wind
+  while the reading is no more than two hours old. With no weather in the file the scenes are drawn
+  at night, clear and calm. Under NO SIGNAL the sky goes on moving by the clock from the last
+  valid file. The weather is only ever the scenery: it never changes a headline, a scene or the
+  knight's state.
 - Events. The first valid file's events are adopted without playing. After that each event with
   a higher `seq`, oldest first: `ad_blocked` adds `count` flies (at most 100 for one event;
   eight on screen, the rest queued for the next swat), `ip_banned` plays the goblin, `import`
@@ -242,7 +260,7 @@ a long name, is held to its `long_name` by `tests/web/settings-schema.test.js`. 
 `arms`, `hands`, `legs`, `feet` and `back`), `monarch`, `monarch_skin`, `monarch_hair`,
 `monarch_robe`, `pet`, `pet_coat`, `foe`, `critter`, `props`, `overlay` and `words`, and two tables, `items` (a slot to
 an item's long name) and `devices` (a kind of device to a prop set);
-`display` holds `headline`, `clock` and `helmet_indoors`; `quiet` holds `scenes` and `minutes`;
+`display` holds `headline`, `clock`, `helmet_indoors` and `lightning`; `quiet` holds `scenes` and `minutes`;
 `scenes` holds a scene id for each condition offered, by its condition id. Which conditions are
 offered, and which scenes each may take, the store works out from the world it is given: each
 scene's `can` and each condition's own scene in the base world, from the medieval preset or, without
@@ -638,8 +656,10 @@ world's scenes. The page ends with the reset of the look, whose words name the p
 ("the mouser cat, calico"). The pet cannot be turned off. The rail calls it "The cast", and the
 address still opens it with `set=pet`.
 
-**Display.** The headline size (small, medium, large), the clock (24 hour, 12 hour) and the helmet
-indoors (off in the house and the smithy, or kept on everywhere).
+**Display.** The headline size (small, medium, large), the clock (24 hour, 12 hour), the helmet
+indoors (off in the house and the smithy, or kept on everywhere) and the lightning flash (On, the
+sky flashes in a storm; Off, the storm without the flash). The flash lights the sky alone, never
+the knight or the words, so the status colours stay true.
 
 **Quiet scenes.** The five quiet scenes, each with a picture drawn by its own code and a switch,
 and once another world gives quiet scenes, each world's under its name, the world in use's first;
@@ -664,11 +684,29 @@ showing.
 (AGPL-3.0), to the repository the page, the collector and the server are built from, which opens
 beside the display (`KW.settings.SOURCE`; a fork that changes them points it at its own), how long ago the state file
 was written and how often the collector writes it, the sources in it (all working, or each failing
-one with its error and the time of its last read), whether the collector's usage counts are on
+one with its error and the time of its last read), the weather (below), whether the collector's usage counts are on
 (On., or Off., with a line saying that `KW_ANALYTICS` in `.env` changes it; "Not known" before a
 state file, or from a collector that does not say; [configuration.md](./configuration.md#usage-counts)),
 then three entries for the world, and the packs
-refused, each with its step and reason. The world's entries:
+refused, each with its step and reason.
+
+The **Weather** entry says what the sky is drawn from, from the last valid state file:
+
+- with no `facts.weather`: "Off. The sky is night, as the collector reads no weather.";
+- with a section the page refuses: "Refused: the state file's weather breaks the contract, so the
+  sky is night.", in amber;
+- otherwise the reading in the display's clock, "Rain, breezy (22 km/h), as of 14:00." (or "No
+  reading of the weather yet." while `at` is `null`), "Weather from more than two hours ago is not
+  drawn." in amber while it is stale, and today's sun times, "Sunrise 07:47, sunset 15:53.", or
+  "The sun does not rise or set today." for a polar day or night, or "No sun times for today, so
+  the sky is night.";
+- whenever the source is on, its reading drawn or refused, the credit "Weather data by
+  Open-Meteo.com, CC BY 4.0", the name a link to `https://open-meteo.com/` and the licence to its
+  page, each opened in a new tab as the source code link is. Nothing is credited on the scene
+  itself.
+
+Before a state file it says "Not known yet.", and in the demo "Not known. The display is showing
+the demo.". A failing source is listed under the sources, as any other is. The world's entries:
 
 - **World**: the world in use, its pack's id and version and whether it is signed, and where it
   is chosen ("Nothing chooses a world, so the page uses its own.", "Set in config.toml.", "Chosen on
@@ -735,7 +773,8 @@ the page looks exactly as before there were settings.
 The hash holds the demo's settings and a set of test hooks. `h=`, `hs=`, `t=`, `kx=`, `pt=`, `pl=`,
 `set=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
 `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`, `pc=`,
-`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `sc=`) also work in live mode. `f=`, `fa=`, `e=`, `sw=`, `dv=`, `st=` and `sm=` act in the demo and do nothing elsewhere. The
+`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `lt=`, `sc=`) and the sky's (`tod=`, `wx=`, `wn=` and
+`wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `e=`, `sw=`, `dv=`, `st=` and `sm=` act in the demo and do nothing elsewhere. The
 settings hooks, `h=` and `hs=` are the highest of the settings' levels (see [Settings](#settings)):
 each outranks this display's saved choices and the state file's defaults while the address holds
 it, and a value it does not know is ignored, with a line in the console, so that the next level
@@ -767,6 +806,11 @@ down is used.
 | `mh=`, `mr=` | the monarch's hair and robe: the id of one of the base pack's hair swatches and of one of its tabard swatches, such as `mh=silver&mr=teal`. Without them, each monarch's own colours |
 | `sc=` | the scene a condition plays in: `<condition>:<scene>`, by the contract's ids, separated by commas, such as `sc=cpu_hot:camp,pi_silent:battlement`. A pair the page cannot act is ignored, with a line in the console |
 | `ck=` | the clock: `24`, or `12` for 9:42 with a small PM |
+| `lt=` | the lightning flash: `on` or `off` |
+| `tod=` | the sky's clock, in the display's local time: `HH:MM`, `HH:MM:SS` or `YYYY-MM-DDTHH:MM[:SS]`, such as `tod=2026-12-03T15:53`. With `t=` it stays there, and without it runs on from there. A time with no date is on the display's date, or on 3 December 2026 with `t=`. The sun times are the state file's when it has them, and otherwise the demo's sun day (sunrise 07:47, sunset 15:53). With `t=` and no `tod=` the sky's clock stands at 22:00 on 3 December 2026, so a shot's moon is the same whatever day it is taken |
+| `wx=` | the weather now: `off`, no weather at all, or one of `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` and `thunder`. With `tod=` or `wx=` a sky is drawn where the state file has no weather, clear and calm unless the hooks say otherwise |
+| `wn=` | the wind: `calm`, `breezy` or `strong`; calm when `wx=` comes without it |
+| `wxa=` | the weather before `wx=` and how many minutes ago it changed, `<state>:<minutes>`, decimals allowed: the slow changes and the fade worked out as if that had happened. `wx=clear&wxa=rain:5` is the ground drying under a rainbow, `wx=snow&wxa=cloud:30` snow half settled, and `wxa=rain:0.75` half way through the 90-second fade |
 | `set=` | opens the settings screen at load on a page: `world`, `knight`, `monarch`, `pet` (the cast), `display`, `quiet`, `scenes` or `status`. `set=hold` instead shows the cue of the hold seven tenths of the way through, over the knight's head, and leaves it there; for screenshots. A later change of the hash to one holding `set=<page>` opens the screen at that page without a reload, and takes the `set=` out of the hash again, so the same change works each time; the website's Open the settings button sets its demo frame's hash so. `set=hold` does nothing then |
 | `dv=` | the demo's list of devices: kinds separated by commas, each followed by `-` for down or `!` for down and alerting, placed by the filling rule. `dv=pi,camera!,camera,machine,vm-,x` fills the pie's place, two high places and three ground places, the third with the plain box. An empty item is an entry the page cannot read. Each device is named after its kind, as the Devices row names them (NAS, Cam, VM, Router, Pi, Cam 2 for a second camera), for `device_down`'s words: `dv=machine!` reads `NAS DOWN`. Without the hook the demo shows the Devices row's set ([The demo's devices](#modes)). With `device_down` on, the knight looks towards the first device that is down and alerts |
 | `wd=` | the world: `medieval`, or a loaded world by its long name, such as `wd=kw.example/world.neon`, chosen at the address's level, so that it sets every part the address leaves alone. A hook's value may hold the slash of a long name, as `bd=kw.example/body.courier` or `sk=kw.example/chrome` |
@@ -791,7 +835,10 @@ the code path they do nothing. A value outside the contract's is ignored, as at 
 The demo rewrites the hash as its settings change, with the contract's ids in `on=`. It writes
 `h=` and `hs=` only when the address named them or the review bar's buttons set them
 (`KW.hooks.fixed`), so that a reload keeps the bar's choice and otherwise leaves the settings' in
-force. The test hooks (`t=`, `kx=`, `pt=`, `dv=`, `pl=`, `set=`, the settings hooks, `f=`, `fa=`, `e=`, `sw=`, `st=` and `sm=`)
+force, and `tod=`, `wx=` and `wn=` while the Sky row sets them. A sky hook's value the page does
+not know is ignored with a line in the console, `knightwatcher: sky: wx= "hail" in the address is
+ignored: not off or a weather the page knows`. `t=` alone freezes the knight's time and leaves the
+weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `dv=`, `pl=`, `set=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=` and `sm=`)
 are read once when the page loads, and the rewritten hash leaves them out, so they last until the
 page is opened again. `set=` and `bar=` are also read on a change of the hash, as the table says. The
 demo rewrites the hash with `history.replaceState`, which is no such change.

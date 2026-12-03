@@ -21,10 +21,11 @@ out.
 | `tests/web/foe.test.js` | the goblin's plan and hit on every build with each weapon, the drawn weapon meeting the drawn goblin to [the contact standard](#the-contact-standard) |
 | `tests/web/foe-fires.test.js` | a foe that fires: its pose `aim` compiled and played in place of the taunt, its shot at 1 350 missing over the head group or stopped at the shield, the foe on the right, and the flinch |
 | `tests/web/format-1.1.test.js` | the world sections of format 1.1: one refused copy of the world fixture for each rule |
+| `tests/web/format-1.5.test.js` | format 1.5: the sky sets, a preset's sky, a scene's sky, light and ground, the sky mark and the predicates, refused by name before 1.5; one refused copy of its fixture for each rule, each count at its edge, and the weather's costs ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/knight.test.js` | the knight call by call against the stored record, the arm and blade checks, the gear at rest, the training pose bloated under strain short of memory |
 | `tests/web/knight-free-classic.test.js`, `knight-free-broad.test.js`, `knight-free-slim.test.js` | the free items' checks of `knight.test.js`, one build each in a process of its own |
 | `tests/web/loading.test.js` | the downloaded packs, the refusals and the knight drawn from code |
-| `tests/web/main.test.js` | `main.js`'s calls to the display's server in each mode (a forced demo asks nothing under `api/` and no state file), and the hash listener that opens the settings screen |
+| `tests/web/main.test.js` | `main.js`'s calls to the display's server in each mode (a forced demo asks nothing under `api/` and no state file, with the sky's hooks too), the hash listener that opens the settings screen, the demo's Sky row and its loop's four skies, `tod=` in its three forms, `wx=`, `wn=`, `wxa=` and `lt=` reaching the sky, and a live file's weather reaching it under the hooks |
 | `tests/web/orbit.test.js`, `orbit-body.test.js`, `orbit-parts.test.js`, `orbit-swap.test.js` | the test world: read and drawn, its body at the ends of the ranges, its devices, cast and overlay, and the whole swap ([The test world](#the-test-world)) |
 | `tests/web/pack.test.js` | the pack library and format 1.0 |
 | `tests/web/patrol.test.js` | the knight's patrol: the side-step walk and the rig's gait, the plan of stops from the time alone and `pt=`, the yard's training and the smithy's quench at their stops, the visits to the television, a warning holding and resuming, an act walking the knight to its place, an event pausing it; the set in every scene, from the pack as from code, the goblin and the crate coming as with it off and drawn in front of it; and the night with a stream |
@@ -33,9 +34,10 @@ out.
 | `tests/web/props.test.js` | the devices inside their places, gone against up, only what moves drawn each frame |
 | `tests/web/scenes.test.js` | every scene's paint and draw against the stored records, from code and from the pack |
 | `tests/web/settings-schema.test.js` | the page's lists of settings, scenes and conditions against the settings schema |
-| `tests/web/settings.test.js` | the settings' levels, storage, look and engine input, the knight in 1 080 looks, the status page's read-only line on the usage counts, and its source code link |
+| `tests/web/settings.test.js` | the settings' levels, storage, look and engine input, the knight in 1 080 looks, the lightning flash from each level in turn, every display setting on the wall's Display page and the admin page's Household display, the status page's read-only line on the usage counts, its Weather entry and Open-Meteo's credit, and its source code link |
 | `tests/web/shared-settings.test.js` | the shared settings against a fake server |
-| `tests/web/state.test.js` | reading the state file, against the examples in [state.md](./state.md); Under strain bloated while any machine in `machines` has `memory`, `memory_tight` from a collector from before acted as Under strain on memory, and a check that borrows either never bloated; a generic check acted as the condition it borrows, its words and level its own, a check the page cannot act skipped, and none of the borrowed condition's facts taken (the television, the streams' badge and detail, the pie's dish); `analytics` read as on, off or not known; the display's id made once and kept, replaced when malformed, fresh each load without storage, and posted to `api/displays` at load and every 30 minutes |
+| `tests/web/sky.test.js` | the sky: the phase to the second, the sun's and the moon's arcs, polar nights and days, the fades as functions of the clock, the slow state and `wxa=`, the flash off, the code's sky set against the pack's, the night with no weather, the frame budget of every scene in every phase, weather and wind, the pixels a repaint visits, a sky that throws, stale readings, and the faint shadows of the open sky ([The page's tests](#the-pages-tests)) |
+| `tests/web/state.test.js` | reading the state file, against the examples in [state.md](./state.md); Under strain bloated while any machine in `machines` has `memory`, `memory_tight` from a collector from before acted as Under strain on memory, and a check that borrows either never bloated; a generic check acted as the condition it borrows, its words and level its own, a check the page cannot act skipped, and none of the borrowed condition's facts taken (the television, the streams' badge and detail, the pie's dish); `analytics` read as on, off or not known; `facts.weather` read, a section that breaks the contract refused whole, a value the page does not know read as none, and the sky's input from it, its freshness and the hooks; the display's id made once and kept, replaced when malformed, fresh each load without storage, and posted to `api/displays` at load and every 30 minutes |
 | `tests/web/streams.test.js` | the streams' detail line and badge |
 | `tests/web/world.test.js` | the scene compiler and the medieval world's pack |
 | `tests/web/world-cast.test.js`, `world-knight.test.js`, `world-props.test.js`, `world-scenes.test.js`, `world-words.test.js` | the medieval world's cast, the house and the smithy with the knight's gear, devices, scenes, and words and overlay, each from the pack against the code |
@@ -58,13 +60,14 @@ out.
 | `tests/collector/test_cli.py` | `--check-config`, its warnings of old settings read in today's terms, `--once` and `--health` |
 | `tests/collector/test_conditions.py` | the conditions the collector judges: holding and clearing; Under strain on the host's CPU and memory, each pair raised at its threshold, held by the band and cleared after `clear_after_s`, a failed read absent with its words standing, a change taken up keeping each pair, the device's place, and every row of the words' table (`MEM`, the cut name, both resources, several machines); and the rest |
 | `tests/collector/test_config.py` | reading `config.toml`: defaults, paces, ranges, removed and unknown settings; `band` below the thresholds and the host's `name`; `[conditions.memory_tight]`, `memory_tight` in the priority list and in a check's `as`, each read as Under strain with a warning, from `config.toml` and from admin.json, and admin.json's old paths written in today's terms; the committed example as it stands (the general sources alone) and with every commented table taken in |
-| `tests/collector/test_contract.py` | the contract check against [state.md](./state.md): devices, `device_down`, Under strain's `machines`, defaults and the parts, and its examples, a check's `as` and a machine under strain among them |
+| `tests/collector/test_contract.py` | the contract check against [state.md](./state.md): devices, `device_down`, Under strain's `machines`, `facts.weather`, defaults and the parts, and its examples, a check's `as`, a machine under strain and the weather among them |
 | `tests/collector/test_devices.py` | the checks behind devices, against local sockets and a local HTTP server |
 | `tests/collector/test_reload.py` | `admin.json` laid over `config.toml`, the start and reload rules, the credentials' names, the providers folder watched and moved |
-| `tests/collector/test_runner.py` | one poll: the file it writes, the defaults, failing and slow sources, each source's pace; a source replaced or taken away by a change closed, one kept not, and every source closed as the collector stops |
-| `tests/collector/test_schema.py` | the settings schema against the collector, the example files and `compose.yaml` (`KW_ANALYTICS` and the credentials alone in the collector's environment, both services on the published image with `build: .` kept), the providers folder's mount, its `.gitkeep` and its lines in `.gitignore`, and `.dockerignore` letting `collector/`, `server/` and `web/` alone into the image |
-| `tests/collector/test_heartbeat.py` | the usage counts, every send to a local fake receiver: the payload's exact fields and the form of each, `check()` refusing each breach of the contract, built-in ids against `custom` for worlds, builds, items, look values and a provider file of the user's own, imports and checks counted and never named, no name, title, address, URL or credential from a config full of them, the household look from the server's `settings.json` over `[look]`, the version stamp, whole days and hours; the install id made once with the notice, kept, and made again when its file is emptied or broken; `KW_ANALYTICS` (only `on`, trimmed and in any case, turns it on; `off`, empty and unset leave it off, and near misses such as `yes` leave it off with a warning), off making no id and no connection; the schedule on a fake clock (at start, every six hours, an hour after a failure, the warning at most once an hour, the 10-second timeout, no send overlapping or holding up a tick); the display count from `displays.json` with ids older than six hours dropped; `analytics` in the state file only when the command line sets it, so the port proof holds; and `--once`, `--check-config`, `--health` and `--probe` never sending while the loop sends at start when the counts are on, and sends nothing with `KW_ANALYTICS` off or unset |
+| `tests/collector/test_runner.py` | one poll: the file it writes, the defaults, failing and slow sources, each source's pace and an offset drawn at each read (`jitter_s`), a source holding a reading while it has no fresh one (`held()`); a source replaced or taken away by a change closed, one kept not, and every source closed as the collector stops |
+| `tests/collector/test_schema.py` | the settings schema against the collector, the example files and `compose.yaml` (the weather off in the templates and its key in the collector's environment alone, `KW_ANALYTICS` and the credentials alone in the collector's environment, both services on the published image with `build: .` kept), the providers folder's mount, its `.gitkeep` and its lines in `.gitignore`, and `.dockerignore` letting `collector/`, `server/` and `web/` alone into the image |
+| `tests/collector/test_heartbeat.py` | the usage counts, every send to a local fake receiver: the payload's exact fields and the form of each, `check()` refusing each breach of the contract, built-in ids against `custom` for worlds, builds, items, look values and a provider file of the user's own, imports and checks counted and never named, no name, title, address, URL or credential from a config full of them, the weather named and nothing of its location, address or key sent, the household look from the server's `settings.json` over `[look]`, the version stamp, whole days and hours; the install id made once with the notice, kept, and made again when its file is emptied or broken; `KW_ANALYTICS` (only `on`, trimmed and in any case, turns it on; `off`, empty and unset leave it off, and near misses such as `yes` leave it off with a warning), off making no id and no connection; the schedule on a fake clock (at start, every six hours, an hour after a failure, the warning at most once an hour, the 10-second timeout, no send overlapping or holding up a tick); the display count from `displays.json` with ids older than six hours dropped; `analytics` in the state file only when the command line sets it, so the port proof holds; and `--once`, `--check-config`, `--health` and `--probe` never sending while the loop sends at start when the counts are on, and sends nothing with `KW_ANALYTICS` off or unset |
 | `tests/collector/test_sources.py` | each source of its own against invented answers |
+| `tests/collector/test_weather.py` | the weather source against a local HTTP server and recorded replies: the address byte for byte with the location rounded and the key or none, every code to its state and an unknown one, the wind's bands, the sun times (a week near London, a polar night, a midnight sun, the edges of a whole day, `null` times, nine days kept, times out of order), replies that are not Open-Meteo's, each status and failure in its words with nothing of the address, the location or the key in them, a refused key pausing it, the kept reading held through a restart, a failure and a pause and dropped for another location, the offset on its pace, and its settings |
 | `tests/collector/test_kinds.py` | the streams, adblock and imports kinds through their built-in providers against invented answers; the streams kind through the plex provider (the order the streams started at each `show`, the token in its header with JSON asked for, nothing playing, a refused token) and through the tracearr provider (the order of the start times at each `show` whatever order Tracearr lists in, the key in the `Authorization` header with JSON asked for, nothing playing, a refused key) and through the jellyfin provider (the order of first sight across reads whatever order Jellyfin lists in, a new stream at the end, an idle session left out, the key in Jellyfin's `Authorization` form with JSON asked for, nothing playing with the playing item left out or `null` and with no session at all, a refused key), its first-seen order from fills (a new stream at the end, keys seen together by number then text, only the keys playing kept, nothing read or kept with `count`, a start order first, nothing of the key in the facts or the memory, one order for each source), and a start time as the order (by its moment, ties by the key); the adblock kind's `recent` mode through the technitium provider (first sight, minutes added as they appear and never twice, a minute left until it has settled, a gap longer than the hour, the rate and the first count from the last day, midnight, a marker of the other mode dropped, a marker that cannot be true, the token in the `Authorization` header, an error and a refused token); the security kind from fills (the counts, the window, a watched jail's ban, new bans by key, one event a read, first sight, a restart, the memory's cap and floor) and from a provider file of a user's own; the fill's checks, and when a source read through a provider starts afresh |
 | `tests/collector/test_fail2ban.py` | the fail2ban adapter against databases made with fail2ban's own `CREATE TABLE` statements: rows and late rows, an unban, an empty table, rows without an address, the 5,000-row cut, the file left untouched with nothing written beside it, a file replaced between reads, a missing, unreadable, locked or damaged file, a folder in its place and a database without the `bans` table; `from`, `url` and `database` in `config.toml` and a section written for the old fail2ban summary refused, the export of the admin page, a whole collector raising the attack and the events and coming back after a restart, and `--probe security` |
 | `tests/collector/test_path.py` | the path syntax: every allowed form, the RFC's results on its own examples, every refused form with its position, the limit on values found |
@@ -80,7 +83,7 @@ out.
 | `tests/collector/test_text.py` | clipping, joining and formatting the collector's words |
 | `tests/server/test_server.py` | the bundled server on the loopback |
 | `tests/server/test_displays.py` | `POST /api/displays` and its store: an id recorded, every other body refused with nothing kept or logged, the size, type and origin checks, `POST` alone, the ids never served, at most 1,000 kept with the oldest dropped, the write at most once a minute and at stop |
-| `tests/server/test_admin.py` | the admin page's side of the server, provider files of the user's own in its checks, `[[sources.imports]]` and `[[sources.json]]` given to the page, never set there, checked with every change and kept by the export, its answer and the export included, and the source code link signed in and out |
+| `tests/server/test_admin.py` | the admin page's side of the server, provider files of the user's own in its checks, `[[sources.imports]]` and `[[sources.json]]` given to the page, never set there, checked with every change and kept by the export, its answer and the export included, `[sources.weather]` `config.toml`'s alone and written by the export ready to uncomment with its key named, `display.lightning` set there, and the source code link signed in and out |
 | `tests/server/test_stamp.py` | the version stamp, `server/stamp.py`, against `tools/deploy.sh` |
 | `telemetry/test/payload.test.ts` | the receiver's check of a heartbeat: every field's limits, the row it makes, and the cutoff for rows past 24 months |
 | `telemetry/test/worker.test.ts` | the receiver's handler end to end, against `schema.sql` in `node:sqlite` with a fake rate limiter: each answer, the upsert of a day's row, the delete of rows past 24 months (the cutoff's own day kept, a failed delete still `204`), and the connecting address never stored or logged |
@@ -89,7 +92,9 @@ out.
 `tests/collector/kw_helpers.py` holds helpers the collector's tests share, and points
 `heartbeat.ENDPOINT` at a closed loopback port for the whole run, so that no test can reach the
 receiver of the usage counts. `telemetry/test/helpers.ts` holds the fakes the receiver's tests
-share. The collector's fixtures are in `tests/collector/fixtures/`: `port/`, the port proof's record, and
+share. The collector's fixtures are in `tests/collector/fixtures/`: `port/`, the port proof's record,
+`weather/`, the weather source's replies in the shape Open-Meteo answers (a winter week near London,
+a polar night near Tromsø and a midnight sun near McMurdo, every figure invented), and
 `providers/<id>/<case>.json`, one read of a built-in provider each: the requests expected (method,
 path, headers and a session login's JSON body), with each credential written as
 `{credential.<field>}`, the replies in the service's shapes with every value invented, and the
@@ -120,7 +125,8 @@ query is answered by the whole of it, query included. The fixtures are in
 `tests/web/fixtures/`: the knight's stored record (`knight/calls.json`, and `knight/idle.log`, the
 full record of one pose, idle at 2 300 ms, compared call by call), the scenes'
 (`scenes/<scene>.json`, one for each of the seven scenes, and `scenes/cast.json`), the test world
-(`worlds/`), and the packs and states listed in [development.md](./development.md#layout).
+(`worlds/`), the world pack of format 1.5 (`world-1.5.json`), the weather's section of the state
+file (`weather-facts.json`), and the packs and states listed in [development.md](./development.md#layout).
 
 ## The port proof
 
@@ -569,7 +575,8 @@ before trusting them. The records were stored before the effects moved out of th
 
 `tests/web/effects.test.js` checks the effects of `effects.js` (see [The effects](./page.md#the-effects)).
 It loads `draw.js`, `sprites.js`, `effects.js` and `props.js` into a sandbox whose context counts
-the calls that fill, and draws every effect with a spread of its fields (each at its least, each at
+the calls that fill (a glow, one smooth sprite drawn with `drawImage`, counts as the three discs it
+replaced: three fills and one glow), and draws every effect with a spread of its fields (each at its least, each at
 its greatest, its defaults, and forty made up at random within its table), at the three sizes and
 at six moments for one that moves, or for `burst` at five points of the sparks' progress and six
 times after the straw's trigger. Each drawing must make no more fills, and no more glows, than the
@@ -814,7 +821,8 @@ greys and the choices' names, and every monarch in every skin, hair and robe.
 `tests/web/scenes.test.js` does for the scenes what the knight test does for the knight. Against the
 same kind of fake canvas it records every scene's `paint()` and `draw()`, with `act()` and `over()`
 where a scene has them, call by call, in every state that changes them: idle and each condition the
-scene can act, the helmet the other way from the scene's own, the television on, the house at
+scene can act, the helmet the other way from the scene's own, the sky's dawn, day and dusk in every
+scene with a sky and the camp at night in weather that is not fair, the television on, the house at
 night with it on, the smithy with the knight away from its spot, the yard's dummy struck, the devices in all seven places up and gone, and at court
 each monarch in its own colours, in each of the six skins and in a sample of hair and robe; each at
 960 by 600, 1400 by 600 and 960 by 720, at five moments chosen to catch what moves. The devices are
@@ -822,9 +830,11 @@ drawn by the engine's own `KW.devices`, and a canvas drawn with `drawImage` (a d
 the pie's lamp, a pose of the goblin) is written into the record with its calls. Where a scene calls
 on the knight (the sleeper's head, the gear at rest, the speech bubble, a swing) the record holds
 one line with the call and its arguments, since the knight test checks the knight. The goblin, the
-flies and the other props of the events are recorded apart. It compares 1 917 records with those in
+flies and the other props of the events are recorded apart. A scene is recorded with no sky drawn
+under it: the mark that clears the sky's box is a call in the record, and the sky, the weather and
+the shadows are `tests/web/sky.test.js`'s. It compares 2 367 records with those in
 `tests/web/fixtures/scenes/`, one file per scene and one for those props (`cast.json`). Then it draws
-each scene the medieval world's pack holds (today every scene, 1 896 records) a second time, compiled
+each scene the medieval world's pack holds (today every scene, 2 346 records) a second time, compiled
 from the pack and with the devices from its prop set and the monarchs from its cast, against the
 same stored records, and the rest of the cast the pack gives against `cast.json`; checks that the compiled scene's backdrop key tells
 the recorded states apart exactly as the code scene's does; and checks that it gives the code scene's
@@ -852,6 +862,27 @@ rings before the devices), the bed and the screen, the keyframes' tracks, the re
 and the pegs, format 1.3's quench, bellows and `pump` (read in 1.3 alone, refused by name in 1.1
 and 1.2, `pump` only in a moving or over layer of a scene with bellows, its coefficient on eighths),
 and that what the compiler does not build yet is refused by name.
+
+`tests/web/sky.test.js` checks the sky, `web/js/sky.js` ([page.md](./page.md#the-sky)): the phase at
+each boundary to the second (30 minutes before a sunrise is dawn, and a second earlier night); the
+sun's fraction of its day and the moon's across midnight from yesterday's sunset; polar nights and
+days; a phase's fade as a function of the clock; the slow state, snow building and melting, the
+ground wetting and drying, the rainbow and `wxa=`; thunder with the flash off; the code's sky set
+against the pack's, value for value; every scene at night, clear and calm, with no weather; and
+the frame budget. For that it draws every scene of the medieval world, from code and from
+`kw.medieval`, through the engine at 1 400 by 600, in every phase, weather state and wind, and
+through the fades between the heaviest states and between the phases, with a meter that counts
+fills, glows and blits, and holds each frame within 16 000 fills, 24 glows and 256 blits; and one
+repaint of the still layers of each scene with a sky, in its costliest state, within 4 000 000
+pixel visits. It checks too a sky box under a pixel tall, a throw in the sky turning the sky off for
+that scene with the fault reported and the knight still drawn, a stale reading drawn clear and calm
+and changing nothing that lasts, and the faint shadow of the open sky. With `SKY_COSTS=1` it prints
+the worst frame of each scene and the pixels its repaint visits
+([worlds.md](./worlds.md#the-medieval-worlds-pack) has the figures):
+
+```bash
+SKY_COSTS=1 node --test tests/web/sky.test.js
+```
 
 The repository's own page draws the knight from the base pack, and every scene, every device, the cast, the words and the overlay from the medieval world's pack, so the screenshots of the repository's page check the pack paths, and the knight test
 and the scene test check both paths. A deployed copy draws from each pack while it ships signed, and
@@ -888,12 +919,29 @@ exact reason it expects; accepts each limit at its edge; checks the costs the co
 against figures worked by hand; signs a 1.1 pack with a key made for the run and checks that the
 signature holds over a pretty-printed, minified or reordered copy and breaks at a changed value in
 any new section; checks that a `[1, 0]` pack still refuses every new section, that its world
-fixture reads the same at `[1, 2]` and `[1, 3]` and that `[1, 4]` is refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
+fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 5]` and that
+`[1, 6]` and `[1, 7]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
 the reader mangled copies and values of the wrong type, none of which may throw. It checks too that
 the world's pack changes no look: `resolve()` gives the same with it loaded as without.
 
+`tests/web/format-1.5.test.js` checks format 1.5 ([worlds.md](./worlds.md#format-15)). Its fixture,
+`tests/web/fixtures/world-1.5.json`, is a small world pack of format 1.5: one sky set, a copy of the
+code's `sky.medieval`; a preset that names it and takes every other part from another pack; an
+outdoor scene with a sky, a light and a ground, the sky mark and the phase's predicates; a scene
+that sees its sky through a window; and a cellar with a light alone. The test reads it clean, with
+the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 5]` and refuses `[1, 6]` at the
+format, and a pack of 1.1 to 1.4 as before; refuses the new fields, the sky mark and the new
+predicates by name in 1.1 to 1.4; checks the closed lists against the sky library's; reads a scene
+with a sky or a light by its own costs alone where the sky library cannot be had; refuses one copy
+of the fixture for each rule of the format, 157 of them, each with its step and exact reason;
+accepts each count at its edge; and holds the limits at their edges: a frame of 16 000 fills, 24
+glows and 256 blits accepted and one more refused, a repaint of 4 000 000 pixel visits, the rows
+laid out at the widest screen (128 ledges, 96 casters, a ledge 2 912 wide) with the snow and the wet
+ground costed with the still layers, and a sky set costed over the reference scenes whatever
+scenes its pack gives, none among them, with the medieval set fitting them.
+
 `tests/web/fire.test.js` checks format 1.2. On the library: the test world's copy of 1.2 is its
-generator's and reads on `dev` terms; formats 1.0 to 1.3 read and 1.4 is refused at the format;
+generator's and reads on `dev` terms; formats 1.0 to 1.5 read and 1.6 is refused at the format;
 each field 1.2 adds on a `main` item, and a foe's `fires` and `aim`, is refused at `fields` in a
 pack of 1.0 or 1.1; each rule of `use` (what a weapon that fires or is both must give, what a swung
 one may not, the muzzle on the barrel), each field's range and kind, a stowed view's anchors, a foe

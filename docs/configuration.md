@@ -8,7 +8,8 @@ Knightwatcher is configured in two files beside `compose.yaml`, both ignored by 
   `host`, `wan`, `dns`, `backup`, `updates` and `ssh`. Every source that reads a service
   (`containers`, which needs a
   [Docker API proxy](./install.md#a-docker-api-proxy-for-the-containers), the Pi, `streams`,
-  `adblock`, `security`, `sonarr`, `radarr` and `lidarr`), the entries of `[[sources.imports]]`,
+  `adblock`, `security`, `sonarr`, `radarr` and `lidarr`), the weather, which sends the
+  location out ([The weather](#the-weather)), the entries of `[[sources.imports]]`,
   `[[sources.usage]]` and `[[sources.json]]`, this host's own thresholds, the settings screen's
   defaults and the devices are written out but commented: remove the `# ` before
   a table's lines to use it. A line starting `# or:` stays commented, since it replaces another.
@@ -17,8 +18,9 @@ Knightwatcher is configured in two files beside `compose.yaml`, both ignored by 
   credentials of the services the collector reads. The committed
   template is `.env.example`. Keep it to yourself: `chmod 600 .env`.
 
-Every setting of `config.toml` but the folders and the credentials' names can also be set on the
-bundled server's admin page, from any browser, behind the admin password
+Every setting of `config.toml` but the folders, the credentials' names and the few others
+[below](#where-the-collectors-settings-come-from) lists, the weather's among them, can also be set
+on the bundled server's admin page, from any browser, behind the admin password
 ([server.md](./server.md#the-admin-page)). What is set there is kept by the server in a file of its
 own, and so is what the displays' settings screens choose, for the whole deployment
 ([server.md](./server.md#the-admin-store)); `config.toml` supplies the level under both.
@@ -92,7 +94,10 @@ and sets its pace. The collector refuses these paths in `admin.json` too, with a
 log, so a value kept there by an older version is no longer used. The backup's completion
 `pattern` and the lock `holders` of `[sources.updates]` are set in `config.toml` alone as well: a
 regular expression can take the collector hours to run against one line, and the holders' patterns
-are matched against other processes' command lines, which can hold secrets. Also set in
+are matched against other processes' command lines, which can hold secrets. Every key of
+`[sources.weather]` is set in `config.toml` alone, its `enabled` included, since together they
+decide whether the location is sent and where: the admin page shows the table and cannot change it,
+and the collector refuses its paths in `admin.json`. Also set in
 `config.toml` alone are the settings a provider file
 of your own declares, this host's own thresholds (`cpu_pct` and `memory_pct` in
 `[sources.host]`) and the entries of `[[sources.imports]]`, `[[sources.usage]]` and
@@ -828,6 +833,48 @@ A key of the section itself that the chosen provider does not use is refused by 
 `sources.security.url: not used by fail2ban` (and `verify_tls`), and `sources.security.database:
 not used by mybans` with a provider file of your own, `mybans`, of the security kind. The admin
 page's Download config.toml writes such a key commented.
+
+### The weather
+
+`[sources.weather]` gives the wall a real day and night and the weather where you live: the sky
+turns from dawn to day to dusk to night by the sunrise and the sunset, the sun and the moon cross
+it, and rain, snow, fog, storms and the wind come and go as they do outside. It is off until you
+write the table, and with it off every wall draws the night, clear and calm. Turning it on needs
+the location alone:
+
+```toml
+[sources.weather]
+latitude = 51.50
+longitude = -0.12
+```
+
+**What is sent.** Every 15 minutes, plus up to three minutes drawn at random each time, the
+collector asks the address in `url` for the weather and the sun times at the latitude and the
+longitude rounded to two decimal places, about a kilometre. Nothing more precise leaves the host,
+nor is it logged or kept, whatever `config.toml` holds. By default the address is Open-Meteo's free
+API, `https://api.open-meteo.com`, which needs no key and is for non-commercial use. A business
+sets `url` to Open-Meteo's paid API, `https://customer-api.open-meteo.com`, with its key in `.env`
+as `KW_WEATHER_API_KEY`, or to a copy of Open-Meteo it runs itself; the key is sent to that address
+alone, as `apikey`, and left empty nothing is sent for it. Open-Meteo's own terms apply to what it
+is sent, and its data is under CC BY 4.0: each wall's status page credits it. The usage counts
+name the weather by its name alone, never its location, address or key.
+
+**What `state.json` then holds.** The weather now, the wind and the sunrise and sunset of a week
+([state.md](./state.md#fields)). Anyone who can read the file could work out roughly where the
+house is from the sun times, to within some tens of kilometres, which is one more reason to keep
+the display on your own network ([security.md](./security.md#the-page)).
+
+**Every key is set here alone.** `enabled`, the location, `every_s`, `url`, `verify_tls` and
+`secret` decide whether the location is sent and where, so the admin page shows them and cannot
+change them. A change to the table is taken up between polls like any other. A changed location
+drops the reading the collector kept for the old one.
+
+**The flash.** `lightning` in `[display]` turns the lightning flash off for every display that has
+not chosen for itself: a storm is then dark rain and cloud with no flash. Each wall may choose on
+its settings screen's Display page ([display.md](./display.md#the-settings-screen)).
+
+**Far north and far south.** Under a midnight sun the state file holds no sunrise or sunset, the
+same as in a polar night, so the wall draws night until the sun sets again.
 
 ### More imports
 
