@@ -269,6 +269,8 @@ test('a sky box under a pixel tall paints no sky and throws nothing, every frame
   // above the grid, which the pack library allows
   const env = JSON.parse(MEDIEVAL);
   env.pack.scenes.battlement.sky.box = { p: [{ L: 1 }, -100], w: { W: 1 }, h: 100.125 };
+  // the edit voids a signature the shipped pack carries, so the copy goes in unsigned
+  delete env.sig;
   const { KW } = page('pack', true, JSON.stringify(env));
   setScene(KW, 'battlement');
   KW.engine.input.sky = { off: false, sun: sunDay(), now: 'rain', wind: 'calm', clock: new Date(2026, 11, 3, 12, 0).getTime(), flash: true, ago: null };
