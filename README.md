@@ -25,10 +25,7 @@ Knightwatcher turns a tablet on the wall into a window on your homelab. A small 
 > - **To reach it from away, use a VPN, or a reverse proxy with a login** in front of it ([Behind a reverse proxy](docs/server.md#behind-a-reverse-proxy)).
 > - **Keep `.env` readable by you alone** (`chmod 600 .env`). It holds your services' credentials.
 >
-> [Security](docs/security.md) describes what each part can reach and why.
-
-> [!IMPORTANT]
-> **You are responsible for protecting your own Knightwatcher install,** and for the network, the machines and the services it watches. Knightwatcher is provided as is, **with no warranty of any kind**, and its authors and contributors **accept no liability** for any loss or damage that comes from using it, to the extent the law allows. The [licence](LICENSE) says so in full, in its sections 15 and 16.
+> [Security](docs/security.md#the-collectors-privileges) describes what each part can reach and why.
 
 ## What it shows
 
@@ -40,9 +37,13 @@ Knightwatcher turns a tablet on the wall into a window on your homelab. A small 
 - With the weather turned on, the sky follows the real day and night where you live, the sun and the moon crossing it, and the rain, snow, fog, wind and storms outside come into the scene. Weather data by [Open-Meteo.com](https://open-meteo.com/), under CC BY 4.0. Without it the scenes are drawn at night.
 - Any other service that answers with JSON can be read through a provider file or a generic check, with no code.
 
+## How it differs from a dashboard
+
+Homepage, Glance and Uptime Kuma show you numbers and lists to read up close. Knightwatcher is meant to be seen from across the room: it shows what is happening as a scene, and a problem as a change in the scene, with a word or two of text. It reads your services directly and sits beside the monitoring you already run, reading Prometheus, Beszel and Glances as well as the services above.
+
 ## Quick start
 
-You need Linux with Docker and its compose plugin, Compose 2.18 or later ([what you need](docs/install.md#what-you-need)).
+You need Linux with Docker and its compose plugin, Compose 2.18 or later, on x86-64 or 64-bit ARM: a Raspberry Pi needs a 64-bit OS ([what you need](docs/install.md#what-you-need)).
 
 1. Clone the repository and copy the two example files.
    ```bash
@@ -83,4 +84,7 @@ The [full index](docs/README.md) lists every page.
 
 Copyright (C) 2026 Valtora and the Knightwatcher contributors.
 
-The code is under the [GNU Affero General Public License, version 3 or later](LICENSE), and the art under [CC BY-SA 4.0](legal/ART-LICENCE.md). Both come with no warranty, and the authors accept no liability, as the licences set out. The name and the logo are under neither ([NAME-AND-LOGO.md](legal/NAME-AND-LOGO.md)). Contributions are signed off under the [Developer Certificate of Origin](legal/DCO).
+The code is under the [GNU Affero General Public License, version 3 or later](LICENSE), and the art under [CC BY-SA 4.0](legal/ART-LICENCE.md). The name and the logo are under neither ([NAME-AND-LOGO.md](legal/NAME-AND-LOGO.md)). Contributions are signed off under the [Developer Certificate of Origin](legal/DCO).
+
+> [!IMPORTANT]
+> **You are responsible for protecting your own Knightwatcher install,** and for the network, the machines and the services it watches. Knightwatcher is provided as is, **with no warranty of any kind**, and its authors and contributors **accept no liability** for any loss or damage that comes from using it, to the extent the law allows. The [licence](LICENSE) says so in full, in its sections 15 and 16.
