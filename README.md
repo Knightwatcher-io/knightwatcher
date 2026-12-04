@@ -59,7 +59,7 @@ You need Linux with Docker and its compose plugin, Compose 2.18 or later ([what 
    docker compose up -d
    ```
 
-4. Open `http://<that address>:8080/`. The knight appears at once, and the first readings within a minute. To use a name instead, list it in `KW_SERVER_HOSTS` in `.env`.
+4. Open `http://<that address>:8080/`. The knight appears at once, and the first readings within a minute. To use a name instead, list it in `KW_SERVER_HOSTS` in `.env`. For a tablet on the wall, see [A display on the wall](docs/display.md#a-display-on-the-wall).
 
 Both containers run as uid 10001, never as root, and keep what they write in Docker volumes of their own ([where the files are](docs/install.md#where-the-files-are)).\
 **The page has no login: keep it on your own network, behind a login or a VPN for anything else.**\
