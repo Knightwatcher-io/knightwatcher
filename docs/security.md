@@ -91,11 +91,12 @@ the processes holding locks, which `[sources.updates]` matches against its holde
 never writes anywhere: only the name of a holder that matches reaches the state file. A process can read
 the environment of other processes that run as its own user through `/proc`, so the collector
 should run as a user that owns nothing else on the host. The compose file runs it as uid 10001,
-an account with no processes and no files of its own, and the operator grants that uid the two
-folders it writes to;
-[configuration.md](./configuration.md#the-accounts) has the commands. Do not change it
-to your own uid for convenience: the collector could then read the environment of everything
-you run.
+an account with no processes and no files of its own. The two folders it writes in are Docker
+volumes of the install unless the operator names host folders, and the image makes both owned by
+that uid, so no container and no step of the install runs as root; a host folder is granted to the
+uid by the operator ([configuration.md](./configuration.md#the-accounts) has the commands). Do
+not change the uid to your own for convenience: the collector could then read the environment of
+everything you run.
 
 Several services it reads offer no read-only credential, so `.env` holds logins that could change
 those services. It is mode 600 and read by docker compose as the operator, never mounted. Each
@@ -219,7 +220,8 @@ port, so it gets less than the collector:
   answers to, and reads its address and port to publish it. It reads the password once at start, takes it out of its
   own environment, and never logs it, answers it or writes it anywhere. It mounts `config.toml`
   and the providers folder read-only, neither of which holds a secret, and not `/proc`, the
-  collector's memory or anything of the host's beyond those and two folders.
+  collector's memory or anything of the host's beyond those and two folders, which are Docker
+  volumes of the install unless `.env` names host folders.
 - The collector's output folder read-only, and one folder of its own, the only place it writes.
   It reads the collector's `credentials.json` there, names only, and never serves it.
 - The same uid as the collector, a read-only root filesystem, no capabilities and

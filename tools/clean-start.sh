@@ -6,11 +6,10 @@
 #
 # It copies the files of this checkout that git would commit (tracked, and new ones not ignored,
 # so no config.toml, .env or var/) to a scratch folder and follows the README's quick start
-# there: config.example.toml and .env.example copied as they are, the folders under var/ made and
-# granted to uid 10001 with setfacl, a touched backup log. In .env it fills the two host paths
-# (the backup log and a folder for the data disk, both under var/) and the server's address and
-# port, 127.0.0.1 and a free one. Nothing else in either file changes, and no variable of the
-# caller's environment reaches compose.
+# there: config.example.toml and .env.example copied as they are, and in .env the server's address
+# and port, 127.0.0.1 and a free one. Nothing else in either file changes, so the folders the
+# containers write in are the run's own Docker volumes, the backup log /dev/null and the data disk
+# the copy's providers folder, and no variable of the caller's environment reaches compose.
 #
 # compose.yaml is used as it is, with a second file of this run's own laid over it: an image tag,
 # a project name and container names of this run (so nothing of a running deployment is named),
@@ -25,7 +24,8 @@
 # machine listens on at every address; nothing in the run asks for one.
 #
 # Then, within two minutes of the start: `--check-config` in a one-off collector container exits
-# 0; both containers' health checks pass; state.json keeps the contract (collector/contract.py);
+# 0; both containers' health checks pass; state.json, as the server serves it from the run's
+# output volume, keeps the contract (collector/contract.py);
 # the enabled sources are the general ones of config.example.toml and every one of them is read
 # (ok: true); wan and dns are read as down (facts.wan.up and facts.dns.up false), because nothing
 # outside answers, and wan_down is raised; the usage counts are off (analytics.on false in
@@ -33,12 +33,12 @@
 # send; and the page and data/state.json load from the server. It exits 0 when all of that holds
 # and 1 otherwise, with the containers' last log lines.
 #
-# The containers, the network, the image and the scratch folder are removed when the script ends,
-# whatever happens, and the listings that prove it are printed. Files the containers made are
-# theirs (uid 10001); a folder of theirs this account cannot empty is emptied by a container of
-# the run's image running as that account before the image goes. Nothing runs inside a running
-# container (no docker exec) and nothing is installed anywhere. The build's layers stay in
-# Docker's build cache, which other builds share.
+# The containers, the volumes, the network, the image and the scratch folder are removed when the
+# script ends, whatever happens, and the listings that prove it are printed. Everything the
+# containers wrote is in the run's volumes, so nothing of uid 10001's is left in the scratch
+# folder. Nothing runs inside a running container (no docker exec), nothing runs as root, and
+# nothing is installed anywhere. The build's layers stay in Docker's build cache, which other
+# builds share.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -80,25 +80,21 @@ compose() {
 cleanup() {
   local code=$?
   trap - EXIT
-  say "removing the containers, the network, the image and the scratch folder"
+  say "removing the containers, the volumes, the network, the image and the scratch folder"
   if [[ -f "$overlay" ]]; then
-    compose down --remove-orphans --timeout 10 >/dev/null 2>&1 || true
+    compose down --remove-orphans --volumes --timeout 10 >/dev/null 2>&1 || true
   fi
-  # one-off containers of the run, whatever made them
+  # one-off containers and volumes of the run, whatever made them
   docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" | xargs -r docker rm -f -v >/dev/null 2>&1 || true
+  docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" | xargs -r docker volume rm >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
-  if ! rm -rf "$scratch" 2>/dev/null && [[ -d "$copy/var" ]]; then
-    # what uid 10001 made in folders of its own: emptied by that account, then removed
-    echo "emptying what uid 10001 made under var/, as that account"
-    docker run --rm --network none --cpus 1 --memory 256m --cap-drop ALL \
-      --security-opt no-new-privileges --user 10001:10001 -v "$copy/var:/var-of-run" \
-      --entrypoint find "$IMAGE" /var-of-run -mindepth 1 -delete >/dev/null 2>&1 || true
-    rm -rf "$scratch" || true
-  fi
+  rm -rf "$scratch" || true
   docker image rm "$IMAGE" >/dev/null 2>&1 || true
   # every clean start's, this one's and any earlier run's: each listing is empty
   echo "containers (docker ps -a --filter name=kw-clean-start):"
   docker ps -a --filter "name=kw-clean-start" --format '  {{.Names}} {{.Status}}'
+  echo "volumes (docker volume ls --filter name=kw-clean-start):"
+  docker volume ls --filter "name=kw-clean-start" --format '  {{.Name}}'
   echo "networks (docker network ls --filter name=kw-clean-start):"
   docker network ls --filter "name=kw-clean-start" --format '  {{.Name}}'
   echo "images (docker images kw-clean-start):"
@@ -143,13 +139,9 @@ port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0))
   set -x
   cp config.example.toml config.toml
   cp .env.example .env && chmod 600 .env
-  mkdir -p var/out var/server
-  setfacl -m u:10001:rwx var var/out var/server
-  setfacl -d -m u:10001:rwx,u:"$(id -u)":rwx var var/out var/server
-  touch var/backup.log
-  mkdir var/data
 )
-# The host paths, and the server's address and port; each line of .env.example replaced once.
+# The server's address, as the quick start sets it, and a free port; each line of .env.example
+# replaced once.
 fill() { # name value
   local n
   n="$(grep -c "^$1=" "$copy/.env")"
@@ -157,8 +149,6 @@ fill() { # name value
   sed -i "s|^$1=.*|$1=$2|" "$copy/.env"
   echo "$1=$2"
 }
-fill KW_BACKUP_LOG ./var/backup.log
-fill KW_DATA_DISK ./var/data
 fill KW_SERVER_ADDRESS 127.0.0.1
 fill KW_SERVER_PORT "$port"
 cmp -s "$root/config.example.toml" "$copy/config.toml" && echo "config.toml: config.example.toml as it is"
@@ -201,6 +191,10 @@ say "4. both containers started on $NET (internal)"
 compose up -d --no-build --quiet-pull 2>&1 | sed 's/^/  /'
 started="$(date +%s)"
 docker network inspect -f '  {{.Name}}: internal {{.Internal}}, {{len .Containers}} containers' "$NET"
+for c in "$COLLECTOR" "$SERVER"; do
+  docker inspect -f '  {{.Name}} as {{.Config.User}}: {{range .Mounts}}{{.Destination}} ({{.Type}}{{if .Name}} {{.Name}}{{end}}{{if not .RW}}, read-only{{end}}) {{end}}' "$c" \
+    | sed 's|/kw|kw|'
+done
 server_ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" "$SERVER")"
 for c in "$COLLECTOR" "$SERVER"; do
   docker inspect -f '  {{.Name}}: on {{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}(network mode {{.HostConfig.NetworkMode}})' "$c" \
@@ -251,11 +245,15 @@ def judge():
     found = {}
     found["collector healthy"] = health(collector) == "healthy", health(collector)
     found["server healthy"] = health(server) == "healthy", health(server)
+    # state.json as the server serves it from the run's output volume
+    status, body = fetch("/data/state.json")
     try:
-        with open(f"{copy}/var/out/state.json", encoding="utf-8") as fh:
-            state = json.load(fh)
-    except (OSError, ValueError) as exc:
-        found["state.json"] = False, str(exc)
+        state = json.loads(body) if status == 200 else None
+    except ValueError as exc:
+        state, body = None, str(exc).encode()
+    found["data/state.json loads"] = state is not None, f"HTTP {status}"
+    if state is None:
+        found["state.json"] = False, body.decode(errors="replace")[:200]
         return found, None
     problems = contract.validate(state)
     found["state.json keeps the contract"] = not problems, "; ".join(problems) or "no problems"
@@ -278,8 +276,6 @@ def judge():
     found["the heartbeat stayed off"] = off and not attempted, f"{len(tried)} lines"
     status, body = fetch("/")
     found["the page loads"] = status == 200 and b"kw-version" in body, f"HTTP {status}"
-    status, body = fetch("/data/state.json")
-    found["data/state.json loads"] = status == 200 and b'"schema"' in body, f"HTTP {status}"
     return found, state
 
 

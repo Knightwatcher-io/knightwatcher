@@ -5,9 +5,16 @@
 # Both services run the published image, ghcr.io/knightwatcher-io/knightwatcher, at the release
 # KW_VERSION names in .env (latest when it is empty or left out): docker compose pulls it the first
 # time. `docker compose build` builds it from this checkout instead, under the same name.
-# Every host path is bound with create_host_path: false, so a missing path stops the container
-# instead of Docker creating an empty folder in its place. The provider files' default folder,
-# ./providers, is tracked in git with a .gitkeep, so a checkout always has it.
+# The three folders the containers write in (KW_OUT, KW_VAR and KW_SERVER_VAR) are Docker volumes
+# of this project unless .env names a host path: the image gives each folder to uid 10001, and
+# Docker copies that owner into a new, empty volume, so the install needs no root step. They use
+# the short syntax, which makes a bare name a volume and a path a bind, so an .env that names
+# ./var/out and the rest keeps those folders. A short-syntax bind has no create_host_path: false,
+# so a path there that does not exist is made by Docker, empty and owned by root.
+# Every other host path is bound with create_host_path: false, so a missing path stops the
+# container instead of Docker creating an empty folder in its place. Their defaults always exist:
+# /dev/null for the backup log, and ./providers, tracked in git with a .gitkeep, for the provider
+# files and the data disk.
 name: knightwatcher
 
 services:
@@ -21,7 +28,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     # An account of its own that owns nothing on the host; docs/configuration.md says how to
-    # give it the few files it needs.
+    # give it the few host files it needs.
     user: "10001:10001"
     healthcheck:
       test: ["CMD", "python", "-m", "collector", "--health"]
@@ -78,35 +85,27 @@ services:
         target: /host/proc
         read_only: true
         bind: { create_host_path: false }
-      # The backup log, a single file rotated in place.
+      # The backup log, a single file rotated in place. Left out, /dev/null, which reads as an
+      # empty log and raises nothing.
       - type: bind
-        source: ${KW_BACKUP_LOG:?set KW_BACKUP_LOG in .env}
+        source: ${KW_BACKUP_LOG:-/dev/null}
         target: /host/backup.log
         read_only: true
         bind: { create_host_path: false }
-      # Any small folder on the data volume, so statvfs can see the volume's size.
+      # Any small folder on the data volume, so statvfs can see the volume's size. Left out, the
+      # providers folder, on the disk that holds this checkout.
       - type: bind
-        source: ${KW_DATA_DISK:?set KW_DATA_DISK in .env}
+        source: ${KW_DATA_DISK:-./providers}
         target: /host/disks/data
         read_only: true
         bind: { create_host_path: false }
-      # Where state.json is written, for the server to serve.
-      - type: bind
-        source: ${KW_OUT:?set KW_OUT in .env}
-        target: /out
-        bind: { create_host_path: false }
+      # Where state.json is written, for the server to serve: the volume out, or a host folder.
+      - ${KW_OUT:-out}:/out
       # What survives a restart: the event sequence and the last-seen markers.
-      - type: bind
-        source: ${KW_VAR:-./var}
-        target: /var/lib/knightwatcher
-        bind: { create_host_path: false }
+      - ${KW_VAR:-var}:/var/lib/knightwatcher
       # The server's folder, read only: what is set on the admin page, in admin.json, laid over
       # config.toml and taken up between polls.
-      - type: bind
-        source: ${KW_SERVER_VAR:-./var/server}
-        target: /var/lib/knightwatcher-server
-        read_only: true
-        bind: { create_host_path: false }
+      - ${KW_SERVER_VAR:-server}:/var/lib/knightwatcher-server:ro
 
   # The page, state.json, the shared settings and the admin page, over plain HTTP. It gets no
   # credential: from .env it is given the admin password and the names it answers to, and compose
@@ -142,11 +141,7 @@ services:
     volumes:
       # The collector's output: state.json, the packs it downloaded, and the names of the
       # credentials it holds (credentials.json, read and never served). Read only.
-      - type: bind
-        source: ${KW_OUT:?set KW_OUT in .env}
-        target: /out
-        read_only: true
-        bind: { create_host_path: false }
+      - ${KW_OUT:-out}:/out:ro
       # Settings, read only, so that the admin page checks a change as the collector will. It holds
       # no secret.
       - type: bind
@@ -162,7 +157,12 @@ services:
         bind: { create_host_path: false }
       # The server's own folder, where the shared settings and the admin page's are kept: the one
       # place it writes.
-      - type: bind
-        source: ${KW_SERVER_VAR:-./var/server}
-        target: /var/lib/knightwatcher-server
-        bind: { create_host_path: false }
+      - ${KW_SERVER_VAR:-server}:/var/lib/knightwatcher-server
+
+# The volumes the three folders above default to. Docker names each after the project, such as
+# knightwatcher_out, and keeps it through docker compose down; docker compose down --volumes
+# deletes them. A volume whose variable names a host path is never made.
+volumes:
+  out:
+  var:
+  server:

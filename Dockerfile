@@ -8,9 +8,12 @@ FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# uid and gid 10001: an account of its own, which should own nothing on the host.
+# uid and gid 10001: an account of its own, which should own nothing on the host. The three folders
+# it writes in are made here and given to it, so that a Docker volume mounted on one starts as the
+# image's empty folder, owned by uid 10001, and no step of the install needs root.
 RUN groupadd --gid 10001 knightwatcher \
- && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin knightwatcher
+ && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin knightwatcher \
+ && install -d -o 10001 -g 10001 -m 0755 /out /var/lib/knightwatcher /var/lib/knightwatcher-server
 
 WORKDIR /app
 # The collector, with the settings schema it checks config.toml against.

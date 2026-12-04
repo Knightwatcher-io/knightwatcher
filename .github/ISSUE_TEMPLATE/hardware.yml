@@ -45,11 +45,12 @@ body:
   - type: dropdown
     id: permissions
     attributes:
-      label: Folder permissions
-      description: How you let the containers write in `var`.
+      label: Where the files are
+      description: Where the containers write their files.
       options:
-        - setfacl, as in the quick start
-        - The chown fallback
+        - Docker volumes, as in the quick start
+        - Folders on the host, granted with setfacl
+        - Folders on the host, given to uid 10001 with chown
         - Something else (say which below)
     validations:
       required: true

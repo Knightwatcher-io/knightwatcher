@@ -42,7 +42,7 @@ Knightwatcher turns a tablet on the wall into a window on your homelab. A small 
 
 ## Quick start
 
-You need Linux with Docker and its compose plugin, and the `acl` package ([what you need](docs/install.md#what-you-need)).
+You need Linux with Docker and its compose plugin, Compose 2.18 or later ([what you need](docs/install.md#what-you-need)).
 
 1. Clone the repository and copy the two example files.
    ```bash
@@ -54,21 +54,14 @@ You need Linux with Docker and its compose plugin, and the `acl` package ([what 
 
 2. Choose where the display is published: set `KW_SERVER_ADDRESS` in `.env` to this machine's address on your home network (`ip -brief address` lists them), or `0.0.0.0` for every address. Compose will not start without it.
 
-3. Make the folders the containers write in. They run as uid 10001.
-   ```bash
-   mkdir -p var/out var/server
-   setfacl -m u:10001:rwx var var/out var/server
-   setfacl -d -m u:10001:rwx,u:$(id -u):rwx var var/out var/server
-   touch var/backup.log
-   ```
-
-4. Start it.
+3. Start it.
    ```bash
    docker compose up -d
    ```
 
-5. Open `http://<that address>:8080/`. The knight appears at once, and the first readings within a minute. To use a name instead, list it in `KW_SERVER_HOSTS` in `.env`.
+4. Open `http://<that address>:8080/`. The knight appears at once, and the first readings within a minute. To use a name instead, list it in `KW_SERVER_HOSTS` in `.env`.
 
+Both containers run as uid 10001, never as root, and keep what they write in Docker volumes of their own ([where the files are](docs/install.md#where-the-files-are)).\
 **The page has no login: keep it on your own network, behind a login or a VPN for anything else.**\
 Usage counts are off unless you set `KW_ANALYTICS=on` in `.env`.\
 The internet check fetches a page from Cloudflare every 30 seconds ([the checks](docs/install.md#the-internet-and-dns-checks)).
