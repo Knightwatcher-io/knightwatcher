@@ -53,6 +53,7 @@ cp .env.example .env &amp;&amp; chmod 600 .env</pre>
       </li>
     </ol>
     <p class="note">The example config turns on the sources that read this machine, plus an internet check and a DNS check. Each service is written out in <code>config.toml</code> but commented: remove the <code>#</code>, add your address, and put its key in <code>.env</code>.</p>
+    <p class="note">On a tablet over plain HTTP the browser will not keep the screen on for the page. Use a kiosk browser's keep-screen-on setting or a long screen timeout, or serve the page over HTTPS: <a href="/docs/display/#a-display-on-the-wall">a display on the wall</a>.</p>
     <p class="note">The display has no login, and a streams service shows who is watching what (<code>show = "count"</code> hides the names). Docker's published ports go around a host firewall, so <code>KW_SERVER_ADDRESS</code> is what limits who reaches it: <code>127.0.0.1</code> keeps it to the machine, behind a reverse proxy with a login. The admin password covers the admin page only. Never put the display on the internet without a login.</p>
     <p class="note">Usage counts are off unless you turn them on. If you are happy to help, set <code>KW_ANALYTICS=on</code> in <code>.env</code>: <a href="#leaves">what leaves your network</a>.</p>
   </div>

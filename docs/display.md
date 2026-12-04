@@ -20,6 +20,28 @@ chosen there is saved for every display. Opened from disk, it is kept in that br
 under it are set in `config.toml`
 ([The settings screen's defaults](./configuration.md#the-settings-screens-defaults)).
 
+## A display on the wall
+
+The page runs in any current browser. It has been run on Android tablets in Fully Kiosk Browser
+and in Chrome, in Chrome on Windows 11, and on a monitor wired to the host
+([monitor.md](./monitor.md)).
+
+**Keeping the screen on.** The page asks the browser for a screen wake lock, but a browser grants
+one only to a page in a secure context: one served over HTTPS, or from `localhost`. The quick
+start serves the page over plain HTTP at the machine's address, so the lock is refused and a
+tablet sleeps on its own timer. Either:
+
+- serve the page over HTTPS, through a reverse proxy with a certificate
+  ([Behind a reverse proxy](./server.md#behind-a-reverse-proxy)), and the wake lock works in any
+  browser; or
+- keep the screen on from the tablet itself: a kiosk browser's own setting, such as Keep Screen On
+  in Fully Kiosk Browser, or the screen timeout in the tablet's display settings set as long as
+  it goes.
+
+**Full screen.** A tap on the display toggles full screen in a browser that allows it, and a
+kiosk browser shows the page full screen by itself. Give a kiosk browser the display's address as
+its start page, so that the page comes back after the tablet restarts.
+
 ## Modes
 
 **Demo.** Invented conditions, the review bar, and a loop through every scene and state. The
@@ -192,7 +214,8 @@ toggles full screen, and a press and hold of two seconds opens the settings scre
 [Settings](#settings)); only a press lifted within half a second counts as a tap. The page asks for a screen wake lock on entering live mode, on every tap,
 and whenever it becomes visible again, since browsers release the lock when a page is hidden.
 Where the browser refuses either (a wake lock needs a secure context, and full screen a user
-gesture), nothing happens and nothing is logged. The demo's review bar keeps its own Full screen
+gesture), nothing happens and nothing is logged; [A display on the wall](#a-display-on-the-wall)
+says how to keep the screen on without the lock. The demo's review bar keeps its own Full screen
 button.
 
 **New versions.** A copy deployed with `tools/deploy.sh` (see [Deploying](#deploying)) carries its
