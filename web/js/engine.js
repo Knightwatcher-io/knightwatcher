@@ -82,7 +82,13 @@
     return sc && Array.isArray(sc.hosts) ? sc.hosts.includes(hostOf(type)) : EVENTS[type].where.includes(name);
   }
 
-  let main = null, kx = 96 * U, ev = null, curScene = '', fadeAt = -1e9, sceneT0 = 0, pat = null;
+  let main = null, kx = 96 * U, ev = null, curScene = '', fadeAt = -1e9, fadeHeld = false, sceneT0 = 0, pat = null;
+  /* A new scene comes in from black over FADE_MS. Its first frame is black, and the fade is timed
+     from the frame after it, as if that came FADE_STEP after the first (one frame of the page's
+     loop, main.js). The first frame of a scene with a sky paints its sky and its backdrop at once
+     (sky.js), which on a slow machine takes longer than the fade: timed from the first frame, the
+     fade was over before the next one, and the screen went black for a frame and back. */
+  const FADE_MS = 420, FADE_STEP = 48;
   const flies = []; let swat = null, lastSwat = -1e9, pendingFlies = 0;
   // the pet's catches, in the order its flies came, the time it is free again after the last, and
   // the flies leaving the scene under a warning
@@ -1129,7 +1135,7 @@
     const inp = E.input, w = actedOf(inp.w), scene = sceneOf(w, t), sc = KW.scenes[scene], devices = inp.devices || [];
     // a new scene starts with no flies, no catch, no shot and nothing waiting, so nothing spills into
     // it, and the patrol starts again from its first stop
-    if (scene !== curScene) { if (curScene) { flies.length = 0; swat = null; ev = null; fadeAt = t; catches.length = 0; leaving.length = 0; pendingFlies = 0; petFree = -1e9; clearShots(); } curScene = scene; kx = +(KW.hooks.kx || sc.spot) * U; pat = null; }
+    if (scene !== curScene) { if (curScene) { flies.length = 0; swat = null; ev = null; fadeAt = t; fadeHeld = true; catches.length = 0; leaving.length = 0; pendingFlies = 0; petFree = -1e9; clearShots(); } curScene = scene; kx = +(KW.hooks.kx || sc.spot) * U; pat = null; }
     const serious = w.lv >= 3, inBed = !!sc.bed && (w.id === 'night' || w.id === 'container_unhealthy');
     // the sky's state for this frame: the phase and the weather, which the scene's layers read, and
     // how strong its glows burn outdoors. Night, fair and at full strength without sky.js
@@ -1284,7 +1290,8 @@
     if (w.id === 'night' && inBed) { alpha(.5); Rh(HL, HT, HR - HL, HH - HT + 20, '#000'); alpha(1); }
     if (sc.over) { fine(); sc.over(t, s); fine(); }
     if (KW.hooks.pl) outlineHD(s);
-    const fd = 1 - (t - fadeAt) / 420; if (fd > 0 && !freeze) { alpha(fd); Rh(HL, HT, HR - HL, HH - HT + 20, '#000'); alpha(1); }
+    if (fadeHeld && t > fadeAt) { fadeAt = Math.max(fadeAt, t - FADE_STEP); fadeHeld = false; }
+    const fd = 1 - (t - fadeAt) / FADE_MS; if (fd > 0 && !freeze) { alpha(fd); Rh(HL, HT, HR - HL, HH - HT + 20, '#000'); alpha(1); }
     // the review bar's note on the flies: the knight's swat, and the pet's hunt, the pet named as
     // the world's words name it (the cat), lower case
     const hunting = catches.some(k => t < k.hitAt), knights = flies.some(f => !f.dead);

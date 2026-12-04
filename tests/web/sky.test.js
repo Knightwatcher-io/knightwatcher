@@ -397,3 +397,38 @@ test('with time frozen, a frame draws the same calls whatever frames came before
   KW.hooks.frozen = false; KW.sky.reset();
   assert.deepEqual([100000, 100048, 100300].map(t => frame(t).knights), [1, 1, 1]);
 });
+
+// ---- A new scene's fade in ----------------------------------------------------------------------------
+
+test('a new scene fades in from black timed from the frame after its first, so a slow first frame never cuts the fade to a black blink', () => {
+  const box = vm.createContext({ window: {}, document: { createElement: () => recording() }, console: { info() {}, warn() {}, log() {} }, performance: { now: () => 0 } });
+  for (const f of SCRIPTS) { if (box.window.KW) box.KW = box.window.KW; vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f }); }
+  const KW = box.window.KW, E = KW.engine;
+  KW.knight.start([], false);
+  KW.hooks = {};
+  Object.assign(KW.view, { LW: 1400, LH: 600, X0: 220, Y0: 0, HL: -236, HR: 1196, HT: -2, SC: 1 });
+  const main = recording(); main.width = KW.view.LW; main.height = KW.view.LH;
+  E.init(main.getContext('2d'));
+  E.input.sky = { off: false, sun: sunDay(), now: 'overcast', wind: 'calm', clock: new Date(2026, 11, 4, 12, 0).getTime(), flash: true, ago: null };
+  // the alpha the black is laid at over the scene, or null where none is laid
+  const black = t => {
+    main.log.length = 0; E.draw(t);
+    const i = main.log.lastIndexOf('fillStyle #000');
+    if (i < 0 || !main.log[i + 1].startsWith('fillRect ' + KW.view.HL + ' ')) return null;
+    const a = main.log.slice(0, i).reverse().find(l => l.startsWith('globalAlpha '));
+    return a ? +a.split(' ')[1] : 1;
+  };
+  setScene(KW, 'battlement');
+  assert.equal(black(1000), null, 'the first scene comes in at once');
+  setScene(KW, 'camp');
+  assert.equal(black(2000), 1, 'the first frame of the new scene is black');
+  // the next frame 700 ms later, as after a first frame that painted the sky and the backdrop slowly:
+  // the fade has only begun, where timed from the first frame it would be over
+  assert.ok(Math.abs(black(2700) - (1 - 48 / 420)) < 1e-9);
+  assert.ok(Math.abs(black(2900) - (1 - 248 / 420)) < 1e-9);
+  assert.equal(black(2700 - 48 + 420), null, 'the fade is over 420 ms after it began');
+  // with no slow frame the fade runs as before, a frame of 50 ms in
+  setScene(KW, 'battlement');
+  assert.equal(black(5000), 1);
+  assert.ok(Math.abs(black(5050) - (1 - 48 / 420)) < 1e-9);
+});
