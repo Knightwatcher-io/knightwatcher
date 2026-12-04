@@ -42,8 +42,8 @@ cp config.example.toml config.toml
 cp .env.example .env &amp;&amp; chmod 600 .env</pre>
       </li>
       <li>
-        <h3>Choose where the display is published</h3>
-        <p>Set <code>KW_SERVER_ADDRESS</code> in <code>.env</code> to this machine's address on your home network (<code>ip -brief address</code> lists them), or <code>0.0.0.0</code> for every address. Compose will not start without it.</p>
+        <h3>Choose where the display is published, and your time zone</h3>
+        <p>Set <code>KW_SERVER_ADDRESS</code> in <code>.env</code> to this machine's address on your home network (<code>ip -brief address</code> lists them), or <code>0.0.0.0</code> for every address. Compose will not start without it. Then set <code>timezone</code> under <code>[collector]</code> in <code>config.toml</code> to your own, such as <code>America/New_York</code>: the knight sleeps from 23:00 to 07:00 in that zone.</p>
       </li>
       <li>
         <h3>Start it</h3>

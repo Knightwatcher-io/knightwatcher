@@ -52,7 +52,7 @@ You need Linux with Docker and its compose plugin, Compose 2.18 or later ([what 
    cp .env.example .env && chmod 600 .env
    ```
 
-2. Choose where the display is published: set `KW_SERVER_ADDRESS` in `.env` to this machine's address on your home network (`ip -brief address` lists them), or `0.0.0.0` for every address. Compose will not start without it.
+2. Choose where the display is published: set `KW_SERVER_ADDRESS` in `.env` to this machine's address on your home network (`ip -brief address` lists them), or `0.0.0.0` for every address. Compose will not start without it. Then set `timezone` under `[collector]` in `config.toml` to your own, such as `America/New_York`: the knight sleeps from 23:00 to 07:00 in that zone.
 
 3. Start it.
    ```bash
