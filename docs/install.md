@@ -172,10 +172,9 @@ stay folders on the host: nothing moves, and nothing needs doing. Its `KW_BACKUP
 would start on an empty volume, since their defaults are now volumes: add `KW_VAR=./var` and
 `KW_SERVER_VAR=./var/server` to it before you upgrade.
 
-The volumes need an image of this release or later, which makes the folders for Docker to copy. An
-image of 0.3.0 or earlier has none, so a new volume starts owned by root and the containers cannot
-write in it. An install that moves to the volumes therefore sets `KW_VERSION` to this release or
-later first.
+The volumes need the 0.4.0 image or later, which makes the folders for Docker to copy. An image of
+0.3.0 or earlier has none, so a new volume starts owned by root and the containers cannot write in
+it. An install that moves to the volumes therefore sets `KW_VERSION` to 0.4.0 or later first.
 
 ## Keep it on your network
 
