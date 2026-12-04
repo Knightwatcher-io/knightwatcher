@@ -43,6 +43,12 @@ such as `ufw` and the address is what limits who can reach the display:
 - `0.0.0.0` for every IPv4 address, a public one included, which is what an empty value meant
   before.
 
+Then set `timezone` under `[collector]` in `config.toml` to your own zone, such as
+`Europe/London` or `America/New_York`. The example's `UTC` is right only where local time is UTC.
+The night hours, when the knight sleeps (23:00 to 07:00 unless set), and the times in the
+headlines follow this zone, while the clock on the wall follows the display's own, so with the
+wrong zone the knight goes to bed hours early or late. The admin page can change it later.
+
 ## Start it
 
 ```bash
