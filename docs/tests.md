@@ -36,7 +36,7 @@ out.
 | `tests/web/settings-schema.test.js` | the page's lists of settings, scenes and conditions against the settings schema |
 | `tests/web/settings.test.js` | the settings' levels, storage, look and engine input, the knight in 1 080 looks, the lightning flash from each level in turn, every display setting on the wall's Display page and the admin page's Household display, the status page's read-only line on the usage counts, its Weather entry and Open-Meteo's credit, and its source code link |
 | `tests/web/shared-settings.test.js` | the shared settings against a fake server |
-| `tests/web/sky.test.js` | the sky: the phase to the second, the sun's and the moon's arcs, polar nights and days, the fades as functions of the clock, the slow state and `wxa=`, the flash off, the code's sky set against the pack's, the night with no weather, the frame budget of every scene in every phase, weather and wind, the pixels a repaint visits, a sky that throws, stale readings, and the faint shadows of the open sky ([The page's tests](#the-pages-tests)) |
+| `tests/web/sky.test.js` | the sky: the phase to the second, the sun's and the moon's arcs, polar nights and days, the fades as functions of the clock, the slow state and `wxa=`, the flash off, the code's sky set against the pack's, the night with no weather, the frame budget of every scene in every phase, weather and wind, the pixels a repaint visits, a sky that throws, stale readings, the faint shadows of the open sky, and a frozen frame drawn the same whatever frames came before it ([The page's tests](#the-pages-tests)) |
 | `tests/web/state.test.js` | reading the state file, against the examples in [state.md](./state.md); Under strain bloated while any machine in `machines` has `memory`, `memory_tight` from a collector from before acted as Under strain on memory, and a check that borrows either never bloated; a generic check acted as the condition it borrows, its words and level its own, a check the page cannot act skipped, and none of the borrowed condition's facts taken (the television, the streams' badge and detail, the pie's dish); `analytics` read as on, off or not known; `facts.weather` read, a section that breaks the contract refused whole, a value the page does not know read as none, and the sky's input from it, its freshness and the hooks; the display's id made once and kept, replaced when malformed, fresh each load without storage, and posted to `api/displays` at load and every 30 minutes |
 | `tests/web/streams.test.js` | the streams' detail line and badge |
 | `tests/web/world.test.js` | the scene compiler and the medieval world's pack |
@@ -876,7 +876,11 @@ fills, glows and blits, and holds each frame within 16 000 fills, 24 glows and 2
 repaint of the still layers of each scene with a sky, in its costliest state, within 4 000 000
 pixel visits. It checks too a sky box under a pixel tall, a throw in the sky turning the sky off for
 that scene with the fault reported and the knight still drawn, a stale reading drawn clear and calm
-and changing nothing that lasts, and the faint shadow of the open sky. With `SKY_COSTS=1` it prints
+and changing nothing that lasts, and the faint shadow of the open sky. Last, it draws the court of
+`ev-ssh` with time frozen, the flask in front, three times: the first frame, the next, and the first
+after `KW.sky.invalidate()`, and holds the three to the same calls, since a screenshot can show any
+of them ([page.md](./page.md#the-draw-order), step 7); live, the knight is still drawn once a frame.
+With `SKY_COSTS=1` it prints
 the worst frame of each scene and the pixels its repaint visits
 ([worlds.md](./worlds.md#the-medieval-worlds-pack) has the figures):
 

@@ -1408,7 +1408,8 @@
   /* The shadow layer. F gives the figures as functions that draw them into a canvas: knight, pet (at
      petAt), foe and front (the devices in front), each null where it is not drawn; kx the knight's
      x. A figure drawn into its canvas here is blitted by figure() in its place in the engine's
-     order, so it is drawn once. Returns false for a scene without light. */
+     order, so it is drawn once, except with time frozen (see SIL_MS). Returns false for a scene
+     without light. */
   /* The box of the canvas each figure is drawn into, in the canvas's own pixels, [x, y, w, h]: the
      knight across 720 round where it stands and from the top down to below its feet; the pet a box
      of its own round its spot; the foe, whose place its plan gives, and the devices in front, the
@@ -1428,7 +1429,13 @@
      Between, its shadow is laid from the silhouette as it was, moved with the figure, and the
      engine draws the figure itself. A figure drawn into a canvas of its own has the browser paint
      its thousands of fills there and then, inside the frame, where the screen's own canvas paints
-     them after it; done every frame, that costs several milliseconds. */
+     them after it; done every frame, that costs several milliseconds.
+     With time frozen (t=) a figure is never blitted: the engine draws it itself every frame, its
+     silhouette made as above. A blit and a drawing of the same figure can differ by a level of a
+     channel where its translucent parts overlap, since the blit has them laid on a clear canvas
+     first, and a still is taken of whichever frame the browser last showed, which a remake of the
+     silhouettes (the first frame, or the first after the layers are made again) can be. So every
+     frozen frame draws the same pixels, whatever frames came before it. */
   const SIL_MS = { knight: 250, pet: 250, foe: 250, front: 1000 }, sil = {};
   /* Runs f, which draws into c, and returns the part of c's pixels it drew on, [x0, y0, x1, y1]:
      each fillRect and drawImage through the transform it is drawn at, and a pixel more round it
@@ -1568,7 +1575,8 @@
           try { ink = inked(fc, () => fn(fc)); } finally { meter.on = m0; fc.restore(); }
           ink = [clamp(ink[0], 0, bw), clamp(ink[1], 0, bh), clamp(ink[2], 0, bw), clamp(ink[3], 0, bh)];
           const [ix, iy] = ink, iw = ink[2] - ix, ih = ink[3] - iy;
-          figReady[who] = tr.e - V.X0; figAt[who] = [bx + ix, by + iy, ix, iy, iw, ih];
+          // blitted by figure() in its place, unless time is frozen
+          if (!st.frozen) { figReady[who] = tr.e - V.X0; figAt[who] = [bx + ix, by + iy, ix, iy, iw, ih]; }
           c = sil[who] = { key, at: t, ink: [ix, iy, iw, ih], dx: bx + ix - ax, dy: by + iy - ay, tints: {}, bw, bh };
         }
         const [ix, iy, iw, ih] = c.ink, fcv = figCv[who];

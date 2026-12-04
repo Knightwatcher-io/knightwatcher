@@ -328,7 +328,13 @@ The engine's frame, with the sky's calls in it (`engine.js`, `draw`):
    frame has its backing made anew, a new texture each frame on a GPU. It comes before the foe.
 7. The foe, the crate, the knight, the pet and the devices in front: a figure drawn into its canvas
    in step 6 this frame is blitted from it in its place (`figure`), so it is drawn once; any other
-   is drawn as before.
+   is drawn as before. With time frozen by `t=` no figure is blitted: each is drawn as before in
+   every frame, and so drawn twice in a frame that makes its silhouette. A blit and a drawing of the
+   same figure can differ by one level of a channel where its translucent parts overlap, as at the
+   foot of the flask, and a screenshot shows whichever frame the browser last showed, which can be
+   the first frame or the first after the layers are made again (a change of the screen's size or
+   of the world). With every figure drawn the same way in every frame, every frozen frame is the
+   same.
 8. The flies, the shots and the foe's effects, as before.
 9. **The near weather** (`over`): the near fall, the splashes and the near fog banks; in a room
    with a window, the flash's light on the window and the floor.

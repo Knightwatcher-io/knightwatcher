@@ -340,3 +340,60 @@ test('the open sky leaves a faint, soft shadow outdoors under diffuse light, the
   const c = lit('cellar', 'overcast', 'day', 478);
   assert.ok(c && !c.soft);
 });
+
+// ---- The shadows with time frozen ------------------------------------------------------------------
+
+/* A canvas whose context writes each call into its own log, a canvas drawn with drawImage named by
+   its size, so that a frame's calls can be compared with another's. */
+function recording() {
+  let w = 300, h = 150;
+  const log = [], tr = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const cv = { log, get width() { return w; }, set width(v) { w = v; }, get height() { return h; }, set height(v) { h = v; } };
+  const ctx = new Proxy({ canvas: cv }, {
+    get(o, k) {
+      if (k in o) return o[k];
+      if (k === 'getTransform') return () => Object.assign({}, tr);
+      if (k === 'setTransform') return (a, b, c, d, e, f) => { if (typeof a === 'object') Object.assign(tr, a); else Object.assign(tr, { a, b, c, d, e, f }); log.push(['setTransform', tr.a, tr.b, tr.c, tr.d, tr.e, tr.f].join(' ')); };
+      if (k === 'drawImage') return (im, ...a) => { log.push(['drawImage', (im && im.width) + 'x' + (im && im.height), ...a].join(' ')); };
+      if (k === 'createImageData' || k === 'getImageData') return () => undefined;
+      return (...a) => { log.push([String(k), ...a].join(' ')); };
+    },
+    set(o, k, v) { o[k] = v; if (typeof v !== 'function') log.push(String(k) + ' ' + v); return true; },
+  });
+  cv.getContext = () => ctx;
+  return cv;
+}
+
+test('with time frozen, a frame draws the same calls whatever frames came before it, and live a figure is still drawn once a frame', () => {
+  const box = vm.createContext({ window: {}, document: { createElement: () => recording() }, console: { info() {}, warn() {}, log() {} }, performance: { now: () => 0 } });
+  for (const f of SCRIPTS) { if (box.window.KW) box.KW = box.window.KW; vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f }); }
+  const KW = box.window.KW, E = KW.engine;
+  KW.knight.start([], false);
+  KW.hooks = { frozen: true, t: 3450 };
+  Object.assign(KW.view, { LW: 1400, LH: 600, X0: 220, Y0: 0, HL: -236, HR: 1196, HT: -2, SC: 1 });
+  const main = recording(); main.width = KW.view.LW; main.height = KW.view.LH;
+  E.init(main.getContext('2d'));
+  // ev-ssh's picture: the court, the flask on the ground in front of the knight, three cameras high
+  setScene(KW, 'court');
+  E.input.devices = [['h1', 'camera'], ['h2', 'camera'], ['h3', 'camera'], ['g1', 'vm']].map(([place, kind]) => ({ place, kind, ok: true, alert: true }));
+  E.input.sky = { off: false, sun: sunDay(), now: 'clear', wind: 'calm', clock: new Date(2026, 11, 3, 22, 0).getTime(), flash: true, ago: null };
+  let knights = 0;
+  const draw = KW.knight.draw;
+  KW.knight.draw = o => { knights++; return draw(o); };
+  const frame = t => { main.log.length = 0; knights = 0; E.draw(t); return { calls: main.log.slice(), knights }; };
+  // the first frame makes every silhouette, the next keeps them, and the first after the layers are
+  // made again (as a change of the screen's size or of the world does) makes them anew; a still is
+  // taken of whichever the browser last showed
+  const first = frame(3450), next = frame(3450);
+  KW.sky.invalidate();
+  const again = frame(3450);
+  assert.ok(first.calls.length > 100 && first.calls.some(l => l.startsWith('drawImage 144x168 ')), 'the frame draws the devices');
+  assert.deepEqual(next.calls, first.calls, 'the frame after the first');
+  assert.deepEqual(again.calls, first.calls, 'the first frame after the layers are made again');
+  // the knight drawn into the silhouette's canvas and again by the engine where a silhouette is made
+  assert.deepEqual([first.knights, next.knights, again.knights], [2, 1, 2]);
+  // with time running, a figure drawn into its canvas for its silhouette is blitted from it, so it
+  // is drawn once a frame, the silhouettes made again every 250 ms of the engine's time
+  KW.hooks.frozen = false; KW.sky.reset();
+  assert.deepEqual([100000, 100048, 100300].map(t => frame(t).knights), [1, 1, 1]);
+});

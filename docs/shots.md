@@ -400,7 +400,10 @@ at 22:46 without it: `t=` freezes the scene but not the clock, which reads the t
 (`--force-device-scale-factor=3`) in a fresh browser profile of its own, so that a picture of 640
 by 400 has its scene drawn at a whole scale with no smoothing, and `tools/shot-scale.js` shrinks
 it to its size, each pixel the rounded mean of a block of 3 by 3, written as an RGB PNG with
-zlib's level 9. So the same tree gives the same bytes on every run, the clock included, and a run
+zlib's level 9. The browser takes the screenshot of whichever frame it last showed, which a busy
+machine can leave some frames behind the page, so every frame of a frozen scene must draw the
+same pixels: with `t=` the shadow pass blits no figure, and the engine draws each itself in every frame
+([page.md](./page.md#the-draw-order), step 7). So the same tree gives the same bytes on every run, the clock included, and a run
 after a change that does not alter how the page looks leaves `git status` clean. Only once every
 shot is written does the step touch `site/img/`: it writes the 21 pictures there and removes any
 other PNG, so a picture dropped from `SITE_SHOTS` goes from the folder too.
