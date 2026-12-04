@@ -363,7 +363,12 @@ time, the backdrop a still layer at a time for a compiled scene (`paintLayer`), 
 pass. The state the clock reaches next is painted ahead, and swapped in when it comes due. A change
 nobody could foresee, new weather from the file or a choice on the settings screen, leaves the old
 canvas on screen while the new one is painted, and the fade starts when it is ready. The first
-frame of a scene, and every frame with time frozen, paints what it needs at once. At most four
+frame of a scene, and every frame with time frozen, paints what it needs at once. A new scene
+comes in from black over 420 ms, and its first frame is black; the fade is timed from the frame
+after it, as if that came one frame of the loop (48 ms) later, so a first frame that takes long to
+paint holds the black a little longer instead of cutting the fade short. Timed from the first
+frame, a first frame slower than the fade left a single black frame and then the whole scene, which
+showed as the screen going black and back. At most four
 canvases of each kind are kept: the one now, the one fading out, the one painted ahead and a spare.
 No worker is used, since a page opened from disk cannot start one.
 
