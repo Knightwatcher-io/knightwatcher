@@ -371,7 +371,7 @@ or delete `admin.json`: the server and the collector both notice within a poll.
 ## The settings store
 
 The shared settings live in one file, `settings.json`, in the server's own folder
-(`KW_SERVER_VAR`, `./var/server` unless set), in the same shape as the API gives them,
+(`KW_SERVER_VAR`, the volume `knightwatcher_server` unless set), in the same shape as the API gives them,
 indented:
 
 ```json
@@ -416,11 +416,12 @@ same name. The README's quick start does it from nothing. The server's part of `
 
 - the image's `python -m server`, as uid and gid 10001, with a read-only root filesystem, no
   capabilities and `no-new-privileges`;
-- the collector's output folder (`KW_OUT`) mounted read-only at `/out`, `config.toml`
-  read-only at `/etc/knightwatcher/config.toml` and the providers folder (`KW_PROVIDERS`)
-  read-only at `/etc/knightwatcher/providers`, for the admin page's checks, and the server's own
-  folder (`KW_SERVER_VAR`) at `/var/lib/knightwatcher-server`, the one place it writes
-  (`settings.json`, `admin.json`, the admin page's `sessions.json` and `displays.json`);
+- the collector's output folder (`KW_OUT`, the volume `knightwatcher_out` unless set) mounted
+  read-only at `/out`, `config.toml` read-only at `/etc/knightwatcher/config.toml` and the
+  providers folder (`KW_PROVIDERS`) read-only at `/etc/knightwatcher/providers`, for the admin
+  page's checks, and the server's own folder (`KW_SERVER_VAR`, the volume `knightwatcher_server`
+  unless set) at `/var/lib/knightwatcher-server`, the one place it writes (`settings.json`,
+  `admin.json`, the admin page's `sessions.json` and `displays.json`);
 - `KW_ADMIN_PASSWORD` from `.env`, which it reads once at start and takes out of its own
   environment, and `KW_SERVER_HOSTS`, the names it answers to beside the machine's addresses
   (`--hosts` when it runs by hand);
@@ -429,9 +430,10 @@ same name. The README's quick start does it from nothing. The server's part of `
 - a health check, `python -m server --health`, which asks the server for the page and the
   settings and fails unless both answer.
 
-Its own folder must exist and be writable by uid 10001, as the collector's are;
+Its own folder must be writable by uid 10001, as the collector's are. A volume is, since the image
+makes the folder owned by that account; a host folder must exist and be granted first, and
 [configuration.md](./configuration.md#the-accounts) has the commands. The server refuses to start
-without it, and says so.
+without a folder it can write in, and says so.
 
 **Logs.** The server logs its start, each save (`settings saved: look`, `admin settings saved:
 collector.interval_s`), each refused write with its reason, `admin sign-in refused` for each wrong

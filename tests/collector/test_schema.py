@@ -401,22 +401,53 @@ class TemplatesAgreeTest(unittest.TestCase):
             len(entries), len(passed), "the environment names its own variables and credentials"
         )
         for name, block in blocks.items():
-            volumes = block.split("    volumes:\n", 1)[1]
-            mounted = re.findall(r"\$\{(KW_[A-Z0-9_]+)[:}]", volumes)
+            found = mounts(block)
             paths = [
                 e
                 for e in S["env"]
                 if e["scope"] == "path" and name in e.get("services", ["collector"])
             ]
-            self.assertEqual(sorted(mounted), sorted(e["name"] for e in paths), name)
+            self.assertEqual(sorted(found), sorted(e["name"] for e in paths), name)
             for e in paths:
-                target = re.search(r"\$\{" + e["name"] + r"[^\n]*\n\s+target: (\S+)", volumes)
-                self.assertEqual(target.group(1), e["mount"], f"{name}: {e['name']}")
-                required = re.search(r"\$\{" + e["name"] + r":\?", volumes) is not None
-                self.assertEqual(required, e["required"], f"{name}: {e['name']}")
-                default = re.search(r"\$\{" + e["name"] + r":-([^}]*)\}", volumes)
+                m = found[e["name"]]
+                self.assertEqual(m["target"], e["mount"], f"{name}: {e['name']}")
+                self.assertEqual(m["required"], e["required"], f"{name}: {e['name']}")
                 if not e["required"]:
-                    self.assertEqual(default.group(1), e["default"], f"{name}: {e['name']}")
+                    self.assertEqual(m["default"], e["default"], f"{name}: {e['name']}")
+
+    def test_the_folders_written_in_are_volumes_the_image_gives_to_its_account(self):
+        # KW_OUT, KW_VAR and KW_SERVER_VAR default to volumes of the project, in the short syntax
+        # so that a path in .env still makes a bind; the image makes each folder, owned by uid
+        # 10001, so that a new volume starts owned by that account and no install step needs root.
+        # Every other path is a bind that a missing source stops, and its default always exists.
+        text = compose_text()
+        declared = re.findall(r"^  ([a-z-]+):$", text.split("\nvolumes:\n", 1)[1], re.M)
+        with open(os.path.join(ROOT, "Dockerfile"), encoding="utf-8") as fh:
+            dockerfile = fh.read()
+        made = re.search(r"install -d -o 10001 -g 10001 -m 0755 ([^\n]+)", dockerfile)
+        self.assertIsNotNone(made, "the image makes the folders, owned by uid 10001")
+        self.assertLess(made.start(), dockerfile.index("\nUSER 10001:10001"))
+        volumes = set()
+        for name, block in services(text).items():
+            for variable, m in mounts(block).items():
+                where = f"{name}: {variable}"
+                if m["short"]:
+                    self.assertIn(m["default"], declared, where)
+                    self.assertIn(m["target"], made.group(1).split(), where)
+                    volumes.add(variable)
+                else:
+                    self.assertTrue(m["create_host_path_false"], where)
+                    default = m["default"]
+                    self.assertTrue(
+                        default == "/dev/null" or os.path.isdir(os.path.join(ROOT, default)), where
+                    )
+        self.assertEqual(volumes, {"KW_OUT", "KW_VAR", "KW_SERVER_VAR"})
+        self.assertEqual(sorted(declared), ["out", "server", "var"])
+        # The templates leave each optional path empty, so that a new install takes the default.
+        with open(os.path.join(ROOT, ".env.example"), encoding="utf-8") as fh:
+            example = fh.read()
+        for variable in ("KW_OUT", "KW_VAR", "KW_SERVER_VAR", "KW_BACKUP_LOG", "KW_DATA_DISK"):
+            self.assertIn(f"\n{variable}=\n", example)
 
     def test_the_weather_is_off_in_the_templates_and_its_key_reaches_the_collector_alone(self):
         # The weather sends the location out, so the example leaves its table commented, and
@@ -484,8 +515,8 @@ class TemplatesAgreeTest(unittest.TestCase):
             self.assertIn(line, server)
         self.assertNotIn("network_mode", server)
         self.assertNotIn("/proc", server)
-        out = re.search(r"\$\{KW_OUT[^\n]*\n\s+target: /out\n\s+read_only: true", server)
-        self.assertIsNotNone(out, "the collector's output is mounted read-only")
+        out = mounts(server)["KW_OUT"]
+        self.assertTrue(out["target"] == "/out" and out["read_only"], "the output is read-only")
         config = re.search(
             r"source: \./config\.toml\n\s+target: /etc/knightwatcher/config\.toml\n"
             r"\s+read_only: true",
@@ -497,14 +528,13 @@ class TemplatesAgreeTest(unittest.TestCase):
 
     def test_the_collector_reads_the_servers_folder_read_only(self):
         collector = services(compose_text())["collector"]
-        mount = re.search(
-            r"\$\{KW_SERVER_VAR:-[^}]*\}\n\s+target: (\S+)\n\s+read_only: true",
-            collector,
-        )
-        self.assertIsNotNone(mount, "the server's folder is mounted read-only in the collector")
+        mount = mounts(collector)["KW_SERVER_VAR"]
+        self.assertTrue(mount["read_only"], "the server's folder is read-only in the collector")
+        server = mounts(services(compose_text())["server"])["KW_SERVER_VAR"]
+        self.assertFalse(server["read_only"], "the server writes in its own folder")
         from collector import overlay
 
-        self.assertEqual(os.path.dirname(overlay.DEFAULT_PATH), mount.group(1))
+        self.assertEqual(os.path.dirname(overlay.DEFAULT_PATH), mount["target"])
 
     def test_the_providers_folder_is_mounted_read_only_and_never_stops_a_start(self):
         for name, block in services(compose_text()).items():
@@ -536,9 +566,42 @@ def compose_text() -> str:
         return fh.read()
 
 
+def mounts(block: str) -> dict[str, dict]:
+    """Each mount of a service's text whose source is a KW_ variable, by the variable's name: the
+    long syntax (type, source, target, read_only, bind) or the short (source:target[:ro])."""
+    volumes = block.split("    volumes:\n", 1)[1]
+    out = {}
+    short = re.compile(r"^      - \$\{(KW_[A-Z0-9_]+)(:[-?])([^}]*)\}:(/[^:\s]+)(:ro)?$", re.M)
+    for m in short.finditer(volumes):
+        out[m.group(1)] = {
+            "short": True,
+            "required": m.group(2) == ":?",
+            "default": m.group(3) if m.group(2) == ":-" else None,
+            "target": m.group(4),
+            "read_only": m.group(5) == ":ro",
+            "create_host_path_false": False,
+        }
+    for entry in re.split(r"\n      - ", volumes):
+        source = re.match(r"type: bind\n\s+source: \$\{(KW_[A-Z0-9_]+)(:[-?])([^}]*)\}\n", entry)
+        if not source:
+            continue
+        target = re.search(r"\n\s+target: (\S+)", entry)
+        out[source.group(1)] = {
+            "short": False,
+            "required": source.group(2) == ":?",
+            "default": source.group(3) if source.group(2) == ":-" else None,
+            "target": target.group(1),
+            "read_only": "\n        read_only: true" in entry,
+            "create_host_path_false": "bind: { create_host_path: false }" in entry,
+        }
+    return out
+
+
 def services(text: str) -> dict[str, str]:
     """The text of each service in compose.yaml, by its name."""
     part = text.split("\nservices:\n", 1)[1]
+    # up to the next top-level key, such as volumes:
+    part = re.split(r"\n(?=[a-z])", part, maxsplit=1)[0]
     names = re.findall(r"^  ([a-z]+):$", part, re.M)
     out = {}
     for i, name in enumerate(names):

@@ -13,7 +13,7 @@ Knightwatcher is configured in two files beside `compose.yaml`, both ignored by 
   `[[sources.usage]]` and `[[sources.json]]`, this host's own thresholds, the settings screen's
   defaults and the devices are written out but commented: remove the `# ` before
   a table's lines to use it. A line starting `# or:` stays commented, since it replaces another.
-- `.env`: the host paths `compose.yaml` mounts, the address and port of the bundled server, the
+- `.env`: the folders and files `compose.yaml` mounts, the address and port of the bundled server, the
   admin page's password, the switch for the usage counts ([Usage counts](#usage-counts)), and the
   credentials of the services the collector reads. The committed
   template is `.env.example`. Keep it to yourself: `chmod 600 .env`.
@@ -108,10 +108,14 @@ The admin page's Download config.toml writes every setting as the collector uses
 Put everything back, at the foot of its `.env` section, clears everything set there and on the
 displays' screens, so that `config.toml` and the defaults rule again.
 
-### .env: host paths, the server's address and credentials
+### .env: the mounts, the server's address and credentials
 
-`compose.yaml` reads `.env` beside it. The host paths become the containers' mounts, and
-`compose.yaml` refuses to start while a required one is missing. `KW_SERVER_ADDRESS`
+`compose.yaml` reads `.env` beside it. The paths become the containers' mounts, and every one may
+be left empty: the three folders the containers write in are then Docker volumes of the install,
+the backup log is `/dev/null` and the data disk's folder is the checkout's `providers`
+([Where the files are](install.md#where-the-files-are)). A host path named for any of them must
+exist; [The accounts](#the-accounts) says which ones uid 10001 must be able to write in.
+`KW_SERVER_ADDRESS`
 and `KW_SERVER_PORT` say where the bundled server is published on the host: the address is
 required, `0.0.0.0` for every IPv4 address, and the port is 8080 unless set
 ([server.md](./server.md#security) says which address to choose).
@@ -743,16 +747,16 @@ The services the sections read through a kind can read, each by its provider. A 
 
 ### .env
 
-Every variable the project reads from `.env`. The host paths are the folders and files `compose.yaml` mounts, the server's address and port are where it publishes the bundled server, the admin password reaches the server alone, `KW_ANALYTICS` turns the collector's usage counts on, `KW_VERSION` pins the published image both services run, and the credentials reach the collector alone.
+Every variable the project reads from `.env`. The paths are the folders and files `compose.yaml` mounts, a Docker volume or a host path, the server's address and port are where it publishes the bundled server, the admin password reaches the server alone, `KW_ANALYTICS` turns the collector's usage counts on, `KW_VERSION` pins the published image both services run, and the credentials reach the collector alone.
 
 | Variable | Scope | Values | Default | What it is |
 |---|---|---|---|---|
-| `KW_OUT` | path | a host path, such as `./var/out` | required | The host folder the collector writes state.json to. Mounted at /out in both containers, read-only in the server's, which serves it as data/: state.json, and the packs placed in its packs/ folder, which the page reads. Must exist and be writable by the collector's account. |
-| `KW_BACKUP_LOG` | path | a host path, such as `/var/log/backup.log` | required | The host's backup log, a single file. Mounted read-only at /host/backup.log. .env.example sets ./var/backup.log, the empty file the quick start makes, which raises nothing until it records a completed backup: point it at the real log once there is one. |
-| `KW_DATA_DISK` | path | a host path, such as `/data/lost+found` | required | Any folder on the data volume, so the collector can see the volume's size. Mounted read-only at /host/disks/data. An empty folder shares nothing but the size. .env.example sets ./var, on whichever disk holds the checkout: point it at a folder on the disk to watch. |
-| `KW_VAR` | path | a host path, such as `./var` | `./var` | The host folder for the collector's memory between restarts. Mounted at /var/lib/knightwatcher. Must exist and be writable by the collector's account. |
+| `KW_OUT` | path | empty for the volume out, or a host folder, such as `./var/out` | `out` | Where the collector writes state.json. Left empty, the Docker volume out (knightwatcher_out), which starts owned by the collector's account. A host folder instead, such as one a web server of your own serves, must exist and be writable by uid 10001. Mounted at /out in both containers, read-only in the server's, which serves it as data/: state.json, and the packs placed in its packs/ folder, which the page reads. |
+| `KW_BACKUP_LOG` | path | a host file, such as `/var/log/backup.log` | `/dev/null` | The host's backup log, a single file. Mounted read-only at /host/backup.log. Left empty, /dev/null, which reads as an empty log and raises nothing: point it at the real log once there is one. |
+| `KW_DATA_DISK` | path | a host folder, such as `/data/lost+found` | `./providers` | Any folder on the data volume, so the collector can see the volume's size. Mounted read-only at /host/disks/data. An empty folder shares nothing but the size. Left empty, the repository's providers folder, which the collector reads already, on whichever disk holds the checkout: point it at a folder on the disk to watch. |
+| `KW_VAR` | path | empty for the volume var, or a host folder, such as `./var` | `var` | Where the collector keeps its memory between restarts. Left empty, the Docker volume var (knightwatcher_var), which starts owned by the collector's account. A host folder instead must exist and be writable by uid 10001. Mounted at /var/lib/knightwatcher. |
 | `KW_PROVIDERS` | path | a host path, such as `./providers` | `./providers` | The host folder of provider files of your own, for services no built-in provider reads. Mounted read-only at /etc/knightwatcher/providers in both containers: the collector reads the files, and the server checks a change on the admin page by them. Must exist and be readable by uid 10001; the repository's own providers folder, empty, is the default. |
-| `KW_SERVER_VAR` | path | a host path, such as `./var/server` | `./var/server` | The host folder for the bundled server's own files: the settings saved for every display, in settings.json, and those set on the admin page, in admin.json, with the admin page's sessions. Mounted at /var/lib/knightwatcher-server, the one place the server writes, and read-only at the same place in the collector, which takes up admin.json. Must exist and be writable by the server's account. |
+| `KW_SERVER_VAR` | path | empty for the volume server, or a host folder, such as `./var/server` | `server` | Where the bundled server keeps its own files: the settings saved for every display, in settings.json, and those set on the admin page, in admin.json, with the admin page's sessions. Left empty, the Docker volume server (knightwatcher_server), which starts owned by the server's account. A host folder instead must exist and be writable by uid 10001. Mounted at /var/lib/knightwatcher-server, the one place the server writes, and read-only at the same place in the collector, which takes up admin.json. |
 | `KW_SERVER_ADDRESS` | server | an address of this host, or 0.0.0.0 for every IPv4 address, such as `192.0.2.3` | required | The host address the bundled server is published on. Required, so that where the walls can be reached is chosen rather than inherited: docker compose refuses to start without it. One of the host's own addresses, such as its address on the home network, keeps it to that network; 127.0.0.1 keeps it to this machine, for a reverse proxy or a monitor on the host; 0.0.0.0 publishes it on every IPv4 address, a public one included, and Docker's published ports go around a host firewall such as ufw. An IPv6 address goes in brackets, such as [2001:db8::3]. |
 | `KW_SERVER_PORT` | server | a TCP port number from 1 to 65535, such as `8080` | `8080` | The host port the bundled server is published on. The server listens on 8080 inside its container whatever this is. |
 | `KW_SERVER_HOSTS` | server | host names separated by commas, or empty for the machine's addresses alone, such as `knightwatcher.example.com, wall.lan` | empty | The names the bundled server answers to, beside any IP address of the machine and localhost, which it always answers to: a reverse proxy's name, or a name your router or mDNS gives the machine, such as wall.lan. A request for any other name is refused with 421, so that a page on another site whose name is made to point at this server (DNS rebinding) can neither read the state file nor change a setting. * answers to every name and turns that protection off. |
@@ -906,7 +910,7 @@ url = "http://192.0.2.36:8080"
 - **`secret`** is the provider's id when left out, as for a section, so an entry `from = "sonarr"`
   reads `KW_SONARR_API_KEY`. A second Sonarr has a key of its own, so it needs a
   `secret` of its own, and its variable reaches the collector only when `compose.override.yaml`
-  names it ([.env](#env-host-paths-the-servers-address-and-credentials) has the snippet).
+  names it ([.env](#env-the-mounts-the-servers-address-and-credentials) has the snippet).
 - **One service once.** Two enabled sources that read one provider at one address would raise
   every import twice, so the entry is refused
   (`sources.imports[0].url: sonarr at this address is read by [sources.sonarr] already; remove
@@ -1089,7 +1093,7 @@ as = "disk_full"
   `--record` print. `secret` is the check's name with each `-` made `_` unless set, so
   `nas-temp` reads `KW_NAS_TEMP_HEADER`; it is refused without a `header`. No built-in
   provider names that variable, so it reaches the collector only when `compose.override.yaml`
-  names it ([.env](#env-host-paths-the-servers-address-and-credentials) has the snippet). For
+  names it ([.env](#env-the-mounts-the-servers-address-and-credentials) has the snippet). For
   `Authorization`, the variable holds the whole value, `Bearer <token>` for instance. `Host`,
   `Cookie`, `Connection`, `Content-Length`, `Transfer-Encoding`, `User-Agent` and `Proxy-` headers
   are refused.
@@ -1634,9 +1638,14 @@ config: scenes.cpu_hot: unknown value "forest"; use battlement, camp, house, yar
 Both containers run as uid and gid 10001, an account that exists only inside the image and owns
 nothing on the host. The collector needs to write in its output folder and its memory folder, and
 the server in its own folder; the server reads the output folder, and the collector the server's
-folder. Access control lists grant that
-without root, as long as you own the folders, and leave their owner and mode alone. With the
-folders of `.env.example`, all under `./var`:
+folder. By default all three are Docker volumes of the install, and they need nothing from you:
+the image makes `/out`, `/var/lib/knightwatcher` and `/var/lib/knightwatcher-server` owned by uid
+10001, and Docker copies that owner to each volume when it makes it
+([Where the files are](install.md#where-the-files-are)).
+
+A folder on the host, named in `KW_OUT`, `KW_VAR` or `KW_SERVER_VAR`, needs uid 10001 to be
+able to write in it. Access control lists grant that without root, as long as you own the
+folders, and leave their owner and mode alone. With the three under `./var`:
 
 ```bash
 mkdir -p var/out var/server
@@ -1649,10 +1658,20 @@ folder a web server of your own serves. The second line sets the default for fil
 folders from then on, and names your own uid as well so that you can still read what the
 containers write. Files already there from an earlier run under another uid need the grant once:
 `setfacl -m u:10001:rw` on each. Stop that earlier collector first, since every file it rewrites
-comes back without the grant. `config.toml`, the providers folder with its files, and the backup
-log only need to be readable by everyone (both containers read `config.toml` and the provider
-files), and `/proc` needs nothing. fail2ban's database, which `[sources.security]` reads, needs the
-read grant of [fail2ban's database](#fail2bans-database). `.env` needs no grant: docker compose
-reads it as you, and the collector gets its credentials as environment variables.
+comes back without the grant. On a host without the `acl` package, give the folders to uid 10001
+instead, at the cost that your own account can then neither write in them nor read the files the
+containers keep to themselves without `sudo`:
 
-To run them under another uid, change `user:` in `compose.yaml` and grant that uid instead.
+```bash
+mkdir -p var/out var/server
+sudo chown -R 10001:10001 var
+```
+
+`config.toml`, the providers folder with its files, the backup log and the data disk's folder only
+need to be readable by everyone (both containers read `config.toml` and the provider files), and
+`/proc` needs nothing. fail2ban's database, which `[sources.security]` reads, needs the read grant
+of [fail2ban's database](#fail2bans-database). `.env` needs no grant: docker compose reads it as
+you, and the collector gets its credentials as environment variables.
+
+To run them under another uid, change `user:` in `compose.yaml`, name host folders for the three
+that are written in, and grant that uid instead: a volume keeps the owner it was made with.
