@@ -680,7 +680,7 @@ either are read as any provider's, from `KW_<SECRET>_<FIELD>` with the section's
 entry's `secret`, the file's id when left out: `KW_MYFLIX_TOKEN` and
 `KW_SHELF_API_KEY` here. The collector's container gets only the variables compose names,
 so the name also goes in the collector's `environment` in `compose.override.yaml`
-([configuration.md](./configuration.md#env-host-paths-the-servers-address-and-credentials) has
+([configuration.md](./configuration.md#env-the-mounts-the-servers-address-and-credentials) has
 the snippet).
 
 **Which files are read.** Names ending `.toml` and not starting with a dot, in the order of their

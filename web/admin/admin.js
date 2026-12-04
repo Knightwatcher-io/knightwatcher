@@ -882,7 +882,7 @@
     const s0 = el('div', 'st'); s0.appendChild(el('span', 'tag ok', 'Set')); r0.appendChild(s0); a.appendChild(r0);
     m.appendChild(a);
     const groups = [['Credentials', 'For the collector alone. The server is told only whether each is there, by name.', credList()],
-      ['Host', 'The host folders compose.yaml mounts. Read by docker compose when it makes the containers; the server never sees them.', S.env.filter(e => e.gui.admin.section === 'Host')],
+      ['Host', 'The folders and files compose.yaml mounts: Docker volumes, or host paths. Read by docker compose when it makes the containers; the server never sees them.', S.env.filter(e => e.gui.admin.section === 'Host')],
       ['Server', 'Where compose.yaml publishes the server. Read by docker compose; the server never sees them.', S.env.filter(e => e.gui.admin.section === 'Server')],
       ['Image', 'The release of the published image both containers run. Read by docker compose; the server never sees it.', S.env.filter(e => e.gui.admin.section === 'Image')]];
     for (const [title, help, list] of groups) {

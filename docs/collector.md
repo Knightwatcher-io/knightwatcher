@@ -821,7 +821,7 @@ inside the container. `--admin` names the admin page's `admin.json`, laid over i
 `/var/lib/knightwatcher-server/admin.json`, the path inside the container. A missing file sets
 nothing. `--health` measures the state file's age against the larger of `config.toml`'s interval
 and the one the file says is in use, since the admin page may have set another. Credentials come from environment variables, which `compose.yaml` passes
-from `.env` (see [configuration.md](./configuration.md#env-host-paths-the-servers-address-and-credentials)).
+from `.env` (see [configuration.md](./configuration.md#env-the-mounts-the-servers-address-and-credentials)).
 `--check-config --env-file PATH` reads them from a `.env` file instead, for the check alone, so a
 new image can be checked against a host's `.env` before it starts; nothing in the file is
 expanded, and no message carries a value. `--probe` takes `--env-file` the same way. The collector takes an exclusive lock on its state folder, so a second collector
@@ -833,10 +833,12 @@ published port and no Docker socket. A `compose.override.yaml` may put it on bri
 instead, to reach services by their container names; a service on the host's network, such as a
 Plex Media Server run with `network_mode: host`, is then reached at the host's address
 ([configuration.md](./configuration.md#plex-media-server)). Its health check runs `--health`, which at the default
-interval fails once the file is more than 30 seconds old. Every host path is bound with
-`create_host_path: false`, so a missing path stops the container rather than leaving Docker to
-create an empty folder there. The providers folder, mounted read-only at
+interval fails once the file is more than 30 seconds old. Its output folder and its memory folder
+are Docker volumes of the install unless `.env` names host folders for them, and the image makes
+both owned by uid 10001, so that a new volume starts as the collector's. Every other host path is
+bound with `create_host_path: false`, so a missing path stops the container rather than leaving
+Docker to create an empty folder there. The providers folder, mounted read-only at
 `/etc/knightwatcher/providers`, defaults to the repository's own `providers/`, which is tracked
 empty so that every checkout has it. From `.env` the container gets the credentials and
 `KW_ANALYTICS`, and nothing else. [configuration.md](./configuration.md#the-accounts)
-says how that user is given the files it needs.
+says how that user is given the host files it needs.

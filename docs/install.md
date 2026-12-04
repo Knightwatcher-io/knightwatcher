@@ -7,7 +7,6 @@ How to install Knightwatcher on a Linux host, step by step. The
 
 - Linux with Docker and its compose plugin, Compose 2.18 or later. Windows and macOS hosts are
   not supported.
-- The `acl` package, for `setfacl`, or `sudo` for the [fallback](#without-setfacl).
 - An x86-64 or 64-bit ARM machine. The image is published for both, and a 32-bit ARM system
   cannot run it.
 
@@ -29,7 +28,7 @@ cp .env.example .env && chmod 600 .env
 ```
 
 `config.toml` holds the collector's settings and the displays' household defaults. `.env` holds
-the host paths, the server's address, the admin password and the credentials of the services the
+the folders and files the containers mount, the server's address, the admin password and the credentials of the services the
 collector reads, so keep it readable by you alone. Git ignores both
 ([Configuration](configuration.md)).
 
@@ -43,37 +42,6 @@ such as `ufw` and the address is what limits who can reach the display:
   ([server.md](server.md#behind-a-reverse-proxy));
 - `0.0.0.0` for every IPv4 address, a public one included, which is what an empty value meant
   before.
-
-## Make the folders
-
-```bash
-mkdir -p var/out var/server
-setfacl -m u:10001:rwx var var/out var/server
-setfacl -d -m u:10001:rwx,u:$(id -u):rwx var var/out var/server
-touch var/backup.log
-```
-
-The containers run as uid 10001. The two `setfacl` lines let it write in those three folders. The
-second also sets the default for files made there later, and names your own uid so that you can
-still read what the containers write ([The accounts](configuration.md#the-accounts)).
-
-### Without setfacl
-
-On a host that cannot install `acl`, give the folders to uid 10001 instead:
-
-```bash
-mkdir -p var/out var/server
-touch var/backup.log
-sudo chown -R 10001:10001 var
-```
-
-The containers can then write there just as well. The cost is that your own account cannot write
-in `var`, or read the files the containers keep to themselves, without `sudo`.
-
-`.env` as copied points `KW_BACKUP_LOG` at the empty `var/backup.log`, and `KW_DATA_DISK` at
-`var`, so the install starts as it is. The empty log is read cleanly and raises nothing until it
-records a completed backup. When you can, point `KW_BACKUP_LOG` at your real backup log and
-`KW_DATA_DISK` at any folder on the disk to watch. Both must exist.
 
 ## Start it
 
@@ -113,6 +81,94 @@ site cannot reach it through your browser ([server.md](server.md#security)).
 The knight appears at once, and the collector's first readings within a minute.
 [The display](display.md) says what the page does on a wall, and
 [A monitor on the host](monitor.md) how to show it on a screen wired to the host itself.
+
+## Where the files are
+
+Both containers run as uid 10001, an account of the image's that owns nothing on the host, and
+never as root. What they write goes in three Docker volumes, which `docker compose up -d` makes
+the first time and names after the project:
+
+| Volume | Mounted at | What it holds |
+|---|---|---|
+| `knightwatcher_out` | `/out` | `state.json`, the downloaded packs the page reads, and `credentials.json`, the names of the credentials the collector holds |
+| `knightwatcher_var` | `/var/lib/knightwatcher` | the collector's memory between restarts, and the usage counts' install id |
+| `knightwatcher_server` | `/var/lib/knightwatcher-server` | the settings saved for every display (`settings.json`), those set on the admin page (`admin.json`) and its sessions |
+
+The image makes each of those folders and gives it to uid 10001, and Docker copies that owner to a
+new volume, so the containers can write there with no step of yours. `docker compose down` keeps
+the volumes, and with them the settings and the collector's memory; `docker compose down
+--volumes` deletes them.
+
+To read a file, ask the container that has it, or copy it out to the folder you are in:
+
+```bash
+docker compose exec collector cat /out/state.json
+docker compose exec server ls -l /var/lib/knightwatcher-server
+docker compose cp server:/var/lib/knightwatcher-server/settings.json .
+```
+
+The display's settings screen and the [admin page](#the-admin-page) write the server's files, so
+the one thing ever copied in is a world pack of your own
+([Another world pack](display.md#another-world-pack)).
+
+Two sources read the host itself. `[sources.backup]` reads the file `KW_BACKUP_LOG` names, which
+is `/dev/null` while it is empty: an empty log, which raises nothing until it records a completed
+backup. `[sources.host]` sees the size of the disk that holds `KW_DATA_DISK`, which is the
+checkout's `providers` folder while it is empty. When you can, point `KW_BACKUP_LOG` at your real
+backup log and `KW_DATA_DISK` at any folder on the disk to watch. Both must exist and be readable
+by everyone.
+
+### Folders on the host instead
+
+Set `KW_OUT`, `KW_VAR` or `KW_SERVER_VAR` in `.env` to a host folder to keep those files on the
+host: to serve `state.json` from a web server of your own ([display.md](display.md#deploying)), or
+to back them up with the rest of the host. Each folder must exist and be writable by uid 10001
+before `docker compose up -d`. A missing one is made by Docker, empty and owned by root, and the
+container cannot write in it. With all three under `./var`, and the `acl` package for `setfacl`:
+
+```bash
+mkdir -p var/out var/server
+setfacl -m u:10001:rwx var var/out var/server
+setfacl -d -m u:10001:rwx,u:$(id -u):rwx var var/out var/server
+```
+
+and in `.env`:
+
+```bash
+KW_OUT=./var/out
+KW_VAR=./var
+KW_SERVER_VAR=./var/server
+```
+
+[The accounts](configuration.md#the-accounts) says what the two `setfacl` lines do, and how to use
+`chown` on a host without `acl`. To keep what an install has written so far, copy each volume's
+files into its folder while the containers are stopped, grant them, then start again:
+
+```bash
+docker compose stop
+docker compose cp collector:/out/. var/out
+docker compose cp collector:/var/lib/knightwatcher/. var
+docker compose cp server:/var/lib/knightwatcher-server/. var/server
+setfacl -R -m u:10001:rwX var
+docker compose up -d
+```
+
+The volumes are then unused, and `docker compose down --volumes` leaves them, since nothing
+mounts them any more: `docker volume rm knightwatcher_out knightwatcher_var knightwatcher_server`
+deletes them once the folders hold what you need.
+
+### Upgrading an install from 0.3.0 or earlier
+
+Its `.env` names `./var/out`, `./var` and `./var/server`, as `.env.example` did then, and those
+stay folders on the host: nothing moves, and nothing needs doing. Its `KW_BACKUP_LOG` and
+`KW_DATA_DISK` keep working as well. Only an `.env` that leaves `KW_VAR` or `KW_SERVER_VAR` out
+would start on an empty volume, since their defaults are now volumes: add `KW_VAR=./var` and
+`KW_SERVER_VAR=./var/server` to it before you upgrade.
+
+The volumes need an image of this release or later, which makes the folders for Docker to copy. An
+image of 0.3.0 or earlier has none, so a new volume starts owned by root and the containers cannot
+write in it. An install that moves to the volumes therefore sets `KW_VERSION` to this release or
+later first.
 
 ## Keep it on your network
 

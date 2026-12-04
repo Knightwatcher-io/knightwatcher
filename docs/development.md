@@ -343,7 +343,7 @@ pattern and before a release.
 ### The clean start
 
 `tools/clean-start.sh` checks that a new install starts cleanly on a machine that is not the
-operator's. It needs Docker with its compose plugin, `setfacl` and `python3`, and runs within the
+operator's. It needs Docker with its compose plugin and `python3`, and runs within the
 ceiling of `tools/capped.sh`, each container capped at 2 CPUs and 1 GB:
 
 ```bash
@@ -352,18 +352,18 @@ tools/clean-start.sh
 
 It copies the files git would commit (so no `config.toml`, `.env` or `var/`) to a scratch folder
 and follows the README's quick start there: `config.example.toml` and `.env.example` copied as
-they are, `var/out` and `var/server` made and granted to uid 10001, a touched backup log. In `.env`
-it fills the backup log and the data disk's folder (both under `var/`) and the server's address
-and port (127.0.0.1 and a free one), and nothing else; no `COMPOSE_` variable of the caller's
-reaches compose, and no `KW_` one but the `KW_CAPPED`, `KW_CPU` and `KW_MEM` of `tools/capped.sh`,
+they are, and in `.env` the server's address and port (127.0.0.1 and a free one), and nothing
+else. The folders the containers write in are therefore the run's own Docker volumes, the backup
+log is `/dev/null` and the data disk's folder is the copy's `providers`. No `COMPOSE_` variable of
+the caller's reaches compose, and no `KW_` one but the `KW_CAPPED`, `KW_CPU` and `KW_MEM` of `tools/capped.sh`,
 which compose does not read. `compose.yaml` is used as it is under a layer of the run's own: an
 image tag, a project name and container names of the run, so nothing of a running deployment is
 named, and both containers on one internal Docker network, the collector taken off the host's
 network for it. The image is built from the copy.
 
 Then, within two minutes of the start, it checks that `--check-config` in a one-off collector
-container exits 0, that both health checks pass, that `state.json` keeps the contract, that the
-enabled sources are host, wan, dns, backup, updates and ssh and every one is read (`ok: true`),
+container exits 0, that both health checks pass, that `state.json`, as the server serves it from
+the run's output volume, keeps the contract, that the enabled sources are host, wan, dns, backup, updates and ssh and every one is read (`ok: true`),
 that wan and dns are read as down (`facts.wan.up` and `facts.dns.up` false, as nothing outside
 answers) with `wan_down` raised, and that the page and `data/state.json` load from the server.
 `.env.example` leaves the usage counts off, so the checks hold that `state.json` says the counts
@@ -371,9 +371,10 @@ are off, that the collector logged once that they are off, and that it made no a
 Its lines on the usage counts are printed. An
 internal network publishes no port, so the page is fetched from the host at the server's address
 on that network; the resolved 127.0.0.1 binding is printed but not bound. It exits 0 when every
-check passes and 1 otherwise, with the containers' last log lines. The containers, the network,
-the image and the scratch folder are removed however it ends, and it prints `docker ps -a`,
-`docker network ls` and `docker images` filtered to the run's names, each empty, and the running
+check passes and 1 otherwise, with the containers' last log lines. The containers, the volumes,
+the network, the image and the scratch folder are removed however it ends, and it prints
+`docker ps -a`, `docker volume ls`, `docker network ls` and `docker images` filtered to the run's
+names, each empty, and the running
 deployment's containers with their start times before and after. A run takes about 40 seconds
 once the base image is pulled.
 
@@ -523,8 +524,8 @@ docker compose up -d
 How to deploy the image, or the page alone to a web server of your own, and why the page goes
 before the collector, is in [display.md](./display.md#deploying).
 
-`compose.yaml` takes its relative paths (`./config.toml`, `./var`, and `./providers` for the
-provider files) from the project directory: the folder `docker compose` runs in, or the one given
+`compose.yaml` takes its relative paths (`./config.toml`, `./providers` for the provider files
+and the data disk, and any host folder `.env` names, such as `./var`) from the project directory: the folder `docker compose` runs in, or the one given
 with `--project-directory`. A deployment that builds from a clean export but runs compose against
 another checkout must bring that checkout up to the same commit first, so that it has
 `providers/` with its `.gitkeep`; otherwise the providers mount has no source and neither container
