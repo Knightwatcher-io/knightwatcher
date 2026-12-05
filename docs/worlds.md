@@ -63,8 +63,8 @@ cost, which `pack.js` checks and costs a pack's effects by, and draws them for t
 
 A pack of format `[1, 0]` reads exactly as before: none of the new sections is a field of it, only
 the base pack may carry builds, and `pick` and `lamp` are free as palette set names.
-`tests/web/base-read.test.js` holds the base pack's whole read, its signed bytes and six of its looks
-equal to a copy stored from the library before format 1.1.
+`tests/web/base-read.test.js` holds the base pack's whole read, its signed bytes and eighteen of its looks
+(six on each of its three builds) equal to a copy stored from the library before format 1.1.
 
 What 1.1 changes for the sections 1.0 has:
 
@@ -530,6 +530,7 @@ knight's rule for signatures and puts its parts in place under their long names,
 | each member of the cast | `KW.cast.<role set>['<pack>/<member>']` (`patrons`, `foes`, `critters`, `pets`), not enumerable | the preset's `cast`, the look's `monarch`, `foe`, `critter` and `pet` |
 | each word set and overlay | compiled and kept, for `useWords()` and `useOverlay()` | the preset's `words` and `overlay`, the look's keys of those names |
 | each prop set | compiled kind by kind when first chosen, as before | the preset's `props`, `[look.devices]` |
+| each sky set | kept as data, which `KW.world.useSky()` puts in use for the chosen world | the preset's `sky`; no setting chooses it apart from the world |
 | its bodies, swatches and items | read by the knight, which reads the same texts | the preset's `body` and `outfit`, the look's `build`, `skin`, `hair`, `tabard` and `plume`, `[look.items]` |
 
 Not enumerable means the engine and the settings, which list the base world's scenes and cast by
@@ -691,7 +692,7 @@ loads it after the base pack's. It holds:
   (`"when": ["cond:night", "tv"]`), lays the set's light over the dark room: six faint `flicker`
   glows in the picture's blues, four round the set and two on the bed. Its places, spot, rounds, `tv` (`none`: its own set) and `can` are
   the code scene's,
-  and so are its rests: `stool`, `{ "kind": "surface", "x": 460, "y": 476, "w": 76, "h": 80 }`,
+  and so are its rests: `stool`, `{ "kind": "surface", "x": 484, "y": 476, "w": 76, "h": 80 }`,
   `pegs`, `{ "x": 618, "y": 228, "a": "flat", "stamp": "peg" }`, and `wall`, `{ "kind": "hang", "x":
   844, "y": 164, "w": 100, "h": 140 }`. It takes the helmet off, keeps the weapon away, is quiet and
   hosts the feast. Its `bed` is `{ "head": [-15, 262], "blanket": "blanket", "zeds": [150, 270] }`
@@ -786,7 +787,7 @@ fade, at 1 400 by 600, comes to:
 | smithy | 1 278 | |
 | court | 563 | |
 
-with glows at 5 at the most and blits at 41. `tests/web/sky.test.js` measures them, and prints
+with glows at 5 at the most and blits at 38. `tests/web/sky.test.js` measures them, and prints
 them with `SKY_COSTS=1` ([tests.md](./tests.md#what-each-test-file-checks)).
 The shapes are counted with each tile's repeats and each stamp's shapes written out. The camp's
 glows are the fire's light and the seven fireflies, the smithy's the calm fire's light, the flared
@@ -812,7 +813,7 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 393 531 bytes, against the 512 KiB a pack may;
+court counts none of them. The whole file weighs 393 677 bytes, against the 512 KiB a pack may;
 the cat's stamps are 106 KB of it and the lamps' 15 KB. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each
 frame and 1 for what falls, against a limit of 200 for each. The cat's poses cost from 621 fills

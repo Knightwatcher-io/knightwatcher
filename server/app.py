@@ -5,8 +5,8 @@ It serves five things and nothing else:
   - the page, the files of web/ as the image holds them (stamped with their version by
     server/stamp.py), read into memory once at start, so that an address is looked up by name and
     can never reach a file outside them;
-  - the collector's output, from its folder mounted read-only: data/state.json, and the packs it
-    downloaded in data/packs/, each by a plain name;
+  - the collector's output, from its folder mounted read-only: data/state.json, and the packs put
+    in its packs folder, served at data/packs/, each by a plain name;
   - the shared settings at api/settings: GET gives them, PUT replaces one or more sections (see
     server/store.py);
   - the admin page's API under api/admin/, behind the admin password (see server/admin.py); the

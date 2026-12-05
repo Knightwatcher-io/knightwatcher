@@ -37,7 +37,7 @@ world rule, the shared settings and the screen.
 | `packs/medieval.pack.js` | the carrier of the medieval world's pack, `packs/medieval.pack.json`, which holds every scene, the devices and the cast as data; see [worlds.md](./worlds.md) |
 | `js/state.js` | reading `data/state.json` and turning it into what the engine needs, the words for the streams (`streamWords`), the weather (`weatherOf`, and `skyOf`, what the sky draws from a file at a moment), the sky's hooks (`skyHooks`, `todOf`), the demo's sun day (`sunDay`) and the engine's `input.sky` (`skyInput`), deciding when to reload for a new version, and the display's id it posts to the server (`displayId`, `reportDisplay`) |
 | `js/engine.js` | the frame: scene choice, the patrol and its walk, the television, the swat, the pet's catch (`KW.engine.pet`), events and the foe player that plays a foe's entrance, strike and exit, and the shot of a foe that fires (`KW.engine.foe`), the shots of a weapon that fires, their flash and their burst (`KW.engine.shots`; see [The effects](#the-effects)), drawing order, and the devices in their places (`KW.devices`) |
-| `js/demo.js` | the invented conditions and streams, the review bar with its Sky row, and the demo loop, four of whose steps have a sky of their own |
+| `js/demo.js` | the invented conditions and streams, the review bar with its Sky and Devices rows, and the demo loop, four of whose steps have a sky of their own |
 | `js/settings.js` | `KW.settings`: the levels the display's settings come from, the saved settings (the server's, shared by every display, or this browser's own), keeping them in step with the server (`connect`), the look and the engine's input made from them, the clock's words, and the settings screen (see [Settings](./display.md#settings)) |
 | `js/main.js` | start-up (starting the knight and then the world from the medieval world's pack, setting the overlay's custom properties on the display, reading the address's hooks, applying the settings and mounting their screen, asking the server for the shared settings, fetching the downloaded packs and starting the world again with them, posting the display's id to the server, sizing), the clock and the words over the scene, the sky's clock and `input.sky` each frame, the choice of mode (a demo forced by `?demo` asks the server nothing), the hash listener that opens the settings screen, the check for a new version |
 | `admin/index.html`, `admin/admin.js`, `admin/admin.css` | the admin page, served by the bundled server alone; see [The admin page](./display.md#the-admin-page) |
@@ -794,9 +794,9 @@ by its id, `homes`, the world's own scene for each condition, and `foe` and `cri
 the banned address's event and the critter a blocked advert becomes, each by the name `KW.cast`
 knows it by (`goblin`, `fly`, or another world's member by its long name). The engine draws the foe
 and the critter the input names when `KW.cast` has them, and the goblin and the fly otherwise; the
-patron and the pet likewise by `patron.id` and `pet.id`. The words and the overlay the settings
-choose (`words`, `overlay`) are not the engine's: `main.js` puts them in use with
-`KW.world.useWords` and `useOverlay` and sets the overlay's properties on the display again. `KW.engine.sceneOf(w, t)` gives the scene the winning condition `w` plays in: the one
+patron and the pet likewise by `patron.id` and `pet.id`. The words, the overlay and the prop sets
+the settings choose (`words`, `overlay`, `kinds`) are not the engine's: `main.js` puts them in use with
+`KW.world.useWords`, `useOverlay` and `useKinds` and sets the overlay's properties on the display again. `KW.engine.sceneOf(w, t)` gives the scene the winning condition `w` plays in: the one
 `scenes` names for it when that scene lists the condition in its `can`, else the one `homes` names
 under the same rule, else the condition's own in code (`w.scene`, from `KW.state.CONDITIONS`), else
 the quiet scene of the moment. A condition with no scene of its own follows the quiet scenes

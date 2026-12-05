@@ -4,7 +4,9 @@
 to a temporary name and then renamed into place, so the page never reads half a file. The page
 fetches it every five seconds.
 
-Every value below is invented.
+Every value below is invented. The examples keep to the parts they are about: the collector writes
+`quiet_parts` and `config` in every file, and `facts` has a key for every section named below,
+`null` for one that has no reading.
 
 ```json
 {
@@ -355,8 +357,9 @@ shown:
   the collector has the reading behind it (the backup only once a completion is known), whether
   or not `quiet_line` had room for it, so fitting the line is the page's job. Every value is a
   string, formatted by the collector exactly as `quiet_line` has it: the page chooses the words
-  and joins them, and does not format a number or a time. A page with no words for a part, or a
-  file with no `quiet_parts`, shows `quiet_line`.
+  and joins them, and does not format a number or a time. The collector writes the list in every
+  file, whether or not `conditions` is empty. A page with no words for a part, or a file with no
+  `quiet_parts`, shows `quiet_line`.
 - **`events`** are things that happened, for the page to act out once. `seq` only ever rises, and
   the page remembers the highest it has played. The collector keeps the last 20. `type` is one of
   `ad_blocked`, `ip_banned`, `import`, `backup_done`. `text` is a caption of at most 44
@@ -388,6 +391,7 @@ shown:
   `bans_24h` at the next read ([collector.md](./collector.md#attacks)). `pi.up` says whether the
   Pi of `[sources.pi]` answered its last check, so it turns false at the first check it misses;
   whether the Pi has been silent long enough to count as down is its entry in `devices`.
+  `backup.last_ok` and `backup.age_h` are `null` until a completion is known.
 - **`facts.streams`** says what plays, from the streams provider (Tautulli by default), as far as
   the collector's setting `show` in
   `[sources.streams]` lets it out ([configuration.md](./configuration.md#sourcesstreams)). It is
@@ -440,7 +444,7 @@ shown:
 
   | Key | Is |
   |---|---|
-  | `at` | the time the reading describes, as a UTC timestamp: Open-Meteo's `current.time`, the start of its 15-minute interval. `null` when no reading of the weather has been had for the location |
+  | `at` | the time the reading describes, as a UTC timestamp: Open-Meteo's `current.time`, the start of its 15-minute interval. This collector always gives it; the contract also allows `null`, for a section with no reading of the weather, and the page treats that as a stale reading |
   | `now` | the weather now: `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` or `thunder`, mapped from `code`. `null` with `at`, and for a code the collector does not know |
   | `wind` | the wind's strength: `calm` (0 to 11 km/h), `breezy` (12 to 38) or `strong` (39 and above), mapped from `wind_kmh`. `null` with `at` |
   | `code` | the WMO weather code Open-Meteo gave, a whole number from 0 to 99, for the status page; the page never draws from it. `null` with `at` |
@@ -540,7 +544,7 @@ shown:
   - `display`: `headline` is `small`, `medium` or `large`; `clock` is the number `24` or `12`;
     `helmet_indoors` is `true` or `false`; `lightning` is `true` or `false`, whether thunder
     lights the sky with a flash.
-  - `quiet`: `scenes` is a list of one or more of `battlement`, `camp`, `house` and `yard`, or
+  - `quiet`: `scenes` is a list of one or more of `battlement`, `camp`, `house`, `yard` and `smithy`, or
     long names of quiet scenes, with no repeats, in the order they take turns; `minutes` is a whole number from 1 to 240, how long
     each quiet scene shows.
   - `scenes`: the scene a condition plays in, by condition id, such as `{ "cpu_hot": "camp" }`.

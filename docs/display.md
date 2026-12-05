@@ -255,7 +255,7 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
 
 1. **The address's hooks**: `wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
    `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`,
-   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=` and `sc=` (see [The address](#the-address)).
+   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=`, `lt=` and `sc=` (see [The address](#the-address)).
    They keep screenshots the same whatever is saved.
 2. **The saved settings**, made on the settings screen. Served by the bundled server they are the
    deployment's, kept by the server and the same on every display (see
@@ -271,8 +271,8 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
    each monarch's own hair and robe ("As drawn", `null` in what `now()` gives), the mouser cat in
    its calico coat, the goblin, the fly,
    the medieval devices, overlay and words, all five quiet scenes, and each condition in its own
-   scene; with a medium headline, a 24-hour clock, the helmet off indoors, and ten minutes for each
-   quiet scene in live mode and one in the demo.
+   scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, and
+   ten minutes for each quiet scene in live mode and one in the demo.
 
 The keys, the values each may take and the page's own defaults come from the settings schema,
 `collector/settings-schema.json`, through the copy `tools/settings-schema.js` writes between the

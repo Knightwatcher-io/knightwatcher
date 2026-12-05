@@ -250,7 +250,7 @@ format's shapes, so the pack carries each pose of each coat drawn out, as stamps
 from the code's drawing, `KW.props.PETS.cat.cells`: each pose trimmed to the pixels it paints, cut
 into tiles of at most 64 by 64, each tile trimmed again and written at its place from the feet in
 runs (`"runs": true`, [scenes.md](./scenes.md#shapes-coordinates-and-terms)), its key the tile's
-colours in the order they first appear, `a` to `z` and then `A` to `Z`. A pose takes two to six
+colours in the order they first appear, `a` to `z` and then `A` to `Z`. A pose takes two to five
 tiles. The tool also writes the member `pet.cat`:
 
 | Field | Is |

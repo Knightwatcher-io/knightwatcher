@@ -123,6 +123,7 @@ loaded`).
 | `tv` | optional, format 1.4 and later: where the television stands while something streams, `{ x, stand, watch }` (below) |
 | `sky`, `light`, `ground` | optional, format 1.5: where the scene's sky shows, what lights it and casts shadows, and where weather lands ([The sky, the light and the ground](#the-sky-the-light-and-the-ground)) |
 | `foe` | optional: where a foe may stand |
+| `crate` | optional: the stretch of floor an import's crate may land on |
 | `pole` | optional: 1 to 16 shapes |
 | `sound`, `companion` | reserved: an object or absent, never read |
 
@@ -439,6 +440,7 @@ What a compiled scene gives, from the pack's fields ([page.md](./page.md#the-sce
 | `over(t, s)` | the over layers, the sleeper's Zs in a scene with a `bed`, and the quench's steam, drips and glint in a scene with a `quench`; only when there is any of them, as a code scene without `over` has none |
 | `key(s)` | worked out by the compiler, below |
 | `drawn(mon)` | `seat`: each patron's own hair and robe colours, from `KW.cast.patrons`, as `court.js` gives them for the settings' "As drawn" |
+| `target`, `struck()` | in a scene with a `target`: the point a shot at it aims at, and a function giving the time of its last blow, from the act below |
 | `sky`, `light`, `ground` | the same fields, as plain data, in a pack of format 1.5 |
 | `paintLayer(s, i)`, `stillLayers` | each still layer alone and how many there are, in a pack of format 1.5, for the sky's backdrop, which paints them a layer at a time |
 | `cost` | the scene's own frame cost from the counts step, in a pack of format 1.5, which the weather's fall is thinned to leave room for |
@@ -536,9 +538,9 @@ rounded, when any of their rests counts from the spot, and then, once for each s
 first painted, `'|'` and the equipped item's name, `KW.knight.rest.key(slot)`, so a change of gear
 paints the backdrop again. The cellar's and the camp's still layers wait on nothing, so their keys
 are always empty and each backdrop is painted once for each shape of the screen, as the code scenes'
-are. The battlement's rope is painted only while the WAN is down, so its key is `1` then and `0`
-otherwise, where the code scene's is `wan` and the empty string: the strings differ, and the states
-they tell apart are the same. The smithy's key is `|440||kw.base/main.greatsword` at its spot with
+are. The battlement's still layers wait on `!day`, `day` and the WAN being down, so its key is three
+characters: `100` on a night with the WAN up, `101` with it down and `010` by day, where the code
+scene's is `wan` and `|day`: the strings differ, and the states they tell apart are the same. The smithy's key is `|440||kw.base/main.greatsword` at its spot with
 the greatsword and no shield, and `|440|code|code` on the knight's code path, where the code
 smithy's are `440|kw.base/main.greatsword` and `440|code`. The house's still layers wait on `tv` and
 `!tv` and paint the weapon and the shield, so its key is `10|kw.base/main.greatsword|` with the
@@ -582,7 +584,7 @@ and the goblin digs out of the ground, as at the camp.
 plays there, built inside the compiler's own table of acts, since the engine calls a scene's
 `act(t, s)` and is not to change until it plays acts from the parts itself. It is `act()` in
 `yard.js` with the yard's numbers taken from the part: at a spot whose round's act is `train`, while
-all is quiet, a swing of 900 ms every `every` ms, the target struck once the swing is `hitAt` ms in;
+all is quiet or something streams, a swing of 900 ms every `every` ms, the target struck once the swing is `hitAt` ms in;
 while the CPU runs hot, a swing every second, struck at 470 ms, the eyes half shut and the body
 bobbing. A blow is not counted again within 2 000 ms (600 while hot). Struck, the target's group
 moves by `Math.round(Math.sin(a / 60) * 15 * (1 - a / 900))` pixels, `a` the ms since the blow, until
@@ -745,7 +747,7 @@ contrast outside a patron, a pick inside a band list or an effect, an effect ins
 triggered effect (`burst`) in a scene without a target or an anvil, a burst of sparks on a target's
 blow and of straw on the hammer's, a scene with both a target and an anvil, bellows or a quench, a
 scene that hosts the
-flies without the crate or the crate without the flies, a reference to one of the user's sets
+flies without the crate or the crate without the flies, the mark `sky` in a scene with no `sky`, a reference to one of the user's sets
 (`@skin.*`, `@hair.*`, `@tabard.*`, `@plume.*`) in a scene's layers, a stamp or a prop, which the
 library accepts, and the field `pole`. A scene that needs one of these adds the rows to the
 compiler's tables: a shape kind to `SHAPES`, a mark to `MARKS`, an act beside the target's and the

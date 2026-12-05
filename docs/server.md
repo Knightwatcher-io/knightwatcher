@@ -1,7 +1,7 @@
 # The server
 
 Knightwatcher comes with a small web server of its own, run beside the collector by
-`docker compose up`. It serves the page, the collector's `state.json` and the downloaded packs in
+`docker compose up`. It serves the page, the collector's `state.json` and the packs in
 `data/packs/`, keeps the settings chosen on the displays' settings screens for the whole deployment,
 so that every display shows the same knight, serves the admin page, where the household's
 sources, thresholds and devices are set behind a password, and counts the displays that show the
@@ -20,7 +20,7 @@ page.
 | `/version.json` | the page's version, which open displays check every five minutes | `no-cache` |
 | the page's other files | scripts, styles, the font, the icons, the packs that ship with the page | a year when the address carries `?v=`, as the stamped page's addresses do; `no-cache` otherwise |
 | `/data/state.json` | the collector's latest state file | `no-cache` |
-| `/data/packs/<name>.json` | the downloaded packs, in the `packs` folder of the collector's output folder, each by a plain name | `no-cache` |
+| `/data/packs/<name>.json` | the packs in the `packs` folder of the collector's output folder, `index.json` among them, each by a plain name | `no-cache` |
 | `/api/settings` | the shared settings: `GET` and `PUT` | `no-cache` |
 | `/api/displays` | where each page posts its display id: `POST` alone | never kept (`no-store`) |
 | `/admin` | sends the browser on to `admin/`, the admin page | `no-cache` |
@@ -44,10 +44,13 @@ can reach a file outside them.
 **The collector's output** is its output folder, mounted read-only. Only `state.json` and the
 `.json` files of `packs/` with a plain name (letters, digits, `.`, `_` and `-`, not starting with a
 dot) are served; a link, a folder, a file over 4 MiB and anything else in the folder are not. The
-server reads each afresh, since the collector rewrites them.
+server reads each afresh, since the collector rewrites `state.json`. The packs in `packs/` are
+put there by hand: the collector does not download any
+([library.md](./library.md#downloaded-packs)).
 
 **Content types** are set by extension: `text/html`, `text/javascript` and `text/css` with
-`charset=utf-8`, `application/json`, `image/svg+xml`, `image/png`, `image/x-icon`, `font/ttf`. Every
+`charset=utf-8`, `application/json`, `image/svg+xml`, `image/png`, `image/x-icon`, `font/ttf`,
+`font/woff2` and `text/plain; charset=utf-8`. Every
 answer also says `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a
 content security policy that lets the page load only from its own address. The admin page and
 `/api/admin/...` also say `X-Frame-Options: DENY` and `frame-ancestors 'none'`, so that no other
@@ -116,6 +119,7 @@ lists every one. The other refusals:
 | 400 | a body that is not JSON (`NaN` included) | `the body is not JSON` |
 | 400 | a body that is not an object, names no section, names another (`sources: unknown table`), or a `v` other than 1 | the problem, as above |
 | 403 | an `Origin` header that does not name the address the request was sent to, or `Sec-Fetch-Site: cross-site` | `a page from another address may not change the settings` |
+| 400 | a `Content-Length` that is not a number | `the Content-Length is not a number` |
 | 411 | no `Content-Length`, or a chunked body | `send the settings with a Content-Length` |
 | 413 | a body over 16 KiB | `the settings are larger than 16384 bytes` |
 | 415 | a `Content-Type` other than `application/json` (a `charset` is allowed) | `the settings are sent as application/json` |

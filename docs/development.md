@@ -67,12 +67,13 @@ tests/
                      before format 1.1 (base-read.json), a state file with the settings'
                      defaults (state-defaults.json), and crossbow.js, the trial crossbow of
                      format 1.2 that the tests of weapons that fire make in memory
-  tools/             node tests for tools/deploy.sh, tools/pack-carrier.js, tools/sign-pack.js,
-                     tools/settings-schema.js, tools/cat-stamps.js, tools/check-private.sh and
-                     tools/shot-scale.js
+  tools/             node tests for tools/capped.sh, tools/check.sh, tools/deploy.sh,
+                     tools/pack-carrier.js, tools/sign-pack.js, tools/settings-schema.js,
+                     tools/cat-stamps.js, tools/check-private.sh and tools/shot-scale.js
   site/              node tests for the website's build, its docs and Supported Feeds
                      (docs.test.mjs), its markdown renderer and its Worker
 tools/
+  check.sh           runs the checks a pull request must pass, by subset (see Checks)
   deploy.sh          copies web/ to a served folder and stamps the copy with a version
   pack-carrier.js    writes the carrier of each pack in web/packs/
   cat-stamps.js      writes the mouser cat's stamps and cast member into the medieval world's pack,
@@ -100,7 +101,8 @@ docs/                this documentation, indexed in docs/README.md; install.md i
 legal/               the privacy notice, the art licence (ART-LICENCE.md, the full text in
                      LICENSE-ART), the name and the logo, and the DCO
 .github/             CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md and SUPPORT.md, the issue
-                     forms, the pull request template and the workflows
+                     forms, the pull request template, the workflows, CODEOWNERS, the issue labels
+                     (labels.yml) and Dependabot's settings
 providers/           provider files of the user's own: shipped empty with a .gitkeep, everything
                      else in it ignored by git, mounted read-only into both containers
 README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example  pyproject.toml
@@ -231,7 +233,8 @@ thrown away after the run; without it that test is skipped and says why.
 The last two need a `.env` and a `config.toml` in place; see
 [configuration.md](./configuration.md). `tests/collector/test_schema.py` checks the settings schema
 against the collector, `config.example.toml`, `.env.example` and `compose.yaml`, each service's
-mounts included, and that the server is given no variable but its address and port.
+mounts included, and that the server is given no variable but the admin password, the names it
+answers to and the address and port it is published on.
 `tests/collector/test_reload.py` checks admin.json laid over `config.toml`, the start and reload
 rules, the credentials' names and the acknowledgement in the state file.
 `tests/collector/test_provider_files.py` checks the providers folder: which files are read and

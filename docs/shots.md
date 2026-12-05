@@ -381,7 +381,7 @@ CHROME=/path/to/chrome-headless-shell PAGE=/tmp/kw-code/index.html tools/shots.s
 ```
 
 The comparison prints `identical bytes` only when both sets show the same minute on the clock;
-otherwise `pixels equal outside the clock` is the same result. A set of 298 takes about two minutes, so the two
+otherwise `pixels equal outside the clock` is the same result. A set of 386 takes long enough that the two
 sets seldom show the same minute, and `pixels equal outside the clock` is the usual result.
 
 ## The website's pictures

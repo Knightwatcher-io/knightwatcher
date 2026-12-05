@@ -48,9 +48,9 @@ A pack file is UTF-8 JSON holding an envelope:
 |---|---|
 | `kwpack` | `1` |
 | `pack` | an object, the pack (below) |
-| `sig` | an object: `alg` `"ed25519"`, `kid` the name of a public key, `value` the signature in base64; see [Signing](#signing) |
+| `sig` | an object: `alg` `"ed25519"`, `kid` the name of a public key (`^[a-z0-9][a-z0-9.-]{0,31}$`), `value` the signature in base64; see [Signing](#signing) |
 
-`kwpack` and `pack` are required. No other key is allowed. A page may accept a pack with no `sig` only when it asks for that (see
+`kwpack` and `pack` are required, `sig` is optional, and no other key is allowed. A page may accept a pack with no `sig` only when it asks for that (see
 `allowUnsigned` under [The library](./library.md#the-library)).
 
 ## The pack
@@ -119,7 +119,7 @@ ramp to `draw()`.
 
 **`palettes`** holds the pack's own sets: up to 16 sets of 1 to 32 entries, such as `{"lantern":
 {"glass": "#fff3a0", "rim": [[0.3, "@base.n0"], [1, "@base.n2"]]}}`. A set name matches
-`^[a-z][a-z0-9-]{0,31}$` and may not be a reserved name; an entry name matches
+`^[a-z][a-z0-9-]{0,31}$` and may not be a reserved name (in a pack of format 1.1 or later, `pick` and `lamp` are reserved too, see [Format 1.1](./worlds.md#format-11)); an entry name matches
 `^[a-z0-9][a-z0-9-]{0,31}$`. An entry is a fill, and a reference in it may name only `@base`. A
 pack's shapes read its own sets and the five reserved ones, never another pack's.
 
@@ -306,6 +306,7 @@ The order of one frame, front to back reading down; the engine's own steps are i
 |---|---|
 | `none` | arm L, gauntlet L, arm R, gauntlet R |
 | `hammer` | arm L, gauntlet L, arm R, [the hammer], gauntlet R |
+| `tool2`, the smith's tool in both hands (the tongs, the bellows' handle) | arm L, arm R, [the tool], gauntlet L, gauntlet R |
 | `twoR`, the two-handed blade leaning right | arm R, arm L, the weapon, gauntlet R, gauntlet L |
 | `twoL`, leaning left | arm L, arm R, the weapon, gauntlet L, gauntlet R |
 | `one`, one-handed | arm L, gauntlet L, the shield, arm R, the weapon, gauntlet R |
@@ -697,7 +698,7 @@ with `ed25519.js`. Nothing about the signed bytes is written twice.
 
 ```bash
 PACK_KEY_KW1="$(...)" node tools/sign-pack.js web/packs/base.pack.json   # sign with kw1
-node tools/sign-pack.js --kid kw2 web/packs/*.pack.json                  # sign with kw2, from PACK_KEY_KW2
+node tools/sign-pack.js --kid kw2 web/packs/*.pack.json                  # sign with kw2, from PACK_KEY_KW2 (--kid=kw2 also works)
 node tools/sign-pack.js --unsign web/packs/base.pack.json                # take the signature off
 ```
 
@@ -706,7 +707,7 @@ node tools/sign-pack.js --unsign web/packs/base.pack.json                # take 
   holds the key as PKCS#8 PEM (`-----BEGIN PRIVATE KEY-----`). The tool never prints, logs or
   writes it, and refuses to run when the variable is missing or empty, when it holds anything but
   an Ed25519 private key, and when the key's public half is not the one `KEYS` holds under the kid.
-- Each file is checked first, as a `dev` page reads it, with any `sig` it already carries set
+- A file's name ends in `.pack.json`; the tool refuses any other. Each file is checked first, as a `dev` page reads it, with any `sig` it already carries set
   aside, so a pack edited after signing can be signed again. Every file is checked and its
   signature made before any file is written, so one bad file leaves all of them as they were.
 - The signature goes into the envelope's `sig` as `{ "alg": "ed25519", "kid": ..., "value": ... }`.
@@ -717,7 +718,7 @@ node tools/sign-pack.js --unsign web/packs/base.pack.json                # take 
   `ed25519.js` as the verifier. If it does not verify, the file is put back as it was and the tool
   fails.
 - `--unsign` takes the `sig` out, with the comma before it, and needs no key.
-- Either way the tool writes the file's carrier again with `tools/pack-carrier.js`.
+- Either way the tool writes the file's carrier again with `tools/pack-carrier.js`: `NAME.pack.js` beside `NAME.pack.json`, one line that pushes the file's text onto `KW.packText`, so that a page opened from disk can load the pack ([library.md](./library.md#carriers)). Run `node tools/pack-carrier.js` yourself after any other change to a shipped pack file.
 
 **The private key is held outside the repository**, by a private release process that runs the
 tool with the variable set; it is never written to a file beside a checkout. The signature itself

@@ -23,8 +23,10 @@ then one every six hours. After a failed attempt it tries again an hour later. A
 - the Knightwatcher version, the days since the install id was made, and the hours the collector
   has been running;
 - the world, the knight's build, and the built-in items and look chosen for the display;
-- which sources are on, by the name of their built-in provider, and how many imports and generic
-  checks there are;
+- which sources are on: by the source's own name for one the collector reads with code of its
+  own, such as `host` or `weather`, and otherwise by the name of the built-in provider it uses
+  (or `custom` for a provider file of your own), never with its settings; and how many imports
+  and generic checks there are;
 - how many displays have shown the page in the last six hours.
 
 Anything you made yourself, such as a world, an item, a colour or a provider file, is sent as
@@ -185,8 +187,9 @@ You can also withdraw your consent to the usage counts at any time, by turning t
 Valtora answers within one month and charges nothing.
 
 **For the usage counts, the install id is the only link between you and your rows.** Without it,
-Valtora cannot tell which rows are yours. It is in `install.json` in the collector's memory folder:
-the folder `KW_VAR` names in `.env`, which is `var/` beside `compose.yaml` by default. Send the
+Valtora cannot tell which rows are yours. It is in `install.json` in the collector's memory folder,
+which is the Docker volume `knightwatcher_var` unless `KW_VAR` in `.env` names a folder on the host.
+`docker compose exec collector cat /var/lib/knightwatcher/install.json` shows it. Send the
 install id to support@knightwatcher.io and say whether you want a copy of its rows or want them
 deleted. Deleted rows stay in Cloudflare's restore history for up to 30 days before they are gone
 for good. If the memory folder has been emptied since, that id is gone, and its rows can no longer

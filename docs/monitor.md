@@ -12,10 +12,12 @@ distributions package the same pieces under the same names.
 ## Before you start
 
 - **The page must already be served somewhere the host can reach**, for example
-  `http://127.0.0.1:8080/`, where the bundled server answers by default
-  ([server.md](./server.md)). The examples below use that address; put your own in its place.
-  Served by the bundled server, the monitor shows the settings chosen on any other display, so
-  it needs no keyboard or mouse of its own.
+  `http://127.0.0.1:8080/`, where the bundled server answers when `KW_SERVER_ADDRESS` in `.env`
+  is `127.0.0.1` or `0.0.0.0` ([server.md](./server.md#security)). Published on the host's
+  address on your network instead, it does not answer on the loopback: use that address in its
+  place, and your `KW_SERVER_PORT` for 8080 if you changed it. The examples below use the
+  loopback address; put your own in its place. Served by the bundled server, the monitor shows
+  the settings chosen on any other display, so it needs no keyboard or mouse of its own.
 - **The kernel must see the monitor.** No display server is needed for this check:
 
   ```bash
@@ -88,8 +90,8 @@ The knight should fill the monitor within a few seconds.
 
 - **No cursor** appears unless a mouse is plugged in. A USB mouse or keyboard plugged into the
   host works in the browser.
-- **The screen stays on.** cage does not blank it, and the page's own wake lock works because a
-  loopback address counts as a secure context.
+- **The screen stays on.** cage does not blank it, and the page's own wake lock works at a
+  loopback address, which counts as a secure context, and not over plain `http` at any other.
 - **Kiosk mode is already full screen,** so the page's tap to go full screen has nothing to do.
 - **The host's console is still there** on the other virtual terminals. `sudo chvt 1` shows it
   and `sudo chvt 7` returns to the knight.

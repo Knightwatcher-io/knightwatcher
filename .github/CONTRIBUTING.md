@@ -56,7 +56,8 @@ git commit -s -m "fix(collector): read the pool's state"
 
 To sign off commits you have already made, `git commit --amend -s` does the last one and
 `git rebase --signoff main` every commit of your branch. A check on every pull request fails while
-any commit in it lacks a `Signed-off-by:` line naming its author.
+any commit in it lacks a `Signed-off-by:` line naming its author; merge commits and the commits of
+a GitHub App's bot, Dependabot's among them, are passed over.
 
 ## Pull requests and checks
 

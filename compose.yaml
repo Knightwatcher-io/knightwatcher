@@ -139,7 +139,7 @@ services:
     ports:
       - "${KW_SERVER_ADDRESS:?set KW_SERVER_ADDRESS in .env to an address of this host, or 0.0.0.0 for every one}:${KW_SERVER_PORT:-8080}:8080"
     volumes:
-      # The collector's output: state.json, the packs it downloaded, and the names of the
+      # The collector's output: state.json, the packs put in its packs folder, and the names of the
       # credentials it holds (credentials.json, read and never served). Read only.
       - ${KW_OUT:-out}:/out:ro
       # Settings, read only, so that the admin page checks a change as the collector will. It holds

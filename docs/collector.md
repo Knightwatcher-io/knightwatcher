@@ -10,7 +10,8 @@ standard library alone, and it runs as a container. Its settings are in
 
 1. **Read.** Every enabled source that is due is read at once, each in its own thread. A source is
    due when its last read began at least its `every_s` ago (10 seconds for `host`, `ssh`,
-   `updates` and `containers`, 60 for `backup`, 900 for `weather`, 30 for the rest), give or take
+   `updates` and `containers`, 60 for `backup` and for each entry of `[[sources.json]]`, 900 for
+   `weather`, 30 for the rest), give or take
    a second for the poll's own timing, so a source with an `every_s` below the interval is read at
    every poll. A source with an offset (`Source.jitter_s`, 180 seconds for `weather` and 0 for
    every other) waits that much longer: as each read begins, an offset from 0 to `jitter_s` is
@@ -164,7 +165,7 @@ source of its own, `json:<name>`, read at its own pace through the check kind
 (`collector/kinds/check.py`): the entry is compiled in memory into a provider file of one GET to
 its address, which the engine runs as any other ([Kinds and providers](#kinds-and-providers)). Its
 reading says whether its test holds on the value its path found. A path that finds nothing, or
-`null`, or an object or a list where a value is needed, fails the read for every test but
+`null`, or an object, or a list for any test but `contains`, fails the read for every test but
 `missing`.
 
 While the test holds, the check raises a condition of its own, `check:<name>`, through a tracker
@@ -179,8 +180,8 @@ writes it, `true` and `false` as themselves), the whole cut to 60. Its entry in 
 the borrowed condition in `as`. A check reads nothing of what the borrowed condition reads, so one
 acted as `attack` leaves `facts.security.attack` alone.
 
-When a change is taken up, a check whose address, path, test, `value`, header and `as` stay the
-same keeps its state, taking up new words and a new `for_s`; any other change starts it afresh,
+When a change is taken up, a check whose address, path, test, `value`, header, `secret`,
+`verify_tls` and `as` stay the same keeps its state, taking up new words and a new `for_s`; any other change starts it afresh,
 and a check taken away is forgotten.
 
 ### Under strain
@@ -193,7 +194,8 @@ the new terms ([configuration.md](./configuration.md#removed-settings)). The mac
 host, read from `/proc` and named by `name` in `[sources.host]` (`Host` by default), and those each
 entry of `[[sources.usage]]` lists, read from a service through the usage kind
 ([Machines of [[sources.usage]]](#machines-of-sourcesusage)). A machine may set thresholds of its
-own, `cpu_pct` and `memory_pct`, in `[sources.host]` for this host and on its entry for the others;
+own, `cpu_pct` and `memory_pct`, in `[sources.host]` for this host and on its entry in `machines`
+for the others;
 each replaces the condition's for that machine alone.
 
 Each pair of machine and resource has its own record. A pair is raised at the first poll whose
@@ -554,7 +556,8 @@ The wind is rounded half up to a whole km/h, written as `wind_kmh`, and mapped t
 day's sunrise and sunset are rounded to the minute. A day whose `daylight_duration` is 0 or at
 least 86 340 seconds (a minute short of a whole day) has no sunrise or no sunset, and both are
 written `null`, since Open-Meteo gives such a day midnight to midnight; a time out of order fails
-the read. The first nine days are kept: yesterday and the coming week. A day with no sunrise and a
+the read. The request asks for eight days (yesterday, today and the six after), a reply of up to 16 is
+accepted, and the first nine are kept. A day with no sunrise and a
 day with no sunset are written alike, so under a midnight sun the page cannot tell the day from a
 polar night and draws night until the sun sets again, a known limit
 ([state.md](./state.md#fields)).
@@ -649,7 +652,7 @@ session id), and the kind lists those streams in the order it first saw each key
 never in the memory file, and only for the keys playing at the last read, so a stream that ends
 and comes back joins the end, and a restart starts the order afresh.
 
-A provider that logs in by session (`pihole`) logs in with one POST before its first read and
+A provider that logs in by session (`pihole` and `beszel`) logs in with one POST before its first read and
 keeps the session's id in the provider instance, in memory alone: it is never logged, never in
 the state or memory file, and never in an error. The id goes with every request after, so the
 source holds one of the service's sessions however often it is read, used until shortly before its

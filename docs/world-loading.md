@@ -66,6 +66,7 @@ A scene is drawn from code when:
 | the pack library is not loaded | `...: the pack library is not loaded` |
 | reading threw, which `read()` never should | `...: the pack kw.medieval was refused at the size step`, the reason `the pack could not be read: <message>` |
 | that scene failed to compile | `knightwatcher: the scene cellar is drawn from code: it could not be compiled: <reason>` |
+| the pack is loaded and gives no scene the engine knows | `...: the pack kw.medieval gives none of them` |
 | that scene threw while drawing, in this version of the pack ([When a part throws](#when-a-part-throws)) | `knightwatcher: the scene camp is drawn from code: it threw while drawing: <message>` |
 
 Otherwise the line is `knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn
@@ -91,7 +92,7 @@ console, which is the pair the base pack gives.
 | `pack` | `{ id, version, signed }` of the pack in use, or `null` |
 | `refused` | `{ id, step, reason }` when the pack was turned away, or `null` |
 | `scenes` | for each scene the pack gives that the engine knows, `'pack'` or `'code'` |
-| `faults` | `{ scene, reason }` for each scene that failed to compile, and `{ scene, reason, step: 'draw' }` for each that threw while drawing |
+| `faults` | `{ scene, reason }` for each scene that failed to compile, `{ scene, reason, step: 'draw' }` for each that threw while drawing, and `{ scene, reason, step: 'sky' }` for each whose sky threw ([When a part throws](#when-a-part-throws)) |
 | `note` | the last line written to the console |
 
 The devices are read in the same call, from the same pack: each kind of the prop set
@@ -101,7 +102,10 @@ refused, missing or not loaded, keeps the code's drawing from `KW.props.KINDS`; 
 is drawn as `box`, as before. The set's television, where it gives one, takes the place of the
 code's, `KW.props.TV`, the same way. A kind that fails to compile is drawn from code, with a line of its
 own, `knightwatcher: the device kind camera is drawn from code: it could not be compiled: <reason>`
-(`console.warn`), written before the scenes' line, which stays the last. A pack whose kinds all
+(`console.warn`), written before the scenes' line, which stays the last. A television that fails
+to compile or throws while drawing gives way to the code's the same way, with `knightwatcher: the
+television is drawn from code: it could not be compiled: <reason>` (or `threw while drawing`),
+written with the devices' lines, and its reason in `KW.world.tv.fault`. A pack whose kinds all
 compile adds no line. `KW.world.props` holds what `start` found for them:
 
 | Field | Holds |

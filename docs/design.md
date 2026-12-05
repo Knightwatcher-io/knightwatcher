@@ -167,7 +167,7 @@ listed in [packs.md](./packs.md#slots-and-the-drawing-order).
 The gear the knight is not holding is at rest where it belongs: the helmet on the stool in the
 house, the weapon on the house's pegs and across the smithy's anvil, and the shield on the wall
 beside the pegs and on the smithy's wall over the quench barrel. Where the knight carries no
-weapon (the cellar's crates, the house), the shield is put away with it.
+weapon (the cellar's crates, the house and the smithy), the shield is put away with it.
 
 The Raspberry Pi that watches the main host is a steaming raspberry pie, present in every scene.
 It is a fruit pie in a white dish, with a crimped lattice crust over raspberry filling, and the
@@ -282,7 +282,9 @@ and a state of the knight. Highest first:
 | `streaming` | quiet | the quiet scene of the moment | patrolling, and now and then watching the television |
 | `night` | asleep | house | in bed, screen dimmed |
 
-That is each condition's own scene. While something streams, the house's television stands in
+That is each condition's own scene. A generic check (`check:<name>`, see [generic checks](./collector.md#generic-checks))
+is acted as the condition it borrows, in that condition's scene and colour, with the check's own
+words. While something streams, the house's television stands in
 every scene, on a small table (in the cellar on a crate, clear of the shelf above), at the back of
 the floor clear of the devices and of the knight's spot, and its picture plays; the knight patrols
 the quiet scene of the moment and now and then walks over to the set to watch it. A stream at
@@ -337,8 +339,8 @@ updating, works the bellows while the CPU runs hot, the forge flaring with each 
 quenches a blade at a stop of its patrol; with a device down the knight stands where it is, as in
 any quiet scene. Under strain with memory short, the knight works the bellows bloated. The pie stands to the right of the knight's spot
 in the battlement, the camp and the house, and to the left everywhere else, so only those three
-can show the knight staring at the empty dish. The weapon is put away in the house and the cellar,
-so neither can show it raised against an attack. A condition the knight patrols through (the
+can show the knight staring at the empty dish. The weapon is put away in the house, the cellar and the smithy,
+so none of them can show it raised against an attack. A condition the knight patrols through (the
 crate of `disk_full`) needs a scene whose stops leave the knight's face alone: the cellar's guard
 stops and the yard's, not the stops where the knight sniffs or yawns. Under strain and hunger show
 on the knight alone, so every scene that leaves the pose alone can act them.
@@ -374,7 +376,8 @@ Each display has a settings screen, opened by pressing and holding anywhere on i
 a tap still toggles full screen. It holds the knight's look (build, weapon, skin, hair colour and
 style, tabard, plume, and under Armour the shield, helmet, plume style, body, shoulders, arms,
 hands, legs, feet and back), the monarch and the monarch's skin, hair and robe, the cat's coat, the display preferences
-(headline size, a 24-hour or 12-hour clock, whether the helmet stays on indoors), which quiet
+(headline size, a 24-hour or 12-hour clock, whether the helmet stays on indoors, whether
+lightning flashes in a storm), which quiet
 scenes take turns and for how long, the scene each offered condition plays in, and a read-only
 status page: the page's version, the state file's age, the sources and the packs. A side rail keeps every page one tap away. A choice applies at once, to the scene
 behind as well, which keeps running dimmed, and there is no Save button; each page ends with a
@@ -410,7 +413,10 @@ describes the screen and the levels in full.
 All seven scenes (battlement, camp, house, training yard, cellar, smithy and court), the knight,
 the cat and the props are drawn on one grid of 960 by 600 with the ground at 530, in whole pixels,
 scaled by a whole number of device pixels where the screen allows (three on the target tablet).
-The still part of a scene is painted once and kept. Only what moves is drawn each frame. The
+The still part of a scene is painted once and kept. Only what moves is drawn each frame. The sky,
+the light and the shadows follow the real day and night and the weather outside when the collector
+has a location to ask about (`[sources.weather]`, off by default; with it off every wall draws the
+night, clear and calm), and [page.md](./page.md#the-sky) describes how they are drawn. The
 knight is drawn from the base pack and the rest of the medieval world from its own pack, and each
 keeps a copy drawn by code, which the page falls back on when a pack
 cannot be used ([world-loading.md](./world-loading.md#two-copies-held-equal)).
@@ -435,7 +441,10 @@ A small Python program with no third-party dependencies, run as a container:
   or one web request each;
 - one output, written atomically: `state.json` in a folder the bundled server, or a web server
   of your own, serves;
-- one message out of the host, the usage counts, and only when the user turns them on with
+- one request to the weather service, only when the user writes `[sources.weather]`: the weather and
+  the sun times at a location rounded to about a kilometre, every 15 minutes by default
+  ([configuration.md](./configuration.md#the-weather));
+- one message to the project, the usage counts, and only when the user turns them on with
   `KW_ANALYTICS=on`: a few counts and built-in ids sent to the project at start and every six
   hours, never a name, an address or a credential, and nothing at all while they are off, as they
   are unless turned on ([configuration.md](./configuration.md#usage-counts)).

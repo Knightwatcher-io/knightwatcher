@@ -142,8 +142,8 @@ knight. `rig(o, build)` takes another build's measurements, which only the tests
   shoulder line (`dHeight`) as `main` is; with no shield equipped it hangs at the side as in
   `none`. The shield's group (left arm, left gauntlet, shield) is drawn
   before the sword's (right arm, sword, right gauntlet); while the sword hand is left of the root,
-  across the body, the order is `oneCrossed`: both arms, the shield, the sword and the right
-  gauntlet last. The sword arm stays behind the shield and the blade passes in front of it.
+  across the body, the order is `oneCrossed`: the left arm and gauntlet, the right arm, the shield, the sword and the
+  right gauntlet last. The sword arm stays behind the shield and the blade passes in front of it.
 
 **The poses with the sword and shield.** `pose()` and `swing()` give the one-handed fields when
 the look's weapon is one-handed, from three sets of numbers beside the greatsword's `BASE`:
@@ -472,7 +472,7 @@ and its `rest` marks pass the numbers.
 
 | Scene | Place | Holds | Fields |
 |---|---|---|---|
-| house | `stool` | the helmet | `kind: 'surface'`, `x` 460 and `y` 476 the middle of the stool's top, `w` 76 by `h` 80 the room above it |
+| house | `stool` | the helmet | `kind: 'surface'`, `x` 484 and `y` 476 the middle of the stool's top, `w` 76 by `h` 80 the room above it |
 | house | `pegs` | the weapon | `x` 618 and `y` 228 the middle of the grip, `a` `Math.PI / 2` |
 | house | `wall` | the shield | `kind: 'hang'`, `x` 844 and `y` 164 the nail in the beam right of the pegs, `w` 100 by `h` 140 the room below it |
 | smithy | `anvil` | the weapon | `x` 50, counted from the knight's spot `s.kx` so that the blade lies where the hammer falls; `y` 425; `a` `Math.PI / 2` |

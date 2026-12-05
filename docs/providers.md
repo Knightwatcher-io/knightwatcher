@@ -382,8 +382,8 @@ A request uses one as `{setting.<key>}`. The section that chooses the provider m
 `page_size = 20` beside its `url`, and the collector checks the value against the declaration; a
 key the section does not set takes its default. A setting cannot take the name of one of the
 section's own (`enabled`, `every_s`, `from`, `url`, `secret`, `verify_tls`, `show`,
-`fly_every_s`). None of the
-built-in files declares one.
+`fly_every_s`). Of the
+built-in files, only `prometheus` and `prometheus_basic` declare any: `match` and `range`.
 
 ### [auth]
 
@@ -448,7 +448,7 @@ One to three requests, made in order at every read.
 | `id` | how the fill names this reply: 1 to 24 of `a` to `z`, `0` to `9` and `_`; may be left out when there is one request |
 | `path` | appended to the section's `url`: starts with `/`, printable ASCII with no space, `\`, `@`, `?` or `#`, and no `//` at its start or `://` anywhere. It may hold `{setting.<key>}`, which is percent-encoded |
 | `query` | a table of names and text values, which the engine encodes in its order. Values may hold `{credential.<field>}` and `{setting.<key>}` |
-| `headers` | a table of header names (letters, digits and `-`) and values (printable ASCII), with the same templates. `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Cookie`, `User-Agent`, `Proxy-Authorization`, any `Proxy-` header and, with `[auth]`, `Authorization` are refused. `User-Agent: knightwatcher` is always sent |
+| `headers` | a table of header names (letters, digits and `-`) and values (printable ASCII), with the same templates. `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Cookie`, `User-Agent`, `Proxy-Authorization`, any `Proxy-` header and the one `[auth]` sets (`Authorization` for basic credentials, or the header a session is sent in) are refused. `User-Agent: knightwatcher` is always sent |
 | `statuses` | a table of HTTP statuses and the message shown in `sources` for each, in place of the engine's own (`HTTP 404`) |
 | `not_json` | the message shown when the reply is not JSON, in place of `response is not JSON` |
 | `require` | `[[request.require]]` tables, checked in order on the reply |

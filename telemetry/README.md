@@ -50,6 +50,7 @@ outside this code.
 | `src/index.ts` | The Worker's entry. It exports the handler alone, since the runtime takes every export of the entry module for an entrypoint |
 | `src/receive.ts` | Routing, the rate limit, the size cap on the declared length and on the bytes read, the content type, JSON decoding, the upsert and the delete of rows past 24 months |
 | `src/payload.ts` | Validation, the country, the day, the row, and the cutoff day for the delete. No Worker runtime API, so it runs on plain Node |
+| `test/helpers.ts` | What the tests share: a valid heartbeat, the D1 stand-in and the rate limiter that records its keys |
 | `test/payload.test.ts` | Every field's limits, wrong types and absence, unknown fields dropped, the country, the day, the cutoff (29 February and the turn of a year among them) and the row |
 | `test/worker.test.ts` | The handler end to end, against a D1 stand-in that runs `schema.sql` in `node:sqlite` and a rate limiter that records its keys: every method and path, the size cap, the content type, broken JSON, the upsert, the delete of rows past 24 months (the cutoff's own day kept, a failed delete still `204`), the country, and the address never stored or logged |
 | `test/config.test.ts` | `wrangler.jsonc` and `schema.sql` against what the Worker binds, and [docs/telemetry.md](../docs/telemetry.md)'s example and table against the fields it accepts and its keeping period against the Worker's |

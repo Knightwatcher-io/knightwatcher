@@ -36,11 +36,11 @@ and nothing else:
 |---|---|
 | `schema` | The payload's version, `1` |
 | `install_id` | A random UUID made once, when the collector first starts with the counts on, and kept in the collector's memory folder. It is not made from anything about the machine or the network. Emptying the memory folder makes a new one |
-| `version` | The running Knightwatcher version, as the build is stamped |
+| `version` | The running Knightwatcher version: the 12-character hash the image's build stamps on the page, or `dev` for a checkout that has none |
 | `install_age_days` | Whole days since the install id was made |
 | `uptime_hours` | Whole hours the collector has been running |
 | `world` | The household's world if it is one that ships with Knightwatcher, `"custom"` for one that does not, or `null` for none set |
-| `build` | The knight's build if it is not the default, or `null` for the default |
+| `build` | The household's knight build if one is set and ships with Knightwatcher, `"custom"` for one that does not, or `null` for none set |
 | `items` | The built-in items chosen, sorted. An item that does not ship with Knightwatcher is sent as `"custom"`, once, however many there are |
 | `look` | The household look's parts with their built-in values, such as `"tabard": "teal"`. A value that is not built in is sent as `"custom"` |
 | `sources` | Each enabled source, sorted. A source read by code of its own is sent by its name (`host`, `weather`), and nothing of its settings with it: never the weather's location, address or key. A source read through a provider carries the provider's id (`streams:jellyfin`); one read through a provider file of your own is sent as `<kind>:custom`. An entry of `[[sources.usage]]` is sent the same way, by its provider alone (`usage:json` for the generic source, `usage:custom` for a file of your own), never by its name or its machines' |

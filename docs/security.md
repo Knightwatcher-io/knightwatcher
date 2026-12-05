@@ -37,9 +37,10 @@ tools/check-private.sh --history
 
 ## The collector's privileges
 
-The collector reads and never writes, except for its output folder (`state.json`, the packs it
-downloads and `credentials.json`) and its memory folder (`memory.json`, and `install.json`, the
-usage counts' install id, made only when they are on).
+The collector reads and never writes, except for its output folder (`state.json` and
+`credentials.json`) and its memory folder (`memory.json`, its lock, and `install.json`, the usage
+counts' install id, made only when they are on). The packs in the output folder's `packs/` are put
+there by the operator: the collector leaves them alone.
 
 - It has no Docker socket. Container state comes from a Docker API proxy that allows read calls
   alone. [Installing](./install.md#a-docker-api-proxy-for-the-containers) has a recipe for one,
@@ -58,24 +59,23 @@ usage counts' install id, made only when they are on).
   network instead, which keeps it off the loopback at the price of a few settings
   ([configuration.md](./configuration.md#the-collector-off-the-hosts-network)).
 - It opens no listening port.
-- It connects only to the addresses in its configuration, the services it reads, the machines
-  listed as devices and, by default, `https://1.1.1.1/cdn-cgi/trace` for the internet check
+- It connects only to the addresses in its configuration, the services it reads, the machines listed
+  as devices and, by default, `https://1.1.1.1/cdn-cgi/trace` for the internet check
   (`[sources.wan]`). With the weather on (`[sources.weather]`, off by default) it also asks
-  Open-Meteo, or the address its `url` names, every 15 minutes: one `GET` carrying the latitude and
-  the longitude rounded to two decimal places, about a kilometre, and the optional key
+  Open-Meteo, or the address its `url` names, every 15 minutes by default: one `GET` carrying the
+  latitude and the longitude rounded to two decimal places, about a kilometre, and the optional key
   `KW_WEATHER_API_KEY`, and nothing else of the household, its services or the host
-  ([configuration.md](./configuration.md#the-weather)). And, only when you turn the usage counts on with
-  `KW_ANALYTICS=on` in `.env`, to one address of the project's own: the usage counts go to
-  `https://telemetry.knightwatcher.io/v1/heartbeat` at start and every six hours, a `POST` of a
-  few counts and built-in ids with no name, address, title or credential in it, its certificate
-  checked ([configuration.md](./configuration.md#usage-counts), [telemetry.md](./telemetry.md)).
-  They are off unless turned on, and while they are off the collector makes no connection there
-  at all. A device gets a TCP connection, or one `GET` with no
-  credentials, at the pace set for it. No request goes through a proxy named in the
-  environment, and only `http` and `https` addresses are opened. A web address's certificate is
-  not checked unless its `verify_tls` is `true`. The check sends nothing and trusts nothing it
-  reads beyond the fact of an answer, so an impostor at that address can at worst make a machine
-  that is down look up.
+  ([configuration.md](./configuration.md#the-weather)). And, only when you turn the usage counts on
+  with `KW_ANALYTICS=on` in `.env`, to one address of the project's own: the usage counts go to
+  `https://telemetry.knightwatcher.io/v1/heartbeat` at start and every six hours, a `POST` of a few
+  counts and built-in ids with no name, address, title or credential in it, its certificate checked
+  ([configuration.md](./configuration.md#usage-counts), [telemetry.md](./telemetry.md)). They are
+  off unless turned on, and while they are off the collector makes no connection there at all. A
+  device gets a TCP connection, or one `GET` with no credentials, at the pace set for it. No request
+  goes through a proxy named in the environment, and only `http` and `https` addresses are opened. A
+  web address's certificate is not checked unless its `verify_tls` is `true`. The check sends
+  nothing and trusts nothing it reads beyond the fact of an answer, so an impostor at that address
+  can at worst make a machine that is down look up.
 
 Through `[sources.security]`, with its default provider `fail2ban`, it also reads fail2ban's
 SQLite database, through a read-only mount of fail2ban's folder that the operator adds in
@@ -270,17 +270,18 @@ port, so it gets less than the collector:
 
 ## The page
 
-The page fetches `state.json` and, served, `api/settings` from its own origin and nothing else,
-loads no third-party script, and sends nothing anywhere but the settings chosen on its screen and
-its random display id, to its own server. Forced into the demo by `?demo`, as on the website, it
-asks nothing under `api/` and sends nothing at all. Only the collector contacts anything outside the
-host: the internet check's addresses (`https://1.1.1.1/cdn-cgi/trace` by default), the weather's
-address when the weather is on, and the usage counts when they are on. The page and the server
-never do. The status page's credit to Open-Meteo is a link, opened only when someone taps it.
+The page fetches `state.json`, `version.json`, the packs in `data/packs/` and, served,
+`api/settings` from its own origin and nothing else, loads no third-party script, and sends nothing
+anywhere but the settings chosen on its screen and its random display id, to its own server. Forced
+into the demo by `?demo`, as on the website, it asks nothing under `api/` and sends nothing at all.
+Only the collector contacts anything outside the host: the internet check's addresses
+(`https://1.1.1.1/cdn-cgi/trace` by default), the weather's address when the weather is on, and the
+usage counts when they are on. The page and the server never do. The status page's credit to
+Open-Meteo is a link, opened only when someone taps it.
 
-With the weather on, `state.json` holds the sunrise and sunset of a week at the household's
-location, from which anyone who can read it could work out where the house is to within some tens
-of kilometres.
+With the weather on, `state.json` holds the sunrise and sunset of yesterday and the coming week at
+the household's location, from which anyone who can read it could work out where the house is to
+within some tens of kilometres.
 
 `state.json` is not public information. The bundled server is open to anyone who can reach its
 port, with no login, by default; put authentication in front of it, or bind it to the loopback

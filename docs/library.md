@@ -109,11 +109,12 @@ in the order of `VALUES`; `newValues()` makes one. `prims` is `KW.draw` or any o
 seven primitives. `face` is the skin ramp for `@skin.face` this frame; left out, the swatch's
 normal ramp is used.
 
-A test draws the fixture's whole knight this way through `draw.js`, in eleven poses (standing,
-bloated, attacking, unwell, walking, helmet off, sword away, at the anvil, mid-swing both ways),
+A test draws the fixture's whole knight this way through `draw.js`, in thirteen poses (standing
+and blinking, bloated, attacking, unwell, walking, helmet off, sword away, at the anvil, the forge and
+the bellows, mid-swing both ways),
 and requires every fill to equal what `knight.js` draws, pixel for pixel, and the number of fills
 to stay within the look's cost. The page's own path from the base pack is checked harder still, in
-the 112 records of the knight's call record (94 poses of the knight, the bare head in bed and the
+the 123 records of the knight's call record (105 poses of the knight, the bare head in bed and the
 speech bubble twice each, the gear at rest, and the house and the smithy); see
 [On the page](#on-the-page).
 
@@ -133,6 +134,7 @@ speech bubble twice each, the gear at rest, and the house and the smithy); see
 | `animate(decoration, t)` | `{ groups, pal }` at `t` seconds |
 | `fitsPlace(decoration, place)` | whether the decoration may go in the place |
 | `newAnchors()`, `newValues()` | the two arrays `draw` reads |
+| `shapeBox(pack, shape)` | the box a world shape paints, `[x0, y0, x1, y1]`, at the ends of its values; the scene compiler takes the middle of a target's group from it |
 
 `opts` for `read`: `allowUnsigned` (`true` to accept a pack with no `sig`), `keys` (an object of
 `kid` to 32-byte `Uint8Array`, in place of `KEYS`) and `verify` (in place of `KW.ed25519.verify`).
@@ -339,7 +341,7 @@ Whether it ships signed is said under [Where the knight is drawn from](#where-th
 - one palette set of its own, new in 1.4.0, `cloth`, with the grey-violet wool of the padded hose
   and the turnshoes: `wool0` `#8a7f95`, `wool1` `#625a70`, `wool2` `#423c50`. `provides` lists
   `palettes` with it;
-- `defaults` naming the build `build.a`, the greatsword and the eleven others and today's swatches
+- `defaults` naming the build `build.a`, the ten default items (the greatsword among them) and today's swatches
   (skin `warm`, hair `brown`, tabard `blue`, plume `red`), so the default look is the present
   knight, with the short crop as redrawn in 1.6.0; nothing names the sword and shield, the new options, the free items or the crossbow until
   a look asks for them, and nothing is on the back. It has no decorations.
@@ -425,7 +427,7 @@ page draws those scenes, devices and the cast from it, builds the quiet line and
 words and takes the colours of the words over the scene from its overlay, on a `dev` page, and on a
 deployed page while it is signed; a copy changed after signing is refused by a deployed page, which
 shows the collector's own words in `display.css`'s colours. Its preset is the page's own level of
-the settings ([display.md](./display.md#worlds)). It weighs 365 KB of the 512 KiB a pack may, 106 KB
+the settings ([display.md](./display.md#worlds)). It weighs 394 KB of the 512 KiB a pack may, 106 KB
 of it the cat's stamps and 15 KB the lamps' stamps. [worlds.md](./worlds.md) describes it, the scene
 compiler that reads it, and how its scenes are held equal to the code's.
 
@@ -641,7 +643,7 @@ in its own `paint` or `draw`, through `KW.knight.rest`, which draws from code on
 no scene looks at which path is in use:
 
 ```js
-K.rest.draw('helmet', 460, 476);                // the house's draw: the helmet on the stool
+K.rest.draw('helmet', 484, 476);                // the house's draw: the helmet on the stool
 K.rest.draw('main', 618, 228, Math.PI / 2);     // the house's paint: the weapon on the pegs
 K.rest.draw('off', 844, 164);                   // the house's paint: the shield on the wall, from its nail
 const b = K.rest.reach();                       // the smithy's draw: { from, to, half } or null

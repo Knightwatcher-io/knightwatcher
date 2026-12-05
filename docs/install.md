@@ -97,7 +97,7 @@ the first time and names after the project:
 
 | Volume | Mounted at | What it holds |
 |---|---|---|
-| `knightwatcher_out` | `/out` | `state.json`, the downloaded packs the page reads, and `credentials.json`, the names of the credentials the collector holds |
+| `knightwatcher_out` | `/out` | `state.json`, any packs of your own for the page (`packs/`), and `credentials.json`, the names of the credentials the collector holds |
 | `knightwatcher_var` | `/var/lib/knightwatcher` | the collector's memory between restarts, and the usage counts' install id |
 | `knightwatcher_server` | `/var/lib/knightwatcher-server` | the settings saved for every display (`settings.json`), those set on the admin page (`admin.json`) and its sessions |
 

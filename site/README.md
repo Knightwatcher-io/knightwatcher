@@ -16,7 +16,7 @@ repository's markdown, and the legal pages. Static files built from this folder,
 | `parts/` | the nav, the footer and the GitHub mark, which every page shares |
 | `css/site.css`, `js/site.js` | the stylesheet, and the script that draws the night sky and drives the demo's frame |
 | `img/` | the pictures of Home and Features: screenshots of the real page written by `tools/shots.sh site` ([shots.md](../docs/shots.md)), all 640 by 400 but `settings.png` at 1280 by 800, under CC BY-SA 4.0 with the rest of the art ([ART-LICENCE.md](../legal/ART-LICENCE.md)) |
-| `site.json` | the Cloudflare Web Analytics token, empty until it is set |
+| `site.json` | the Cloudflare Web Analytics token, a public value |
 | `build.mjs` | the build, which writes `dist/` |
 | `markdown.mjs` | the markdown renderer of the docs and the legal pages |
 | `headers.mjs` | the response headers, for `_headers` and the Worker |
@@ -220,7 +220,9 @@ zone. No Cloudflare token is kept anywhere else.
    any cron trigger. In the dashboard, the Worker's observability should show as off.
 2. **Set the Web Analytics token.** In Cloudflare's Web Analytics, add the site
    `knightwatcher.io` by hand (not the automatic setup), copy the token from the snippet it shows
-   into `analyticsToken` in `site.json`, and commit. The next deploy adds the snippet.
+   into `analyticsToken` in `site.json`, and commit. The next deploy adds the snippet. The
+   repository's `site.json` holds the project's token already; a fork sets its own.
+
 3. **After every deploy, check both hostnames answer**, from a machine that is not signed in to
    anything:
 

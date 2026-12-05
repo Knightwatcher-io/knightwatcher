@@ -17,10 +17,10 @@ The words these pages use most, as [Design](design.md#terms) defines them:
 
 For people running it:
 
-- [Installing](install.md): what you need, the quick start step by step, the image, the internet and DNS checks, turning on sources with a Docker API proxy, the admin page and the usage counts
+- [Installing](install.md): what you need, the quick start step by step, the image, where the files are and folders on the host instead, upgrading from 0.3.0, the internet and DNS checks, turning on sources with a Docker API proxy, the admin page and the usage counts
 - [Configuration](configuration.md): how settings work, `config.toml`, `.env`, the weather, and a reference of every setting
 - [Providers](providers.md): the provider files the services are read through, the path syntax, `--probe`, the safety rules, and provider files of your own
-- [The display](display.md): the modes, the demo's sky, the settings and worlds, the settings screen and its status page, the address's hooks, the admin page and deploying
+- [The display](display.md): a display on the wall and keeping its screen on, the modes, the demo's sky, the settings and worlds, the settings screen and its status page, the address's hooks, the admin page and deploying
 - [The server](server.md): what it serves, the settings API and store, the admin page, its security, and a reverse proxy in front
 - [Security](security.md): what never enters this repository, and the collector's and the server's privileges
 - [Usage counts](telemetry.md): every field of the heartbeat the collector sends, and what the project keeps

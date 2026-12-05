@@ -14,9 +14,9 @@ Knightwatcher is configured in two files beside `compose.yaml`, both ignored by 
   defaults and the devices are written out but commented: remove the `# ` before
   a table's lines to use it. A line starting `# or:` stays commented, since it replaces another.
 - `.env`: the folders and files `compose.yaml` mounts, the address and port of the bundled server, the
-  admin page's password, the switch for the usage counts ([Usage counts](#usage-counts)), and the
-  credentials of the services the collector reads. The committed
-  template is `.env.example`. Keep it to yourself: `chmod 600 .env`.
+  admin page's password, the release of the image both containers run (`KW_VERSION`), the switch for
+  the usage counts ([Usage counts](#usage-counts)), and the credentials of the services the
+  collector reads. The committed template is `.env.example`. Keep it to yourself: `chmod 600 .env`.
 
 Every setting of `config.toml` but the folders, the credentials' names and the few others
 [below](#where-the-collectors-settings-come-from) lists, the weather's among them, can also be set
@@ -51,8 +51,8 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
 4. **The page's own**, the "page's own" in the reference: the medieval world, which is the base
    pack's defaults for the knight, monarch A with each monarch's own colours, the goblin, the fly,
    the medieval devices, words and overlay, all five quiet scenes, and each condition in its own
-   scene; with a medium headline, a 24-hour clock, the helmet off indoors and ten minutes for each
-   quiet scene.
+   scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on
+   and ten minutes for each quiet scene.
 
 A value a level holds that the page does not know is ignored at that level, and the next one down
 is used. So is a long name, `"<pack>/<id>"`, of something the display has not loaded.
@@ -81,27 +81,27 @@ levels, highest first, path by path:
 3. **The default** in the reference below, when the file leaves the setting out.
 
 A list is one value: set on the admin page, it replaces `config.toml`'s list whole, and its Reset
-puts the file's list back. The devices are one list in the same way: once set there, the
-page's list is the list, and a `[[device]]` added to `config.toml` afterwards is not used until the
-page's list is reset. A source that `config.toml` does not set up can be set up on the page, and
-gets a table of its own there, unless it sends a credential. The folders (`output_dir`,
-`state_dir`, `proc_root`, `providers_dir`), the backup log's path and each source's `secret` are
-set in `config.toml` alone, since they follow what `compose.yaml` mounts and passes. So are the
-`url`, `from` and `verify_tls` of every source that sends a credential (Sonarr, Radarr, Lidarr,
-streams and adverts blocked), since together they decide where that credential goes: such a
-source is set up in `config.toml`, as its credential is in `.env`, and the page turns it on or off
-and sets its pace. The collector refuses these paths in `admin.json` too, with a warning in its
-log, so a value kept there by an older version is no longer used. The backup's completion
-`pattern` and the lock `holders` of `[sources.updates]` are set in `config.toml` alone as well: a
-regular expression can take the collector hours to run against one line, and the holders' patterns
-are matched against other processes' command lines, which can hold secrets. Every key of
-`[sources.weather]` is set in `config.toml` alone, its `enabled` included, since together they
-decide whether the location is sent and where: the admin page shows the table and cannot change it,
-and the collector refuses its paths in `admin.json`. Also set in
-`config.toml` alone are the settings a provider file
-of your own declares, this host's own thresholds (`cpu_pct` and `memory_pct` in
-`[sources.host]`) and the entries of `[[sources.imports]]`, `[[sources.usage]]` and
-`[[sources.json]]`, which the page lists.
+puts the file's list back. The devices are one list in the same way: once set there, the page's list
+is the list, and a `[[device]]` added to `config.toml` afterwards is not used until the page's list
+is reset. A source that `config.toml` does not set up can be set up on the page, and gets a table of
+its own there, unless it sends a credential. The folders (`output_dir`, `state_dir`, `proc_root`,
+`providers_dir`), the backup log's path and each source's `secret` are set in `config.toml` alone,
+since they follow what `compose.yaml` mounts and passes. So are the `url`, `from` and `verify_tls`
+of every source that sends a credential (Sonarr, Radarr, Lidarr, streams and adverts blocked), since
+together they decide where that credential goes: such a source is set up in `config.toml`, as its
+credential is in `.env`, and the page turns it on or off and sets its pace. The collector refuses
+these paths in `admin.json` too, with a warning in its log, so a value kept there by an older
+version is no longer used. The same goes for `from`, `url`, `verify_tls` and `database` of
+`[sources.security]`, which follow the mount and the read grant on the host ([fail2ban's
+database](#fail2bans-database)). The backup's completion `pattern` and the lock `holders` of
+`[sources.updates]` are set in `config.toml` alone as well: a regular expression can take the
+collector hours to run against one line, and the holders' patterns are matched against other
+processes' command lines, which can hold secrets. Every key of `[sources.weather]` is set in
+`config.toml` alone, its `enabled` included, since together they decide whether the location is sent
+and where: the admin page shows the table and cannot change it, and the collector refuses its paths
+in `admin.json`. Also set in `config.toml` alone are the settings a provider file of your own
+declares, this host's own thresholds (`cpu_pct` and `memory_pct` in `[sources.host]`) and the
+entries of `[[sources.imports]]`, `[[sources.usage]]` and `[[sources.json]]`, which the page lists.
 
 The admin page's Download config.toml writes every setting as the collector uses it into one
 `config.toml`, comments included and credentials left out, to keep what was set there in the file.
@@ -272,8 +272,10 @@ config ok: 2 sources enabled (ssh, streams); provider files: myflix
 
 This part is written from `collector/settings-schema.json` by `node tools/settings-schema.js`;
 change the schema and run the tool rather than editing it here. Durations are in seconds. The
-scope says who a setting belongs to: `household` settings are only ever set in `config.toml`, and
-`display` settings are the default under what the settings screens choose.
+scope says who a setting belongs to: `household` settings are the collector's and the household's,
+set in `config.toml` or on the admin page, unless the setting's own text says it is set in
+`config.toml` alone, and `display` settings are the default under what the settings screens
+choose.
 
 <!-- settings-reference:start -->
 
@@ -852,21 +854,22 @@ latitude = 51.50
 longitude = -0.12
 ```
 
-**What is sent.** Every 15 minutes, plus up to three minutes drawn at random each time, the
-collector asks the address in `url` for the weather and the sun times at the latitude and the
-longitude rounded to two decimal places, about a kilometre. Nothing more precise leaves the host,
-nor is it logged or kept, whatever `config.toml` holds. By default the address is Open-Meteo's free
-API, `https://api.open-meteo.com`, which needs no key and is for non-commercial use. A business
-sets `url` to Open-Meteo's paid API, `https://customer-api.open-meteo.com`, with its key in `.env`
-as `KW_WEATHER_API_KEY`, or to a copy of Open-Meteo it runs itself; the key is sent to that address
-alone, as `apikey`, and left empty nothing is sent for it. Open-Meteo's own terms apply to what it
-is sent, and its data is under CC BY 4.0: each wall's status page credits it. The usage counts
-name the weather by its name alone, never its location, address or key.
+**What is sent.** Every 15 minutes by default (`every_s`, at least 10 minutes), plus up to three
+minutes drawn at random each time, the collector asks the address in `url` for the weather and the
+sun times at the latitude and the longitude rounded to two decimal places, about a kilometre.
+Nothing more precise leaves the host, nor is it logged or kept, whatever `config.toml` holds. By
+default the address is Open-Meteo's free API, `https://api.open-meteo.com`, which needs no key and
+is for non-commercial use. A business sets `url` to Open-Meteo's paid API,
+`https://customer-api.open-meteo.com`, with its key in `.env` as `KW_WEATHER_API_KEY`, or to a copy
+of Open-Meteo it runs itself; the key is sent to that address alone, as `apikey`, and left empty
+nothing is sent for it. Open-Meteo's own terms apply to what it is sent, and its data is under CC BY
+4.0: each wall's status page credits it. The usage counts name the weather by its name alone, never
+its location, address or key.
 
-**What `state.json` then holds.** The weather now, the wind and the sunrise and sunset of a week
-([state.md](./state.md#fields)). Anyone who can read the file could work out roughly where the
-house is from the sun times, to within some tens of kilometres, which is one more reason to keep
-the display on your own network ([security.md](./security.md#the-page)).
+**What `state.json` then holds.** The weather now, the wind and the sunrise and sunset of yesterday
+and the coming week ([state.md](./state.md#fields)). Anyone who can read the file could work out
+roughly where the house is from the sun times, to within some tens of kilometres, which is one more
+reason to keep the display on your own network ([security.md](./security.md#the-page)).
 
 **Every key is set here alone.** `enabled`, the location, `every_s`, `url`, `verify_tls` and
 `secret` decide whether the location is sent and where, so the admin page shows them and cannot
@@ -1256,12 +1259,6 @@ of the day come from its last 24 hours. With Technitium's in-memory statistics o
 (`DNS_SERVER_STATS_ENABLE_IN_MEMORY_STATS`), it keeps no hours, so a fly is 50 blocked queries
 and the count of the day starts from nothing.
 
-`host` should be read at least as often as the shorter averaging window; when it is read less
-often, an average reaches back to the previous read instead.
-
-The backup log's date may be ISO 8601 or the form `date` prints, such as
-`Thu 15 Jan 03:12:00 UTC 2026`.
-
 ### fail2ban's database
 
 `[sources.security]` reads fail2ban's own SQLite database (`from = "fail2ban"`, the default),
@@ -1630,7 +1627,7 @@ config: look.devices.tv: unknown key; use pi, camera, machine, vm or box
 config: quiet.scenes: "camp" listed twice
 config: quiet.minutes: must be a whole number from 1 to 240
 config: scenes.cpu: unknown condition
-config: scenes.cpu_hot: unknown value "forest"; use battlement, camp, house, yard, cellar, smithy or court
+config: scenes.cpu_hot: unknown value "forest"; use battlement, camp, house, yard, cellar, smithy or court, or a long name, "<pack>/<id>"
 ```
 
 ## The accounts
