@@ -251,7 +251,7 @@
     },
     {
       "table": "sources.weather",
-      "help": "Weather and a real day and night, from Open-Meteo or the address url names: the weather now and the wind at the location, and the sunrise and sunset of yesterday and the coming week, which the page draws the sky from. Off until this table is written.",
+      "help": "Weather and a real day and night, from Open-Meteo or the address url names: the weather now, the wind and the temperature at the location, rain, snow or sleet on the way before midnight, and the sunrise and sunset of yesterday and the coming week, which the page draws the sky and the readout under the clock from. Off until this table is written.",
       "settings": [
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: weather", "label": "On" } }, "editable": false,

@@ -206,8 +206,10 @@ set in `config.toml` alone, and every change made on the page is still checked w
 checks of `[[sources.json]]` ([configuration.md](./configuration.md#generic-checks)) are listed
 the same way: each with its name and source (`json:<name>`), its path, test and address, whether
 it is reading or failing, the condition it acts as, its words and its pace, and its header's
-variable when it has a header; a priority set on the page that leaves out a condition a check
-borrows is refused, as `config.toml` would be.
+variable when it has a header. An entry with `show` also says what it shows in the quiet line; a
+reading alone gives its path and address and what it shows, with no test, condition or words; a
+priority set on the page that leaves out a condition a check borrows is refused, as `config.toml`
+would be.
 Download config.toml writes a setting
 the chosen provider does not use as a comment, and the list's entries as `config.toml` has them.
 The page, signed in or out, links to the source of the page and the server,

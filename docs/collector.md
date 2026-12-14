@@ -880,8 +880,9 @@ python3 -m collector                    # poll until stopped, sending the usage 
 with the settings in use, and prints the
 provider's fill and the facts the kind
 would write with every text replaced by its type and length (`<string 21>`), for a check
-whether its test holds (`test: above holds`), and for a usage source the figures read for each
-machine it lists, by its place (`machines[0]: cpu 41.5%, memory 93%`), with the machines that had
+whether its test holds (`test: above holds`), for an entry with `show` the reading as the quiet
+line would show it (`shows: 212W`, masked when the value found is text), and for a usage source
+the figures read for each machine it lists, by its place (`machines[0]: cpu 41.5%, memory 93%`), with the machines that had
 no reading (`read ok, but no reading for NAS`), so that a threshold can be tuned and a provider is
 proved against a live service without anyone reading what is being watched. It writes nothing of
 the collector's own, and a source the running collector has paused after refused credentials is

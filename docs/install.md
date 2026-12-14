@@ -210,8 +210,9 @@ its credential in `.env`. [Configuration](configuration.md) describes every sour
 [Providers](providers.md) how to read a service Knightwatcher does not know yet.
 
 The weather is written out the same way, as `[sources.weather]`. Turned on with your latitude and
-longitude, it gives the scenes a real day and night and the weather outside, from Open-Meteo; it
-sends the location, rounded to about a kilometre, so it stays off until you turn it on
+longitude, it gives the scenes a real day and night and the weather outside, and each display the
+temperature and rain on the way, from Open-Meteo; it sends the location, rounded to about a
+kilometre, so it stays off until you turn it on
 ([The weather](configuration.md#the-weather)). Without it the scenes are drawn at night.
 
 ### A Docker API proxy for the containers

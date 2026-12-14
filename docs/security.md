@@ -183,8 +183,9 @@ value from `.env` by name, `KW_<SECRET>_HEADER`, which reaches the collector onl
 `compose.override.yaml` names it; the value is never written to the state file, the memory file or
 a log, is scrubbed from every message as every credential is, and `--probe` and `--record` show
 the header by name with its value masked. The check writes only its own words, and the value it
-read where its `detail` asks for it, cleaned and cut to 60 characters: what a check shows on a
-wall is what its entry chose to show. The list is set in `config.toml` alone.
+read where its `detail` asks for it, cleaned and cut to 60 characters, or where its `show` asks for
+it in the quiet line, cut to 20: what a check shows on a wall is what its entry chose to show.
+The list is set in `config.toml` alone.
 
 An entry of `[[sources.usage]]` reads the address it names through the engine with the same rules:
 a provider of the usage kind at its `url`, or with `from = "json"` one GET to the address given
