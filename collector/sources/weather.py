@@ -3,9 +3,13 @@
 One GET to {url}/v1/forecast every every_s seconds, plus an offset of up to three minutes drawn
 afresh at each read (Source.jitter_s). The location is rounded to two decimal places as the
 address is built, and nothing more precise is sent, logged or kept. The reply gives the weather
-code and the wind now, and the sunrise, sunset and daylight of yesterday and the coming week; the
-code is mapped onto ten states and the wind onto three strengths, and the sun times are kept to
-the minute. The last good reading is kept in memory.json for this location, and held (Source.held)
+code, the wind and the temperature now, the weather code and the chance of precipitation of each
+of the next 48 hours, and the sunrise, sunset and daylight of yesterday and the coming week; the
+code is mapped onto ten states and the wind onto three strengths, the temperature is kept to a
+tenth of a degree, and the sun times to the minute. Of the hours, those likely to be wet are kept
+(the wet hours), with what falls in each, and rain on the way is worked out from them afresh at
+every poll by the runner (rain_on_the_way), so it moves on with the clock between reads. The last
+good reading and its wet hours are kept in memory.json for this location, and held (Source.held)
 whenever there is no fresh one, so a restart or an outage still gives the page the sun times.
 """
 
@@ -13,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import itertools
 import json
 import math
 import urllib.parse
@@ -43,11 +48,34 @@ FULL_DAY_S = 86_340
 SUN_DAYS = contract.SUN_DAYS_MAX
 DAILY_MAX = 16
 NOT_OPEN_METEO = "reply is not Open-Meteo's"
+# Always in km/h and °C, never on Open-Meteo's defaults; the hourly lists cut to the 48 hours from
+# the hour now, which cover the next midnight (at most 25 hours away) and a reading kept for two.
 QUERY = (
-    "current=weather_code,wind_speed_10m&daily=sunrise,sunset,daylight_duration"
-    "&wind_speed_unit=kmh&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=7"
+    "current=weather_code,wind_speed_10m,temperature_2m"
+    "&hourly=weather_code,precipitation_probability"
+    "&daily=sunrise,sunset,daylight_duration"
+    "&wind_speed_unit=kmh&temperature_unit=celsius&timezone=auto&timeformat=unixtime"
+    "&past_days=1&forecast_days=7&forecast_hours=48"
 )
 _HUNDREDTH = Decimal("0.01")
+_TENTH = Decimal("0.1")
+# An hour is wet when its code is precipitation and its chance of more than 0.1 mm is at least
+# this, or not given. Each hourly field is for the hour before its time, so the hour kept starts
+# an hour earlier.
+RAIN_LIKELY_PCT = 50
+HOUR_S = 3600
+# The most hours read: a copy of the API that ignores forecast_hours sends all 192.
+HOURS_MAX = 400
+# What falls in a wet hour, by the state of its code: a storm brings rain, and freezing drizzle and
+# freezing rain are sleet, as the sky draws them.
+_FALLS = {
+    "drizzle": "rain", "rain": "rain", "heavy_rain": "rain", "thunder": "rain",
+    "snow": "snow", "sleet": "sleet",
+}  # fmt: skip
+WET = {code: _FALLS[state] for code, state in STATES.items() if state in _FALLS}
+# A reading further than this from the clock, either way, is stale and has no rain on the way, as
+# the page draws it clear and calm (web/js/state.js, WEATHER_STALE_MS).
+STALE_S = 2 * HOUR_S
 
 
 def rounded(degrees: float) -> str:
@@ -118,6 +146,100 @@ def _current(reply: dict) -> tuple[str, int, int]:
     return when, code, kmh
 
 
+def _temperature(reply: dict) -> float | None:
+    """The temperature now in °C to one decimal place, half away from zero, -0.0 written 0.0; None
+    when the reply gives null. Called once the reply's current has been read (_current)."""
+    current = reply["current"]
+    if "temperature_2m" not in current:
+        raise SourceError(NOT_OPEN_METEO)
+    value = current["temperature_2m"]
+    if value is None:
+        return None
+    if not _number(value) or not -contract.TEMP_C_MAX <= value <= contract.TEMP_C_MAX:
+        raise SourceError(NOT_OPEN_METEO)
+    tenths = Decimal(repr(float(value))).quantize(_TENTH, rounding=ROUND_HALF_UP)
+    return float(tenths) or 0.0
+
+
+def _wet_hours(reply: dict) -> list[list]:
+    """The wet hours of the reply's hourly lists, each [start in unix seconds, what falls], in
+    order. An hour with a code that is not precipitation, or that the table does not know, or a
+    null code, is dry."""
+    hourly = reply.get("hourly")
+    if not isinstance(hourly, dict):
+        raise SourceError(NOT_OPEN_METEO)
+    times, codes, chances = (
+        hourly.get(k) for k in ("time", "weather_code", "precipitation_probability")
+    )
+    if not isinstance(times, list) or not 1 <= len(times) <= HOURS_MAX:
+        raise SourceError(NOT_OPEN_METEO)
+    if not all(_whole(t) for t in times) or any(b <= a for a, b in itertools.pairwise(times)):
+        raise SourceError(NOT_OPEN_METEO)
+    for values in (codes, chances):
+        if not isinstance(values, list) or len(values) != len(times):
+            raise SourceError(NOT_OPEN_METEO)
+    if any(c is not None and not (_whole(c) and 0 <= c <= 99) for c in codes):
+        raise SourceError(NOT_OPEN_METEO)
+    if any(p is not None and not (_number(p) and 0 <= p <= 100) for p in chances):
+        raise SourceError(NOT_OPEN_METEO)
+    wet = []
+    for t, code, chance in zip(times, codes, chances, strict=True):
+        falls = WET.get(code)
+        if falls is not None and (chance is None or chance >= RAIN_LIKELY_PCT):
+            wet.append([t - HOUR_S, falls])
+    return wet
+
+
+def _kept_wet(value: Any) -> list[list]:
+    """Wet hours read back from memory.json: as written, or [] when they are not."""
+    if not isinstance(value, list) or len(value) > HOURS_MAX:
+        return []
+    for i, hour in enumerate(value):
+        if (
+            not isinstance(hour, list)
+            or len(hour) != 2
+            or not _whole(hour[0])
+            or hour[1] not in contract.RAIN_KINDS
+            or (i and hour[0] <= value[i - 1][0])
+        ):
+            return []
+    return [list(hour) for hour in value]
+
+
+def rain_on_the_way(
+    at: str | None, wet: list[list], now: dt.datetime, tz: dt.tzinfo
+) -> dict | None:
+    """Rain on the way: the first wet hour that has not ended and starts before the next midnight
+    in tz, as {"what", "at"}, its start a UTC timestamp to the minute; None when there is none,
+    and when the reading (at) is missing or further than STALE_S from now either way."""
+    if at is None or not wet:
+        return None
+    try:
+        read = text.parse_iso(at)
+    except ValueError:
+        return None
+    if abs((now - read).total_seconds()) > STALE_S:
+        return None
+    today = now.astimezone(tz).date()
+    midnight = dt.datetime.combine(today + dt.timedelta(days=1), dt.time(0), tzinfo=tz)
+    now_s, end_s = now.timestamp(), midnight.timestamp()
+    for start, falls in wet:
+        if start + HOUR_S > now_s and start < end_s:
+            try:
+                return {"what": falls, "at": _minute(start)}
+            except ValueError:
+                return None
+    return None
+
+
+def rain_part(rain: dict | None, tz: dt.tzinfo) -> dict | None:
+    """The quiet line's part for rain on the way: its kind, and the start of its hour in tz."""
+    if rain is None:
+        return None
+    when = text.parse_iso(rain["at"]).astimezone(tz)
+    return {"k": rain["what"], "at": f"{when:%H:%M}"}
+
+
 def _sun(reply: dict) -> list[dict]:
     """Each day's rise and set, to the minute, yesterday first; null for a day the sun does not
     rise or does not set. The daylight is looked at before the order, since Open-Meteo gives a
@@ -160,8 +282,9 @@ def _sun(reply: dict) -> list[dict]:
 
 
 def reading_of(reply: Any) -> Reading:
-    """The reading a reply gives: the weather, the wind and the sun times, with a note for a code
-    the table does not know."""
+    """The reading a reply gives: the weather, the wind, the temperature and the sun times, with a
+    note for a code the table does not know, and the wet hours in its data. Rain on the way is
+    None here; the runner works it out at every poll (rain_on_the_way)."""
     if not isinstance(reply, dict):
         raise SourceError(NOT_OPEN_METEO)
     at, code, kmh = _current(reply)
@@ -172,9 +295,11 @@ def reading_of(reply: Any) -> Reading:
         "code": code,
         "wind_kmh": kmh,
         "sun": _sun(reply),
+        "temp_c": _temperature(reply),
+        "rain": None,
     }
     note = "" if code in STATES else f"weather code {code} not known"
-    return Reading(facts, note=note)
+    return Reading(facts, data={"wet": _wet_hours(reply)}, note=note)
 
 
 class WeatherSource(Source):
@@ -195,16 +320,27 @@ class WeatherSource(Source):
         return reading_of(reply)
 
     def observe(self, reading: Reading, memory: dict, now: dt.datetime) -> list[dict]:
-        """Keep the reading for this location, for a restart or an outage."""
+        """Keep the reading and its wet hours for this location, for a restart or an outage."""
         memory.clear()
-        memory.update({"for": location(self.settings), "facts": copy.deepcopy(reading.facts)})
+        memory.update(
+            {
+                "for": location(self.settings),
+                "facts": copy.deepcopy(reading.facts),
+                "wet": copy.deepcopy(reading.data.get("wet", [])),
+            }
+        )
         return []
 
     def held(self, memory: dict, now: dt.datetime) -> Reading | None:
-        """The reading kept for this location, while it keeps the contract; None otherwise."""
+        """The reading kept for this location, while it keeps the contract; None otherwise. One
+        kept before the temperature and rain on the way is taken with neither, and wet hours that
+        are missing or broken as none."""
         facts = memory.get("facts")
         if memory.get("for") != location(self.settings) or not isinstance(facts, dict):
             return None
+        facts = copy.deepcopy(facts)
+        if set(facts) == contract.WEATHER_KEYS - {"temp_c", "rain"}:
+            facts.update(temp_c=None, rain=None)
         if contract.weather_problems(facts):
             return None
-        return Reading(copy.deepcopy(facts))
+        return Reading(facts, data={"wet": _kept_wet(memory.get("wet"))})

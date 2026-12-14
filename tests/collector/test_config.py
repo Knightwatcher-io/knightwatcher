@@ -1267,6 +1267,10 @@ class LoadTest(unittest.TestCase):
         )
         self.assertEqual(c.sources["imports:sonarr-4k"]["from"], "sonarr")
         self.assertEqual(c.sources["json:nas-temp"]["as"], "cpu_hot")
+        self.assertEqual(c.sources["json:nas-temp"]["show"], "disk {value} C")
+        # The reading alone, beside the check: a show and no test.
+        solar = c.sources["json:solar"]
+        self.assertEqual((solar["show"], solar["test"], solar["as"]), ("{value}W", "", ""))
         self.assertEqual(c.secret("json:nas-temp"), {"header": "an-invented-header"})
         self.assertEqual(c.secret("imports:sonarr-4k"), {"api_key": "an-invented-key"})
         usage = c.sources["usage:nas-status"]

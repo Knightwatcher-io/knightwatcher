@@ -2,7 +2,9 @@
 
 Each source is read at its own pace (`every_s`). Between reads its last reading stands: it is
 shown and judged again, but it is not observed again, so it raises no events, and its entry in
-`sources` keeps the time of the real read.
+`sources` keeps the time of the real read. Rain on the way is worked out afresh at every poll from
+the weather's wet hours, whether its reading is fresh, the last one again or held, so that it
+moves on with the clock.
 """
 
 from __future__ import annotations
@@ -22,8 +24,10 @@ from collections.abc import Callable
 from collector import SCHEMA, contract, text
 from collector.conditions import FIRST_READ, Conditions
 from collector.config import Config
+from collector.kinds import kind_of
 from collector.net import AuthError, SourceError
 from collector.sources import Reading, Source, build_sources
+from collector.sources.weather import rain_on_the_way, rain_part
 from collector.store import Memory, atomic_write
 
 log = logging.getLogger("collector")
@@ -362,19 +366,34 @@ class Runner:
     # The file ----------------------------------------------------------------------------------
 
     def quiet_parts(self, readings) -> list[dict]:
-        """The parts the quiet line is made of, in order, each value formatted as the line has it.
+        """The parts the quiet line is made of, in order, each value formatted as the line has it:
+        all quiet, rain on the way, the readings of [[sources.json]] in config.toml's order, the
+        last backup, the containers up and the queries blocked. The order is also the order the
+        parts are kept in when the line runs out of room.
 
         A part is here whenever its reading is, whether or not the line had room for it: a page
         that words the parts itself does its own fitting.
         """
         parts: list[dict] = [{"k": "quiet"}]
-        containers = readings.get("containers")
-        if containers is not None:
-            parts.append({"k": "up", "n": f"{containers.facts['running']}"})
+        weather = readings.get("weather")
+        if weather is not None and weather.facts is not None:
+            rain = rain_part(weather.facts.get("rain"), self.config.tz)
+            if rain is not None:
+                parts.append(rain)
+        for source in self.sources:
+            if kind_of(source.name) != "check" or not source.settings.get("show"):
+                continue
+            reading = readings.get(source.name)
+            shown = reading.data.get("shown") if reading is not None else None
+            if shown:
+                parts.append({"k": "reading", "text": shown})
         backup = readings.get("backup")
         if backup is not None and backup.facts["last_ok"]:
             when = text.parse_iso(backup.facts["last_ok"]).astimezone(self.config.tz)
             parts.append({"k": "backup", "at": f"{when:%H:%M}"})
+        containers = readings.get("containers")
+        if containers is not None:
+            parts.append({"k": "up", "n": f"{containers.facts['running']}"})
         adblock = readings.get("adblock")
         if adblock is not None:
             n = adblock.facts["blocked_today"]
@@ -392,6 +411,10 @@ class Runner:
             k = part["k"]
             if k == "quiet":
                 words.append("ALL QUIET")
+            elif k in contract.RAIN_KINDS:
+                words.append(f"{k.upper()} {part['at']}")
+            elif k == "reading":
+                words.append(part["text"])
             elif k == "up":
                 words.append(f"{part['n']} up")
             elif k == "backup":
@@ -416,6 +439,11 @@ class Runner:
         for name in fresh:
             self._last[name] = (readings[name], status[name])
         self._hold(readings, now)
+        weather = readings.get("weather")
+        if weather is not None and weather.facts is not None:
+            weather.facts["rain"] = rain_on_the_way(
+                weather.facts.get("at"), weather.data.get("wet", []), now, self.config.tz
+            )
         conditions = self.conditions.evaluate(readings, now, fresh, status)
 
         security = readings.get("security")

@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import os
 import socket
@@ -534,10 +535,10 @@ class RunnerTest(unittest.TestCase):
             }
             return r.quiet_line(readings)
 
-        self.assertEqual(line(29, 4812), "ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked")
-        self.assertEqual(line(29, 11283), "ALL QUIET · 29 up · backup 03:12 · 11.3k ads blocked")
-        self.assertEqual(line(100, 11283), "ALL QUIET · 100 up · backup 03:12 · 11.3k blocked")
-        self.assertEqual(line(100, 1355686), "ALL QUIET · 100 up · backup 03:12 · 1.4M ads blocked")
+        self.assertEqual(line(29, 4812), "ALL QUIET · backup 03:12 · 29 up · 4,812 ads blocked")
+        self.assertEqual(line(29, 11283), "ALL QUIET · backup 03:12 · 29 up · 11.3k ads blocked")
+        self.assertEqual(line(100, 11283), "ALL QUIET · backup 03:12 · 100 up · 11.3k blocked")
+        self.assertEqual(line(100, 1355686), "ALL QUIET · backup 03:12 · 100 up · 1.4M ads blocked")
 
     def quiet(self, readings, config=None):
         r = self.runner([], config=config)
@@ -555,12 +556,118 @@ class RunnerTest(unittest.TestCase):
             parts,
             [
                 {"k": "quiet"},
-                {"k": "up", "n": "29"},
                 {"k": "backup", "at": "03:12"},
+                {"k": "up", "n": "29"},
                 {"k": "ads", "n": "4,812", "short": "4,812"},
             ],
         )
-        self.assertEqual(line, "ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked")
+        self.assertEqual(line, "ALL QUIET · backup 03:12 · 29 up · 4,812 ads blocked")
+
+    def shown(self, *texts):
+        """The sources of [[sources.json]] that show a reading, each with the text it shows."""
+        out = []
+        for i, said in enumerate(texts):
+            source = Fake(f"json:r{i}", None, self.config)
+            source.settings["show"] = "{value}"
+            source.reading = Reading(None, {"shown": said})
+            out.append(source)
+        return out
+
+    def test_rain_on_the_way_and_the_readings_take_their_places(self):
+        backup = Reading({"last_ok": "2026-01-15T03:12:00Z", "age_h": 1.0})
+
+        def quiet(rain, *texts):
+            sources = self.shown(*texts)
+            # An entry that shows nothing, or whose read found nothing to show, has no part.
+            quiet_check = Fake("json:raid", None, self.config)
+            sources.insert(1, quiet_check)
+            readings = {s.name: s.reading for s in sources if hasattr(s, "reading")}
+            readings["json:raid"] = Reading(None, {"holds": False, "value": "clean"})
+            if rain is not None:
+                what, at = rain
+                weather = {"at": "2026-01-15T13:00:00Z", "rain": {"what": what, "at": at}}
+                readings["weather"] = Reading(weather)
+            readings.update(
+                containers=Reading({"running": 29}),
+                backup=backup,
+                adblock=Reading({"blocked_today": 4812}),
+            )
+            r = self.runner(sources)
+            return r.quiet_parts(readings), r.quiet_line(readings)
+
+        tail = [
+            {"k": "backup", "at": "03:12"},
+            {"k": "up", "n": "29"},
+            {"k": "ads", "n": "4,812", "short": "4,812"},
+        ]
+        for rain, texts, parts, line in (
+            (("rain", "2026-01-15T18:00:00Z"), (), [{"k": "rain", "at": "18:00"}],
+             "ALL QUIET · RAIN 18:00 · backup 03:12 · 29 up"),
+            (("rain", "2026-01-15T14:00:00Z"), ("212W",), [{"k": "rain", "at": "14:00"},
+             {"k": "reading", "text": "212W"}],
+             "ALL QUIET · RAIN 14:00 · 212W · backup 03:12 · 29 up"),
+            (None, ("212W", "68% tank"), [{"k": "reading", "text": "212W"},
+             {"k": "reading", "text": "68% tank"}],
+             "ALL QUIET · 212W · 68% tank · backup 03:12 · 29 up"),
+            (("snow", "2026-01-15T16:00:00Z"), ("212W", "68% tank"), [{"k": "snow", "at": "16:00"},
+             {"k": "reading", "text": "212W"}, {"k": "reading", "text": "68% tank"}],
+             "ALL QUIET · SNOW 16:00 · 212W · 68% tank"),
+            (("sleet", "2026-01-15T07:00:00Z"), (None,), [{"k": "sleet", "at": "07:00"}],
+             "ALL QUIET · SLEET 07:00 · backup 03:12 · 29 up"),
+        ):  # fmt: skip
+            with self.subTest(line=line):
+                got_parts, got_line = quiet(rain, *texts)
+                self.assertEqual(got_parts, [{"k": "quiet"}, *parts, *tail])
+                self.assertEqual(got_line, line)
+                self.assertLessEqual(len(got_line), text.QUIET_LINE_MAX)
+        # The hour is the collector's.
+        tokyo = make_config(
+            {"collector": {"output_dir": self.out, "state_dir": self.var, "timezone": "Asia/Tokyo"}}
+        )
+        weather = Reading({"rain": {"what": "rain", "at": "2026-01-15T09:00:00Z"}})
+        r = self.runner([], config=tokyo)
+        self.assertEqual(r.quiet_parts({"weather": weather})[1], {"k": "rain", "at": "18:00"})
+
+    def test_rain_on_the_way_moves_on_with_the_clock_between_reads(self):
+        # A reading at 22:30 that is not read again: rain falling now, and snow after midnight.
+        facts = {
+            "at": "2026-01-15T22:30:00Z", "now": "rain", "wind": "calm", "code": 61,
+            "wind_kmh": 4, "sun": [{"rise": None, "set": None}], "temp_c": 3.5, "rain": None,
+        }  # fmt: skip
+        wet = [[1768514400, "rain"], [1768521600, "snow"]]  # 22:00, and 00:00 the next day
+        weather = Fake("weather", "weather", self.config, every_s=86_400)
+        reads = []
+
+        def fetch(now):
+            reads.append(now)
+            return Reading(dict(facts), {"wet": wet})
+
+        weather.fetch = fetch
+        start = self.clock.now.replace(hour=22, minute=30)
+        r = self.runner([weather])
+        seen = []
+        for minutes in (0, 29, 30, 89, 90, 120, 121):
+            self.clock.now = start + dt.timedelta(minutes=minutes)
+            state = r.cycle()
+            self.assertEqual(contract.validate(state), [])
+            rain = state["facts"]["weather"]["rain"]
+            parts = [p for p in state["quiet_parts"] if p["k"] in contract.RAIN_KINDS]
+            seen.append((rain and (rain["what"], rain["at"]), parts))
+        rain_now = (("rain", "2026-01-15T22:00:00Z"), [{"k": "rain", "at": "22:00"}])
+        snow = (("snow", "2026-01-16T00:00:00Z"), [{"k": "snow", "at": "00:00"}])
+        self.assertEqual(len(reads), 1, "read once, and the reading used again at every poll")
+        self.assertEqual(
+            seen,
+            [
+                rain_now,  # 22:30, raining in the hour from 22:00
+                rain_now,  # 22:59
+                (None, []),  # 23:00: the snow falls tomorrow
+                (None, []),  # 23:59
+                snow,  # 00:00, a new day
+                snow,  # 00:30, the reading two hours old
+                (None, []),  # 00:31, stale
+            ],
+        )
 
     def test_quiet_parts_leave_out_the_readings_that_are_missing(self):
         self.assertEqual(self.quiet({}), ([{"k": "quiet"}], "ALL QUIET"))
@@ -605,7 +712,7 @@ class RunnerTest(unittest.TestCase):
                 "adblock": Reading({"blocked_today": 11283}),
             }
         )
-        self.assertEqual(line, "ALL QUIET · 100 up · backup 03:12 · 11.3k blocked")
+        self.assertEqual(line, "ALL QUIET · backup 03:12 · 100 up · 11.3k blocked")
         self.assertEqual(shortened[-1], {"k": "ads", "n": "11,283", "short": "11.3k"})
         dropped, line = self.quiet(
             {
@@ -614,28 +721,29 @@ class RunnerTest(unittest.TestCase):
                 "adblock": Reading({"blocked_today": 1355686}),
             }
         )
-        self.assertEqual(line, "ALL QUIET · 1000000000000 up · backup 03:12")
+        self.assertEqual(line, "ALL QUIET · backup 03:12 · 1000000000000 up")
         self.assertEqual(
             dropped,
             [
                 {"k": "quiet"},
-                {"k": "up", "n": "1000000000000"},
                 {"k": "backup", "at": "03:12"},
+                {"k": "up", "n": "1000000000000"},
                 {"k": "ads", "n": "1,355,686", "short": "1.4M"},
             ],
         )
 
     def test_the_quiet_line_is_what_it_was_before_the_parts(self):
         def before(readings):
-            # The quiet line as it was built before it was built from its parts.
+            # The quiet line as it was built before it was built from its parts, with the backup
+            # ahead of the containers as it has been since the readings.
             parts = ["ALL QUIET"]
-            containers = readings.get("containers")
-            if containers is not None:
-                parts.append(f"{containers.facts['running']} up")
             backup = readings.get("backup")
             if backup is not None and backup.facts["last_ok"]:
                 when = text.parse_iso(backup.facts["last_ok"]).astimezone(self.config.tz)
                 parts.append(f"backup {when:%H:%M}")
+            containers = readings.get("containers")
+            if containers is not None:
+                parts.append(f"{containers.facts['running']} up")
             adblock = readings.get("adblock")
             if adblock is not None:
                 n = adblock.facts["blocked_today"]

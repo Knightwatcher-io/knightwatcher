@@ -25,7 +25,8 @@ section's, and two enabled sources that read one provider at one address are ref
 [[sources.json]] holds the generic checks: each entry is the source "json:<name>", one value read
 from a JSON reply and tested, compiled into a provider of the check kind (collector/kinds/check.py)
 rather than naming one. It borrows the scene of a condition (`as`), which must be in the priority
-list, and its one header, if it has one, reads its value from KW_<SECRET>_HEADER.
+list, and its one header, if it has one, reads its value from KW_<SECRET>_HEADER. An entry may show
+its value in the quiet line instead of testing it, or as well (`show`), at most two of them.
 Settings Under strain replaced (memory_tight's table, its place in the priority list and in a
 check's `as`) are read in today's terms by translate() before anything else is checked, each with
 a warning in the Config's `warnings`, which never stops the collector.
@@ -88,6 +89,10 @@ MACHINES = schema.setting("sources.usage", "machines")
 MACHINE_KEYS = tuple(MACHINES["item_keys"])
 CHECK_HEADLINE_MAX = 16
 CHECK_DETAIL_MAX = 60
+# The settings of a check's condition, which an entry that only shows a reading (show, no test)
+# does not take; and how many entries may show a reading in the quiet line, two.
+CHECK_ONLY = ("value", "headline", "detail", "as", "for_s")
+READINGS_MAX = 2
 
 # Settings a source cannot run without.
 REQUIRED = {
@@ -1076,6 +1081,8 @@ def _check_entries(raw: Any, problems: list[str]) -> tuple[dict[str, dict], dict
     if len(raw) > LIST_MAX["json"]:
         problems.append(f"{table}: at most {LIST_MAX['json']}")
     named: dict[str, int] = {}
+    # The enabled entries that show a reading, by their places.
+    showing: list[str] = []
     for i, given in enumerate(raw):
         w = f"{table}[{i}]"
         entry = given.get("name")
@@ -1090,18 +1097,39 @@ def _check_entries(raw: Any, problems: list[str]) -> tuple[dict[str, dict], dict
             continue
         named[entry] = i
         # value takes text, a number, or true or false, which a merge by the default's type
-        # cannot hold; it is checked with the test it goes with.
-        rest = {k: v for k, v in given.items() if k != "value"}
+        # cannot hold; it is checked with the test it goes with. show is there only as written,
+        # so that one written empty or wrong is refused alike (_validate_check), and an entry
+        # without one has no show at all.
+        rest = {k: v for k, v in given.items() if k not in ("value", "show")}
         merged = _merge(w, LIST_DEFAULTS["json"], rest, problems)
         merged["value"] = given.get("value")
+        merged.pop("show", None)
+        if "show" in given:
+            merged["show"] = given["show"]
         if "secret" not in given:
             # A secret left out is the check's name, its - made _.
             merged["secret"] = entry.replace("-", "_")
         elif not given.get("header") and merged["enabled"] is True:
             problems.append(f"{w}.secret: only applies with header")
-        if merged["enabled"] is True:
-            out[f"json:{entry}"] = merged
-            places[f"json:{entry}"] = w
+        if merged["enabled"] is not True:
+            continue
+        # An entry is a check (test), a reading (show) or both. A reading alone raises nothing,
+        # so the settings of a check's condition are refused on it, as it writes them.
+        if not merged["test"] and "show" not in merged:
+            problems.append(f"{w}: give test for a check, show for a reading, or both")
+        elif not merged["test"]:
+            for key in CHECK_ONLY:
+                if key in given:
+                    problems.append(f"{w}.{key}: only applies with test")
+        if "show" in merged:
+            if len(showing) == READINGS_MAX:
+                problems.append(
+                    f"{w}.show: at most two checks show a reading; "
+                    f"{' and '.join(showing)} already do"
+                )
+            showing.append(w)
+        out[f"json:{entry}"] = merged
+        places[f"json:{entry}"] = w
     return out, places
 
 
@@ -1133,7 +1161,8 @@ def _validate_check(w: str, s: dict, priority: list[str], problems: list[str]) -
 
     before = len(problems)
     _check_ranges(w, s, "sources.json", problems)
-    for key in ("url", "path", "test", "headline", "as"):
+    # A check needs its words and the condition it borrows; a reading alone needs neither.
+    for key in ("url", "path", *(("headline", "as") if s["test"] else ())):
         if not s[key]:
             problems.append(f"{w}.{key}: required")
     if s["url"]:
@@ -1187,6 +1216,17 @@ def _validate_check(w: str, s: dict, priority: list[str], problems: list[str]) -
                 f'{w}.as: conditions.priority leaves out "{borrowed}", so this check would never '
                 "be raised; add it there, or borrow another"
             )
+    show = s.get("show")
+    if show is not None:
+        if (
+            not isinstance(show, str)
+            or not 0 < len(show) <= check.SHOW_MAX
+            or not show.isprintable()
+            or not show.strip()
+        ):
+            problems.append(f"{w}.show: 1 to {check.SHOW_MAX} printable characters")
+        elif show.count(check.VALUE) != 1 or {"{", "}"} & set(show.replace(check.VALUE, "")):
+            problems.append(f"{w}.show: holds {check.VALUE} once, and no other braces")
     header = s["header"]
     if header:
         low = header.lower()

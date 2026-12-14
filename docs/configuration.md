@@ -616,18 +616,19 @@ Machines other than this host whose CPU and memory Under strain watches, each a 
 
 ### [[sources.json]]
 
-Generic checks, each a [[sources.json]] table under [sources] in config.toml: one value read from a JSON reply and tested. A check that holds raises a condition of its own, `check:<name>`, which the display acts as the condition it borrows (as), in that condition's scene and colour, with the check's own words. There can be 16. Each is a source of its own, `json:<name>` in the state file, read at its own pace; one whose address cannot be read is failing, and its check is not raised. Set in config.toml alone; the admin page lists them.
+Generic checks, each a [[sources.json]] table under [sources] in config.toml: one value read from a JSON reply and tested. A check that holds raises a condition of its own, `check:<name>`, which the display acts as the condition it borrows (as), in that condition's scene and colour, with the check's own words. An entry may show its value instead, or as well: `show`, in the quiet line while all is quiet, at most two of them; one with show and no test is a reading alone, which raises nothing and takes no value, headline, detail, as or for_s. There can be 16. Each is a source of its own, `json:<name>` in the state file, read at its own pace; one whose address cannot be read is failing, its check is not raised and its reading is not shown. Set in config.toml alone; the admin page lists them.
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `name` | 1 to 20 of a-z, 0-9 and -, starting with a letter or digit | required | household | The check's own name: `json:<name>` among the sources and `check:<name>` among the conditions of the state file. Unique among the checks. |
 | `url` | an http:// or https:// address, given whole | required | household | The whole address read, path and query included, with one GET and no redirect followed. No user name or password in it, no fragment, and each name of its query once. |
 | `path` | a JSONPath of the subset docs/providers.md describes | required | household | Where the value is in the reply, such as $.disks[0].temp_c. The first value it finds is tested. For every test but missing, a path that finds nothing, or null, or an object or a list where a value is needed, fails the read. |
-| `test` | `"equals"`, `"above"`, `"below"`, `"contains"` or `"missing"` | required | household | When the check holds. equals: the value equals value (numbers by number, text exactly, true and false as themselves). above and below: the value is a number, or text holding a decimal number, greater or less than value. contains: the value is text holding value, case kept, or a list with an element equal to value. missing: the path finds nothing, or null. |
+| `show` | 1 to 20 printable characters, holding {value} once | none | household | The reading shown in the quiet line while all is quiet, such as "{value}W": {value} is the value found, written as a detail's {value} is, a number as the source gives it with no unit converted; no other braces. Cut to 20 characters. At most two checks show one, in their order here. With show and no test the entry is a reading alone, and raises no check. |
+| `test` | `"equals"`, `"above"`, `"below"`, `"contains"` or `"missing"` | none; required unless show is given | household | When the check holds. equals: the value equals value (numbers by number, text exactly, true and false as themselves). above and below: the value is a number, or text holding a decimal number, greater or less than value. contains: the value is text holding value, case kept, or a list with an element equal to value. missing: the path finds nothing, or null. |
 | `value` | text, a number, or true or false; a number for above and below | none; required by every test but missing | household | What the test compares the value found with. Not used with missing. |
-| `headline` | 1 to 16 printable characters | required | household | The headline while the check holds, shown in capitals. |
+| `headline` | 1 to 16 printable characters | none; required for a check, with test | household | The headline while the check holds, shown in capitals. |
 | `detail` | at most 60 printable characters | `""` | household | The line under the headline. {value} in it is the value found, cleaned and cut to fit, a number as the collector writes it and true or false as themselves; no other braces. Not {value} with missing. |
-| `as` | `"attack"`, `"wan_down"`, `"container_unhealthy"`, `"disk_full"`, `"backup_overdue"`, `"pi_silent"`, `"cpu_hot"`, `"ssh_session"`, `"updating"`, `"streaming"` or `"night"` | required | household | The condition whose scene, knight and colour the check borrows; any but device_down, which needs devices to look towards. The check takes that condition's level and sits straight after it in the priority, checks in their order here. The condition must be in conditions.priority, or the check is refused, since it would never be raised. The scene [scenes] chooses for that condition is the check's too. |
+| `as` | `"attack"`, `"wan_down"`, `"container_unhealthy"`, `"disk_full"`, `"backup_overdue"`, `"pi_silent"`, `"cpu_hot"`, `"ssh_session"`, `"updating"`, `"streaming"` or `"night"` | none; required for a check, with test | household | The condition whose scene, knight and colour the check borrows; any but device_down, which needs devices to look towards. The check takes that condition's level and sits straight after it in the priority, checks in their order here. The condition must be in conditions.priority, or the check is refused, since it would never be raised. The scene [scenes] chooses for that condition is the check's too. |
 | `every_s` | a whole number of seconds, from 10 to 3600 | `60` | household | How often the address is read. |
 | `for_s` | a whole number of seconds, from 0 to 86400 | `0` | household | How long the test must hold before the check is raised. It clears once the test has failed for conditions.clear_after_s, as every condition does; a read that fails counts as the test failing. |
 | `header` | a header's name: letters, digits and - | none | household | One header sent with the request, such as X-Api-Key or Authorization, its value read from .env as `KW_<SECRET>_HEADER` and never written anywhere. Not Host, Cookie, Connection, Content-Length, Transfer-Encoding, User-Agent or a Proxy- header. |
@@ -855,8 +856,9 @@ longitude = -0.12
 ```
 
 **What is sent.** Every 15 minutes by default (`every_s`, at least 10 minutes), plus up to three
-minutes drawn at random each time, the collector asks the address in `url` for the weather and the
-sun times at the latitude and the longitude rounded to two decimal places, about a kilometre.
+minutes drawn at random each time, the collector asks the address in `url` for the weather, the
+temperature, the sun times and the next 48 hours' rain at the latitude and the longitude rounded
+to two decimal places, about a kilometre, all in the one request.
 Nothing more precise leaves the host, nor is it logged or kept, whatever `config.toml` holds. By
 default the address is Open-Meteo's free API, `https://api.open-meteo.com`, which needs no key and
 is for non-commercial use. A business sets `url` to Open-Meteo's paid API,
@@ -866,10 +868,19 @@ nothing is sent for it. Open-Meteo's own terms apply to what it is sent, and its
 4.0: each wall's status page credits it. The usage counts name the weather by its name alone, never
 its location, address or key.
 
-**What `state.json` then holds.** The weather now, the wind and the sunrise and sunset of yesterday
-and the coming week ([state.md](./state.md#fields)). Anyone who can read the file could work out
+**What `state.json` then holds.** The weather now, the wind, the temperature in degrees Celsius,
+the sunrise and sunset of yesterday and the coming week, and rain on the way
+([state.md](./state.md#fields)). Anyone who can read the file could work out
 roughly where the house is from the sun times, to within some tens of kilometres, which is one more
 reason to keep the display on your own network ([security.md](./security.md#the-page)).
+
+**Rain on the way.** While all is quiet, the quiet line names the first rain, snow or sleet likely
+in the rest of the day, by the collector's clock (`[collector] timezone`): `ALL QUIET · RAIN 18:00
+· backup 03:12 · 29 up`. Likely means the hour's forecast is for rain, snow or sleet and its
+chance is at least 50%, so a passing shower at a small chance is left out. The hour moves on while
+it rains (`RAIN 14:00` at 14:20), and the part goes once the last wet hour of the day is over, or
+once the weather has not been read for two hours. It is worked out from the same request, with
+nothing more sent ([collector.md](./collector.md#rain-on-the-way)).
 
 **Every key is set here alone.** `enabled`, the location, `every_s`, `url`, `verify_tls` and
 `secret` decide whether the location is sent and where, so the admin page shows them and cannot
@@ -1025,8 +1036,9 @@ machine, by its place in `machines`, to tune a threshold by ([collector.md](./co
 `[[sources.json]]` watches anything that answers in JSON, without a provider: each entry reads one
 value at an address, tests it, and while the test holds raises a condition of its own,
 `check:<name>`. The display acts it as a condition you choose, in that condition's scene, with the
-check's own words. Each entry is a table of its own, at most 16, and a source of its own,
-`json:<name>`:
+check's own words. An entry may also show its value in the quiet line while all is quiet, or only
+that, with no test: a reading alone, such as a solar inverter's output. Each entry is a table of
+its own, at most 16, and a source of its own, `json:<name>`:
 
 ```toml
 [[sources.json]]
@@ -1052,6 +1064,12 @@ value = "degraded"
 headline = "RAID DEGRADED"
 detail = "pool tank is {value}"
 as = "disk_full"
+
+[[sources.json]]
+name = "solar"                             # a reading alone: no test, so no condition
+url = "http://192.0.2.41/api/live"
+path = "$.power_w"
+show = "{value}W"                          # ALL QUIET · 212W · backup 03:12 · 29 up
 ```
 
 - **The read.** `url` is the whole address, path and query included, read with one GET by the
@@ -1077,6 +1095,22 @@ as = "disk_full"
   with its control characters made spaces and cut to fit, a number as the collector writes it
   (`71`, `71.5`) and `true` or `false` as themselves. For a list that `contains` the value it is
   the element found. `{value}` is refused with `missing`, and no other braces are allowed.
+- **`show`** puts the value in the quiet line while all is quiet: 1 to 20 printable characters
+  holding `{value}` once and no other braces, filled as `detail` fills it. A number is shown as
+  the source gives it, with no rounding and no unit converted (`212` is `212W`, `212.0` is
+  `212.0W`, `21.53` with `"{value}°C loft"` is `21.53°C loft`), text is cleaned, and the whole is
+  cut to 20 characters with an ellipsis. At most two enabled entries have a `show`; a third is
+  refused (`sources.json[2].show: at most two checks show a reading; sources.json[0] and
+  sources.json[1] already do`). The two come after rain on the way and before the backup, in the
+  order of `config.toml`. A read that fails, or finds a list, an object or `null`, takes its part
+  out of the line until a read finds a value again; with `missing` the value is shown while the
+  path finds one.
+- **A reading alone** has `show` and no `test`: it needs only `name`, `url` and `path` besides,
+  raises no condition and is never acted, and `json:<name>` in `sources` says whether its last
+  read found a value, as a check's does. `value`, `headline`, `detail`, `as` and `for_s` are
+  refused on it (`sources.json[0].headline: only applies with test`), and an entry with neither
+  is refused (`sources.json[0]: give test for a check, show for a reading, or both`). With both,
+  one read gives the check and the reading.
 - **`as`** names the condition whose scene, knight, colour and level the check borrows: any but
   `device_down`, which needs devices to look towards. The check comes straight after that
   condition in the priority, checks in their order in `config.toml`, and the condition must be in
@@ -1088,8 +1122,8 @@ as = "disk_full"
   dish, and one acted as `attack` raises no `attack`.
 - **Holding and clearing.** The check is raised once its test has held for `for_s`, and clears
   once it has failed for `conditions.clear_after_s`, its last words standing meanwhile, as every
-  condition does. Changing its words or `for_s` keeps it raised; changing what it reads, its test,
-  its `value` or `as` starts it afresh.
+  condition does. Changing its words, its `show` or `for_s` keeps it raised; changing what it
+  reads, its test, its `value` or `as` starts it afresh.
 - **`header`**, when given, is one header sent with the request, such as `X-Api-Key` or
   `Authorization`, its value read from `.env` as `KW_<SECRET>_HEADER` and never written
   anywhere: not in the state file, the memory file, the status page, nor what `--probe` and
@@ -1102,7 +1136,9 @@ as = "disk_full"
   are refused.
 - **Its name** is 1 to 20 of `a-z`, `0-9` and `-`, starting with a letter or digit, unique among
   the checks, and is what `--probe` takes (`--probe json:nas-temp`, which prints the value masked
-  and whether the test holds). An entry that is off needs only its name.
+  and whether the test holds). For an entry with `show` the probe also prints the reading as the
+  quiet line would show it (`shows: 212W`), masked when the value found is text, and for a reading
+  alone that line in place of the test's. An entry that is off needs only its name.
 
 The admin page lists the checks with what each reads, the condition it acts as, its words and how
 it is doing, but they are set in `config.toml` alone; its Download config.toml writes them as the

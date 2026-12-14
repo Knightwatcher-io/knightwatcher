@@ -1,6 +1,7 @@
 """[[sources.json]]: the generic checks. Each entry is the source json:<name>, one value read from a
 JSON reply at an address given whole, through the engine, and tested; a check that holds raises
-the condition check:<name>, acted as the condition it borrows, with its own words.
+the condition check:<name>, acted as the condition it borrows, with its own words. An entry with
+show gives the value to the quiet line as well, or instead: a reading alone raises nothing.
 
 Every name and address here is invented, the services are served on the loopback, and the header
 values are made for each run.
@@ -42,6 +43,13 @@ def entry(**over) -> dict:
         "detail": "disk at {value} C",
         "as": "cpu_hot",
     }
+    out.update(over)
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def reading(**over) -> dict:
+    """A reading alone: a solar inverter's output, shown in the quiet line."""
+    out = {"name": "solar", "url": URL, "path": "$.power_w", "show": "{value}W"}
     out.update(over)
     return {k: v for k, v in out.items() if v is not None}
 
@@ -133,8 +141,77 @@ class ConfigTest(unittest.TestCase):
         bare = {"name": "nas-temp"}
         self.assertEqual(
             self.problems(bare),
-            [f"sources.json[0].{k}: required" for k in ("url", "path", "test", "headline", "as")],
+            ["sources.json[0]: give test for a check, show for a reading, or both"],
         )
+        # A check needs its words and what it borrows; a reading alone, its address and path.
+        self.assertEqual(
+            self.problems({**bare, "test": "missing"}),
+            [f"sources.json[0].{k}: required" for k in ("url", "path", "headline", "as")],
+        )
+        self.assertEqual(
+            self.problems({**bare, "show": "{value}W"}),
+            [f"sources.json[0].{k}: required" for k in ("url", "path")],
+        )
+
+    def test_a_reading_alone_and_a_check_that_shows_one(self):
+        c = config(reading(), entry(show="disk {value} C"))
+        self.assertEqual(
+            c.sources["json:solar"],
+            {
+                "name": "solar",
+                "url": URL,
+                "path": "$.power_w",
+                "show": "{value}W",
+                "test": "",
+                "value": None,
+                "headline": "",
+                "detail": "",
+                "as": "",
+                "every_s": 60,
+                "for_s": 0,
+                "header": "",
+                "secret": "solar",
+                "verify_tls": True,
+                "enabled": True,
+            },
+        )
+        self.assertEqual(c.sources["json:nas-temp"]["show"], "disk {value} C")
+        # A check that shows nothing has no show at all.
+        self.assertNotIn("show", config(entry()).sources["json:nas-temp"])
+        # With missing, the reading shows while the path finds a value.
+        config(entry(test="missing", value=None, detail="", show="{value}"))
+        # A reading alone takes none of a check's settings, as it writes them.
+        for key, value in (("value", 70), ("headline", "SUN"), ("detail", ""),
+                           ("as", "cpu_hot"), ("for_s", 0)):  # fmt: skip
+            self.assertEqual(
+                self.problems(reading(**{key: value})),
+                [f"sources.json[0].{key}: only applies with test"],
+                key,
+            )
+
+    def test_what_a_show_may_hold(self):
+        printable = "sources.json[0].show: 1 to 20 printable characters"
+        braces = "sources.json[0].show: holds {value} once, and no other braces"
+        for show, problem in (
+            ("", printable), ("   ", printable), ("{value} watts of sunshine", printable),
+            ("{value}\tW", printable), (212, printable), (["{value}"], printable),
+            ("W", braces), ("{value}{value}", braces), ("{value} {unit}", braces),
+            ("{value}}", braces), ("{ {value}", braces),
+        ):  # fmt: skip
+            with self.subTest(show=show):
+                self.assertEqual(self.problems(reading(show=show)), [problem])
+                self.assertEqual(self.problems(entry(show=show)), [problem])
+        config(reading(show="{value}"), entry(show="{value} °C, the disk"))
+
+    def test_at_most_two_entries_show_a_reading(self):
+        three = [reading(name=n) for n in ("solar", "tank", "loft")]
+        self.assertEqual(
+            self.problems(*three),
+            ["sources.json[2].show: at most two checks show a reading; sources.json[0] and "
+             "sources.json[1] already do"],
+        )  # fmt: skip
+        # One that is off is not counted, and a check that shows nothing is none of them.
+        config(three[0], reading(name="tank", enabled=False), three[2], entry())
 
     def test_the_address(self):
         cases = {
@@ -337,6 +414,50 @@ class JudgeTest(unittest.TestCase):
         with self.assertRaisesRegex(SourceError, r"^an object at "):
             self.reading({"value": {"c": 1}}, test="contains", value=1)
 
+    def test_the_reading_shown(self):
+        alone = {**reading(), "test": "", "header": ""}
+
+        def shown(found, show):
+            got = kind_class("check")().reading({"value": found}, {**alone, "show": show}, None, T0)
+            return got.data
+
+        for found, show, said in (
+            (212, "{value}W", "212W"),
+            (212.0, "{value}W", "212.0W"),
+            (21.53, "{value}°C loft", "21.53°C loft"),
+            ("68", "{value}% tank", "68% tank"),
+            (True, "gate {value}", "gate true"),
+            (1234567.891, "{value} kWh", "1234567.891 kWh"),
+            ("a very long status text", "{value}", "a very long status…"),
+            ("on\n\tline", "{value}", "on line"),
+        ):
+            with self.subTest(found=found):
+                self.assertEqual(shown(found, show), {"shown": said})
+        # A reading alone fails its read as a check does.
+        read = kind_class("check")().reading
+        with self.assertRaisesRegex(SourceError, r"^nothing at \$\.power_w$"):
+            read({}, alone, None, T0)
+        with self.assertRaisesRegex(SourceError, r"^an object at \$\.power_w, where"):
+            read({"value": {"w": 1}}, alone, None, T0)
+        with self.assertRaisesRegex(SourceError, r"^a list at \$\.power_w, where"):
+            read({"value": [1, 2]}, alone, None, T0)
+        # Both from one read: the test as alone, and the reading beside it.
+        self.assertEqual(
+            self.reading({"value": 71}, show="disk {value} C"),
+            {"holds": True, "value": 71, "shown": "disk 71 C"},
+        )
+        self.assertEqual(
+            self.reading({"value": ["sdb", "sda"]}, test="contains", value="sda", show="{value}"),
+            {"holds": True, "value": "sda", "shown": None},
+        )
+        # With missing: shown while the path finds a value, and nothing while the check holds.
+        gone = {"test": "missing", "value": None, "detail": "", "show": "disk {value}"}
+        self.assertEqual(
+            self.reading({"value": "sda"}, **gone),
+            {"holds": False, "value": None, "shown": "disk sda"},
+        )
+        self.assertEqual(self.reading({}, **gone), {"holds": True, "value": None, "shown": None})
+
     def test_the_words(self):
         settings = {**entry(), "header": ""}
         self.assertEqual(check.words(settings, 71), ("nas hot", "disk at 71 C"))
@@ -507,6 +628,63 @@ class LoopbackTest(unittest.TestCase):
         self.assertEqual(r.conditions.checks, {})
         self.assertNotIn("check:nas-temp", r.conditions.trackers)
 
+    def test_a_reading_in_the_quiet_line_raises_nothing(self):
+        self.http.routes["/api/live"] = (200, {"power_w": 212})
+        self.http.routes["/api/raid"] = (200, {"state": "clean"})
+        r = self.runner(
+            reading(url=self.url("/api/live")),
+            entry(name="raid", url=self.url("/api/raid"), path="$.state", test="equals",
+                  value="degraded", headline="RAID", detail="", **{"as": "disk_full"}),
+            entry(url=self.url(), show="disk {value} C"),
+        )  # fmt: skip
+        state = r.cycle()
+        self.assertEqual(contract.validate(state), [])
+        # The check raises its condition; the reading alone raises none, and the two readings
+        # show in config.toml's order, the check that shows nothing between them.
+        self.assertEqual([c["id"] for c in state["conditions"]], ["check:nas-temp"])
+        self.assertEqual(list(r.conditions.checks), ["check:raid", "check:nas-temp"])
+        self.assertEqual(
+            state["quiet_parts"],
+            [
+                {"k": "quiet"},
+                {"k": "reading", "text": "212W"},
+                {"k": "reading", "text": "disk 71 C"},
+            ],
+        )
+        self.assertEqual(state["quiet_line"], "ALL QUIET · 212W · disk 71 C")
+        self.assertEqual(
+            state["sources"]["json:solar"], {"ok": True, "at": "2026-01-15T21:00:00Z", "error": ""}
+        )
+        # A read that fails takes its reading out of the line, and its status says why; the next
+        # good read brings it back.
+        self.http.routes["/api/live"] = (200, {"power_w": None})
+        r.clock.advance(60)
+        state = r.cycle()
+        self.assertEqual(state["quiet_line"], "ALL QUIET · disk 71 C")
+        self.assertEqual(state["sources"]["json:solar"]["error"], "nothing at $.power_w")
+        self.http.routes["/api/live"] = (200, {"power_w": 180.5})
+        r.clock.advance(60)
+        self.assertEqual(r.cycle()["quiet_line"], "ALL QUIET · 180.5W · disk 71 C")
+
+    def test_a_change_of_show_keeps_the_check_and_adding_a_test_starts_one(self):
+        r = self.runner(entry(url=self.url()))
+        r.cycle()
+        r.clock.advance(30)
+        r.reconfigure(self.make(entry(url=self.url(), show="disk {value} C")))
+        state = r.cycle()
+        [c] = state["conditions"]
+        self.assertEqual(c["since"], "2026-01-15T21:00:00Z")
+        self.assertEqual(state["quiet_parts"][1], {"k": "reading", "text": "disk 71 C"})
+        # A reading alone is no check; given a test, it becomes one, raised afresh.
+        alone = reading(name="nas-temp", url=self.url(), path="$.disks[0].temp_c")
+        r.reconfigure(self.make(alone))
+        self.assertEqual(r.cycle()["conditions"], [])
+        self.assertEqual(r.conditions.checks, {})
+        r.clock.advance(30)
+        r.reconfigure(self.make({**alone, **entry(url=self.url())}))
+        [c] = r.cycle()["conditions"]
+        self.assertEqual(c["since"], "2026-01-15T21:01:00Z")
+
     def test_through_kind_source(self):
         c = self.make(entry(url=self.url()))
         [source] = build_sources(c)
@@ -648,6 +826,57 @@ class CommandLineTest(unittest.TestCase):
             'fill:\n{\n "value": "<string 3>"\n}\nfacts:\nnull\ntest: equals holds\n',
         )
         self.assertNotIn(self.header, out)
+
+    def entries(self, *tables):
+        """The config with these [[sources.json]] tables in place of the setUp's, each a list of
+        its lines."""
+        with open(self.config, "w", encoding="utf-8") as fh:
+            fh.write(
+                f'[collector]\noutput_dir = "{self.tmp.name}"\nstate_dir = "{self.tmp.name}"\n'
+            )
+            for lines in tables:
+                fh.write("[[sources.json]]\n" + "".join(f"{line}\n" for line in lines))
+
+    def test_probe_of_a_reading_says_what_the_quiet_line_would_show(self):
+        self.http.routes["/api/live"] = (200, {"power_w": 212})
+        self.http.routes["/api/status?pretty=1"] = (200, nas(71))
+        status = f'url = "{self.http.url}/api/status?pretty=1"'
+        self.entries(
+            ['name = "solar"', f'url = "{self.http.url}/api/live"', 'path = "$.power_w"',
+             'show = "{value}W"'],
+            ['name = "nas-temp"', status, 'path = "$.disks[0].temp_c"', 'test = "above"',
+             "value = 70", 'headline = "NAS HOT"', 'as = "cpu_hot"', 'show = "disk {value} C"'],
+        )  # fmt: skip
+        head = "provider check (the check {})\nfill:\n"
+        # A reading alone: no test, and the reading as the quiet line has it.
+        code, out, err = self.run_main("--probe", "json:solar")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(
+            out,
+            "probe json:solar: " + head.format("solar")
+            + '{\n "value": 212\n}\nfacts:\nnull\nshows: 212W\n',
+        )  # fmt: skip
+        # Both: the test as a plain check's, then the reading; text found is masked in it too.
+        _, out, _ = self.run_main("--probe", "json:nas-temp")
+        self.assertTrue(out.startswith("probe json:nas-temp: " + head.format("nas-temp")), out)
+        self.assertTrue(out.endswith("test: above holds\nshows: disk 71 C\n"), out)
+        # Two more, at most two showing at once.
+        self.entries(
+            ['name = "nas-disk"', status, 'path = "$.disks[0].name"', 'test = "equals"',
+             'value = "sda"', 'headline = "NAS"', 'as = "cpu_hot"', 'show = "disk {value}"'],
+            ['name = "nas-spare"', status, 'path = "$.spare"', 'test = "missing"',
+             'headline = "NO SPARE"', 'as = "disk_full"', 'show = "spare {value}"'],
+        )  # fmt: skip
+        _, out, _ = self.run_main("--probe", "json:nas-disk")
+        self.assertTrue(out.endswith("test: equals holds\nshows: <string 8>\n"), out)
+        self.assertNotIn("sda", out)
+        _, out, _ = self.run_main("--probe", "json:nas-spare")
+        self.assertTrue(
+            out.endswith("test: missing holds\nshows: nothing; the path found no value to show\n"),
+            out,
+        )
+        # The header line names no show for a check: that is the streams' setting.
+        self.assertNotIn("show =", out)
 
     def test_record_keeps_the_path_and_masks_the_header(self):
         self.http.routes["/api/status?pretty=1"] = (200, nas(71))

@@ -22,7 +22,7 @@ Every value below is invented. The examples keep to the parts they are about: th
       "detail": "unhealthy for 12 min · restarted twice"
     }
   ],
-  "quiet_line": "ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked",
+  "quiet_line": "ALL QUIET · backup 03:12 · 29 up · 4,812 ads blocked",
   "events": [
     { "seq": 4410, "type": "ad_blocked", "at": "2026-01-15T21:42:01Z", "count": 3, "text": "" },
     { "seq": 4411, "type": "ip_banned", "at": "2026-01-15T21:42:07Z", "count": 1,
@@ -95,7 +95,7 @@ says where the two are in `facts.devices.list`. The laptop, which does not alert
       "devices": [1, 2]
     }
   ],
-  "quiet_line": "ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked",
+  "quiet_line": "ALL QUIET · backup 03:12 · 29 up · 4,812 ads blocked",
   "events": [],
   "facts": {
     "pi": { "up": true },
@@ -136,11 +136,11 @@ and `sources` the parts come from are shown:
   "generated_at": "2026-01-16T20:15:10Z",
   "interval_s": 10,
   "conditions": [],
-  "quiet_line": "ALL QUIET · 29 up · backup 03:12 · 11.3k ads blocked",
+  "quiet_line": "ALL QUIET · backup 03:12 · 29 up · 11.3k ads blocked",
   "quiet_parts": [
     { "k": "quiet" },
-    { "k": "up", "n": "29" },
     { "k": "backup", "at": "03:12" },
+    { "k": "up", "n": "29" },
     { "k": "ads", "n": "11,283", "short": "11.3k" }
   ],
   "events": [
@@ -185,7 +185,7 @@ level; its source is `json:nas-temp`. Only that source is shown:
       "detail": "disk at 71 C"
     }
   ],
-  "quiet_line": "ALL QUIET · 29 up · backup 03:12 · 11.3k ads blocked",
+  "quiet_line": "ALL QUIET · backup 03:12 · 29 up · 11.3k ads blocked",
   "events": [],
   "facts": {},
   "sources": {
@@ -217,7 +217,7 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
       ]
     }
   ],
-  "quiet_line": "ALL QUIET · 29 up · backup 03:12 · 11.3k ads blocked",
+  "quiet_line": "ALL QUIET · backup 03:12 · 29 up · 11.3k ads blocked",
   "events": [],
   "facts": {
     "host": { "cpu_pct": 41.0, "load1": 3.1, "cores": 12, "mem_pct": 93.0, "swap_pct": 40.0,
@@ -230,10 +230,12 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
 }
 ```
 
-A house with the weather turned on, on a wet afternoon: the weather and the wind of the reading
-the collector last had, and the sunrise and sunset of yesterday and the coming week. The display's
-defaults turn the lightning flash off. Only the weather's sections of `facts` and `sources` are
-shown:
+A house with the weather turned on, on a wet afternoon: the weather, the wind and the temperature
+of the reading the collector last had, the sunrise and sunset of yesterday and the coming week, and
+rain on the way, here the rain falling in the hour from 14:00. A check of `[[sources.json]]`,
+`json:solar`, shows its reading in the quiet line, after the rain; the line has no room left for
+the blocked count, which `quiet_parts` still lists. The display's defaults turn the lightning flash
+off. Only the sections of `facts` and `sources` the weather and the reading come from are shown:
 
 ```json
 {
@@ -241,7 +243,15 @@ shown:
   "generated_at": "2026-12-03T14:05:10Z",
   "interval_s": 10,
   "conditions": [],
-  "quiet_line": "ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked",
+  "quiet_line": "ALL QUIET · RAIN 14:00 · 212W · backup 03:12 · 29 up",
+  "quiet_parts": [
+    { "k": "quiet" },
+    { "k": "rain", "at": "14:00" },
+    { "k": "reading", "text": "212W" },
+    { "k": "backup", "at": "03:12" },
+    { "k": "up", "n": "29" },
+    { "k": "ads", "n": "4,812", "short": "4,812" }
+  ],
   "events": [],
   "facts": {
     "weather": {
@@ -259,11 +269,14 @@ shown:
         { "rise": "2026-12-07T07:52:00Z", "set": "2026-12-07T15:52:00Z" },
         { "rise": "2026-12-08T07:53:00Z", "set": "2026-12-08T15:51:00Z" },
         { "rise": "2026-12-09T07:54:00Z", "set": "2026-12-09T15:51:00Z" }
-      ]
+      ],
+      "temp_c": 7.4,
+      "rain": { "what": "rain", "at": "2026-12-03T14:00:00Z" }
     }
   },
   "sources": {
-    "weather": { "ok": true, "at": "2026-12-03T14:02:31Z", "error": "" }
+    "weather": { "ok": true, "at": "2026-12-03T14:02:31Z", "error": "" },
+    "json:solar": { "ok": true, "at": "2026-12-03T14:04:40Z", "error": "" }
   },
   "defaults": { "look": {}, "display": { "lightning": false }, "quiet": {}, "scenes": {} }
 }
@@ -274,9 +287,11 @@ shown:
 - **`schema`** is `1`. A page that meets a number it does not know shows NO SIGNAL once it has had
   a valid file; see [page.md](./page.md). Fields added later without changing it, such as
   `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
-  `defaults.display.lightning`, `analytics` and `machines` on `cpu_hot`, are optional: a page
-  from before them ignores them, and a file from a collector before them lacks them. So are the conditions `check:<name>`, which a
-  page from before them skips as ids it does not know.
+  `facts.weather.temp_c` and `facts.weather.rain`, the parts `rain`, `snow`, `sleet` and `reading`
+  of `quiet_parts`, `defaults.display.lightning`, `analytics` and `machines` on `cpu_hot`, are
+  optional: a page from before them ignores them, and a file from a collector before them lacks
+  them. So are the conditions `check:<name>`, which a page from before them skips as ids it does
+  not know.
 - **`generated_at`** and **`interval_s`**: when the file was written and how often it should be,
   the collector's real interval (10 seconds by default). The page treats the file as stale once
   it is older than three intervals, and says so on screen.
@@ -340,25 +355,37 @@ shown:
     `Robin · The Gull Ledger S02E04 · 1 of 3`, with no `1 of 1` when one stream plays; without
     sessions it is the count, `3 streams`. A page from before the sessions shows it as it is, and
     a newer page takes each stream in turn from the sessions ([display.md](./display.md#modes)).
-- **`quiet_line`** is shown when `conditions` is empty. At most 52 characters. The collector
-  shortens the blocked count to fit (`11.3k ads blocked`, then `11.3k blocked`) before it drops
-  a part from the end.
+- **`quiet_line`** is shown when `conditions` is empty. At most 52 characters. Its parts come in
+  the order of `quiet_parts` below, which is also the order they are kept in when room runs out:
+  the last part is the first dropped, and `ALL QUIET` is never dropped. The collector shortens the
+  blocked count to fit (`11.3k ads blocked`, then `11.3k blocked`) before it drops it. Rain on the
+  way reads `RAIN 18:00`, `SNOW 16:00` or `SLEET 07:00`, and a reading as its text, `212W`.
 - **`quiet_parts`** lists the parts `quiet_line` is made of, in its order, for a page that words
   the line in a world's terms. Each part is an object whose `k` says what it is, with its values
   beside it:
   - `{ "k": "quiet" }`, always first: all is quiet.
-  - `{ "k": "up", "n": "29" }`: how many containers are running.
+  - `{ "k": "rain", "at": "18:00" }`, `{ "k": "snow", "at": "16:00" }` or
+    `{ "k": "sleet", "at": "07:00" }`: rain on the way, of the kind `facts.weather.rain` names, and
+    the start of its hour in the collector's time zone, 24-hour.
+  - `{ "k": "reading", "text": "212W" }`: one of the household's own readings, the `show` of an
+    entry of `[[sources.json]]` with the value found in it, 1 to 20 characters
+    ([configuration.md](./configuration.md#generic-checks)).
   - `{ "k": "backup", "at": "03:12" }`: when the last backup finished, in the collector's time
     zone.
+  - `{ "k": "up", "n": "29" }`: how many containers are running.
   - `{ "k": "ads", "n": "11,283", "short": "11.3k" }`: the queries blocked today, written out and
     in few characters.
 
-  `k` is one of those four, and each comes at most once, in that order. A part is there whenever
-  the collector has the reading behind it (the backup only once a completion is known), whether
-  or not `quiet_line` had room for it, so fitting the line is the page's job. Every value is a
-  string, formatted by the collector exactly as `quiet_line` has it: the page chooses the words
-  and joins them, and does not format a number or a time. The collector writes the list in every
-  file, whether or not `conditions` is empty. A page with no words for a part, or a file with no
+  `k` is one of those eight. `quiet` comes first; then at most one of `rain`, `snow` and `sleet`;
+  then up to two `reading`, in the order of their entries in `config.toml`; then `backup`, `up`
+  and `ads`, each at most once. A kind with nothing to say is left out. A rain part is there
+  exactly when `facts.weather.rain` is set, and is of its kind, which the contract checks when the
+  file has both. A part is there whenever the collector has the reading behind it (the backup only
+  once a completion is known, a reading only while its last read found a value), whether or not
+  `quiet_line` had room for it, so fitting the line is the page's job. Every value is a string,
+  formatted by the collector exactly as `quiet_line` has it: the page chooses the words and joins
+  them, and does not format a number or a time. The collector writes the list in every file,
+  whether or not `conditions` is empty. A page with no words for a part, or a file with no
   `quiet_parts`, shows `quiet_line`.
 - **`events`** are things that happened, for the page to act out once. `seq` only ever rises, and
   the page remembers the highest it has played. The collector keeps the last 20. `type` is one of
@@ -440,7 +467,7 @@ shown:
 - **`facts.weather`** is the weather at the household's location and the sun times there, from
   `[sources.weather]` ([collector.md](./collector.md#the-weather)). It is `null` while that source
   is off, and while it has never had a reading for the location set; otherwise an object with
-  exactly these six keys:
+  exactly these eight keys:
 
   | Key | Is |
   |---|---|
@@ -450,13 +477,15 @@ shown:
   | `code` | the WMO weather code Open-Meteo gave, a whole number from 0 to 99, for the status page; the page never draws from it. `null` with `at` |
   | `wind_kmh` | the wind at 10 metres, rounded to a whole km/h from 0 to 500, for the status page. `null` with `at` |
   | `sun` | 1 to 9 days, yesterday first, each `{ "rise", "set" }`: that day's sunrise and sunset at the location as UTC timestamps to the minute (the seconds always `00`), or `null` for a day the sun does not rise or does not set |
+  | `temp_c` | the air temperature at 2 metres, in °C: Open-Meteo's `current.temperature_2m`, rounded to one decimal place half away from zero, from -100 to 100. `null` with `at`, and also while `at` is set when Open-Meteo gave none or the reading was kept by a collector from before the temperature |
+  | `rain` | rain on the way before midnight in the collector's time zone: `{ "what", "at" }`, `what` one of `rain`, `snow` and `sleet`, and `at` the start of the first wet hour not yet over, as a UTC timestamp to the minute. `null` when there is none, with `at`, and while the reading is more than two hours from `generated_at` either way. Worked out afresh for every file from the forecast's wet hours ([collector.md](./collector.md#rain-on-the-way)), so it moves on with the clock without a new read |
 
-  `at`, `wind`, `code` and `wind_kmh` are all `null` or all set, and `now` is `null` whenever `at`
-  is. Every time in `sun` is later than the time given before it in the list, so a day's `rise`
-  comes before its `set`. The collector keeps its last good reading in its memory file and writes
-  it while the source has no fresh one: while the first read runs after a start, after a failed or
-  timed-out read, and while the source is paused after a refused key. Its entry in `sources` still
-  says why, so the status page shows the source failing while the sky stays right.
+  `at`, `wind`, `code` and `wind_kmh` are all `null` or all set, and `now`, `temp_c` and `rain` are
+  `null` whenever `at` is. Every time in `sun` is later than the time given before it in the list,
+  so a day's `rise` comes before its `set`. The collector keeps its last good reading in its memory
+  file and writes it while the source has no fresh one: while the first read runs after a start,
+  after a failed or timed-out read, and while the source is paused after a refused key. Its entry in
+  `sources` still says why, so the status page shows the source failing while the sky stays right.
 
   The page decides how the sky looks from it, every frame, against its own clock:
 
@@ -471,11 +500,12 @@ shown:
     is drawn clear or calm. Only a change between two fresh readings is weather changing: the sky
     fades into the new weather, and rain that stops starts the ground drying and the rainbow.
     Going stale, and coming back fresh, start again from the weather now with nothing fading.
-  - **What it refuses.** A section that lacks one of the six keys, or whose `at`, `now`, `wind`,
-    `code` or `wind_kmh` breaks the rules above, is refused whole: the sky is night, clear and
-    calm, as with no weather, and the status page says the state file's weather breaks the
-    contract. A `sun` that breaks its rules is set aside alone, the reading's weather still read,
-    and the sky is then night. A key the page does not know is ignored.
+  - **What it refuses.** A section that lacks one of `at`, `now`, `wind`, `code`, `wind_kmh` and
+    `sun`, or whose `at`, `now`, `wind`, `code` or `wind_kmh` breaks the rules above, is refused
+    whole: the sky is night, clear and calm, as with no weather, and the status page says the state
+    file's weather breaks the contract. A `sun` that breaks its rules is set aside alone, the
+    reading's weather still read, and the sky is then night. A key the page does not know is
+    ignored, and today's page draws nothing from `temp_c` and `rain`.
   - **With no weather**, the section `null` or absent (the source off, or a collector from before
     it), the page draws night, clear and calm, with the moon in each scene's own place.
 
@@ -488,21 +518,20 @@ shown:
   goes on moving by the page's clock from the last valid file's sun times.
 - **`sources`** says, for each enabled source, whether its last read worked, when it began, and
   why not. Between reads the entry stays as the last read left it, so `at` can be older than
-  `generated_at` by the source's own pace (a minute for the backup log), and by longer while a
-  slow read is still running or the source is paused after refused credentials. Each device
-  has an entry of its own, `device:<name>`, and the Pi of `[sources.pi]` keeps `pi`; so does each
-  entry of `[[sources.imports]]`, `imports:<name>`, whose new imports are `import` events like
-  those of `sonarr`, `radarr` and `lidarr`, each entry of `[[sources.usage]]`, `usage:<name>`, and
-  each check of `[[sources.json]]`, `json:<name>`,
-  which fails when its address cannot be read or its path finds nothing, its check then not
-  raised. `error` is empty while `ok` is true, but for a usage source whose reply left out a
-  machine it lists: the read is ok, and `error` names the machines that had no reading
-  (`no reading for NAS`), and for the weather when Open-Meteo gave a code the collector does not
-  know: the read is ok, `facts.weather.now` is `null`, and `error` says `weather code 42 not
-  known`. A device's
-  check that ran but got no answer is `ok: true`, since the check worked; its `ok` is
-  false only while its first check is still running (`first read still running`) and when a
-  check ran out of time (`timed out`, then `previous read still running` while it hangs on).
+  `generated_at` by the source's own pace (a minute for the backup log), and by longer while a slow
+  read is still running or the source is paused after refused credentials. Each device has an entry
+  of its own, `device:<name>`, and the Pi of `[sources.pi]` keeps `pi`; so does each entry of
+  `[[sources.imports]]`, `imports:<name>`, whose new imports are `import` events like those of
+  `sonarr`, `radarr` and `lidarr`, each entry of `[[sources.usage]]`, `usage:<name>`, and each check
+  of `[[sources.json]]`, `json:<name>`, which fails when its address cannot be read or its path
+  finds nothing, its check then not raised and its reading, for an entry that shows one, gone from
+  the quiet line. `error` is empty while `ok` is true, but for a usage source whose reply left out a
+  machine it lists: the read is ok, and `error` names the machines that had no reading (`no reading
+  for NAS`), and for the weather when Open-Meteo gave a code the collector does not know: the read
+  is ok, `facts.weather.now` is `null`, and `error` says `weather code 42 not known`. A device's
+  check that ran but got no answer is `ok: true`, since the check worked; its `ok` is false only
+  while its first check is still running (`first read still running`) and when a check ran out of
+  time (`timed out`, then `previous read still running` while it hangs on).
 - **`defaults`** is the household default for the display's settings screen: what a display
   shows until someone changes a setting on it, and what it goes back to when told to use the
   config default. It comes from the `[look]`, `[display]`, `[quiet]` and `[scenes]` tables of
@@ -605,6 +634,16 @@ of schema, so a collector and a page on either side of it work together:
 
 The page goes out first, as [display.md](./display.md#deploying) says.
 
+## The readings across versions
+
+The temperature, rain on the way and the readings of `[[sources.json]]` were added without a
+change of schema:
+
+| Collector | Page | What the wall shows |
+|---|---|---|
+| with the readings | from before them | the sky as before, `temp_c` and `rain` ignored; a quiet line holding a part the page has no words for (`rain`, `snow`, `sleet` or `reading`) shown as the collector's `quiet_line`, readings included; otherwise the parts in their new order, `backup` before `up` |
+| from before them | any | no temperature, no rain on the way and no readings; `quiet_parts` in the old order, `up` before `backup`, joined as given |
+
 ## Who decides what
 
 The collector decides whether a condition is true, including how long something must last before
@@ -615,12 +654,14 @@ configuration.
 
 The quiet line and the captions are the places the page may choose words of its own, from
 `quiet_parts` and an event's `parts`. Even then the collector formats every number and time, in its
-own time zone, and the page only picks the words around them and joins them. The detail line of
+own time zone, and the page only picks the words around them and joins them. A reading of
+`[[sources.json]]` is the household's own text, its value written as the source gives it, and the
+collector decides what counts as rain on the way and writes its hour. The detail line of
 `streaming` is built on the page from `facts.streams.sessions`, so that it can take each stream in
 turn, in the collector's words: the same rule as the collector's `detail`, and no world's words yet.
 
-The weather follows the same split. The collector decides the weather and the wind from the
-provider's figures, and the sun times; the page decides the phase, where the sun and the moon
-stand, the fades, the slow changes (snow lying, the ground wet, the rainbow) and what each scene
-shows. Weather never changes a headline, a scene, a condition or the knight's alert level: the
-`night` condition stays on the quiet hours.
+The weather follows the same split. The collector decides the weather, the wind and the
+temperature from the provider's figures, the sun times, and rain on the way; the page decides the
+phase, where the sun and the moon stand, the fades, the slow changes (snow lying, the ground wet,
+the rainbow) and what each scene shows. Weather never changes a headline, a scene, a condition or
+the knight's alert level: the `night` condition stays on the quiet hours.

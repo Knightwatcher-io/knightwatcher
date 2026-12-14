@@ -247,8 +247,10 @@ ignore_sources = []
 
 # Generic checks, each a [[sources.json]] table: one value read from a JSON reply and tested. A
 # check that holds raises check:<name>, which the display acts as the condition named in `as`,
-# with the check's own words. Each is the source json:<name>. Set them here; the admin page lists
-# them. Remove the "# " before each line to use one.
+# with the check's own words. An entry with show gives the value to the quiet line as well, or
+# instead: one with show and no test is a reading alone, and raises nothing. Each is the source
+# json:<name>. Set them here; the admin page lists them. Remove the "# " before each line to use
+# one.
 
 # A disk temperature from a NAS's status page, shown in the yard as cpu_hot is. The header's value
 # reads a variable no built-in provider names, which reaches the collector only when
@@ -257,6 +259,7 @@ ignore_sources = []
 # name = "nas-temp"          # 1 to 20 of a-z, 0-9 and -
 # url = "http://192.0.2.40:8080/api/status"   # the whole address, with its path and query
 # path = "$.disks[0].temp_c" # where the value is, as provider files write paths
+# show = "disk {value} C"    # optional: shown in the quiet line while all is quiet; at most two checks show one
 # test = "above"             # equals, above, below, contains or missing
 # value = 70                 # what it is compared with; not with missing
 # headline = "NAS HOT"       # 1 to 16 characters, shown in capitals
@@ -268,6 +271,14 @@ ignore_sources = []
 # secret = "nas"             # with header: reads KW_NAS_HEADER; else the name, - as _
 # verify_tls = true          # with an https url, whether its certificate is checked
 # enabled = true
+
+# A reading alone needs no test: a solar inverter's output, in the quiet line while all is quiet.
+# A number is shown as the source gives it, with no unit converted.
+# [[sources.json]]
+# name = "solar"
+# url = "http://192.0.2.41/api/live"
+# path = "$.power_w"
+# show = "{value}W"          # 1 to 20 printable characters, holding {value} once
 
 # The household defaults for the display's settings screen. Every display starts from these; a
 # choice made on a wall's settings screen or the admin page is saved over them, for the whole
