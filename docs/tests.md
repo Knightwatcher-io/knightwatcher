@@ -22,10 +22,11 @@ out.
 | `tests/web/foe-fires.test.js` | a foe that fires: its pose `aim` compiled and played in place of the taunt, its shot at 1 350 missing over the head group or stopped at the shield, the foe on the right, and the flinch |
 | `tests/web/format-1.1.test.js` | the world sections of format 1.1: one refused copy of the world fixture for each rule |
 | `tests/web/format-1.5.test.js` | format 1.5: the sky sets, a preset's sky, a scene's sky, light and ground, the sky mark and the predicates, refused by name before 1.5; one refused copy of its fixture for each rule, each count at its edge, and the weather's costs ([The pack library's tests](#the-pack-librarys-tests)) |
+| `tests/web/format-1.6.test.js` | format 1.6: the decor places anchored, of an even width, on the grid and apart; a decoration held to its box with its moving part last and its colours its own; a preset's `keep` at each step; each place's reserve in its scene's counts; a 1.5 pack's decor and decorations read and unused; and `drawDecoration` and `decorOrigin` against a recording context ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/knight.test.js` | the knight call by call against the stored record, the arm and blade checks, the gear at rest, the training pose bloated under strain short of memory |
 | `tests/web/knight-free-classic.test.js`, `knight-free-broad.test.js`, `knight-free-slim.test.js` | the free items' checks of `knight.test.js`, one build each in a process of its own |
 | `tests/web/loading.test.js` | the downloaded packs, the refusals and the knight drawn from code |
-| `tests/web/main.test.js` | `main.js`'s calls to the display's server in each mode (a forced demo asks nothing under `api/` and no state file, with the sky's hooks too), the hash listener that opens the settings screen, `tod=` in its three forms, `wx=`, `wn=`, `wxa=` and `lt=` reaching the sky, and a live file's weather reaching it under the hooks; a live file's temperature reaching the readout under the clock, alone while quiet, with rain on the way under a quiet-level, work or sleep condition, none at a warning, a critical condition or a stale reading, and the demo's hooks doing nothing live; the quiet line fitted to its box on each show, on a resize and when a font loads; `tu=`, and the demo's `tc=`, `rn=`, `rd=` and `rg=` read, a bad one warned, with nothing asked of the server |
+| `tests/web/main.test.js` | `main.js`'s calls to the display's server in each mode (a forced demo asks nothing under `api/` and no state file, with the sky's hooks too), the hash listener that opens the settings screen, `tod=` in its three forms, `wx=`, `wn=`, `wxa=` and `lt=` reaching the sky, and a live file's weather reaching it under the hooks; a live file's temperature reaching the readout under the clock, alone while quiet, with rain on the way under a quiet-level, work or sleep condition, none at a warning, a critical condition or a stale reading, and the demo's hooks doing nothing live; the quiet line fitted to its box on each show, on a resize and when a font loads; `tu=`, and the demo's `tc=`, `rn=`, `rd=` and `rg=` read, a bad one warned, with nothing asked of the server; `KW.world.useKeep` given the saved keep's entry for the world in use, and under `dc=` its placements alone, a bad item warned |
 | `tests/web/orbit.test.js`, `orbit-body.test.js`, `orbit-parts.test.js`, `orbit-swap.test.js` | the test world: read and drawn, its body at the ends of the ranges, its devices, cast and overlay, and the whole swap ([The test world](#the-test-world)) |
 | `tests/web/pack.test.js` | the pack library and format 1.0 |
 | `tests/web/patrol.test.js` | the knight's patrol: the side-step walk and the rig's gait, the plan of stops from the time alone and `pt=`, the yard's training and the smithy's quench at their stops, the visits to the television, a warning holding and resuming, an act walking the knight to its place, an event pausing it; the set in every scene, from the pack as from code, the goblin and the crate coming as with it off and drawn in front of it; and the night with a stream |
@@ -40,7 +41,7 @@ out.
 | `tests/web/state.test.js` | reading the state file, against the examples in [state.md](./state.md); Under strain bloated while any machine in `machines` has `memory`, `memory_tight` from a collector from before acted as Under strain on memory, and a check that borrows either never bloated; a generic check acted as the condition it borrows, its words and level its own, a check the page cannot act skipped, and none of the borrowed condition's facts taken (the television, the streams' badge and detail, the pie's dish); `analytics` read as on, off or not known; `facts.weather` read, a section that breaks the contract refused whole, a value the page does not know read as none, the temperature and rain on the way read with it, each set aside alone when it breaks its rule, and none from an older collector, and the sky's input from it, its freshness and the hooks; the docs' weather example read whole; the temperature now while the reading is fresh, its words in Celsius and Fahrenheit, the readout under the clock at each level, and the readings' hooks; the display's id made once and kept, replaced when malformed, fresh each load without storage, and posted to `api/displays` at load and every 30 minutes |
 | `tests/web/streams.test.js` | the streams' detail line and badge |
 | `tests/web/world.test.js` | the scene compiler and the medieval world's pack |
-| `tests/web/world-cast.test.js`, `world-knight.test.js`, `world-props.test.js`, `world-scenes.test.js`, `world-words.test.js` | the medieval world's cast, the house and the smithy with the knight's gear, devices, scenes, and words and overlay, each from the pack against the code; the page's own words for rain on the way and the readings, the quiet line fitted to a limit, and the rain words for the readout |
+| `tests/web/world-cast.test.js`, `world-knight.test.js`, `world-props.test.js`, `world-scenes.test.js`, `world-words.test.js` | the medieval world's cast, the house and the smithy with the knight's gear, devices, scenes, and words and overlay, each from the pack against the code; the decorations placed in the scenes, where they draw, the layout and what it leaves out, and one that throws; the page's own words for rain on the way and the readings, the quiet line fitted to a limit, and the rain words for the readout |
 | `tests/web/world-loading.test.js` | the medieval world's pack refused, missing, failing to compile or throwing while drawing |
 | `tests/web/world-mix.test.js` | parts mixed across worlds, on the settings screen and the admin page |
 | `tests/web/worlds.test.js` | worlds as presets, the catalogue, the resolution rule and the devices per kind |
@@ -621,6 +622,8 @@ page, takes `set=` out of the hash so the same change opens it again, and `set=h
 without `set=` opens nothing. Given elements of its own for the surface, `#read` and `#quiet`, a
 stand-in for the world's quiet line and the document's fonts, it checks the readout a live file
 gives at each level and that the quiet line is fitted again on a resize and when a font loads.
+With a store that holds a keep, it checks that `settle()` passes `KW.world.useKeep` the entry for
+the world in use, and that `dc=` passes its placements alone, by long name, whatever is saved.
 
 ## The website's tests
 
@@ -851,7 +854,10 @@ each scene the medieval world's pack holds (today every scene, 2 346 records) a 
 from the pack and with the devices from its prop set and the monarchs from its cast, against the
 same stored records, and the rest of the cast the pack gives against `cast.json`; checks that the compiled scene's backdrop key tells
 the recorded states apart exactly as the code scene's does; and checks that it gives the code scene's
-interface, the crate's stretch among it. All of it takes about four and a half minutes. A failure names the scene, the state, the size, the record and the first call that
+interface, the crate's stretch among it, with `decor` the one field a compiled scene of 1.6 adds.
+The compiled scenes are drawn with nothing placed in their decor places, so they make the same
+calls as before ([world-loading.md](./world-loading.md#two-copies-held-equal)). All of it takes
+about four and a half minutes. A failure names the scene, the state, the size, the record and the first call that
 differs, with what `HEAD` draws there and what was drawn; without git, the block of 1 024 calls
 where the difference lies. Store the records again only when a scene is meant to change, from code
 whose drawing is known to be right, as the redesign of the scenes and devices of 17 November 2026
@@ -874,7 +880,9 @@ and the quench's against the code smithy's (the knight's moves, the steam over t
 rings before the devices), the bed and the screen, the keyframes' tracks, the rests, the rest mark
 and the pegs, format 1.3's quench, bellows and `pump` (read in 1.3 alone, refused by name in 1.1
 and 1.2, `pump` only in a moving or over layer of a scene with bellows, its coefficient on eighths),
-and that what the compiler does not build yet is refused by name.
+and that what the compiler does not build yet is refused by name. It holds the pack to version
+0.12.0 at format 1.6, with its eight decorations, their costs and moving parts, the preset's
+`keep`, owning all eight, and each scene's decor places and their reserve in its counts.
 
 `tests/web/sky.test.js` checks the sky, `web/js/sky.js` ([page.md](./page.md#the-sky)): the phase at
 each boundary to the second (30 minutes before a sunrise is dawn, and a second earlier night); the
@@ -938,8 +946,8 @@ exact reason it expects; accepts each limit at its edge; checks the costs the co
 against figures worked by hand; signs a 1.1 pack with a key made for the run and checks that the
 signature holds over a pretty-printed, minified or reordered copy and breaks at a changed value in
 any new section; checks that a `[1, 0]` pack still refuses every new section, that its world
-fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 5]` and that
-`[1, 6]` and `[1, 7]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
+fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 6]` and that
+`[1, 7]` and `[1, 8]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
 the reader mangled copies and values of the wrong type, none of which may throw. It checks too that
 the world's pack changes no look: `resolve()` gives the same with it loaded as without.
 
@@ -948,7 +956,7 @@ the world's pack changes no look: `resolve()` gives the same with it loaded as w
 code's `sky.medieval`; a preset that names it and takes every other part from another pack; an
 outdoor scene with a sky, a light and a ground, the sky mark and the phase's predicates; a scene
 that sees its sky through a window; and a cellar with a light alone. The test reads it clean, with
-the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 5]` and refuses `[1, 6]` at the
+the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 6]` and refuses `[1, 7]` at the
 format, and a pack of 1.1 to 1.4 as before; refuses the new fields, the sky mark and the new
 predicates by name in 1.1 to 1.4; checks the closed lists against the sky library's; reads a scene
 with a sky or a light by its own costs alone where the sky library cannot be had; refuses one copy
@@ -959,8 +967,24 @@ laid out at the widest screen (128 ledges, 96 casters, a ledge 2 912 wide) with 
 ground costed with the still layers, and a sky set costed over the reference scenes whatever
 scenes its pack gives, none among them, with the medieval set fitting them.
 
+`tests/web/format-1.6.test.js` checks format 1.6 ([worlds.md](./worlds.md#format-16)). It makes the
+1.5 fixture, `tests/web/fixtures/world-1.5.json`, a pack of 1.6 in memory, with decor places in its
+scenes, decorations and a preset's `keep`, and reads it clean at every step. It checks a decor
+place's box at its nail or its foot, its even width, the grid and the overlaps, two places that
+touch being kept; each of a decoration's four rules, rule 3 at a group's furthest move and greatest
+scale over its keyframes and at the last row and column an `ell`, a `poly` and a `strip` paint;
+that a decoration takes no colour of the user's sets; the keep at `fields`, `references` and
+`rules`; each place's reserve, a frame of 16 000 fills with it accepted and one more refused, and
+the reserve's shapes; and that a pack of 1.5 reads its decor and its decorations as before and
+compiles nothing of them to draw. It compiles a decoration into its still and moving parts and
+draws them through `drawDecoration` against a recording context: where the box's top middle is put,
+a group's scale about its pivot, its alpha and `show`, a palette track's colour in a fill, a band
+list and a `pix` key, and buffers reused from one frame to the next. Last, it paints random
+decorations the rules keep at twelve moments and holds every pixel to its box, and checks
+`decorOrigin` on each kind of place.
+
 `tests/web/fire.test.js` checks format 1.2. On the library: the test world's copy of 1.2 is its
-generator's and reads on `dev` terms; formats 1.0 to 1.5 read and 1.6 is refused at the format;
+generator's and reads on `dev` terms; formats 1.0 to 1.6 read and 1.7 is refused at the format;
 each field 1.2 adds on a `main` item, and a foe's `fires` and `aim`, is refused at `fields` in a
 pack of 1.0 or 1.1; each rule of `use` (what a weapon that fires or is both must give, what a swung
 one may not, the muzzle on the barrel), each field's range and kind, a stowed view's anchors, a foe
@@ -1058,8 +1082,13 @@ part that throws while drawing caught and drawn from code alone from the next fr
 engine's own drawing not put down to the pack, and the downloaded world packs
 ([world-loading.md](./world-loading.md#two-copies-held-equal)). That each scene from the pack draws what the code draws, call for call, is
 `tests/web/scenes.test.js`'s ([The page's tests](#the-pages-tests)); that its `quiet` and `hosts` agree with
-the engine's own lists, and that the foe's and the places' checks hold on it, is
-`tests/web/world-scenes.test.js`'s. `tests/web/world-props.test.js` checks the devices from its prop
+the engine's own lists, that the foe's and the places' checks hold on it, and that its decorations
+draw where their places put them, is `tests/web/world-scenes.test.js`'s: with nothing placed every
+scene keys, paints, draws and costs as before; a placed decoration's still part comes after the
+scene's still layers and its moving part before its moving layers; the layout takes the owner's
+placements, each item once, then the default in each place left empty; each entry it cannot use is
+left out with its reason; and a decoration that throws is not drawn again until the world starts
+again, its scene staying the pack's. `tests/web/world-props.test.js` checks the devices from its prop
 set ([cast.md](./cast.md#the-devices-on-the-page)), `tests/web/world-cast.test.js` its cast
 ([cast.md](./cast.md#the-cast-on-the-page)), and `tests/web/worlds.test.js` its preset and the presets and
 prop sets of a second world pack made for the run ([worlds.md](./worlds.md#presets-on-the-page)).

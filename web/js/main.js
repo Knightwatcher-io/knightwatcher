@@ -120,6 +120,27 @@
     ['hn', 'hands'], ['lg', 'legs'], ['ft', 'feet'], ['bk', 'back'], ['fo', 'foe'], ['cr', 'critter'], ['pr', 'props'], ['wo', 'words'], ['ov', 'overlay']]) if (hv(h) !== undefined && !(h === 'sh' && items.off)) HOOK.look[k] = hv(h);
   const scHook = (H0.match(/[#&]sc=([^&]*)/) || [])[1];
   if (scHook !== undefined) for (const item of scHook.split(',').filter(Boolean)) { const [c, v] = item.split(':'); HOOK.scenes[c] = v === undefined ? '' : v; }
+  /* dc= says what is placed in the scenes' decor places, whatever is saved: dc=none nothing, and
+     dc=<scene>.<place>:<decoration>, separated by commas, exactly those placements with no default
+     under them, a decoration in as many places as named (KW.world.useKeep with only). A scene is
+     named as the settings name it, a decoration by its long name or by its id in the pack of the
+     world in use. An item without a scene, a place and a decoration is ignored, with a line. dcItems
+     holds the rest as [scene, place, decoration], or is null without the hook. */
+  const dcHook = rawHook('dc');
+  const dcItems = dcHook === undefined ? null : [];
+  if (dcHook !== undefined && dcHook !== 'none') {
+    for (const item of dcHook.split(',').filter(Boolean)) {
+      const c = item.indexOf(':'), at = c < 0 ? -1 : item.lastIndexOf('.', c), d = c < 0 ? '' : item.slice(c + 1);
+      if (at <= 0 || at === c - 1 || !d) { console.warn('knightwatcher: dc=' + item + ' is ignored: it is not <scene>.<place>:<decoration>'); continue; }
+      dcItems.push([item.slice(0, at), item.slice(at + 1, c), d]);
+    }
+  }
+  /* The keep entry dc= gives for the world world: its placements, each decoration by its long name. */
+  function dcEntry(world) {
+    const own = typeof world === 'string' && world.indexOf('/') > 0 ? world.slice(0, world.indexOf('/')) : 'kw.medieval', placed = {};
+    for (const [scene, place, d] of dcItems) (placed[scene] = placed[scene] || {})[place] = d.indexOf('/') > 0 ? d : own + '/' + d;
+    return { placed };
+  }
   /* Served, the page starts from its copy of the shared settings, if it has one, until the server
      answers; from disk there is no server to ask. ?demo in the address forces the demo, which asks
      the server nothing either: no state file, no shared settings and no display check-in, so the
@@ -143,6 +164,13 @@
       if (wk !== wordsKey) { wordsKey = wk; KW.world.useWords(inp.words); KW.world.useOverlay(inp.overlay); if (ovReady) overlay(); }
       // the sky set of the world chosen (KW.world.useSky): its preset's, or the base world's
       if (KW.world.useSky) KW.world.useSky(r.world ? r.world.id : null);
+      // what is placed in the scenes' decor places (KW.world.useKeep): dc='s placements, or the
+      // world's entry of the saved keep, where the store holds one, over the world's default; a
+      // change paints the backdrop again, since each scene's key holds what is placed in it
+      if (KW.world.useKeep) {
+        const world = r.world ? r.world.id : 'medieval', saved = r.keep && typeof r.keep === 'object' ? r.keep[world] || null : null;
+        KW.world.useKeep(world, dcItems ? dcEntry(world) : saved, !!dcItems);
+      }
     }
     if (!fixed.has('h')) S.h = d.helmet_indoors ? 'on' : 'auto';
     if (!fixed.has('hs')) S.hs = { small: 's', medium: 'm', large: 'l' }[d.headline];

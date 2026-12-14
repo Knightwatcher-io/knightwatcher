@@ -39,8 +39,9 @@ const FROZEN = new Date(2026, 11, 3, 22).getTime();
    what it did: rec.frame(now) runs one frame, rec.sky() is the engine's input.sky after it,
    rec.warned the console's warnings and rec.hooks the settings hooks main.js gave the store.
    o.els gives elements of the page by id, each an object of its own over anything(); o.fonts the
-   document's fonts; o.world stands in for KW.world beside anything(); and o.display the display
-   settings the store gives. */
+   document's fonts; o.world stands in for KW.world beside anything(); o.display the display
+   settings the store gives; and o.store what else the store's now() gives beside them (world,
+   keep). */
 function run(href, version = 'dev', o = {}) {
   const u = new URL(href);
   const rec = { fetched: [], timers: [], listeners: {}, opened: [], connected: 0, replaced: [], warned: [], frames: [], wall: o.now || Date.UTC(2026, 11, 3, 14, 5) };
@@ -48,7 +49,7 @@ function run(href, version = 'dev', o = {}) {
   const engine = withOwn({ input: {} });
   const location = { protocol: u.protocol, search: u.search, pathname: u.pathname, hash: u.hash, reload() {} };
   const screen = { open: page => rec.opened.push(page), isOpen: () => false, note() {}, cue() {} };
-  const own = o.display ? withOwn({ now: () => withOwn({ values: withOwn({ display: withOwn(o.display) }) }) }) : null;
+  const own = o.display ? withOwn({ now: () => withOwn(Object.assign({ values: withOwn({ display: withOwn(o.display) }) }, o.store || {})) }) : null;
   const KW = {
     view: anything(), engine, demo: anything(), world: o.world ? withOwn(o.world) : anything(), draw: anything(), sky: { frozenClock: () => FROZEN },
     knight: withOwn({ fetchPacks: f => { f('data/packs/index.json', {}); return anything(); } }),
@@ -346,4 +347,48 @@ test('tu= sets the temperature\'s unit, and the demo\'s tc=, rn=, rd= and rg= ar
   assert.deepEqual(JSON.parse(JSON.stringify(bad.KW.hooks.readings)), { temp: null, rain: null, texts: null, rg: null });
   assert.equal(bad.warned.length, 4, bad.warned.join('\n'));
   assert.ok(['tc= "hot"', 'rn= "hail:18:00"', 'rd= "a,b,c"', 'rg= "yes"'].every((w, i) => bad.warned[i].includes(w)), bad.warned.join('\n'));
+});
+
+// ---- The decorations' hook ------------------------------------------------------------------------
+
+/* Runs main.js at href with a store in the world world, its saved keep keep, and returns the calls
+   main.js made to KW.world.useKeep, each [world, entry, only], with the console's warnings. */
+function keepCalls(href, world, keep) {
+  const calls = [];
+  const rec = run(href, 'dev', { world: { useKeep: (w, e, only) => { calls.push(JSON.parse(JSON.stringify([w, e, only]))); return false; } }, display: { clock: 24 },
+    store: Object.assign({ world: { id: world } }, keep === undefined ? {} : { keep }) });
+  return { calls, warned: rec.warned };
+}
+
+test('without dc= the layout is the world\'s own: its entry of the saved keep where the store holds one, the default under it', () => {
+  assert.deepEqual(keepCalls('http://192.0.2.5:8080/', 'medieval').calls, [['medieval', null, false]]);
+  const entry = { placed: { camp: { decor2: 'kw.medieval/lantern' } }, away: ['kw.medieval/shield'] };
+  assert.deepEqual(keepCalls('http://192.0.2.5:8080/', 'medieval', { medieval: entry, 'kw.example/world.forest': { placed: {} } }).calls, [['medieval', entry, false]]);
+  assert.deepEqual(keepCalls('http://192.0.2.5:8080/', 'kw.example/world.forest', { medieval: entry }).calls, [['kw.example/world.forest', null, false]]);
+});
+
+test('dc=none places nothing, and dc=<scene>.<place>:<decoration> exactly those, by long name, whatever is saved', () => {
+  const saved = { medieval: { placed: { camp: { decor2: 'kw.medieval/lantern' } } } };
+  assert.deepEqual(keepCalls('http://192.0.2.5:8080/#t=0&dc=none', 'medieval', saved).calls, [['medieval', { placed: {} }, true]]);
+  // a decoration by its id is the world's pack's, and may repeat; a scene of another pack keeps its dots
+  const full = 'camp.decor1:horn,camp.decor2:shield,cellar.decor1:lantern,court.decor1:kw.medieval/hanging,court.decor2:hanging,kw.example/scene.glade.decor1:kw.example/urn';
+  const got = keepCalls('http://192.0.2.5:8080/#is=camp&dc=' + full + '&t=0', 'medieval', saved);
+  assert.deepEqual(got.calls, [['medieval', { placed: {
+    camp: { decor1: 'kw.medieval/horn', decor2: 'kw.medieval/shield' }, cellar: { decor1: 'kw.medieval/lantern' },
+    court: { decor1: 'kw.medieval/hanging', decor2: 'kw.medieval/hanging' }, 'kw.example/scene.glade': { decor1: 'kw.example/urn' } } }, true]]);
+  assert.deepEqual(got.warned, []);
+  // in another world, an id is that world's pack's
+  assert.deepEqual(keepCalls('http://192.0.2.5:8080/#dc=kw.example/scene.glade.decor1:urn', 'kw.example/world.forest').calls,
+    [['kw.example/world.forest', { placed: { 'kw.example/scene.glade': { decor1: 'kw.example/urn' } } }, true]]);
+  // written escaped, as a browser may give it
+  assert.deepEqual(keepCalls('http://192.0.2.5:8080/#dc=camp.decor1%3Ahorn%2Cyard.decor2%3Ahanging', 'medieval').calls,
+    [['medieval', { placed: { camp: { decor1: 'kw.medieval/horn' }, yard: { decor2: 'kw.medieval/hanging' } } }, true]]);
+});
+
+test('a dc= item without a scene, a place and a decoration is left out with a line, and the rest kept', () => {
+  const got = keepCalls('http://192.0.2.5:8080/#dc=camp:horn,camp.decor1,.decor1:horn,camp.:horn,camp.decor1:,yard.decor2:hanging', 'medieval');
+  assert.deepEqual(got.calls, [['medieval', { placed: { yard: { decor2: 'kw.medieval/hanging' } } }, true]]);
+  assert.deepEqual(got.warned, ['camp:horn', 'camp.decor1', '.decor1:horn', 'camp.:horn', 'camp.decor1:'].map(i => 'knightwatcher: dc=' + i + ' is ignored: it is not <scene>.<place>:<decoration>'));
+  // dc= with nothing in it places nothing, as dc=none does
+  assert.deepEqual(keepCalls('http://192.0.2.5:8080/#dc=', 'medieval').calls, [['medieval', { placed: {} }, true]]);
 });

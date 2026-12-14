@@ -7,8 +7,9 @@ This page is for anyone making a world pack. It gives format 1.1, the version of
 that carries a world as data, its sections, costs and limits, the words, the overlay and the
 presets, and what happens when the settings mix parts of different worlds; format 1.2, which
 adds weapons and foes that fire; format 1.3, which adds a scene's quench and bellows; format 1.4,
-which adds the patrol and the television; and format 1.5, which adds the sky, the weather, the
-light and the shadows. Format 1.0, the checks and signing, which hold for every pack, are in
+which adds the patrol and the television; format 1.5, which adds the sky, the weather, the
+light and the shadows; and format 1.6, which draws decorations in a scene's decor places and adds
+a preset's `keep`. Format 1.0, the checks and signing, which hold for every pack, are in
 [packs.md](./packs.md).
 
 | Part | Section | Described in |
@@ -20,6 +21,7 @@ light and the shadows. Format 1.0, the checks and signing, which hold for every 
 | the colours and the font of the words over the scene | `overlays` | [below](#words-and-the-overlay) |
 | one of each part, chosen as a whole | `worlds` | [below](#worlds-as-presets) |
 | the sky, the sun, the moon, the weather and the wind | `skies` | [below](#a-sky-set) |
+| the decorations a household places in the scenes, and those its world owns from the start | `decorations`, a scene's `decor`, a preset's `keep` | [below](#format-16), [packs.md](./packs.md#decorations) |
 | the watcher's body, outfit and colours | `builds`, `items`, `swatches` | [packs.md](./packs.md) |
 
 The page ships one world, the medieval world, in its own pack, `kw.medieval`, beside the base pack
@@ -30,8 +32,9 @@ three monarchs, the goblin, the fly and the mouser cat), the words, the overlay 
 `world.medieval` ([The medieval world's pack](#the-medieval-worlds-pack)). The page builds the
 quiet line and the events' captions from the parts the collector sends, in the world's words, and
 takes the colours and the font of the words over the scene from the world's overlay. Version
-0.11.0, which adds the sky set `sky.medieval` and gives every scene its sky, its light and its
-ground (format 1.5), is signed, so a deployed page and a `dev` page alike draw everything from it.
+0.12.0, which adds the eight decorations of the starter set, every scene's decor places and the
+preset's `keep` (format 1.6), is unsigned on its branch until its signing run. Signed, it is drawn
+from by a deployed page and a `dev` page alike; unsigned, by a `dev` page alone.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
 the wall through the settings: its scenes, cast, words, overlay, body, swatches and items, under
@@ -46,8 +49,8 @@ refused or throws, is in [world-loading.md](./world-loading.md); a small world m
 Format 1.1 adds the sections a world needs: the scenes, the supporting cast, the drawings of the
 devices, shared shape groups, flavour words, the overlay's look and presets that name one of each.
 The library reads `[1, 1]` beside `[1, 0]`, [`[1, 2]`](#format-12), [`[1, 3]`](#format-13),
-[`[1, 4]`](#format-14) and [`[1, 5]`](#format-15), and refuses `[1, 6]` and anything newer at the
-`format` step (`pack.format: is 1.6, newer than this engine's 1.5`). It checks
+[`[1, 4]`](#format-14), [`[1, 5]`](#format-15) and [`[1, 6]`](#format-16), and refuses `[1, 7]` and
+anything newer at the `format` step (`pack.format: is 1.7, newer than this engine's 1.6`). It checks
 every new section by the same steps as the rest, in the same order, and keeps it as data in the
 loaded pack's `data`.
 
@@ -112,8 +115,9 @@ colour.
 | a pet | 8 000 for each pose of each coat, its stamp's shapes |
 | a kind | 4 000 for each state's still part, 600 for its moving part and its own lamp |
 
-From format 1.5 a scene with a `sky` or a `light` is costed with the weather the engine draws over
-it ([Format 1.5](#format-15)). The counts step works out, with the engine's sky library, `sky.js`,
+From format 1.6 each decor place of a scene adds a reserve to its still layers and to its frame
+before these limits are applied ([The reserve](#the-reserve)). From format 1.5 a scene with a `sky`
+or a `light` is costed with the weather the engine draws over it ([Format 1.5](#format-15)). The counts step works out, with the engine's sky library, `sky.js`,
 the worst frame each of the pack's own sky sets, and the code's `sky.medieval`, draws over the
 scene: every weather state at every wind strength, alone and at every twentieth of the way through
 a fade between two of them, at the widest screen the caps allow, 1 400 by 600 (a canvas of 1 432
@@ -375,6 +379,80 @@ to lie in full and to melt; `wet`, 1 to 120, and `dry`, 1 to 600, how long the g
 and to dry; and `rainbow`, 0 to 120, how long a rainbow lasts after rain stops, by day, at dawn and
 at dusk, in clear or broken cloud.
 
+## Format 1.6
+
+Format 1.6 draws decorations: a household places the decorations its world owns in the scenes'
+decor places, and the page draws them as part of the scene. As before, a field a pack of an older
+format does not have is refused there at `fields` by name
+(`pack.worlds["world.medieval"].keep: is not a field here`), a pack of 1.1 to 1.5 reads exactly as
+before on a page of 1.6, and a page of 1.5 refuses a pack of 1.6 at the `format` step
+(`pack.format: is 1.6, newer than this engine's 1.5`). What 1.6 adds:
+
+- **Decor places are read.** A scene's `decor`, which every format from 1.1 parses, is anchored: a
+  `hang` place at its nail, the top middle, and any other at its foot, the bottom middle, each of an
+  even width, on the grid and apart from the scene's other places
+  ([scenes.md](./scenes.md#the-fields-of-a-scene)).
+- **Decorations are drawn**, held to their boxes with their moving shapes last, and coloured from
+  `@base` and the pack's own palettes ([packs.md](./packs.md#decorations-in-format-16)). A
+  decoration's still part is painted into the scene's backdrop and its moving part drawn in every
+  frame ([scenes.md](./scenes.md#how-a-scene-compiles)).
+- **A preset's `keep`**: the decorations a household owns from the start, and where they go
+  ([A preset's keep](#a-presets-keep)).
+- **A reserve** in each scene's counts for its decor places ([The reserve](#the-reserve)).
+
+Nothing in a decoration or a keep runs: a decoration is shapes and keyframes, and a keep names
+decorations, scenes and places of its own pack. A decoration of a pack before 1.6 and the decor
+places of its scenes are read as before and not used: no decoration is drawn in that pack's scenes,
+and its worlds own nothing. A downloaded copy of `kw.medieval` before 0.12.0 draws no decorations
+for the same reason. `tests/web/format-1.6.test.js` checks every rule of the format.
+
+### A preset's keep
+
+```json
+"keep": {
+  "free": ["banner", "shield", "horn", "lantern", "herbs", "candle", "cask", "hanging"],
+  "layout": {
+    "battlement": { "decor1": "lantern" },
+    "camp": { "decor1": "horn" },
+    "yard": { "decor1": "banner" },
+    "house": { "decor1": "shield" },
+    "smithy": { "decor1": "herbs" }
+  }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `free` | 0 to 64 local ids of the pack's own decorations, each once: what a household owns from the start |
+| `layout` | optional: up to 32 of the pack's own scenes, each an object of up to 16 of its decor places, each naming a decoration of `free` |
+
+At `fields` the shape, the ids and the counts are checked; at `references`, that each entry of
+`free` is a decoration of the pack, each scene of `layout` a scene of the pack, each place one of
+its decor places and each decoration one of `free`
+(`pack.worlds["world.medieval"].keep.layout.camp.decor1: names "urn", which keep.free does not
+list`); and at `rules`, that each decoration of `layout` fits its place and is placed once in the
+whole layout (`pack.worlds["world.medieval"].keep.layout.house.decor1: names "hanging", which does
+not fit this hang place of 48 by 48`, and `...: names "horn", which the layout already places at
+camp.decor1`).
+
+The keep is all a pack says about owning. On the page the layout in use starts from the owner's own
+placements, where the settings hold any, and fills each place left empty from `layout`, so a new
+wall shows the default ([world-loading.md](./world-loading.md#decorations)).
+
+### The reserve
+
+Each decor place of a scene of 1.6 keeps room in the scene's counts for the largest decoration the
+format allows: 64 shapes and 8 000 fills in its still layers, and 16 shapes and 400 fills in each
+frame (`DECOR_RESERVE`), the weather's counted with them as 1.5 counts it. The reserve is added
+before the caps of [Costs and limits](#costs-and-limits) are applied, so a scene that could not hold
+a full set of the largest decorations is refused at `counts`: `pack.scenes.yard: costs up to 16012
+fills in one frame of its moving and over layers, the weather and its decor places' reserve, more
+than 16000`. The loaded pack's `world.scenes` gives each scene's reserve as `decor: { places, still:
+{ n, cost }, frame: { n, cost } }`. A pack's other counts are unchanged: 64 decorations, each of at
+most 64 shapes and 8 000 fills, and the 160 000 pixels of `pix` shapes the whole pack may hold.
+At run time a scene's `cost`, which the weather's fall is thinned by, adds the moving cost of each
+decoration placed in it.
+
 ## Words and the overlay
 
 A word set is `{ name, watcher, labels, quiet, captions }`, `name` (1 to 48 characters) and
@@ -491,11 +569,12 @@ engine does not ship. Everything else the library has already refused.
 ## Worlds as presets
 
 A preset, in `worlds`, is `{ name, body, outfit, scenes, cast, props, overlay, words, picture }`,
-from format 1.5 `sky` beside them, with the reserved `sound` and `companion` (objects, never read). `name` is 1 to 48 characters,
+from format 1.5 `sky` beside them, from format 1.6 `keep` ([A preset's keep](#a-presets-keep)), with the reserved `sound` and `companion` (objects, never read). `name` is 1 to 48 characters,
 `body` names a build, `outfit` its `items` by slot and its `swatches` by set, `scenes` its `quiet`
 scenes and the scene `for` each condition, `cast` its `patron`, `foe`, `critter` and `pet`, and
-`picture` the scene the settings screen draws the world's card from, and `sky`, optional, the sky
-set the world uses ([Format 1.5](#format-15)). A name in it is a local id or
+`picture` the scene the settings screen draws the world's card from, `sky`, optional, the sky
+set the world uses ([Format 1.5](#format-15)), and `keep`, optional, the decorations the world owns
+from the start and where they go. A name in it is a local id or
 `<pack id>/<id>`. A local name, or one that names this pack by its id, must exist here, of the right
 slot or role, at `references`; one that names another pack is checked for its form alone.
 
@@ -603,8 +682,8 @@ preset is complete.
 
 ## The medieval world's pack
 
-`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 5]`,
-version 0.11.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
+`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 6]`,
+version 0.12.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
 `tools/pack-carrier.js` like the base pack's ([library.md](./library.md#carriers)), and `index.html`
 loads it after the base pack's. It holds:
 
@@ -751,11 +830,15 @@ loads it after the base pack's. It holds:
   their black outline, the scrim's black, the caption's background at 0.66 alpha, and the font
   `vt323`, below;
 - one palette entry, `house.screen`, the television's first colour, which the house's palette track
-  changes every 400 ms;
+  changes every 400 ms, and the palette set `decor`, whose `glass` (`#ffc95a`) and `flame`
+  (`#ffd75e`) the lantern's and the candlestick's keyframes drive;
+- eight decorations, the starter set, below ([The decorations](#the-decorations));
 - the preset `world.medieval`, the medieval world whole: the base pack's Classic build and its
   default outfit, the quiet scenes `battlement`, `camp`, `house`, `yard` and `smithy`, the scene of each
   condition that has one (none for `streaming`, format 1.4), `patron.a`, `foe.goblin`, `critter.fly` and `pet.cat`, `props.medieval`, `overlay.phosphor`,
-  `words.medieval`, the camp as its picture and `sky.medieval` as its sky, below ([Worlds as presets](#presets-on-the-page));
+  `words.medieval`, the camp as its picture, `sky.medieval` as its sky, and its `keep`: all eight
+  decorations owned from the start and one placed in each quiet scene, below ([Worlds as presets](#presets-on-the-page),
+  [The decorations](#the-decorations));
 - the sky set `sky.medieval`: the four phases, the sun, the moon, the ten weather states, the
   three winds and the slow changes, value for value the code's copy in `sky.js`, which
   `tests/web/sky.test.js` holds equal ([A sky set](#a-sky-set)).
@@ -820,13 +903,73 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 393 677 bytes, against the 512 KiB a pack may;
-the cat's stamps are 106 KB of it and the lamps' 15 KB. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
+court counts none of them. The whole file weighs 420 833 bytes unsigned, against the 512 KiB a
+pack may; the cat's stamps are 106 KB of it, the lamps' 15 KB and the decorations' 26 KB. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each
 frame and 1 for what falls, against a limit of 200 for each. The cat's poses cost from 621 fills
 (calico, resting) to 1 263 (ginger, the pounce), against a limit of 8 000 for each, and its stamps
-hold 132 902 of the pack's 148 108 pixels in pix shapes, against a limit of 160 000; the devices'
-lamps hold 9 760 of them.
+hold 132 902 of the pack's 156 000 pixels in pix shapes, against a limit of 160 000; the devices'
+lamps hold 9 760 of them and the decorations 7 892.
+
+### The decorations
+
+The pack's eight decorations are the starter set, drawn in the base palette and the scenes' own
+colours, outlined in `@base.k` and lit from the upper left. Only two small flames move.
+
+| Id | Name | Fits | Box | Shapes | Cost | Moving part |
+|---|---|---|---|---|---|---|
+| `shield` | Round shield | hang | 40 by 44 | 1 | 356 | none |
+| `banner` | Tower banner | hang | 44 by 76 | 26 | 448 | none |
+| `horn` | Hunting horn | hang | 56 by 32 | 1 | 289 | none |
+| `lantern` | Lantern | hang, surface, floor | 28 by 48 | 17 | 140 | 3 shapes, 67 fills: the flame in two shapes the keyframes take turns to show, and the glass, whose colour breathes, every 1.2 s |
+| `candle` | Candlestick | surface, floor | 20 by 40 | 13 | 141 | 2 shapes, 33 fills: the flame in two shapes the keyframes take turns to show, its colour breathing, every 0.9 s |
+| `cask` | Small cask | floor, surface | 32 by 40 | 18 | 229 | none |
+| `herbs` | Drying herbs | hang | 36 by 48 | 1 | 649 | none |
+| `hanging` | Wall hanging | hang | 56 by 76 | 45 | 615 | none |
+
+The shield is quartered blue and gold with a steel rim and boss. The banner is a blue swallowtail
+with a gold tower on a mound. The horn is ivory with gold bands on a leather strap. The lantern is
+iron with a candle behind its glass, and the candlestick is brass. The cask is banded oak. The herbs
+are seven sprigs and two lavender spikes tied to a hook. The wall hanging is red with a gold lozenge
+lattice, a gold border and a fringe. Together they give every place of every scene something that
+fits.
+
+The scenes' decor places, eleven in all:
+
+| Scene | Place | Kind | x, y | w by h | Where |
+|---|---|---|---|---|---|
+| battlement | `decor1` | floor | 40, 464 | 64 by 48 | the embrasure at the left |
+| camp | `decor1` | hang | 54, 330 | 64 by 80 | the left-hand tree |
+| camp | `decor2` | hang | 884, 410 | 64 by 64 | the right-hand tree, under the cat's bough |
+| yard | `decor1` | hang | 118, 200 | 64 by 80 | the curtain wall over the weapon rack |
+| yard | `decor2` | hang | 854, 272 | 56 by 96 | the curtain wall right of the dummy |
+| house | `decor1` | hang | 140, 194 | 48 by 48 | over the head of the bed |
+| smithy | `decor1` | hang | 228, 150 | 64 by 80 | the wall over the tool rail |
+| cellar | `decor1` | hang | 47, 196 | 64 by 80 | the crates at the left |
+| cellar | `decor2` | surface | 250, 255 | 48 by 56 | the upper shelf |
+| court | `decor1` | hang | 227, 352 | 64 by 80 | under the left banner |
+| court | `decor2` | hang | 44, 340 | 64 by 80 | under the left torch |
+
+The preset's `keep` owns all eight and places one in each quiet scene: the lantern on the
+battlement, the horn in the camp, the banner in the yard, the shield in the house and the herbs in
+the smithy. The candlestick, the cask and the wall hanging start in the stores, and the cellar and
+the court start bare, since they show only during an alert.
+
+With its places' reserve ([The reserve](#the-reserve)) each scene comes to:
+
+| Scene | Places | Still layers, the weather's and the reserve | One frame, the weather's and the reserve | Left in a frame |
+|---|---|---|---|---|
+| battlement | 1 | 406 shapes, 18 821 fills | 22 shapes, 13 901 fills | 2 099 |
+| camp | 2 | 184 shapes, 58 291 fills | 39 shapes, 14 682 fills | 1 318 |
+| yard | 2 | 425 shapes, 30 301 fills | 76 shapes, 14 812 fills | 1 188 |
+| house | 1 | 422 shapes, 79 163 fills | 68 shapes, 4 020 fills | 11 980 |
+| smithy | 1 | 403 shapes, 23 300 fills | 70 shapes, 2 453 fills | 13 547 |
+| cellar | 2 | 568 shapes, 92 803 fills | 35 shapes, 920 fills | 15 080 |
+| court | 2 | 541 shapes, 66 743 fills | 51 shapes, 1 704 fills | 14 296 |
+
+against the limits of 2 000 shapes and 200 000 fills for the still layers and 400 shapes and 16 000
+fills for a frame. The yard's frame is the closest: it has room for two more places, and with a
+fifth it would cost the 16 012 fills of the reason in [The reserve](#the-reserve).
 
 The pack is signed with `kw1` by a signing run, as the base pack is
 ([development.md](./development.md#signing-the-packs)): version 0.1.0, which held the cellar alone,
@@ -846,7 +989,10 @@ a place for the television, raises the yard's and the court's pies, moves the sm
 the bellows and gives the ground devices their rests; it is signed too. Version 0.11.0, of format
 `[1, 5]`, adds the sky set `sky.medieval`, gives every scene its sky, its light and its ground,
 lights the torch, the sconce, the candle and the keep's windows but by day, shows the camp's
-fireflies at dusk and at night in fair weather, and names `sky.medieval` in the preset; it was signed on 3 December. A
+fireflies at dusk and at night in fair weather, and names `sky.medieval` in the preset; it was signed on 3 December.
+Version 0.12.0, of format `[1, 6]`, adds the eight decorations of the starter set, every scene's
+decor places, the palette set `decor` and the preset's `keep`; it is unsigned on its branch until
+its signing run. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s

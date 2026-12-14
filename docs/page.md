@@ -122,7 +122,8 @@ the interface.
 | `drawn(mon)` | no | each patron's own hair and robe colours, `{ hair, robe }`, for the settings screen's "As drawn" choices; the settings and the admin page read it off `KW.scenes.court` by that name. A compiled scene with a `seat` gives it |
 | `sky`, `light`, `ground` | no | where the scene's sky shows, what lights it and casts shadows, and where weather lands, as plain data in the form of format 1.5 ([scenes.md](./scenes.md#the-sky-the-light-and-the-ground)). A scene with a `sky` paints the `sky` mark, `KW.sky.mark(sky)`, in its backdrop where the sky shows through. Without them the scene has no sky, weather or shadows. Every medieval scene gives a `light`, and the battlement, the camp, the yard and the house a `sky` |
 | `paintLayer(s, i)`, `stillLayers` | no | a compiled scene of format 1.5: each still layer alone and how many there are, which the sky paints a layer at a time |
-| `cost` | no | a compiled scene of format 1.5: its own frame cost, which the sky thins the falling weather to leave room for |
+| `cost` | no | a compiled scene of format 1.5: its own frame cost, which the sky thins the falling weather to leave room for. From format 1.6 it is a getter, which adds the moving cost of each decoration placed in the scene ([scenes.md](./scenes.md#how-a-scene-compiles)) |
+| `decor` | no | a compiled scene of format 1.6 with decor places: its places, `{ <place>: { kind, x, y, w, h } }`, where the decorations `KW.world.useKeep` places are drawn ([world-loading.md](./world-loading.md#decorations)) |
 
 `s` is the same object for every call in a frame:
 

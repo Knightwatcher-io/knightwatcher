@@ -6,14 +6,16 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 405 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 416 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
 | `site` | writes the website's pictures, `site/img/`, from the 21 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
 
 `take`, `worlds` and `site` need `CHROME`, the path of a headless Chromium, and `PAGE` names another
-copy of the page for `take` to shoot, such as one kept outside the repository. The comparison needs
+copy of the page for `take` to shoot, such as one kept outside the repository. `HASH_EXTRA`, when
+set, is added to the end of every address `take` opens, such as `&dc=none` for the set with nothing
+placed in the scenes' decor places ([The decorations](#the-decorations)). The comparison needs
 `python3`, and `site` needs `node`. The script runs itself inside the ceiling of `tools/capped.sh`
 unless `KW_CAPPED`, which the wrapper exports with or without a systemd user session, says it
 already is ([development.md](./development.md#checks)). It exits 2 on a wrong mode or a missing
@@ -379,17 +381,53 @@ scene's own place and in its phase of 3 December 2026. The `sky-` shots:
 
 Against a reference from before the sky, the 65 `sky-` shots are missing.
 
+### The decorations
+
+The eleven `decor-` shots, the last of the set, show the decorations placed by the address's `dc=`
+([world-loading.md](./world-loading.md#decorations)): the full set, which fills every decor place of
+the seven scenes, with every device place full. The script holds the two as `DECOR_FULL` and `FULL`
+(`dv=pi,camera,camera,camera,machine,vm,box`). The full set is the cask on the battlement; the horn
+and the shield in the camp; the banner and the wall hanging in the yard; the shield in the house;
+the herbs in the smithy; the lantern and the candlestick in the cellar; and the wall hanging and the
+banner at court.
+
+- `decor-<scene>`: the seven scenes by night, the frozen clock's 22:00, the five quiet scenes by
+  `is=`, the cellar with the disk full (`on=disk`) and the court with a shell open (`on=ssh`), 7
+  shots;
+- `decor-<scene>-day`: the battlement, the camp, the yard and the house at noon (`tod=12:00`), 4
+  shots.
+
+The default layout places one decoration in each quiet scene
+([worlds.md](./worlds.md#the-decorations)), so every shot of the battlement, the camp, the yard, the
+house or the smithy shows it, and so do the settings screen's dimmed scene and its scene pictures.
+To check that a change alters nothing else, take the set with nothing placed and compare it with a
+reference:
+
+```bash
+CHROME=/path/to/chrome-headless-shell HASH_EXTRA='&dc=none' tools/shots.sh take /tmp/kw-none
+tools/shots.sh compare /tmp/kw-ref /tmp/kw-none
+```
+
+Against a reference this script takes from a copy of the page from before the decorations
+(`PAGE=`), the eleven `decor-` shots differ, since their own `dc=` comes first in the address and
+the first is the one read, and so do `settings-status` and `settings-status-world`, which name the
+medieval world's pack's version and whether it is signed. Nothing else differs, but `read-bar`'s
+clock when the two sets show different minutes (below).
+
 Headless Chromium paints few animation frames, and how many depends on how busy the machine is.
 Freeze time with `t=` for screenshots, and never make the first frame wait on elapsed time or fade
 in. With time frozen the events and the swat start before the first frame and nothing advances from
 one frame to the next, so every shot depends only on its address: two takes of the same tree come
 out byte for byte the same, on a busy machine too, apart from the clock when the minute turns.
+One shot is known to vary between takes: `cat-camp-goblin-pounce` sometimes differs by a few
+hundred pixels on the ground under the headline, so a difference there alone is not a change.
 
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.11.0 are both
-signed, so a deployed copy draws everything from them, words and overlay included.
+from code otherwise: today the base pack 1.6.0 is signed, and the medieval world's pack 0.12.0 is
+unsigned on its branch until its signing run. Once both are signed, a deployed copy draws
+everything from them, words and overlay included.
 `shots.sh` shoots only from disk, so to look at a deployed copy and its downloaded packs, serve it
 on the loopback address and point the headless browser at `index.html?demo#<hash>` by hand: `?demo`
 starts the demo at once instead of waiting for a state file, and a served page fetches
@@ -410,8 +448,11 @@ CHROME=/path/to/chrome-headless-shell PAGE=/tmp/kw-code/index.html tools/shots.s
 ```
 
 The comparison prints `identical bytes` only when both sets show the same minute on the clock;
-otherwise `pixels equal outside the clock` is the same result. A set of 405 takes long enough that the two
+otherwise `pixels equal outside the clock` is the same result. A set of 416 takes long enough that the two
 sets seldom show the same minute, and `pixels equal outside the clock` is the usual result.
+`read-bar` is the exception: the review bar above the scene moves the clock below the corner the
+comparison leaves out, so the shot differs in the clock's digits whenever the two sets show
+different minutes.
 
 ## The website's pictures
 
@@ -652,3 +693,21 @@ device stands in them. What changed, by cause:
 - the smithy: `g3` before the bellows (`is-smithy-forge-devices`, `is-smithy-barrel-devices`);
 - the settings: the scenes' pictures with the rests (`settings-` and `bd-` settings shots,
   `settings-scenes`, `worldmix-`), and `settings-status` the medieval world's pack 0.10.0, unsigned.
+
+Against a reference from before the decorations (`kw.medieval` 0.11.0, format 1.5), the eleven
+`decor-` shots are missing. Taken by this script from a copy of that page (`PAGE=`), without
+`HASH_EXTRA`, the shots that differ are these, by cause:
+
+- the default layout: every shot of the battlement, the camp, the yard, the house or the smithy, in
+  the item the layout places there and nowhere else. The lantern lies at x 26 to 53 and y 416 to
+  462 on the battlement, the horn at x 26 to 77 and y 330 to 359 in the camp, the banner at x 96 to
+  139 and y 200 to 275 in the yard, the shield at x 121 to 158 and y 194 to 236 in the house, and
+  the herbs at x 210 to 245 and y 150 to 197 in the smithy. They are moved in the `ref-wide-` shots
+  and the `ref-43-` shots, and scaled in the shots of 640 by 400. The cellar's and the court's shots
+  are the same, since the layout places nothing there;
+- the settings: the dimmed scene behind the screen and the scene pictures on the Quiet scenes, the
+  Scenes and the World pages show the items, and `settings-status` and `settings-status-world` name
+  the pack's version;
+- the eleven `decor-` shots, which show the bare scenes in the reference, since its page does not
+  read `dc=`;
+- `read-bar`'s clock, when the two sets show different minutes.

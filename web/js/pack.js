@@ -9,7 +9,7 @@
 
   /* ---- The format's constants -------------------------------------------------------------- */
 
-  /* The newest format this library reads. It reads [1, 0] to [1, 5]: 1.1 adds the world sections
+  /* The newest format this library reads. It reads [1, 0] to [1, 6]: 1.1 adds the world sections
      (docs/worlds.md, Format 1.1), which are checked and kept as data; the scene compiler, world.js,
      draws from them. 1.2 adds the fields of a weapon that fires, on a main item, and of a foe that
      fires (docs/packs.md, Weapons that fire). 1.3 adds a scene's quench and bellows, and the named
@@ -17,8 +17,12 @@
      scene's television, the round act quench, a prop set's television, the taller ground class box
      and streaming as a condition of the quiet scene of the moment (docs/worlds.md, Format 1.4). 1.5
      adds the sky sets, a preset's sky, a scene's sky, light and ground, the sky mark and the
-     predicates dawn, dusk and fair (docs/worlds.md, Format 1.5). */
-  const FORMAT = Object.freeze([1, 5]);
+     predicates dawn, dusk and fair (docs/worlds.md, Format 1.5). 1.6 anchors a scene's decor places
+     at a hang place's nail or another place's foot, holds a decoration to its box with its moving
+     shapes last so that it can be drawn there, keeps room in each scene's counts for its places,
+     and adds a preset's keep: the decorations a household owns from the start, and where they go
+     (docs/packs.md, Decorations). */
+  const FORMAT = Object.freeze([1, 6]);
   /* Signed ahead of the pack's canonical form, so that a signature made for anything else cannot
      pass as a pack's. */
   const PREFIX = 'knightwatcher pack v1\n';
@@ -29,6 +33,14 @@
     polyPoints: 16, pixSide: 64, pixShape: 4096, pixPack: 160000, pixKeys: 24, sets: 16, setEntries: 32,
     swatches: 32, bands: 8, builds: 4, decorations: 64, decorShapes: 64, groups: 8, tracks: 16, keys: 32,
     restShapes: 64, box: 240, lookShapes: 1200, itemCost: 8000, lookCost: 40000, decorCost: 8000, reason: 300, quote: 40 });
+  /* Format 1.6's limits on a decoration and a preset's keep: the moving part of a decoration, its
+     shapes and its cost in fills, which is what it adds to each frame; the decor places of a scene;
+     and the scenes a keep's layout may name. Each decor place of a scene reserves room for the
+     largest decoration the format allows: still, LIMITS.decorShapes shapes and LIMITS.decorCost
+     fills painted into the backdrop, and in each frame, the largest moving part. */
+  const DECOR_LIMITS = Object.freeze({ movingShapes: 16, movingCost: 400, places: 16, keepScenes: 32 });
+  const DECOR_RESERVE = Object.freeze({ still: Object.freeze({ n: LIMITS.decorShapes, cost: LIMITS.decorCost }),
+    frame: Object.freeze({ n: DECOR_LIMITS.movingShapes, cost: DECOR_LIMITS.movingCost }) });
   /* The farthest apart two anchors of one frame may lie, which the cost of a shape spanning two
      anchors assumes. The rig in knight.js keeps them within 273 of each other in every pose. */
   const ANCHOR_SPAN = 400;
@@ -591,7 +603,7 @@
   const PACK_KEYS_11 = PACK_KEYS.concat(WORLD_SECTIONS), PROVIDES_11 = PROVIDES.concat(WORLD_SECTIONS);
   /* Format 1.5's section, the sky sets, listed in provides as the others are. */
   const PACK_KEYS_15 = PACK_KEYS_11.concat(['skies']), PROVIDES_15 = PROVIDES_11.concat(['skies']);
-  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 5]. */
+  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 6]. */
   const is11 = pack => pack.format[1] >= 1;
   /* Whether a pack is of format 1.2 or later, which adds the fields of weapons and foes that fire. */
   const is12 = pack => pack.format[1] >= 2;
@@ -602,6 +614,9 @@
   /* Whether a pack is of format 1.5, which adds the sky sets, a preset's sky, a scene's sky, light
      and ground, the sky mark and the predicates dawn, dusk and fair. */
   const is15 = pack => pack.format[1] >= 5;
+  /* Whether a pack is of format 1.6, which reads a scene's decor places, draws its decorations and
+     adds a preset's keep. */
+  const is16 = pack => pack.format[1] >= 6;
   /* The sections a pack may provide, by its format. */
   const providable = pack => (is15(pack) ? PROVIDES_15 : is11(pack) ? PROVIDES_11 : PROVIDES);
   function fields(pack) {
@@ -741,12 +756,20 @@
       if (s.k === 'poly' && s.dir === 'frame' && !(ctx.kind === 'worn' && ctx.slot === 'main')) fail(key(sp, 'dir'), '"frame" is allowed only in a part of a main item');
       if (has(s, 'g') && !(ctx.groups && has(ctx.groups, s.g))) fail(key(sp, 'g'), 'names a group, ' + quote(s.g) + ', that the decoration does not declare');
       eachScalar(s, (v, p) => names(v, p, ctx), sp);
-      if (has(s, 'fill')) eachColour(s.fill, (c, p, single) => refColour(pack, c, p, single, false), key(sp, 'fill'));
+      if (has(s, 'fill')) eachColour(s.fill, (c, p, single) => { refColour(pack, c, p, single, false); ownColour(c, p, ctx); }, key(sp, 'fill'));
       if (s.k === 'pix') {
-        for (const k of Object.keys(s.key)) refColour(pack, s.key[k], key(key(sp, 'key'), k), true, false);
+        for (const k of Object.keys(s.key)) { refColour(pack, s.key[k], key(key(sp, 'key'), k), true, false); ownColour(s.key[k], key(key(sp, 'key'), k), ctx); }
         s.rows.forEach((r, j) => { for (const ch of r) if (ch !== '.' && !has(s.key, ch)) fail(idx(key(sp, 'rows'), j), 'uses ' + quote(ch) + ', which the key does not map'); });
       }
     });
+  }
+  /* A decoration of format 1.6 is painted into its scene's backdrop, which does not change with the
+     knight's look, so its colours come from @base and the pack's own palettes, never a set the user
+     picks swatches for. */
+  function ownColour(c, path, ctx) {
+    if (!ctx.m6 || typeof c !== 'string' || c[0] !== '@') return;
+    const set = REF.exec(c)[1];
+    if (has(USER_SETS, set)) fail(path, 'names the user\'s set ' + quote(set) + ', and a decoration of format 1.6 takes its colours from @base and the pack\'s own palettes');
   }
   function badAnchor(ctx, name) {
     if (ctx.slot === 'stowed' && !SLOT_AT.stowed.includes(name)) return 'a stowed view hangs only on neck, hipL, hipR or hip, not on ' + quote(name);
@@ -811,7 +834,7 @@
     }
     if (pack.decorations) for (const d of Object.keys(pack.decorations)) {
       const v = pack.decorations[d], dp = key(key(P, 'decorations'), d);
-      refShapes(pack, v.shapes, key(dp, 'shapes'), { kind: 'decor', groups: v.groups || {} });
+      refShapes(pack, v.shapes, key(dp, 'shapes'), { kind: 'decor', groups: v.groups || {}, m6: is16(pack) });
       if (v.anim) v.anim.tracks.forEach((t, i) => {
         const tp = idx(key(key(dp, 'anim'), 'tracks'), i);
         if (has(t, 'g') && !(v.groups && has(v.groups, t.g))) fail(key(tp, 'g'), 'names a group, ' + quote(t.g) + ', that the decoration does not declare');
@@ -1036,6 +1059,7 @@
           seen.add(k);
         });
       }
+      if (is16(pack)) decorRules(pack, v, dp);
     }
     if (is11(pack)) worldRules(pack);
   }
@@ -1113,11 +1137,106 @@
     if (v.stowed) out.stowed = sum(v.stowed.parts);
     return out;
   }
-  /* A decoration's cost, each shape's multiplied by the largest scale its group reaches. */
-  function decorCost(pack, v) {
+  /* The largest scale each group of a decoration reaches, at least 1, by group name. */
+  function decorScales(v) {
     const scale = {};
     if (v.anim) for (const t of v.anim.tracks) if (t.ch === 'scale') scale[t.g] = Math.max(1, ...t.keys.map(k => k[1]));
-    return v.shapes.reduce((n, s) => n + Math.ceil(shapeCost(pack, s, 'place') * (has(s, 'g') && has(scale, s.g) ? scale[s.g] : 1)), 0);
+    return scale;
+  }
+  /* A decoration shape's cost, multiplied by the largest scale its group reaches. */
+  const decorShapeCost = (pack, s, scale) => Math.ceil(shapeCost(pack, s, 'place') * (has(s, 'g') && has(scale, s.g) ? scale[s.g] : 1));
+  /* A decoration's cost, each shape's multiplied by the largest scale its group reaches. */
+  function decorCost(pack, v) {
+    const scale = decorScales(v);
+    return v.shapes.reduce((n, s) => n + decorShapeCost(pack, s, scale), 0);
+  }
+
+  /* ---- Format 1.6: a decoration's box, its still part and its moving part ------------------------- */
+
+  /* What a decoration's tracks can do to each of its groups over the keyframes, dx and dy rounded as
+     animate rounds them, and which of its groups and palette entries a track drives. */
+  function decorMotion(v) {
+    const groups = {}, pal = new Set();
+    for (const g of Object.keys(v.groups || {})) groups[g] = { pivot: v.groups[g].pivot, dx: [0, 0], dy: [0, 0], scale: [1, 1], driven: false };
+    if (v.anim) for (const t of v.anim.tracks) {
+      if (has(t, 'pal')) { pal.add(t.pal); continue; }
+      const g = groups[t.g], ks = t.keys.map(k => k[1]), lo = Math.min(...ks), hi = Math.max(...ks);
+      g.driven = true;
+      if (t.ch === 'dx' || t.ch === 'dy') g[t.ch] = [Math.round(lo), Math.round(hi)];
+      else if (t.ch === 'scale') g.scale = [lo, hi];
+    }
+    return { groups, pal };
+  }
+  /* Whether a decoration shape is moving: in a group a track drives, or filled (a pix shape keyed)
+     with a palette entry a track drives. */
+  function decorMoving(s, m) {
+    if (has(s, 'g') && m.groups[s.g].driven) return true;
+    let hit = false;
+    const look = c => { if (typeof c === 'string' && c[0] === '@' && m.pal.has(c.slice(1))) hit = true; };
+    if (has(s, 'fill')) eachColour(s.fill, look, '');
+    if (s.k === 'pix') for (const k of Object.keys(s.key)) look(s.key[k]);
+    return hit;
+  }
+  /* A decoration's scalar: a number, or { c } (a decoration names no values). */
+  const dval = v => (typeof v === 'number' ? v : has(v, 'c') ? v.c : 0);
+  /* The lines that bound a decoration shape where it is written, [x0, y0, x1, y1], before rounding:
+     a strip by the four corners draw.js fills between. */
+  function decorLines(s) {
+    const x = q => dval(q[0]), y = q => dval(q[1]);
+    switch (s.k) {
+      case 'rect': case 'rrect': return [x(s.p), y(s.p), x(s.p) + dval(s.w), y(s.p) + dval(s.h)];
+      case 'ell': return [x(s.p) - dval(s.rx), y(s.p) - dval(s.ry), x(s.p) + dval(s.rx), y(s.p) + dval(s.ry)];
+      case 'poly': { const xs = s.pts.map(x), ys = s.pts.map(y); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+      case 'strip': {
+        const x0 = x(s.p0), y0 = y(s.p0), x1 = x(s.p1), y1 = y(s.p1), h0 = dval(s.hw0), h1 = dval(s.hw1);
+        const dx = x1 - x0, dy = y1 - y0, n = Math.hypot(dx, dy) || 1, px = -dy / n, py = dx / n;
+        const xs = [x0 - px * h0, x1 - px * h1, x1 + px * h1, x0 + px * h0], ys = [y0 - py * h0, y1 - py * h1, y1 + py * h1, y0 + py * h0];
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      }
+      default: return [x(s.p), y(s.p), x(s.p) + s.rows[0].length, y(s.p) + s.rows.length];
+    }
+  }
+  /* The pixels a decoration shape can paint in its box's own space, [x0, y0, x1, y1) in whole
+     pixels, over every move and scale its group's keyframes reach. A point goes about the group's
+     pivot to px + (x - px) * scale + dx, as drawDecoration draws it; the bounding lines are taken at
+     the least and the greatest scale, since each moves linearly with it, and a pix shape's size does
+     not scale. The lines are then rounded outwards, and the far edges of an ell, a poly and a strip
+     grow by one, as do those of a rect or rrect with a value off the whole pixel or a scale: the
+     primitives paint the last row and column such shapes reach, or round past them. Values are
+     taken to a millionth first, so that a scale's rounding error does not cost a pixel. */
+  function decorReach(s, m) {
+    const b = decorLines(s), g = has(s, 'g') ? m.groups[s.g] : null;
+    const [px, py] = g ? g.pivot : [0, 0], sc = g ? g.scale : [1, 1], dx = g ? g.dx : [0, 0], dy = g ? g.dy : [0, 0];
+    const pix = s.k === 'pix', w = b[2] - b[0], h = b[3] - b[1], out = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const k of sc) {
+      const x0 = px + (b[0] - px) * k, y0 = py + (b[1] - py) * k;
+      out[0] = Math.min(out[0], x0 + dx[0]); out[1] = Math.min(out[1], y0 + dy[0]);
+      out[2] = Math.max(out[2], (pix ? x0 + w : px + (b[2] - px) * k) + dx[1]); out[3] = Math.max(out[3], (pix ? y0 + h : py + (b[3] - py) * k) + dy[1]);
+    }
+    const snap = v => Math.round(v * 1e6) / 1e6;
+    const whole = s.k === 'rect' || s.k === 'rrect' ? sc[0] === 1 && sc[1] === 1 && b.every(Number.isInteger) : s.k === 'pix';
+    const grow = whole ? 0 : 1;
+    return [Math.floor(snap(out[0])), Math.floor(snap(out[1])), Math.ceil(snap(out[2])) + grow, Math.ceil(snap(out[3])) + grow];
+  }
+  /* Format 1.6's rules for a decoration (docs/packs.md, Decorations): its shapes in its box's own
+     space, the top middle of the box at the origin; the box an even width; every pixel a shape can
+     paint inside the box; and the moving part after the still part, at most DECOR_LIMITS.movingShapes
+     shapes and DECOR_LIMITS.movingCost fills. */
+  function decorRules(pack, v, dp) {
+    const [bw, bh] = v.box, half = bw / 2, m = decorMotion(v), sp = key(dp, 'shapes'), scale = decorScales(v);
+    if (bw % 2) fail(idx(key(dp, 'box'), 0), 'must be even');
+    v.shapes.forEach((s, i) => {
+      const e = decorReach(s, m), out = e[0] < -half ? 'x ' + e[0] + ' of ' + -half : e[2] > half ? 'x ' + e[2] + ' of ' + half
+        : e[1] < 0 ? 'y ' + e[1] + ' of 0' : e[3] > bh ? 'y ' + e[3] + ' of ' + bh : '';
+      if (out) fail(idx(sp, i), 'reaches outside the box (' + out + ')');
+    });
+    let n = 0, cost = 0, first = -1;
+    v.shapes.forEach((s, i) => {
+      if (decorMoving(s, m)) { if (first < 0) first = i; n++; cost += decorShapeCost(pack, s, scale); }
+      else if (first >= 0) fail(idx(sp, i), 'a still shape after a moving one');
+    });
+    if (n > DECOR_LIMITS.movingShapes) fail(dp, 'its moving part holds ' + n + ' shapes, more than ' + DECOR_LIMITS.movingShapes);
+    if (cost > DECOR_LIMITS.movingCost) fail(dp, 'its moving part costs up to ' + cost + ' fills, more than ' + DECOR_LIMITS.movingCost);
   }
   function counts(pack) {
     const P = 'pack', items = pack.items || {}, ids = Object.keys(items), sums = {};
@@ -1641,7 +1760,7 @@
     obj(v.things, f('things'), Object.keys(PLACE_CLASS), Object.keys(PLACE_CLASS));
     for (const k of Object.keys(PLACE_CLASS)) thingPlace(v.things[k], key(f('things'), k));
     if (has(v, 'rests')) for (const r of table(v.rests, f('rests'), LOCAL_ID, 0, 8, 'rests')) restPlace(v.rests[r], key(f('rests'), r));
-    if (has(v, 'decor')) for (const d of table(v.decor, f('decor'), LOCAL_ID, 0, 16, 'places')) {
+    if (has(v, 'decor')) for (const d of table(v.decor, f('decor'), LOCAL_ID, 0, DECOR_LIMITS.places, 'places')) {
       const p = key(f('decor'), d), x = v.decor[d];
       obj(x, p, ['kind', 'x', 'y', 'w', 'h'], ['kind', 'x', 'y', 'w', 'h']);
       oneOf(x.kind, key(p, 'kind'), FITS);
@@ -2170,9 +2289,9 @@
     if (!(typeof v === 'string' && (LOCAL_ID.test(v) || (s && PACK_ID.test(s[0]) && LOCAL_ID.test(s[1]))))) fail(path, 'must be a local id or "<pack id>/<id>"');
   }
   /* A preset. m5 is whether the pack is of format 1.5, which alone takes sky, the sky set the world
-     uses. */
-  function preset(v, path, m5) {
-    obj(v, path, ['name', 'body', 'outfit', 'scenes', 'cast', 'props', 'overlay', 'words', 'picture', 'sound', 'companion'].concat(m5 ? ['sky'] : []), []);
+     uses; m6 whether it is of format 1.6, which alone takes keep. */
+  function preset(v, path, m5, m6) {
+    obj(v, path, ['name', 'body', 'outfit', 'scenes', 'cast', 'props', 'overlay', 'words', 'picture', 'sound', 'companion'].concat(m5 ? ['sky'] : [], m6 ? ['keep'] : []), []);
     const f = k => key(path, k);
     if (has(v, 'name')) text(v.name, f('name'), 1, 48);
     for (const k of ['body', 'props', 'overlay', 'words', 'picture', 'sky']) if (has(v, k)) wname(v[k], f(k));
@@ -2190,6 +2309,21 @@
     }
     if (has(v, 'cast')) { obj(v.cast, f('cast'), ROLES, []); for (const r of Object.keys(v.cast)) wname(v.cast[r], key(f('cast'), r)); }
     for (const k of ['sound', 'companion']) if (has(v, k) && !isObj(v[k])) fail(f(k), 'must be an object');
+    if (has(v, 'keep')) keepField(v.keep, f('keep'));
+  }
+  /* A preset's keep (format 1.6): free, the pack's own decorations a household owns from the start,
+     each once, in the order the stores show them; and layout, where they go before anyone moves
+     them: { <scene>: { <decor place>: <decoration> } }, every name local to the pack. */
+  function keepField(v, path) {
+    obj(v, path, ['free', 'layout'], ['free']);
+    const fp = key(path, 'free');
+    arr(v.free, fp, 0, LIMITS.decorations).forEach((d, i) => { id(d, idx(fp, i), LOCAL_ID); if (v.free.indexOf(d) !== i) fail(idx(fp, i), 'appears twice'); });
+    if (has(v, 'layout')) {
+      const lp = key(path, 'layout');
+      for (const s of table(v.layout, lp, LOCAL_ID, 0, DECOR_LIMITS.keepScenes, 'scenes')) {
+        for (const pl of table(v.layout[s], key(lp, s), LOCAL_ID, 0, DECOR_LIMITS.places, 'places')) id(v.layout[s][pl], key(key(lp, s), pl), LOCAL_ID);
+      }
+    }
   }
   function worldFields(pack) {
     const P = 'pack', sec = (k, fn, what) => {
@@ -2204,7 +2338,7 @@
     sec('props', (v, p) => propSet(v, p, is14(pack)), 'prop sets');
     sec('words', wordsSet, 'word sets');
     sec('overlays', overlay, 'overlays');
-    sec('worlds', (v, p) => preset(v, p, is15(pack)), 'worlds');
+    sec('worlds', (v, p) => preset(v, p, is15(pack), is16(pack)), 'worlds');
     if (has(pack, 'sounds') && !isObj(pack.sounds)) fail(key(P, 'sounds'), 'must be an object');
   }
 
@@ -2498,6 +2632,20 @@
     if (has(v, 'words')) look(v.words, f('words'), 'words', 'a word set');
     if (has(v, 'picture')) look(v.picture, f('picture'), 'scenes', 'a scene');
     if (has(v, 'sky')) look(v.sky, f('sky'), 'skies', 'a sky set');
+    if (v.keep) {
+      // the keep names the pack's own decorations, scenes and places
+      const kp = f('keep'), fp = key(kp, 'free'), lp = key(kp, 'layout');
+      v.keep.free.forEach((d, i) => { if (!(pack.decorations && has(pack.decorations, d))) fail(idx(fp, i), 'names a decoration, ' + quote(d) + ', that the pack does not have'); });
+      for (const s of Object.keys(v.keep.layout || {})) {
+        const sp = key(lp, s), sc = pack.scenes && has(pack.scenes, s) ? pack.scenes[s] : null;
+        if (!sc) fail(sp, 'names a scene, ' + quote(s) + ', that the pack does not have');
+        for (const pl of Object.keys(v.keep.layout[s])) {
+          const pp = key(sp, pl), d = v.keep.layout[s][pl];
+          if (!(sc.decor && has(sc.decor, pl))) fail(pp, 'names a decor place, ' + quote(pl) + ', that the scene does not have');
+          if (!v.keep.free.includes(d)) fail(pp, 'names ' + quote(d) + ', which keep.free does not list');
+        }
+      }
+    }
   }
 
   /* ---- Step 7 for 1.1: rules ---- */
@@ -2648,6 +2796,20 @@
     if (sc.foe && sc.foe.wall && !(sc.foe.wall.high[0] < sc.foe.wall.period)) fail(key(key(key(sp, 'foe'), 'wall'), 'high'), 'the width must be less than the period');
     if (sc.target && !(sc.target.hitAt < sc.target.every)) fail(key(key(sp, 'target'), 'hitAt'), 'must be less than every');
   }
+  /* A decor place's box on the grid, [x0, y0, x1, y1]: x and y are a hang place's nail, the top
+     middle of the place, and any other place's foot, its bottom middle (format 1.6). */
+  const placeBox = pl => (pl.kind === 'hang' ? [pl.x - pl.w / 2, pl.y, pl.x + pl.w / 2, pl.y + pl.h] : [pl.x - pl.w / 2, pl.y - pl.h, pl.x + pl.w / 2, pl.y]);
+  /* A scene's decor places under format 1.6: each an even width, so that its middle is a whole
+     pixel, and its box on the grid; and no two of them overlapping. */
+  function decorPlaceRules(sc, sp) {
+    const dp = key(sp, 'decor'), ks = Object.keys(sc.decor || {}), boxes = {};
+    for (const d of ks) {
+      const pl = sc.decor[d], p = key(dp, d), b = boxes[d] = placeBox(pl);
+      if (pl.w % 2) fail(key(p, 'w'), 'must be even');
+      if (b[0] < 0 || b[1] < 0 || b[2] > 960 || b[3] > 600) fail(p, 'lies outside the grid');
+    }
+    for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) if (overlaps(boxes[ks[i]], boxes[ks[j]])) fail(key(dp, ks[j]), 'overlaps ' + ks[i]);
+  }
   /* Calls fn(scalar, path, what, lo, hi) for every scalar of a scene's sky, light and ground, what
      'the offset' or 'the length', lo and hi its range: a length of the sky's box, a puddle's radius
      or a part that sways is at least 1, and an effect's lengths take the least its table gives. */
@@ -2794,6 +2956,16 @@
       for (const c of QUIET) if (!sc.can.includes(c)) fail(p, 'names ' + quote(n) + ', a quiet scene that cannot act ' + quote(c) + ', which plays in the quiet scene of the moment');
     });
     for (const c of Object.keys(v.scenes.for)) { const sc = local(v.scenes.for[c]); if (sc && !sc.can.includes(c)) fail(key(fp, c), 'names ' + quote(v.scenes.for[c]) + ', a scene whose can does not list ' + quote(c)); }
+    // the keep's layout: each decoration fits its place, and goes in one place of the whole layout
+    if (v.keep && v.keep.layout) {
+      const lp = key(key(path, 'keep'), 'layout'), at = {};
+      for (const s of Object.keys(v.keep.layout)) for (const pl of Object.keys(v.keep.layout[s])) {
+        const d = v.keep.layout[s][pl], p = key(key(lp, s), pl), dec = pack.decorations[d], place = pack.scenes[s].decor[pl];
+        if (!fitsPlace(dec, place)) fail(p, 'names ' + quote(d) + ', which does not fit this ' + place.kind + ' place of ' + place.w + ' by ' + place.h);
+        if (has(at, d)) fail(p, 'names ' + quote(d) + ', which the layout already places at ' + at[d]);
+        at[d] = s + '.' + pl;
+      }
+    }
   }
   /* A pet's sprite holds its feet, and each pose is a stamp of pix shapes alone, each at a whole
      point and inside the sprite from its feet, since the pose is painted once into the sprite's
@@ -2826,6 +2998,7 @@
     for (const n of Object.keys(pack.scenes || {})) {
       sceneRules(pack.scenes[n], key(key(P, 'scenes'), n), is14(pack));
       partRules(pack.scenes[n], key(key(P, 'scenes'), n));
+      if (is16(pack)) decorPlaceRules(pack.scenes[n], key(key(P, 'scenes'), n));
     }
     for (const n of Object.keys(pack.cast || {})) {
       const v = pack.cast[n], cp = key(key(P, 'cast'), n);
@@ -2960,12 +3133,14 @@
       cap(sp, frame.cost, L.frameCost, 'costs up to', 'fills in one frame of its moving and over layers');
       cap(sp, frame.glows, L.glows, 'draws', 'glows in one frame');
       out.scenes[n] = { still: { n: still.n, cost: still.cost }, frame: { n: frame.n, cost: frame.cost, glows: frame.glows } };
+      let wx = null;
       if ((v.sky || v.light) && skyLib()) {
         // format 1.5: the weather over the scene, its worst frame at every state and wind and its
         // worst repaint of the still layers, at the widest screen. The weather is drawn by the
         // engine's sky library, sky.js, which costs it; a page without it draws no weather, and so
         // reads the scene's own costs alone, as the admin page does
-        const S = skyLib(), parts = S.partsOf(v, S.WIDE), wx = { fills: 0, glows: 0, blits: 0, visits: 0, still: 0 };
+        const S = skyLib(), parts = S.partsOf(v, S.WIDE);
+        wx = { fills: 0, glows: 0, blits: 0, visits: 0, still: 0 };
         // the ledges and casters the scene's rows lay out, at the widest screen the checks assume, and
         // the widest ledge: the snow and the shadows repaint every one of them
         const R = SCENE_RANGE, widest = S.laidOut(v, { HL: R.L[0], HR: R.R[1], HT: R.T[0] });
@@ -2982,6 +3157,19 @@
         cap(sp, blits, L.blits, 'draws', 'blits in one frame');
         cap(sp, wx.visits, L.visits, 'visits', 'pixels to repaint its still layers');
         Object.assign(out.scenes[n].frame, { weather: { cost: wx.fills, glows: wx.glows }, blits, visits: wx.visits });
+      }
+      if (is16(pack)) {
+        // format 1.6: each decor place keeps room for the largest decoration the format allows, its
+        // still part in the backdrop and its moving part in every frame, the weather's counted too
+        const k = Object.keys(v.decor || {}).length, R = DECOR_RESERVE;
+        const rs = { n: k * R.still.n, cost: k * R.still.cost }, rf = { n: k * R.frame.n, cost: k * R.frame.cost }, by = 'its decor places\' reserve';
+        if (k) {
+          cap(key(sp, 'still'), still.n + rs.n, L.stillShapes, 'draws', 'shapes with ' + by + ', tiles and stamps counted out');
+          cap(key(sp, 'still'), still.cost + (wx ? wx.still : 0) + rs.cost, L.stillCost, 'costs up to', 'fills with ' + (wx ? 'the weather\'s and ' : '') + by);
+          cap(sp, frame.n + rf.n, L.frameShapes, 'draws', 'shapes in one frame of its moving and over layers and ' + by + ', tiles and stamps counted out');
+          cap(sp, frame.cost + (wx ? wx.fills : 0) + rf.cost, L.frameCost, 'costs up to', 'fills in one frame of its moving and over layers' + (wx ? ', the weather and ' : ' and ') + by);
+        }
+        out.scenes[n].decor = { places: k, still: rs, frame: rf };
       }
     }
     for (const n of Object.keys(pack.cast || {})) {
@@ -3202,9 +3390,36 @@
       tracks: a.tracks.map(t => ({ g: has(t, 'g') ? t.g : null, ch: has(t, 'ch') ? t.ch : null, pal: has(t, 'pal') ? t.pal : null,
         ease: t.ch === 'show' ? 0 : EASE[t.ease], times: t.keys.map(k => k[0]), values: t.keys.map(k => (has(t, 'pal') ? rgb(k[1]) : k[1])) })) });
   }
-  function compileDecoration(v, cost) {
-    return freeze({ name: v.name, fits: v.fits.slice(), box: v.box.slice(), cost,
-      groups: Object.keys(v.groups || {}).map(n => ({ name: n, pivot: v.groups[n].pivot.slice() })), anim: v.anim ? compileAnim(v.anim) : null });
+  /* A decoration compiled. One of format 1.6 has its shapes too, as records in the form draw uses,
+     split by rule 4 into still, painted once into the backdrop, and moving, drawn each frame, with
+     movingCost, the moving part's cost as counted. Each record keeps g, its group's index or -1,
+     and what of its fill a track drives: fk, the palette entry of a fill that names one; fb, for a
+     band list, each band's driven entry or null; pk and rows, for a pix shape, each key's driven
+     entry or null, and its rows. A decoration of an older pack has no shapes compiled and is not
+     drawn. */
+  function compileDecoration(v, cost, pack, own) {
+    const out = { name: v.name, fits: v.fits.slice(), box: v.box.slice(), cost,
+      groups: Object.keys(v.groups || {}).map(n => ({ name: n, pivot: v.groups[n].pivot.slice() })), anim: v.anim ? compileAnim(v.anim) : null };
+    if (!pack || !is16(pack)) return freeze(out);
+    const m = decorMotion(v), at = { a: 0, dx: 0, dy: 0 }, gi = {}, scale = decorScales(v);
+    const env = { diffs: ZERO_DIFFS, pal: Object.assign({ own }, NEUTRAL), hold: [0, 0], plume: at, rest: at };
+    const drv = c => (typeof c === 'string' && c[0] === '@' && m.pal.has(c.slice(1)) ? c.slice(1) : null);
+    out.groups.forEach((g, i) => { gi[g.name] = i; });
+    out.still = []; out.moving = []; out.movingCost = 0;
+    for (const s of v.shapes) {
+      const r = cshape(s, at, undefined, env), moving = decorMoving(s, m);
+      r.g = has(s, 'g') ? gi[s.g] : -1;
+      r.fk = has(s, 'fill') && !Array.isArray(s.fill) ? drv(s.fill) : null;
+      r.fb = has(s, 'fill') && Array.isArray(s.fill) && s.fill.some(b => drv(b[1])) ? s.fill.map(b => drv(b[1])) : null;
+      r.pk = null; r.rows = null;
+      if (s.k === 'pix') {
+        r.pk = {}; r.rows = s.rows.slice();
+        for (const ch of Object.keys(s.key)) r.pk[ch] = { c: resolveFill(s.key[ch], env.pal), d: drv(s.key[ch]) };
+      }
+      (moving ? out.moving : out.still).push(r);
+      if (moving) out.movingCost += decorShapeCost(pack, s, scale);
+    }
+    return freeze(out);
   }
 
   /* Step 9: compiles every item of the pack with placeholder colours and the reference build, and
@@ -3232,7 +3447,7 @@
       }
     }
     const decorations = {};
-    for (const d of Object.keys(pack.decorations || {})) decorations[d] = compileDecoration(pack.decorations[d], c.decor[d]);
+    for (const d of Object.keys(pack.decorations || {})) decorations[d] = compileDecoration(pack.decorations[d], c.decor[d], pack, own);
     const out = { ok: true, id: pack.id, version: pack.version, name: pack.name, licence: pack.licence, format: pack.format.slice(),
       provides: pack.provides.slice(), signed, data: freeze(pack), own, swatches, decorations, sums: freeze(c.sums) };
     // a 1.1 pack's world sections are kept as data, in data, with what the counts step found; nothing
@@ -3549,6 +3764,17 @@
     return a + (b - a) * q;
   }
   const hex2 = n => (n < 16 ? '0' : '') + n.toString(16);
+  /* Where a decoration's clock is at t seconds, from 0 to 1 of its keyframes. */
+  function clock(a, t) {
+    const tt = Number.isFinite(t) && t > 0 ? t : 0;
+    let u;
+    if (a.loop) {
+      // below 2^52 periods the quotient keeps its fraction; past that, the remainder does
+      const q = tt / a.period, x = a.phase + (q < 4503599627370496 ? q - Math.floor(q) : (tt % a.period) / a.period);
+      u = x - Math.floor(x);
+    } else u = Math.min(1, a.phase + tt / a.period);
+    return u >= 0 && u <= 1 ? u : 0;
+  }
   /* A decoration's groups and palette entries at t seconds after it appeared: { groups: { name:
      { dx, dy, scale, alpha, show } }, pal: { "set.entry": "#rrggbb" } }. A pure function of t; a t
      that is not a finite number counts as 0, and a negative one as 0. A vast t on a looping clock
@@ -3557,14 +3783,7 @@
     const out = { groups: {}, pal: {} }, a = dec && dec.anim;
     for (const g of (dec && dec.groups) || []) out.groups[g.name] = { dx: 0, dy: 0, scale: 1, alpha: 1, show: 1 };
     if (!a) return out;
-    const tt = Number.isFinite(t) && t > 0 ? t : 0;
-    let u;
-    if (a.loop) {
-      // below 2^52 periods the quotient keeps its fraction; past that, the remainder does
-      const q = tt / a.period, x = a.phase + (q < 4503599627370496 ? q - Math.floor(q) : (tt % a.period) / a.period);
-      u = x - Math.floor(x);
-    } else u = Math.min(1, a.phase + tt / a.period);
-    if (!(u >= 0 && u <= 1)) u = 0;
+    const u = clock(a, t);
     for (const tr of a.tracks) {
       const v = sample(tr, u);
       if (tr.pal) out.pal[tr.pal] = '#' + hex2(v[0]) + hex2(v[1]) + hex2(v[2]);
@@ -3574,6 +3793,113 @@
   }
   /* Whether a decoration may go in a scene's place { kind, w, h }. */
   const fitsPlace = (dec, pl) => !!(dec && pl && dec.fits.includes(pl.kind) && dec.box[0] <= pl.w && dec.box[1] <= pl.h);
+  /* Where a decoration's box has its top middle in a place { kind, x, y } of format 1.6: on a hang
+     place's nail, and with its bottom middle on any other place's foot. */
+  const decorOrigin = (dec, pl) => (pl.kind === 'hang' ? [pl.x, pl.y] : [pl.x, pl.y - dec.box[1]]);
+
+  /* A track's value at u: channel j (0 to 2) of a palette track's colour, or a group track's number
+     when j is -1; as sample has it, without making an array. */
+  function sampleAt(tr, u, j) {
+    const T = tr.times, V = tr.values, n = T.length;
+    if (n === 1 || u <= T[0]) return j < 0 ? V[0] : V[0][j];
+    if (u >= T[n - 1]) return j < 0 ? V[n - 1] : V[n - 1][j];
+    let i = 0;
+    while (T[i + 1] <= u) i++;
+    if (tr.ease === 0) return j < 0 ? V[i] : V[i][j];
+    let q = (u - T[i]) / (T[i + 1] - T[i]);
+    if (tr.ease === 2) q = q * q * (3 - 2 * q);
+    if (j < 0) return V[i] + (V[i + 1] - V[i]) * q;
+    return Math.round(V[i][j] + (V[i + 1][j] - V[i][j]) * q);
+  }
+  /* What drawDecoration keeps for each compiled decoration, made on its first call and reused after:
+     the groups' state, the driven palette colours, and each record's point buffer, band list and
+     pix lookup, since the compiled decoration is frozen. */
+  const DECOR_SCRATCH = new WeakMap();
+  function decorScratch(dec) {
+    let x = DECOR_SCRATCH.get(dec);
+    if (x) return x;
+    const tracks = dec.anim ? dec.anim.tracks : [], gi = {};
+    dec.groups.forEach((g, i) => { gi[g.name] = i; });
+    const each = r => {
+      const o = { buf: r.k === POLY ? r.pts.map(() => [0, 0]) : null, bands: r.fb ? r.f.map(b => [b[0], b[1]]) : null, km: null, pf: null, dk: null };
+      if (r.k === PIX) {
+        const km = o.km = {}, rows = r.rows;
+        for (const ch of Object.keys(r.pk)) km[ch] = r.pk[ch].c;
+        o.dk = Object.keys(r.pk).filter(ch => r.pk[ch].d !== null);
+        o.pf = (i, j) => { const ch = rows[j][i]; return ch === '.' ? null : km[ch]; };
+      }
+      return o;
+    };
+    x = { gi, gs: dec.groups.map(() => ({ dx: 0, dy: 0, scale: 1, alpha: 1, show: 1 })), pal: {}, rgb: tracks.map(() => [-1, -1, -1]),
+      still: dec.still.map(each), moving: dec.moving.map(each) };
+    DECOR_SCRATCH.set(dec, x);
+    return x;
+  }
+  /* animate, into the scratch: each group's state and each driven palette entry's colour at t. A
+     colour's text is made again only when the colour changes. */
+  function animateInto(dec, t, x) {
+    for (let i = 0; i < x.gs.length; i++) { const g = x.gs[i]; g.dx = 0; g.dy = 0; g.scale = 1; g.alpha = 1; g.show = 1; }
+    const a = dec.anim;
+    if (!a) return;
+    const u = clock(a, t);
+    for (let i = 0; i < a.tracks.length; i++) {
+      const tr = a.tracks[i];
+      if (tr.pal) {
+        const c = x.rgb[i], r = sampleAt(tr, u, 0), g = sampleAt(tr, u, 1), b = sampleAt(tr, u, 2);
+        if (r !== c[0] || g !== c[1] || b !== c[2]) { c[0] = r; c[1] = g; c[2] = b; x.pal[tr.pal] = '#' + hex2(r) + hex2(g) + hex2(b); }
+      } else {
+        const v = sampleAt(tr, u, -1);
+        x.gs[x.gi[tr.g]][tr.ch] = tr.ch === 'dx' || tr.ch === 'dy' ? Math.round(v) + 0 : v;
+      }
+    }
+  }
+  /* Draws part ('still' or 'moving') of a decoration compiled from a pack of format 1.6, with its
+     box's top middle at (ox, oy) on the grid, t seconds into its clock, through the primitives P
+     (KW.draw). A shape in a group goes about the group's pivot (px, py): a point (x, y) to
+     (ox + px + (x - px) * scale + dx, oy + py + (y - py) * scale + dy), dx and dy whole pixels, and
+     every length times the scale; a pix shape's size does not scale. A group whose show or alpha is
+     0 draws nothing, and an alpha under 1 draws through P.alpha. A fill naming a driven palette
+     entry takes its colour at t. A decoration of an older pack draws nothing. After its first call
+     for a decoration it allocates nothing but a driven colour's text when that colour changes. */
+  function drawDecoration(dec, part, ox, oy, t, P) {
+    const list = dec ? (part === 'still' ? dec.still : part === 'moving' ? dec.moving : null) : null;
+    if (!list || !list.length) return;
+    const x = decorScratch(dec), xs = part === 'still' ? x.still : x.moving;
+    animateInto(dec, t, x);
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i], o = xs[i];
+      let k = 1, px = 0, py = 0, mx = ox, my = oy, al = 1;
+      if (r.g >= 0) {
+        const g = x.gs[r.g], pv = dec.groups[r.g].pivot;
+        if (!g.show || g.alpha <= 0) continue;
+        k = g.scale; px = pv[0]; py = pv[1]; mx = ox + px + g.dx; my = oy + py + g.dy; al = g.alpha;
+      }
+      let f = r.f;
+      if (r.fk !== null) f = x.pal[r.fk];
+      else if (r.fb !== null) { const b = o.bands; for (let j = 0; j < b.length; j++) if (r.fb[j] !== null) b[j][1] = x.pal[r.fb[j]]; f = b; }
+      if (al < 1) P.alpha(al);
+      const c0 = r.c0 === null ? undefined : my + (r.c0 - py) * k, c1 = r.c1 === null ? undefined : my + (r.c1 - py) * k;
+      switch (r.k) {
+        case RH: P.Rh(mx + (r.p.x - px) * k, my + (r.p.y - py) * k, r.w * k, r.h * k, f); break;
+        case RV: P.Rv(mx + (r.p.x - px) * k, my + (r.p.y - py) * k, r.w * k, r.h * k, f); break;
+        case ELL: P.ell(mx + (r.p.x - px) * k, my + (r.p.y - py) * k, r.rx * k, r.ry * k, f, c0, c1); break;
+        case RRECT: P.rrect(mx + (r.p.x - px) * k, my + (r.p.y - py) * k, r.w * k, r.h * k, r.r * k, f, c0, c1); break;
+        case POLY: {
+          const b = o.buf, q = r.pts;
+          for (let j = 0; j < q.length; j++) { b[j][0] = mx + (q[j].x - px) * k; b[j][1] = my + (q[j].y - py) * k; }
+          P.poly(b, f, r.dir === 1);
+          break;
+        }
+        case STRIP: P.strip(mx + (r.p0.x - px) * k, my + (r.p0.y - py) * k, mx + (r.p1.x - px) * k, my + (r.p1.y - py) * k, r.hw0 * k, r.hw1 * k, f); break;
+        case PIX: {
+          for (let j = 0; j < o.dk.length; j++) o.km[o.dk[j]] = x.pal[r.pk[o.dk[j]].d];
+          P.pix(mx + (r.p.x - px) * k, my + (r.p.y - py) * k, r.pw, r.ph, o.pf);
+          break;
+        }
+      }
+      if (al < 1) P.alpha(1);
+    }
+  }
 
   /* The closed lists format 1.1 names, which the engine takes over as it is built. */
   const WORLD_LISTS = freeze({ CONDITIONS: CONDITIONS.slice(), ROUND_ACTS: ROUND_ACTS.slice(), ROUND_ACTS_14: ROUND_ACTS_14.slice(),
@@ -3590,6 +3916,10 @@
   const api = { FORMAT, PREFIX, BASE_ID, LIMITS, ANCHOR_SPAN, RANGE, STEPS, SLOTS, ANCHORS, ANCHOR, FRAME_SX, FRAME_SY, FRAME_FL, VALUES, VALUE, MEASURES, TORSO, BASE, KEYS, ORDERS,
     WORLD_LIMITS, WORLD_LISTS, FIRE_LISTS, SCENE_RANGE, ACT_RANGE,
     read, canonical, message, gather, resolve, draw, sequence, animate, fitsPlace, newAnchors, newValues,
+    // format 1.6's decorations: the limits on a decoration's moving part and on a preset's keep, the
+    // room each decor place keeps in its scene's counts, where a decoration goes in a place, and
+    // drawing its still or moving part
+    DECOR_LIMITS, DECOR_RESERVE, decorOrigin, drawDecoration,
     // the box a scene's shape paints, [x0, y0, x1, y1], at the ends of its values: for a pack's data
     // and a shape of it (the scene compiler takes the middle of a target's group from it)
     shapeBox: wextent };

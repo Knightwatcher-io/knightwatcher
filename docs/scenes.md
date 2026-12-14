@@ -1,6 +1,6 @@
 # Scenes as data
 
-For anyone making a world pack: a scene of format 1.1 as data, with the parts formats 1.3, 1.4 and 1.5 add. It gives the shapes, coordinates
+For anyone making a world pack: a scene of format 1.1 as data, with the parts formats 1.3, 1.4, 1.5 and 1.6 add. It gives the shapes, coordinates
 and terms the world sections share, the fields of a scene, its sky, light and ground, how the page
 compiles a scene and acts it out, and how the medieval world's scenes were written from their code. The sections of format
 1.1, its costs and limits, and the presets that name scenes are in [worlds.md](./worlds.md); the
@@ -117,7 +117,7 @@ loaded`).
 | `weapon` | `held` or `away` |
 | `still`, `moving`, `over` | arrays of layers |
 | `things` | the seven places for devices |
-| `rests`, `decor` | optional: places for gear at rest and for decorations |
+| `rests`, `decor` | optional: places for gear at rest and for decorations, which the engine draws decorations in from format 1.6 (below) |
 | `bed`, `screen`, `seat`, `anvil`, `target` | optional: the parts an act needs |
 | `quench`, `bellows` | optional, format 1.3 and later: the parts of the smith's quiet act and of the CPU running hot ([worlds.md](./worlds.md#format-13)) |
 | `tv` | optional, format 1.4 and later: where the television stands while something streams, `{ x, stand, watch }` (below) |
@@ -193,6 +193,15 @@ under the weapon twice, where the weapon's blade puts them ([How a scene compile
 Either may count its x from the watcher's spot with `"from": "spot"`; `x` is a whole number from
 -960 to 960 and `y` from 0 to 600. `decor` holds up to 16 places `{ kind, x, y, w, h }`: `kind` is
 `hang`, `surface` or `floor`, `x` from 0 to 960, `y` from 0 to 600, `w` and `h` from 1 to 240.
+In a pack of format 1.6 or later, `x` and `y` mark a `hang` place's nail, the top middle of the
+place, and any other place's foot, its bottom middle; `w` is even, the place lies on the grid, and
+no two of a scene's places overlap. A decoration hangs from the nail or stands on the foot, centred
+across. A `hang` place's box on the grid is therefore `[x - w/2, y]` to `[x + w/2, y + h]`, and any
+other's `[x - w/2, y - h]` to `[x + w/2, y]`. The three rules are checked at `rules`:
+`pack.scenes.camp.decor.decor2.w: must be even`, `pack.scenes.camp.decor.decor2: lies outside the
+grid` and `pack.scenes.camp.decor.decor2: overlaps decor1`. A scene of a pack before 1.6 has its
+`decor` read as before and not used: it was not written to these rules, and its counts keep no room
+for its places.
 
 **The act parts.** `bed` is `{ head, blanket, zeds }`, `blanket` a group of a layer; `screen`
 `{ group, glow: [x, y, r] }`; `seat` `{ x, y, bubble, turn, mouth }`, `turn` and `mouth` in ms;
@@ -443,15 +452,33 @@ What a compiled scene gives, from the pack's fields ([page.md](./page.md#the-sce
 | `target`, `struck()` | in a scene with a `target`: the point a shot at it aims at, and a function giving the time of its last blow, from the act below |
 | `sky`, `light`, `ground` | the same fields, as plain data, in a pack of format 1.5 |
 | `paintLayer(s, i)`, `stillLayers` | each still layer alone and how many there are, in a pack of format 1.5, for the sky's backdrop, which paints them a layer at a time |
-| `cost` | the scene's own frame cost from the counts step, in a pack of format 1.5, which the weather's fall is thinned to leave room for |
+| `cost` | the scene's own frame cost from the counts step, in a pack of format 1.5, which the weather's fall is thinned to leave room for; in a pack of format 1.6 a getter, which adds the moving cost of each decoration placed in the scene |
+| `decor` | `decor`, each place frozen as `{ kind, x, y, w, h }`, in a pack of format 1.6 with any decor places |
 
 `name` and `quiet` are not read by the engine: the settings take the quiet scenes in turn from the
 world's preset. `hosts` is given as it is, and the engine plays an event only in a scene that hosts
 it (`KW.engine.hosts`); the flies and the crate also give `outdoors`, the one flag the engine lets
 both in by. The code scenes give the same `hosts` as their data, and `EVENTS` in `engine.js` keeps
 the medieval world's lists for a scene that gives none. `tests/web/world-scenes.test.js` holds every
-scene's `quiet` and `hosts` to those lists and the settings' quiet scenes. `decor` is not read, since
-nothing draws decorations yet.
+scene's `quiet` and `hosts` to those lists and the settings' quiet scenes.
+
+**Decorations.** In a pack of format 1.6 the compiled scene draws the decorations the layout in use
+places in its decor places (`KW.world.useKeep`, [world-loading.md](./world-loading.md#decorations)).
+Each placed decoration's still part is painted into the backdrop after the scene's own still
+layers: at the end of `paint(s)`, and in `paintLayer(s, i)` after the last layer, so the sky's
+grade, the haze, the wet ground and the light pass fall on it as on the scenery, and it is cached
+with the backdrop. Its moving part is drawn at the start of `draw(t, s)`, before the scene's moving
+layers, and is not graded, as no moving layer is. A decoration therefore lies over the scenery and
+under everything that moves, the knight included. The decorations of a scene draw in the order of
+its `decor` places, each with its box's top middle where `decorOrigin` puts it in its place
+([packs.md](./packs.md#decorations-in-format-16)). While anything is placed in the scene its key
+gains `'|d:'` and the placements, `<place>=<pack>/<decoration>` separated by commas, so a change of
+layout paints the backdrop again, and a scene with nothing placed keeps the key, the calls and the
+cost it had. A scene with decor places and no still layers gains a `paint` for its decorations. A
+decoration that throws is not drawn again until the world starts again, while its scene goes on
+being drawn from the pack ([world-loading.md](./world-loading.md#when-a-part-throws)). The code
+scenes draw no decorations: decorations are pack data only
+([world-loading.md](./world-loading.md#two-copies-held-equal)).
 
 **Terms.** A scalar is a number, or a term object whose keys are added up in the order they are
 written: `c`, the named values `L`, `R`, `T` and `W` (the canvas's edges and width on the grid,

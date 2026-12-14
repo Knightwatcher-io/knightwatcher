@@ -8,7 +8,7 @@ The engine draws a pack's shapes with the primitives of `draw.js` (`Rh`, `Rv`, `
 This page is for anyone making a pack. It describes format 1.0 as the library implements it: the
 file, the pack's fields, colours, builds, the rig the items hang on, the slots, items and
 decorations; then the checks every pack passes and how a pack is signed, which hold for formats
-1.1 to 1.5 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
+1.1 to 1.6 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
 scenes in [scenes.md](./scenes.md) and the cast and the devices in [cast.md](./cast.md). The fields
 format 1.2 adds to a weapon are in [Weapons that fire](#weapons-that-fire), and what else 1.2 adds
 in [Format 1.2](./worlds.md#format-12). Format 1.3 adds a scene's quench and bellows
@@ -16,7 +16,10 @@ in [Format 1.2](./worlds.md#format-12). Format 1.3 adds a scene's quench and bel
 a prop set's television, the taller ground class box and streaming in the quiet scene of the moment
 ([Format 1.4](./worlds.md#format-14)). Format 1.5 adds the sky sets, a preset's sky, a scene's
 sky, light and ground, the sky mark and the predicates `dawn`, `dusk` and `fair`
-([Format 1.5](./worlds.md#format-15)).
+([Format 1.5](./worlds.md#format-15)). Format 1.6 anchors a scene's decor places, holds a
+decoration to its box with its moving shapes last so that the engine can draw it in a place, keeps
+room in each scene's counts for its places, and adds a preset's `keep`
+([Decorations in format 1.6](#decorations-in-format-16), [Format 1.6](./worlds.md#format-16)).
 
 `web/js/pack.js` is the library that reads packs. It checks a pack's text whole and either returns
 the pack or refuses it with the step and the field at fault, turns a look into flat lists of
@@ -28,9 +31,10 @@ The page draws the knight, the medieval world's watcher, from the base pack,
 `web/packs/base.pack.json`, wherever it can use it, and otherwise from the code in `knight.js`,
 which draws the same knight; the scenes' gear at rest follows it in the same way
 ([library.md](./library.md#on-the-page)). The settings screen chooses the look from the loaded packs
-and shows which packs were refused ([display.md](./display.md#settings)). Nothing draws a
-decoration: a decoration's fields and shapes are checked and its cost counted, but only its
-keyframes are compiled; its shapes are not.
+and shows which packs were refused ([display.md](./display.md#settings)). A decoration of
+format 1.6 is drawn in a scene's decor place, from the medieval world's pack or any other world
+pack of 1.6 ([Decorations in format 1.6](#decorations-in-format-16)). One of an older format is
+checked and its cost counted, and only its keyframes are compiled, so it is never drawn.
 
 ## The file
 
@@ -60,7 +64,7 @@ A pack file is UTF-8 JSON holding an envelope:
 | `id` | string | `^[a-z][a-z0-9-]{1,31}(\.[a-z0-9-]{1,31}){0,3}$`, such as `kw.base` |
 | `name` | string | 1 to 48 characters, one line |
 | `version` | string | `major.minor.patch`, each 0 to 999, no leading zeros |
-| `format` | `[1, minor]` | the minor no higher than the engine's, which is 5: `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]` or `[1, 5]` |
+| `format` | `[1, minor]` | the minor no higher than the engine's, which is 6: `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]` or `[1, 6]` |
 | `licence` | string | 1 to 200 characters, one line |
 | `provides` | array | each of `builds`, `items`, `palettes`, `swatches`, `decorations` (and in 1.1 `scenes`, `cast`, `props`, `words`, `overlays`, `worlds`, `sounds`, `stamps`, and in 1.5 `skies`) at most once: exactly the sections that are present and not empty |
 | `palettes` | object | the pack's own colour sets |
@@ -553,6 +557,64 @@ last the last. Colours interpolate in RGB with each channel rounded. `animate(de
 returns every group's `{ dx, dy, scale, alpha, show }` and every animated palette entry at `t`
 seconds after the decoration appeared, as a pure function of `t`.
 
+### Decorations in format 1.6
+
+A decoration of a pack of format 1.6 is drawn in a scene's decor place
+([scenes.md](./scenes.md#the-fields-of-a-scene)), so it is held to its box. Four rules more, at
+`rules`:
+
+1. **Box space.** Its shapes and its groups' pivots are in its box's own space: the origin is the
+   top middle of the box, `x` runs from `-w/2` to `w/2` and `y` from 0 to `h`.
+2. **An even width.** The box's `w` is even, so that its middle is a whole pixel:
+   `pack.decorations.lantern.box[0]: must be even`.
+3. **Every pixel in the box.** Every pixel a shape can paint, over every move and scale its group's
+   keyframes reach, lies within `[-w/2, w/2)` across and `[0, h)` down. The reach is taken from the
+   shape's exact outline as `draw.js` paints it. A point goes about its group's pivot by the least
+   and the greatest `scale` and moves by the least and the greatest `dx` and `dy`; a `pix` shape's
+   size does not scale. The outline's lines are rounded outwards, and the far edges of an `ell`, a
+   `poly` and a `strip` reach one pixel further, as do those of a `rect` or an `rrect` with a value
+   off the whole pixel or in a group that scales, since the primitives paint the last row and
+   column such shapes reach. A shape that reaches past the box is refused:
+   `pack.decorations.lantern.shapes[0]: reaches outside the box (x 15 of 14)`.
+4. **The moving part comes last.** A shape is moving when its `g` names a group a track drives, or
+   when its fill, or a `pix` shape's key, names a palette entry a track drives. Every moving shape
+   comes after every still shape, and the moving part holds at most 16 shapes and costs at most
+   400, counted as a decoration's cost is ([Cost](#cost)):
+   `pack.decorations.lantern.shapes[17]: a still shape after a moving one`,
+   `pack.decorations.lantern: its moving part holds 19 shapes, more than 16`.
+
+A decoration of 1.6 also takes its colours from `@base` and the pack's own palettes alone. Its still
+part is painted into the scene's backdrop, which does not change with the knight's look, so at
+`references` a colour of the user's sets (`@skin`, `@hair`, `@tabard`, `@plume`) is refused:
+`pack.decorations.cask.shapes[0].fill: names the user's set "tabard", and a decoration of format 1.6
+takes its colours from @base and the pack's own palettes`.
+
+`compile` turns a 1.6 decoration's shapes into two lists of records in the form `draw` uses, split
+by rule 4: `still`, painted once into the backdrop, and `moving`, drawn every frame, with
+`movingCost`, the moving part's cost. `drawDecoration(decoration, part, ox, oy, t, P)` draws its
+`'still'` or `'moving'` part with the box's top middle at `[ox, oy]` on the grid, `t` seconds into
+its clock, through the primitives `P`. A point `[x, y]` of a shape in a group goes about the group's
+pivot `[px, py]` to `[ox + px + (x - px) * scale + dx, oy + py + (y - py) * scale + dy]`, with `dx`
+and `dy` whole pixels and every length times the scale. A clip moves and scales with its group as
+the shape's points do, and a `pix` shape's size does not scale. A group whose `show` or `alpha` is
+0 draws nothing, an `alpha` under 1 draws through `P.alpha`, and a fill naming a palette entry a
+track drives takes the track's colour at `t`. After its first call for a decoration,
+`drawDecoration` allocates nothing but a driven colour's text when that colour changes.
+`decorOrigin(decoration, place)` says where the box's top middle goes in a place: on the nail,
+`[x, y]`, of a `hang` place, and `[x, y - h]` for any other, so that the box stands on the place's
+foot, `h` being the box's height.
+
+The engine paints a placed decoration's still part into the scene's backdrop after the scene's last
+still layer, and draws its moving part in every frame before the scene's own moving layers, so it
+lies over the scenery and under the knight and everything that moves
+([scenes.md](./scenes.md#how-a-scene-compiles)). Its clock is the frame's time in seconds, so a
+decoration that loops shows the same moment in every scene, and one that plays once is held at its
+end soon after the page starts. Each decor place of a scene keeps room in the scene's counts for the
+largest decoration the format allows ([Format 1.6](./worlds.md#format-16)).
+
+A decoration of a pack before 1.6 reads and is checked exactly as before, and is never drawn: it was
+not written to these rules.
+
 ## The checks
 
 `read()` checks a pack fully, in this order, and stops at the first failure. A pack that fails is
@@ -565,10 +627,10 @@ sections, as [Format 1.1](./worlds.md#format-11) sets out, and `compile` compile
 | `json` | nesting no deeper than 12 and no key twice in one object, checked on the raw text before parsing; then `JSON.parse`; then every number finite, below 1,000,000 in size and with at most 3 decimals, every string and key free of unpaired surrogates, and no key `__proto__`, `constructor` or `prototype` anywhere, `ext` and `companions` included |
 | `envelope` | the file holds a JSON object; `kwpack` is 1 and `pack` an object, both present; `sig`, when present, is an object; no other key |
 | `signature` | the signature, against the key named by `kid` |
-| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]` or `[1, 5]` |
+| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]` or `[1, 6]` |
 | `fields` | every field against its table, with no unknown keys outside `ext` and `companions`: types, ranges, multiples of 1/8, id patterns, text lengths, rising band fractions, and the counts the tables give |
-| `references` | every `@set.entry` exists and is the right kind, every anchor is one the slot allows (a stowed view's one of `neck`, `hipL`, `hipR` and `hip`), every named value is on the list and allowed where it is, `dir: "frame"` appears only in a part of a `main` item, every `g` is a declared group, every palette track names a hex entry of the pack's own palettes, each build's head item exists with slot `head`, and every default exists |
-| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing |
+| `references` | every `@set.entry` exists and is the right kind, every anchor is one the slot allows (a stowed view's one of `neck`, `hipL`, `hipR` and `hip`), every named value is on the list and allowed where it is, `dir: "frame"` appears only in a part of a `main` item, every `g` is a declared group, every palette track names a hex entry of the pack's own palettes, each build's head item exists with slot `head`, every default exists, and a decoration of format 1.6 names no colour of the user's sets |
+| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing; and in format 1.6 each decoration's box is of an even width, holds every pixel its shapes paint and has its moving shapes last, at most 16 of them costing at most 400 ([Decorations in format 1.6](#decorations-in-format-16)) |
 | `counts` | the per-pack counts and costs below; that the base pack's default look, with each of its builds, draws at most 1200 shapes and costs at most 40 000; and that its default plume fits its default helmet |
 | `compile` | every item and decoration compiles |
 
@@ -600,6 +662,7 @@ text, and a page must show it as text, never as markup.
 | bands per fill | 8 |
 | builds | 4 |
 | decorations | 64 per pack; 64 shapes, 8 groups, 16 tracks and 32 keys each |
+| a decoration's moving part, from format 1.6 | 16 shapes, a cost of 400 |
 | keyframe period | 0.2 to 600 seconds |
 | rest view | 64 shapes, a box of 240 by 240 |
 | one frame of the knight | 1200 shapes, counted when a look is compiled |

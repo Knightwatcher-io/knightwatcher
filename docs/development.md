@@ -62,7 +62,8 @@ tests/
                      (base-free-items.json), its crossbow of 1.5.0
                      (base-crossbow.json), a world pack of format 1.1 for the library's tests
                      (world-1.1.json), one of format 1.5 with a sky set and the scenes' sky,
-                     light and ground (world-1.5.json), the weather's section of a state file
+                     light and ground (world-1.5.json), which the tests of format 1.6 make
+                     a pack of 1.6 in memory, the weather's section of a state file
                      (weather-facts.json), the base pack's read, first stored from the library
                      before format 1.1 (base-read.json), a state file with the settings'
                      defaults (state-defaults.json), and crossbow.js, the trial crossbow of
@@ -129,7 +130,8 @@ README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example 
   `tests/web/sky.test.js` holds equal value for value. The mouser cat is written
   into the pack by a tool: after a change to `web/js/cat.js`, run `node tools/cat-stamps.js` and
   then `node tools/pack-carrier.js`, and `node --test 'tests/tools/**/*.test.js'` fails while the pack and the
-  code differ.
+  code differ. Decorations are the exception: they are pack data only, with no code copy, so a
+  decoration is changed in the pack alone ([world-loading.md](./world-loading.md#decorations)).
 - **A setting starts in the schema.** Every setting of `config.toml` and every variable of `.env`
   is described in `collector/settings-schema.json`. A new or changed one is written there first,
   then in `config.example.toml` or `.env.example`; then run `node tools/settings-schema.js`, which
@@ -447,7 +449,9 @@ were signed on 25 November. Version 0.10.0 of the medieval world's pack, which m
 `[1, 4]` for the knight's patrol, the television in every scene and the devices' resting places,
 was signed on 25 November as well; the base pack is unchanged. Version 0.11.0 of the medieval
 world's pack, which moves it to format `[1, 5]` for the sky, the weather, the light and the
-shadows, was signed on 3 December; the base pack is unchanged. A signed version is drawn from by a deployed
+shadows, was signed on 3 December; the base pack is unchanged. Version 0.12.0 of the medieval
+world's pack, which moves it to format `[1, 6]` for the decorations, is unsigned on its branch
+until its signing run, which is started from the branch's commit before it merges. A signed version is drawn from by a deployed
 page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
 overlay; a version changed after signing ships unsigned until its next run, and meanwhile a deployed
 page draws every scene from code and shows the collector's own words ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The page's tests hold in either state, so carrying a signature

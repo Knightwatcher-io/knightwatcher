@@ -47,9 +47,9 @@ test('the test world\'s copy of format 1.2 is what its generator writes, and rea
 });
 
 test('the library reads formats 1.0 to 1.5, and refuses 1.6 at format', () => {
-  assert.deepEqual(PK.FORMAT, [1, 5]);
-  for (const f of [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5]]) assert.equal(read(small(f, { 'main.x': SWORD })).ok, true, f.join('.'));
-  assert.deepEqual(read(small([1, 6], { 'main.x': SWORD })), { ok: false, step: 'format', reason: 'pack.format: is 1.6, newer than this engine\'s 1.5', id: 'test.fire' });
+  assert.deepEqual(PK.FORMAT, [1, 6]);
+  for (const f of [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 6]]) assert.equal(read(small(f, { 'main.x': SWORD })).ok, true, f.join('.'));
+  assert.deepEqual(read(small([1, 7], { 'main.x': SWORD })), { ok: false, step: 'format', reason: 'pack.format: is 1.7, newer than this engine\'s 1.6', id: 'test.fire' });
   assert.equal(read(orbit()).ok, true);
 });
 

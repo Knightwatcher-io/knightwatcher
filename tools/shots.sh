@@ -11,10 +11,11 @@
 # t= hook, and writes DIR/<name>.png at 960 by 600, or at the size an entry names after a second |.
 # Given patterns, such as 'read-*', it takes only the shots whose names match one of them.
 # It exits 1, naming each shot, when the browser wrote no file for one. PAGE names another copy of
-# the page to shoot, such as an older version kept outside the repository. compare decodes each
-# pair of PNGs and counts the pixels that differ outside the clock, whose digits change with the
-# minute. It exits 1 when any pair differs or is missing. Keep both directories outside the
-# repository.
+# the page to shoot, such as an older version kept outside the repository, and HASH_EXTRA is added
+# to the end of every shot's address, such as '&dc=none' for the set with nothing placed in the
+# scenes' decor places. compare decodes each pair of PNGs and counts the pixels that differ outside
+# the clock, whose digits change with the minute. It exits 1 when any pair differs or is missing.
+# Keep both directories outside the repository.
 #
 # With time frozen each shot depends only on its address, however many frames the browser paints,
 # so a single DIFF is a real difference.
@@ -45,6 +46,11 @@ PI_MIX="dv=pi,camera,machine"         # the Pi with a camera and a machine
 CAMS="dv=camera,camera,camera,vm"     # the three high places full, and a VM
 LAB="dv=machine,machine,vm,camera"    # the three ground places full, and a camera
 SPARE="dv=camera,box"                 # a camera and a router alone
+FULL="dv=pi,camera,camera,camera,machine,vm,box"   # every place full, as the layout's shots have them
+
+# The full set of decorations, every decor place of the seven scenes full, by the address's dc= hook
+DECOR_FULL="dc=battlement.decor1:cask,camp.decor1:horn,camp.decor2:shield,yard.decor1:banner,yard.decor2:hanging"
+DECOR_FULL+=",house.decor1:shield,smithy.decor1:herbs,cellar.decor1:lantern,cellar.decor2:candle,court.decor1:hanging,court.decor2:banner"
 
 # name|address hash, or name|address hash|width,height. Every entry hides the review bar and freezes
 # time.
@@ -548,6 +554,19 @@ SHOTS=(
   # the knight asleep: at dawn in clear weather, and at night in the rain
   "sky-asleep-dawn|bar=0&t=0&on=night&tod=2026-12-03T07:47&wx=clear&wn=calm"
   "sky-asleep-night-rain|bar=0&t=0&on=night&tod=2026-12-03T22:00&wx=rain&wn=breezy"
+  # the decorations (format 1.6): each scene with the full set placed and every device place full,
+  # by night (the frozen clock's 22:00) and, in the four that show the sky, by day
+  "decor-battlement|bar=0&t=2300&is=battlement&$FULL&$DECOR_FULL"
+  "decor-camp|bar=0&t=2300&is=camp&$FULL&$DECOR_FULL"
+  "decor-yard|bar=0&t=2300&is=yard&$FULL&$DECOR_FULL"
+  "decor-house|bar=0&t=2300&is=house&$FULL&$DECOR_FULL"
+  "decor-smithy|bar=0&t=2300&is=smithy&$FULL&$DECOR_FULL"
+  "decor-cellar|bar=0&t=2300&on=disk&$FULL&$DECOR_FULL"
+  "decor-court|bar=0&t=2300&on=ssh&$FULL&$DECOR_FULL"
+  "decor-battlement-day|bar=0&t=2300&is=battlement&tod=12:00&$FULL&$DECOR_FULL"
+  "decor-camp-day|bar=0&t=2300&is=camp&tod=12:00&$FULL&$DECOR_FULL"
+  "decor-yard-day|bar=0&t=2300&is=yard&tod=12:00&$FULL&$DECOR_FULL"
+  "decor-house-day|bar=0&t=2300&is=house&tod=12:00&$FULL&$DECOR_FULL"
 )
 
 # The test world loaded (see worlds above). First the settings screen: the knight's page with the
@@ -730,7 +749,7 @@ take() {
     rm -f "$dir/$name.png"
     "$CHROME" --no-sandbox --hide-scrollbars --window-size="$size" --virtual-time-budget=1500 \
       "${extra[@]}" "${profile[@]}" \
-      --screenshot="$dir/$name.png" "file://$page#$hash" </dev/null >/dev/null 2>&1 || true
+      --screenshot="$dir/$name.png" "file://$page#$hash${HASH_EXTRA:-}" </dev/null >/dev/null 2>&1 || true
     if [[ -s "$dir/$name.png" ]]; then echo "took $name"; else echo "shots: the browser wrote no screenshot for $name" >&2; missed+=("$name"); fi
   done
   if [[ ${#missed[@]} -gt 0 ]]; then
