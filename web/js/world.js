@@ -47,7 +47,10 @@
      muzzle and shot of a foe that fires; and its patrons: their still parts and mouths at their
      anchors, in the user's skin, hair and robe, with the colours mixed, chosen by contrast, and
      drawn and dressed; and its pets: each pose of each coat from a stamp of pix shapes, painted
-     once, with the pet's spots and the measures of its pounce.
+     once, with the pet's spots and the measures of its pounce;
+   - a scene's decor places (format 1.6), and in them the decorations the layout in use places,
+     their still parts painted with the backdrop and their moving parts drawn with the scene's
+     (Decorations, below).
    A scene that needs more adds its rows to these tables. */
 (function (KW) {
   'use strict';
@@ -520,10 +523,11 @@
 
   /* ---- Scenes ---------------------------------------------------------------------------------- */
 
-  /* The fields of a scene this engine does not build yet: the pole drawn under a high place. decor,
-     sound and companion are not read: nothing draws decorations yet, and the other two are reserved
-     slots. The compiled scene leaves out quiet and name, which catalogue() reads from the pack's
-     data for the settings (the quiet scenes on offer, and each scene's name on the screen). Nor are the anvil's spark, the bed's blanket and the
+  /* The fields of a scene this engine does not build yet: the pole drawn under a high place. sound
+     and companion are not read: they are reserved slots. decor is read from format 1.6
+     (Decorations, below). The compiled scene leaves out quiet and name, which catalogue() reads
+     from the pack's data for the settings (the quiet scenes on offer, and each scene's name on the
+     screen). Nor are the anvil's spark, the bed's blanket and the
      screen's glow, which say what the scene's own shapes draw (the hammer's sparks, the blanket over
      the sleeper and the television's light). */
   const LATER = ['pole'];
@@ -945,6 +949,8 @@
     if (skyPart) sc.sky = skyPart;
     if (lightPart) sc.light = lightPart;
     if (groundPart) sc.ground = groundPart;
+    // the decor places (format 1.6), and what the layout in use places in them
+    if (pack.format[1] >= 6 && has(v, 'decor')) decorate(sc, pack.id === MEDIEVAL ? id : pack.id + '/' + id, v.decor);
     return sc;
   }
 
@@ -1691,7 +1697,12 @@
      functions call once it has given way, and fall(message) what giving way changes. On the call
      that throws, a drawing function draws no more and a value is the code copy's. */
   function guard(obj, part, draws, values) {
-    const out = Object.assign({}, obj);
+    const out = {};
+    // a value read through a getter stays one: a scene's cost follows what is placed in it
+    for (const k of Object.keys(obj)) {
+      const d = Object.getOwnPropertyDescriptor(obj, k);
+      if (d.get) Object.defineProperty(out, k, { get: d.get, enumerable: true, configurable: true }); else out[k] = obj[k];
+    }
     const viaCode = (k, args) => { const c = part.code(); return c && typeof c[k] === 'function' ? c[k].apply(c, args) : undefined; };
     const wrap = (k, value) => {
       const fn = obj[k];
@@ -1770,11 +1781,13 @@
      the last line written to the console. What it found for the devices, the cast, the words and
      the overlay it keeps in KW.world.props, KW.world.cast, KW.world.words and KW.world.overlay.
      Each part it puts in place is guarded (guard, above), and a fault while drawing is added to
-     these, with step 'draw'. */
+     these, with step 'draw'. Nothing is placed in the decor places until useKeep() is called. */
   function start(texts, allowUnsigned, opts) {
     const o = isObj(opts) ? opts : {}, lib = KW.pack && typeof KW.pack.read === 'function' ? KW.pack : null;
     restore(); restoreKinds(); restoreCast(); medieval = null; others.clear(); built.clear(); otherWords.clear(); otherOverlays.clear(); wordKeys.clear();
     gen++; api.changes++; wordsKey = null;
+    // nothing placed until useKeep() says what is, and every decoration drawn again
+    placedIn.clear(); fallen.clear(); layoutKey = ''; api.keep = null;
     const status = api.status = { source: 'code', pack: null, refused: null, scenes: {}, faults: [], note: '' };
     const props = api.props = { source: 'code', set: null, kinds: {}, faults: [] };
     // the television: whether the base world's is the medieval prop set's or the code's, and why
@@ -2067,6 +2080,183 @@
     return api.sky;
   }
 
+  /* ---- Decorations -----------------------------------------------------------------------------
+     A scene of format 1.6 has decor places, where a household's decorations hang or stand
+     (docs/worlds.md, Format 1.6), and its compiled scene draws what the layout in use places in
+     them. Its decor is its places, { <place>: { kind, x, y, w, h } }. While something is placed,
+     its key gains '|d:' and, for each place in the order the scene gives them, '<place>=<pack>/<id>',
+     separated by commas; its paint, and its paintLayer with the last still layer, paint each placed
+     decoration's still part after the scene's own; its draw draws each one's moving part before the
+     scene's own, t / 1000 seconds into the decoration's clock; and its cost, which the weather is
+     thinned by (sky.js), takes in each one's movingCost. With nothing placed a scene keys, paints
+     and draws exactly as before.
+
+     Each decoration is drawn outside the scene's guard, in a try of its own, so one that throws never
+     sends its scene to the code copy. It is handled as a sky that throws (skyFell): it is not drawn
+     from then on, in any scene, until the world starts again; { scene, decoration, reason, step:
+     'decor' } goes into the status, and a line to the console, once; and changes goes up, so the
+     backdrop is painted again without it.
+
+     useKeep() works out the layout, and KW.world.keep holds it: { world, free, placed, stores,
+     ignored }, the world whose layout it is, the long names that world owns, what is placed as
+     { <scene>: { <place>: <pack>/<id> } }, the owned names placed nowhere in free's order, and each
+     entry of the keep left out as { scene, place, decoration, reason }. A scene is named as KW.scenes
+     holds it: a scene of kw.medieval by its own id, any other pack's by its long name. */
+  const placedIn = new Map(), fallen = new Set(), NONE = Object.freeze([]);
+  let layoutKey = '', bare = false;
+  /* What is drawn in the scene name: its placements, each { place, long, dec, x, y }, the box's top
+     middle at (x, y). Nothing inside withoutDecor(). */
+  const drawnIn = name => (bare ? NONE : placedIn.get(name) || NONE);
+  function decorKey(name) {
+    const L = drawnIn(name);
+    if (!L.length) return '';
+    let k = '|d:';
+    for (let i = 0; i < L.length; i++) k += (i ? ',' : '') + L[i].place + '=' + L[i].long;
+    return k;
+  }
+  function movingCostIn(name) {
+    const L = drawnIn(name);
+    let n = 0;
+    for (let i = 0; i < L.length; i++) if (!fallen.has(L[i].long)) n += L[i].dec.movingCost;
+    return n;
+  }
+  /* Draws part ('still' or 'moving') of each decoration placed in the scene name, outside its
+     guard (as outside() does, without making a function each frame). */
+  function decorParts(name, part, t) {
+    const L = drawnIn(name);
+    for (let i = 0; i < L.length; i++) {
+      const p = L[i];
+      if (fallen.has(p.long)) continue;
+      const was = cur;
+      cur = null;
+      try { KW.pack.drawDecoration(p.dec, part, p.x, p.y, t, D); } catch (e) {
+        try { D.alpha(1); } catch (e2) { /* a context that refuses it keeps its own */ }
+        decorFell(name, p.long, e);
+      } finally { cur = was; }
+    }
+  }
+  /* The decoration long threw while drawing in the scene name. */
+  function decorFell(name, long, e) {
+    const msg = cutTo(message(e), 120);
+    fallen.add(long); api.changes++;
+    if (api.status) api.status.faults.push({ scene: name, decoration: long, reason: 'the decoration ' + long + ' threw while drawing: ' + msg, step: 'decor' });
+    const ln = 'knightwatcher: the decoration ' + long + ' is not drawn: it threw while drawing: ' + msg;
+    if (api.status) api.status.note = ln;
+    say('warn', ln);
+  }
+  /* Gives the compiled scene sc, named name, its decor places, from the scene's decor in the pack. */
+  function decorate(sc, name, places) {
+    const own = {};
+    for (const p of Object.keys(places)) { const q = places[p]; own[p] = freeze({ kind: q.kind, x: q.x, y: q.y, w: q.w, h: q.h }); }
+    sc.decor = freeze(own);
+    const key = sc.key, paint = sc.paint, layer = sc.paintLayer, n = sc.stillLayers, draw = sc.draw;
+    sc.key = s => key(s) + decorKey(name);
+    sc.paint = s => { if (paint) paint(s); decorParts(name, 'still', 0); };
+    if (layer) sc.paintLayer = (s, i) => { layer(s, i); if (i === n - 1) decorParts(name, 'still', 0); };
+    sc.draw = (t, s) => { decorParts(name, 'moving', t / 1000); draw(t, s); };
+    if (Number.isFinite(sc.cost)) { const cost = sc.cost; Object.defineProperty(sc, 'cost', { get: () => cost + movingCostIn(name), enumerable: true, configurable: true }); }
+  }
+  /* The decor places of the scene name, as KW.scenes holds it, or null where it draws none: a code
+     scene, a scene of a pack before 1.6, or a scene of kw.medieval by its long name, which the keep
+     does not use. */
+  function decorPlaces(scene) {
+    if (typeof scene !== 'string' || !has(KW.scenes, scene) || scene.indexOf(MEDIEVAL + '/') === 0) return null;
+    const sc = KW.scenes[scene];
+    return sc && isObj(sc.decor) ? sc.decor : null;
+  }
+  /* The compiled decoration a long name names, from a pack the page has loaded at format 1.6 or
+     later, or null. */
+  function decorationOf(long) {
+    const i = typeof long === 'string' ? long.indexOf('/') : -1;
+    if (i <= 0) return null;
+    const p = long.slice(0, i) === MEDIEVAL ? medieval : others.get(long.slice(0, i)) || null, d = long.slice(i + 1);
+    const dec = p && isObj(p.decorations) && has(p.decorations, d) ? p.decorations[d] : null;
+    return dec && Array.isArray(dec.still) ? dec : null;
+  }
+  /* The world world names ('medieval' or a preset's long name) as { world, pack, keep }: its name,
+     its preset's pack and the preset's keep, or null for none. A world no pack the page has loaded
+     gives is the base world, as the sky set's is (useSky). */
+  function keepOf(world) {
+    const slash = typeof world === 'string' && world !== BASE ? world.indexOf('/') : -1;
+    if (slash > 0) {
+      const pk = world.slice(0, slash), p = pk === MEDIEVAL ? medieval : others.get(pk), w = p && isObj(p.data.worlds) ? p.data.worlds[world.slice(slash + 1)] : null;
+      if (isObj(w)) return { world, pack: p, keep: isObj(w.keep) ? w.keep : null };
+    }
+    const w = medieval && isObj(medieval.data.worlds) ? medieval.data.worlds[BASE_WORLD] : null;
+    return { world: BASE, pack: medieval, keep: isObj(w) && isObj(w.keep) ? w.keep : null };
+  }
+  /* Puts in use the layout of the world world ('medieval' or a preset's long name), from entry, that
+     world's entry of the shared keep, { placed, away }, or null. Each placement is taken only if its
+     scene draws decorations and has the place, a pack the page has loaded gives the decoration at
+     format 1.6 or later, the world owns it (its preset's keep.free), and it fits the place;
+     one left out goes into KW.world.keep.ignored with its reason. First the owner's, from placed,
+     each decoration once; then, for each place still empty, the world's default (its preset's
+     keep.layout), but a decoration placed already or named in away. With only true, as the address's
+     dc= asks, placed is the whole layout, with no default under it, and a decoration may be placed in
+     more than one place. Returns whether what is drawn changed: each scene's key says so to the
+     engine, which paints its backdrop again. */
+  function useKeep(world, entry, only) {
+    const w = keepOf(world), all = only === true, given = w.world === (typeof world === 'string' ? world : BASE) && isObj(entry) ? entry : null;
+    const free = w.keep && Array.isArray(w.keep.free) ? w.keep.free.map(d => w.pack.id + '/' + d) : [], owned = new Set(free);
+    const placed = {}, ignored = [], used = new Set();
+    const reason = (scene, place, d) => {
+      if (typeof scene !== 'string' || !has(KW.scenes, scene) || scene.indexOf(MEDIEVAL + '/') === 0) return 'no such scene';
+      const pl = decorPlaces(scene);
+      if (!pl || !has(pl, place)) return 'the scene has no such place';
+      const dec = decorationOf(d);
+      if (!dec) return 'no pack the page has loaded gives it';
+      if (!owned.has(d)) return 'the world does not own it';
+      return KW.pack.fitsPlace(dec, pl[place]) ? '' : 'it does not fit the place';
+    };
+    const put = (scene, place, d) => { (placed[scene] = placed[scene] || {})[place] = d; used.add(d); };
+    // the owner's
+    const mine = given && isObj(given.placed) ? given.placed : {};
+    for (const scene of Object.keys(mine)) {
+      if (!isObj(mine[scene])) continue;
+      for (const place of Object.keys(mine[scene])) {
+        const d = mine[scene][place], why = reason(scene, place, d) || (!all && used.has(d) ? 'it is placed already' : '');
+        if (why) ignored.push({ scene, place, decoration: d, reason: why }); else put(scene, place, d);
+      }
+    }
+    // the world's default, in each place still empty
+    if (!all && w.keep && isObj(w.keep.layout)) {
+      const away = new Set(given && Array.isArray(given.away) ? given.away : []), L = w.keep.layout;
+      for (const s of Object.keys(L)) {
+        const scene = w.pack.id === MEDIEVAL ? s : w.pack.id + '/' + s;
+        for (const place of Object.keys(L[s])) {
+          const d = w.pack.id + '/' + L[s][place];
+          if (used.has(d) || away.has(d) || (placed[scene] && has(placed[scene], place)) || reason(scene, place, d)) continue;
+          put(scene, place, d);
+        }
+      }
+    }
+    // what each scene draws, in the order of its places
+    const next = new Map();
+    for (const scene of Object.keys(placed)) {
+      const pl = decorPlaces(scene), list = [];
+      for (const place of Object.keys(pl)) {
+        if (!has(placed[scene], place)) continue;
+        const d = placed[scene][place], dec = decorationOf(d), at = KW.pack.decorOrigin(dec, pl[place]);
+        list.push(freeze({ place, long: d, dec, x: at[0], y: at[1] }));
+      }
+      next.set(scene, freeze(list));
+    }
+    placedIn.clear();
+    for (const [scene, list] of next) placedIn.set(scene, list);
+    const key = Array.from(next.keys()).sort().map(s => s + '|' + next.get(s).map(p => p.place + '=' + p.long).join(',')).join(';'), changed = key !== layoutKey;
+    layoutKey = key;
+    api.keep = { world: w.world, free, placed, stores: free.filter(d => !used.has(d)), ignored };
+    return changed;
+  }
+  /* fn(), with nothing placed in any scene, and what it returns: for a picture of a scene as its
+     own pack draws it. */
+  function withoutDecor(fn) {
+    const was = bare;
+    bare = true;
+    try { return fn(); } finally { bare = was; }
+  }
+
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, changes: 0 };
+    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, withoutDecor,
+    status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, changes: 0 };
 })(window.KW);

@@ -458,8 +458,10 @@ if (MODE === 'write') {
       if (code.drawn) for (const mon of ['a', 'b', 'c', 'z']) assert.deepEqual(plain(pack.drawn(mon)), plain(code.drawn(mon)), `${name}.drawn(${mon})`);
       // cost: the compiled scene's own frame cost (format 1.5), which the weather thins its fall to leave
       // room for; a code scene gives none
-      // and paintLayer and stillLayers, the still layers one at a time for the sky's backdrop
-      const known = DATA.concat(['paint', 'draw', 'act', 'over', 'wallAt', 'key', 'drawn', 'struck', 'cost', 'paintLayer', 'stillLayers']);
+      // and paintLayer and stillLayers, the still layers one at a time for the sky's backdrop; and
+      // decor, the decor places (format 1.6), which a code scene has none of, since decorations are
+      // drawn from pack data alone
+      const known = DATA.concat(['paint', 'draw', 'act', 'over', 'wallAt', 'key', 'drawn', 'struck', 'cost', 'paintLayer', 'stillLayers', 'decor']);
       assert.deepEqual(Object.keys(pack).filter(k => !known.includes(k)), [], 'the compiled scene has no field the interface lacks');
     });
 

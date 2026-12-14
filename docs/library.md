@@ -133,6 +133,8 @@ speech bubble twice each, the gear at rest, and the house and the smithy); see
 | `sequence(mode, helmet)` | the drawing order for a grip mode, or `null` for an unknown mode |
 | `animate(decoration, t)` | `{ groups, pal }` at `t` seconds |
 | `fitsPlace(decoration, place)` | whether the decoration may go in the place |
+| `drawDecoration(decoration, part, ox, oy, t, prims)` | nothing; calls the primitives for the `'still'` or `'moving'` part of a decoration of format 1.6, its box's top middle at `[ox, oy]`, `t` seconds into its clock ([packs.md](./packs.md#decorations-in-format-16)) |
+| `decorOrigin(decoration, place)` | `[x, y]`, where the decoration's box's top middle goes in the place: the nail of a `hang` place, and the box's height above the foot of any other |
 | `newAnchors()`, `newValues()` | the two arrays `draw` reads |
 | `shapeBox(pack, shape)` | the box a world shape paints, `[x0, y0, x1, y1]`, at the ends of its values; the scene compiler takes the middle of a target's group from it |
 
@@ -142,7 +144,8 @@ speech bubble twice each, the gear at rest, and the house and the smithy); see
 A loaded pack is frozen: `{ ok: true, id, version, name, licence, format, provides, signed, data,
 own, swatches, decorations, sums }`, with `world` after them for a pack of format 1.1, where `data` is the pack as read, `own` its palettes resolved,
 `swatches` its swatches resolved, `decorations` each decoration's groups, compiled keyframes and
-`cost`, and `sums` each item's shapes and cost as `{ parts, view, rest }`, each `{ n, cost }`, with
+`cost`, with, for a pack of format 1.6, its shapes compiled as two lists of records, `still` and
+`moving`, and `movingCost`, the moving part's cost, and `sums` each item's shapes and cost as `{ parts, view, rest }`, each `{ n, cost }`, with
 `stowed` after them for a weapon that has a stowed view (format 1.2).
 `world` holds what the counts step found for the world sections: `{ scenes, cast, props, stamps }`
 (see [Costs and limits](./worlds.md#costs-and-limits)); the sections themselves are in `data`.
@@ -165,7 +168,7 @@ before. The lists are the same for either: no list holds the stowed view yet.
 `animate(decoration, t)` takes a `t` that is not a finite number, or is negative, as 0, and returns
 finite values and well-formed colours for every `t`.
 
-Constants: `FORMAT` (`[1, 5]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
+Constants: `FORMAT` (`[1, 6]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
 `ANCHORS`, `ANCHOR`, `FRAME_SX`, `FRAME_SY`, `FRAME_FL`, `VALUES`, `VALUE`, `MEASURES`, `TORSO`, `BASE`, `KEYS`,
 `ORDERS`, for format 1.1 `WORLD_LIMITS`, `WORLD_LISTS` (the closed lists: conditions, round acts,
 hosts, predicates, marks, triggers, effects, roles, exits, foe poses, fonts, device kinds and their
@@ -176,7 +179,10 @@ watcher's boots and the floor line; and for format 1.5 the predicates and marks 
 wash tones, what falls and in which layer, and the kinds of a scene's lights and smoke),
 `SCENE_RANGE` and `ACT_RANGE`
 (with format 1.3's `pump`), and for format 1.2 `FIRE_LISTS` (a weapon's uses, the shot kinds, the stowed view's layers and anchors, and
-the foe's pose `aim`).
+the foe's pose `aim`), and for format 1.6 `DECOR_LIMITS` (a decoration's moving part, at most 16
+shapes and 400 fills; 16 decor places in a scene; 32 scenes in a keep's layout) and `DECOR_RESERVE`
+(the room each decor place keeps in its scene's counts: 64 shapes and 8000 fills in the still
+layers, and 16 shapes and 400 fills in a frame).
 
 ## The verifier
 
@@ -408,7 +414,7 @@ base pack's items falls back on any build.
 ### The medieval world's pack
 
 `web/packs/medieval.pack.json` is the second pack the page ships with: id `kw.medieval`, format
-`[1, 5]`, version 0.11.0. Versions 0.1.0 (the cellar alone) to 0.7.0, which adds the mouser cat and
+`[1, 6]`, version 0.12.0. Versions 0.1.0 (the cellar alone) to 0.7.0, which adds the mouser cat and
 the redesigned scenes and devices, and version 0.7.1, which changes only the
 licence line, are signed with `kw1`; version 0.8.0, which gives the smithy its three acts (format
 1.3's bellows and quench) and makes it a quiet scene of the preset, is signed with `kw1` too.
@@ -416,18 +422,22 @@ Version 0.9.0, which redraws the goblin as the pot-thief and puts the pack under
 was signed on 25 November. Version 0.10.0, which moves it to format `[1, 4]` for the knight's patrol,
 the television in every scene and the devices' resting places, was signed on 25 November too.
 Version 0.11.0, which moves it to format `[1, 5]` for the sky, the weather, the light and the
-shadows, was signed on 3 December. It holds every scene as data, its sky, light and ground
+shadows, was signed on 3 December. Version 0.12.0, which moves it to format `[1, 6]` for the
+decorations, adds the eight decorations of the starter set, every scene's decor places and the
+preset's `keep`; it is unsigned on its branch until its signing run. It holds every scene as data, its sky, light and ground
 among it, the sky set `sky.medieval`, the three
 monarchs, the goblin, the fly and the mouser cat as its cast, the devices and the television as the
 prop set `props.medieval`, the word set `words.medieval`, the overlay `overlay.phosphor`, the preset
 `world.medieval`, the stamps the scenes and devices use (the sconce, the barrel and the tall barrel,
 the house's peg and the lamps of the pie, the owl, the crystal, the flask and the chest), the cat's twenty-two poses as
-stamps of pix shapes in runs, and one palette entry, `house.screen`, the television's colour. The
+stamps of pix shapes in runs, the eight decorations, and two palette sets: `house`, whose one
+entry, `screen`, is the television's colour, and `decor`, whose `glass` and `flame` the lantern's
+and the candlestick's keyframes drive. The
 page draws those scenes, devices and the cast from it, builds the quiet line and the captions in its
 words and takes the colours of the words over the scene from its overlay, on a `dev` page, and on a
 deployed page while it is signed; a copy changed after signing is refused by a deployed page, which
 shows the collector's own words in `display.css`'s colours. Its preset is the page's own level of
-the settings ([display.md](./display.md#worlds)). It weighs 394 KB of the 512 KiB a pack may, 106 KB
+the settings ([display.md](./display.md#worlds)). It weighs 421 KB of the 512 KiB a pack may, 106 KB
 of it the cat's stamps and 15 KB the lamps' stamps. [worlds.md](./worlds.md) describes it, the scene
 compiler that reads it, and how its scenes are held equal to the code's.
 

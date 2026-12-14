@@ -15,12 +15,12 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | Name | Is |
 |---|---|
 | `compile(pack, id)` | the scene `id` of a loaded pack (a `read()` result of format 1.1) as an object with the scene interface; throws when the scene names something the compiler does not build |
-| `start(texts, allowUnsigned, opts)` | reads `kw.medieval` from `texts` and puts its scenes in place, as above, each behind a guard ([When a part throws](#when-a-part-throws)), and every other world pack's parts under their long names ([Other worlds](./worlds.md#other-worlds)); `opts.keys` replaces `KEYS` in `read()`, for the tests only |
+| `start(texts, allowUnsigned, opts)` | reads `kw.medieval` from `texts` and puts its scenes in place, as above, each behind a guard ([When a part throws](#when-a-part-throws)), and every other world pack's parts under their long names ([Other worlds](./worlds.md#other-worlds)), with nothing placed in the decor places until `useKeep()` is called; `opts.keys` replaces `KEYS` in `read()`, for the tests only |
 | `compileKind(pack, set, kind)` | the kind of device `kind` of the prop set `set` of a loaded pack, as an entry of `KW.kinds` ([The devices](./cast.md#the-devices-on-the-page)); throws when it names something the compiler does not build |
 | `compileTv(pack, set)` | the television of the prop set `set` of a loaded pack (format 1.4), as `KW.tv` ([The television](./cast.md#the-television)); throws when it names something the compiler does not build |
 | `compileMember(pack, id)` | the cast member `id` of a loaded pack, as an entry of `KW.cast` ([The cast](./cast.md#the-cast-on-the-page)); throws when it names something the compiler does not build |
 | `status` | what the last `start` found, with any fault since, or `null` before it |
-| `changes` | a count that goes up at each `start` and each part that gives way to its code copy, which tells the engine and the settings screen to paint their backdrops and pictures again ([When a part throws](#when-a-part-throws)) |
+| `changes` | a count that goes up at each `start`, each part that gives way to its code copy and each decoration that throws, which tells the engine and the settings screen to paint their backdrops and pictures again ([When a part throws](#when-a-part-throws)) |
 | `props` | what the last `start` found for the devices, or `null` before it |
 | `tv` | what the last `start` found for the television, `{ source, set, fault }`: `pack` or `code`, the prop set `useKinds` took it from, and why it is the code's, or `null` before it |
 | `cast` | what the last `start` found for the cast, or `null` before it |
@@ -37,6 +37,9 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `useWords(name)`, `useOverlay(name)` | put in use the word set or the overlay the settings choose: `'medieval'` for the base world's, or another pack's by its long name ([Other worlds](./worlds.md#other-worlds)) |
 | `useSky(name)`, `sky` | put in use the sky set of the world the settings choose, `'medieval'` or a preset's long name, and say which: `{ source, set }`, `pack` with the set's long name, or `code` with `null` ([The sky set](#the-sky-set)) |
 | `skyFell(name, e)` | what `sky.js` calls when the sky of the scene `name` throws while drawing ([When a part throws](#when-a-part-throws)) |
+| `useKeep(world, entry, only)`, `keep` | put in use the decorations' layout of the world the settings choose, `'medieval'` or a preset's long name, from that world's entry of the shared keep or `null`, and say what it is: `{ world, free, placed, stores, ignored }`, or `null` before the first call; `useKeep` returns whether the layout changed ([Decorations](#decorations)) |
+| `decorPlaces(scene)` | the decor places of a scene as `KW.scenes` names it, from its compiled scene, or `null` where it draws no decorations: a code scene, a scene of a pack before 1.6 or one with no places |
+| `withoutDecor(fn)` | runs `fn` with nothing placed in any scene, and returns what it returns, for a picture of a scene as its own pack draws it |
 | `others` | what the last `start` found of the other world packs, `{ packs, parts, faults }`, or `null` before it |
 | `MEDIEVAL`, `PROPS`, `WORDS`, `OVERLAY` | `'kw.medieval'`, `'props.medieval'`, `'words.medieval'`, `'overlay.phosphor'` |
 | `QUIET_MAX`, `CAPTION_MAX` | 52 and 44, the longest quiet line and caption, as the collector's |
@@ -71,7 +74,7 @@ A scene is drawn from code when:
 | that scene threw while drawing, in this version of the pack ([When a part throws](#when-a-part-throws)) | `knightwatcher: the scene camp is drawn from code: it threw while drawing: <message>` |
 
 Otherwise the line is `knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn
-from the pack kw.medieval 0.11.0, signed` (or `unsigned`), written with `console.info`; the others
+from the pack kw.medieval 0.12.0, signed` (or `unsigned`), written with `console.info`; the others
 are `console.warn`. The line lists the scenes drawn from the pack in the pack's order, so with the
 cellar failing to compile it is `the scenes battlement, camp, yard, smithy, house and court are drawn ...`, after
 the cellar's own line. Of two copies of `kw.medieval` the higher
@@ -181,6 +184,7 @@ is a part at a time rather than the whole pack. It mirrors rule 4 of the knight'
 | a member of the cast | a critter's `draw` and `dead`, a patron's `draw` and `mouth`, a foe's or a pet's `pose` | the code's member | `knightwatcher: the cast member critter.fly is drawn from code: it threw while drawing: <message>` |
 | the word set | the filling of its templates (`quietLine`, `caption`) | the collector's own words | `knightwatcher: the words are the collector's: the word set words.medieval threw while filling: <message>` |
 | the sky of a scene | `sky.js`'s calls in the engine's frame: the sky, the backdrop, what lies behind the knight, the shadows, the figures and the near weather | no sky, weather or shadows for that scene, the scene and the knight drawn as ever, until `KW.world.changes` next moves | `knightwatcher: the sky of the scene camp is not drawn: it threw while drawing: <message>` |
+| a decoration | `drawDecoration`, for its still part in the backdrop and its moving part in the frame | that decoration not drawn, in any scene, until the world starts again; its scene, the other decorations and the knight drawn as ever | `knightwatcher: the decoration kw.medieval/lantern is not drawn: it threw while drawing: <message>` |
 
 On the call that throws, a drawing draws no more, and a call whose result the engine uses (a
 scene's key or the foe's wall, a pose's canvas, a line of words) gives the code copy's. The fault
@@ -191,13 +195,18 @@ while any other part of its kind is still drawn from the pack. A kind of another
 `KW.world.devices.faults` as `{ kind, set, reason: 'it threw while drawing: <message>', step: 'draw' }`.
 A scene's sky goes into `status.faults` as `{ scene, reason, step: 'sky' }`, the reason `the sky
 of the scene camp threw while drawing: <message>`, and turns the sky off for that scene alone,
-whichever copy of the scene is drawn. The line is written once, and `status.note` takes it. The message is cut to 120 characters, in
+whichever copy of the scene is drawn. A decoration goes into `status.faults` as `{ scene,
+decoration, reason, step: 'decor' }`, the reason `the decoration kw.medieval/lantern threw while
+drawing: <message>`, once however many scenes it is placed in. It is drawn outside its scene's
+guard and in a `try` of its own, so it never sends its scene to the code copy, and the alpha is put
+back to 1 after it throws. The line is written once, and `status.note` takes it. The message is cut to 120 characters, in
 the reason as in the line. Nothing is drawn on the wall about it: the settings screen's status page
 lists it under Fallbacks, "Camp: drawn from code. The scene camp threw while drawing: ...", and the
 console has the line.
 
 `start()` puts each part in place behind a guard, a copy of it whose functions note the part being
-drawn while they run; a held copy (the goblin the engine keeps for its event, the foe's wall it
+drawn while they run, and whose values read through a getter, such as a scene's `cost`, stay
+getters; a held copy (the goblin the engine keeps for its event, the foe's wall it
 climbs over) is drawn from the code copy once the part has given way. A throw is put down to the
 part only when it comes from the part's own drawing. What a part asks of the engine runs outside
 it: the devices a scene's `things` mark draws, the gear at rest and the hot tip, the sleeper and
@@ -218,7 +227,8 @@ A part stays on code until the page is loaded again. `start()` again keeps it th
 version of the pack is in use, with its fault in the status and its line written again; a different
 version of the pack, a downloaded one of a higher version among them, is tried afresh. A part of an
 earlier `start()` that throws in a held copy gives way to code without touching what the world now
-holds.
+holds. A decoration is the exception: one that threw is drawn again after the next `start()`, and
+is left out again if it throws again.
 
 ## The sky set
 
@@ -237,6 +247,53 @@ status page does not list the sky set.
 A page without `sky.js` draws no sky, weather or shadows, whatever the packs give: every scene is
 drawn by its own layers alone, and the engine is given no `input.sky`. The pack library then
 costs a scene by its own layers alone ([worlds.md](./worlds.md#costs-and-limits)).
+
+## Decorations
+
+A scene of format 1.6 draws the decorations the layout in use places in its decor places
+([scenes.md](./scenes.md#how-a-scene-compiles)). The layout is `world.js`'s. `start()` places
+nothing, and whenever `main.js` applies the settings it calls `KW.world.useKeep(world, entry,
+only)` beside `useSky()`, with the world they resolve to (`'medieval'` or a preset's long name) and
+that world's entry of the shared keep, `{ placed, away }`, where the store holds one, or `null`.
+`placed` gives the owner's placements as `{ <scene>: { <place>: <pack>/<decoration> } }`, a scene
+named as `KW.scenes` holds it (`camp`, or `<pack>/<scene>` for another pack's), and `away` the
+default placements the owner has put away.
+
+`useKeep` works out what each scene draws in two passes:
+
+1. **The owner's placements**, from `placed`, each decoration once.
+2. **The world's default**, its preset's `keep.layout` ([Format 1.6](./worlds.md#format-16)), in
+   each place still empty, leaving out a decoration placed already or named in `away`.
+
+A placement is taken only if it passes each of these checks, in this order. One that fails goes into
+`KW.world.keep.ignored` as `{ scene, place, decoration, reason }` and stays in the keep, so a pack
+that comes back brings it back:
+
+| Reason | When |
+|---|---|
+| `no such scene` | the scene is not in `KW.scenes`, or is a scene of `kw.medieval` named by its long name |
+| `the scene has no such place` | the scene draws no decorations, or has no place of that name |
+| `no pack the page has loaded gives it` | the decoration's pack is not loaded, is of a format before 1.6, or has no such decoration |
+| `the world does not own it` | it is not in the world's `keep.free` |
+| `it does not fit the place` | its kinds or its box do not fit the place (`fitsPlace`) |
+| `it is placed already` | an owner's second placement of one decoration |
+
+A world whose preset no loaded pack gives is the base world, as for the sky set, and then the entry
+given for the other world is not used. `KW.world.keep` holds the result: `world`, `free` (the long
+names the world owns), `placed`, `stores` (the owned names placed nowhere, in `free`'s order) and
+`ignored`. `useKeep` returns whether what is drawn changed. The engine needs no word of it, since
+each scene's key holds its placements and a new key paints the backdrop again.
+
+`only` true takes `placed` as the whole layout, with no default under it, and lets a decoration be
+placed in more than one place. The address's `dc=` passes it, so that a screenshot can show any set
+([shots.md](./shots.md#the-decorations)): `dc=none` places nothing, and
+`dc=<scene>.<place>:<decoration>`, separated by commas, places exactly those, a decoration named by
+its long name or by its id in the pack of the world in use. An item without a scene, a place and a
+decoration is left out, with the line `knightwatcher: dc=camp:horn is ignored: it is not
+<scene>.<place>:<decoration>`. The first `dc=` in the address is the one read.
+
+Decorations have no code copy. A scene drawn from code, because the pack was refused or the scene
+threw, shows none ([Two copies, held equal](#two-copies-held-equal)).
 
 ## Downloaded world packs
 
@@ -340,8 +397,16 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
 - The same test checks that the compiled scene gives the code scene's interface: the same spot,
   places, rests, rounds, `can`, weapon and helmet, `outdoors`, `foeZone`, `crate`, the `target` a
   shot aims at, and the `sky`, `light` and `ground` of format 1.5, and the same parts drawn,
-  `wallAt` and `struck` among them. Its recorded states include the sky's phases other than night
+  `wallAt` and `struck` among them. A compiled scene of format 1.6 also gives its `decor`, which a
+  code scene has none of. Its recorded states include the sky's phases other than night
   in every scene with a sky, and the camp at night in weather that is not fair.
+- Decorations are pack data only, with no code copy: the code scenes in `js/scenes/` draw none. A
+  compiled scene with nothing placed gives the same calls, key and cost as before, and nothing is
+  placed until `useKeep()` is called, so the records above hold as they are.
+  `tests/web/world-scenes.test.js` draws the scenes with decorations placed, under the default
+  layout and with every place filled, and holds each call to what `drawDecoration` draws: the still
+  parts after the last still layer, the moving parts first in the frame, the key and the cost; and
+  under `dc=none` and inside `withoutDecor()` it holds every scene to its calls with nothing placed.
 - `tests/web/sky.test.js` holds the code's copy of the sky set, `sky.medieval` in `sky.js`, equal
   to the pack's, value for value, and draws every scene through every phase and weather from code
   and from the pack within the same frame budget.
