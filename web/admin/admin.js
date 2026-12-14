@@ -490,7 +490,7 @@
     const t = TABLES['sources.' + l], entries = entriesOf(l), spec = k => SPEC['sources.' + l + '.' + k];
     const c = card(groupOf(t.settings[0].gui.admin.section), '[[sources.' + l + ']]', t.help);
     const checks = l === 'json';
-    if (!entries.length) c.appendChild(rich('p', 'ghelp', 'None in config.toml. Each is a `[[sources.' + l + ']]` table there, with ' + (checks ? 'a `name`, a `url`, a `path`, a `test`, a `headline` and the condition it acts as, `as`' : 'a `name`, a `from` and a `url`') + '; config.example.toml has one.'));
+    if (!entries.length) c.appendChild(rich('p', 'ghelp', 'None in config.toml. Each is a `[[sources.' + l + ']]` table there, with ' + (checks ? 'a `name`, a `url`, a `path`, and a `test`, a `headline` and the condition it acts as, `as`, or `show` for a reading in the quiet line, or both; config.example.toml has one of each.' : 'a `name`, a `from` and a `url`; config.example.toml has one.')));
     for (const e of entries) {
       if (checks) { c.appendChild(checkRow(l, e, spec)); continue; }
       const name = typeof e.name === 'string' ? e.name : '?', src = l + ':' + name, on = e.enabled !== false;
@@ -514,16 +514,18 @@
     }
     return c;
   }
-  /* One check of [[sources.json]]: what it reads and tests, the condition it acts as, its words,
-     and its source's state; its header's variable, when it has a header. */
+  /* One entry of [[sources.json]]: what it reads; for a check, its test, the condition it acts as
+     and its words; for a reading (show), the words it shows in the quiet line; or both; and its
+     source's state, and its header's variable when it has a header. */
   const testWords = { equals: 'equals', above: 'is above', below: 'is below', contains: 'contains', missing: 'is missing' };
   function checkRow(l, e, spec) {
     const name = typeof e.name === 'string' ? e.name : '?', src = l + ':' + name, on = e.enabled !== false;
     const r = el('div', 'row'), lab = el('div', 'lab');
     lab.appendChild(el('b', '', name)); lab.appendChild(el('code', '', src)); r.appendChild(lab);
     const ctl = el('div', 'ctl'), line = el('div', 'line');
+    const isCheck = e.test !== undefined, shows = typeof e.show === 'string' && e.show ? e.show : '';
     const test = testWords[e.test] || String(e.test), value = e.test === 'missing' || e.value === undefined ? '' : ' ' + JSON.stringify(e.value);
-    line.appendChild(el('span', 'ro', (typeof e.path === 'string' ? e.path : '?') + ' ' + test + value + ' at ' + (typeof e.url === 'string' ? e.url : '?')));
+    line.appendChild(el('span', 'ro', (typeof e.path === 'string' ? e.path : '?') + (isCheck ? ' ' + test + value : '') + ' at ' + (typeof e.url === 'string' ? e.url : '?')));
     const stt = status() && status().sources[src];
     if (!on) line.appendChild(el('span', 'tag off', 'Off'));
     else if (!stt) line.appendChild(el('span', 'tag', 'Not read yet'));
@@ -534,7 +536,10 @@
     const as = COND[e.as] ? COND[e.as].name + ' (' + e.as + ')' : String(e.as);
     const every = typeof e.every_s === 'number' ? e.every_s : spec('every_s').default, held = typeof e.for_s === 'number' && e.for_s ? ', once it has held for ' + e.for_s + ' seconds' : '';
     const words = (typeof e.headline === 'string' ? e.headline.toUpperCase() : '') + (typeof e.detail === 'string' && e.detail ? ' · ' + e.detail : '');
-    ctl.appendChild(rich('p', 'help', 'Acts as ' + as + held + ', showing "' + words + '". Read every ' + every + ' seconds' + (e.verify_tls === false ? ', its certificate not checked' : '') + (e.header ? '. Its `' + e.header + '` header is read from .env under `' + secret + '`; one no built-in provider names reaches the collector only when compose.override.yaml names it' : '') + '.'));
+    const read = 'Read every ' + every + ' seconds' + (e.verify_tls === false ? ', its certificate not checked' : '') + (e.header ? '. Its `' + e.header + '` header is read from .env under `' + secret + '`; one no built-in provider names reaches the collector only when compose.override.yaml names it' : '') + '.';
+    const quietWords = '"' + shows + '" in the quiet line while all is quiet.';
+    ctl.appendChild(rich('p', 'help', !isCheck ? 'Shows ' + quietWords + ' ' + read
+      : 'Acts as ' + as + held + ', showing "' + words + '". ' + read + (shows ? ' It also shows ' + quietWords : '')));
     r.appendChild(ctl);
     const w = el('div', 'where'); w.appendChild(el('span', 'from file', 'config.toml')); r.appendChild(w);
     return r;
@@ -838,6 +843,7 @@
     const pick = (p, labels) => optRow(p, SPEC[p].values.map((v, i) => ({ id: v, chip: labels[i], kind: 'txt' })));
     c.appendChild(row(D + 'headline', pick(D + 'headline', ['Small', 'Medium', 'Large'])));
     c.appendChild(row(D + 'clock', pick(D + 'clock', ['24 hour', '12 hour'])));
+    c.appendChild(row(D + 'temperature', pick(D + 'temperature', ['Celsius', 'Fahrenheit'])));
     const h = val(D + 'helmet_indoors');
     c.appendChild(row(D + 'helmet_indoors', sw(h, () => apply({ [D + 'helmet_indoors']: !h }, { ctx: D + 'helmet_indoors', say: 'Helmet indoors: ' + (h ? 'off' : 'on') }), 'Helmet indoors')));
     const lt = val(D + 'lightning');

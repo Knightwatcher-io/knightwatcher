@@ -47,6 +47,12 @@
   const rawHook = k => { const m = H0.match(new RegExp('[#&]' + k + '=([^&]*)')); if (!m) return undefined; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } };
   const skyHook = KW.hooks.sky = ST.skyHooks(rawHook, line => console.warn(line));
   Object.assign(S, { tod: skyHook.tod || '', wx: skyHook.wx || '', wn: skyHook.wn || '' });
+  /* The readings' hooks, for the demo alone: tc= the temperature now in degrees Celsius, rn= rain
+     on the way (<rain|snow|sleet>:<HH:MM>), rd= up to two readings, separated by commas, and rg=
+     the review bar's Readings group (1 or 0). KW.hooks.readings holds them as KW.state.readingsHooks
+     reads them; live mode leaves them alone, since a wall's readings are its state file's. */
+  KW.hooks.readings = ST.readingsHooks(rawHook, line => console.warn(line));
+  S.rg = KW.hooks.readings.rg ? '1' : '';
 
   /* The page's own version, from the meta tag tools/deploy.sh stamps. The repository's own page
      says 'dev'. */
@@ -88,7 +94,8 @@
      pet's coat (calico or ginger); fo= the foe (goblin), cr= the critter (fly), and pr= the prop
      set, wo= the words and ov= the overlay (medieval), or a loaded world's by its long name; hs= the
      headline size (s, m, l), h= the helmet (on, or auto and off for the helmet off indoors; off
-     also takes it off outdoors), ck= the clock (12 or 24) and lt= the lightning flash (on or off);
+     also takes it off outdoors), ck= the clock (12 or 24), tu= the temperature's unit (c or f) and
+     lt= the lightning flash (on or off);
      and sc=<condition>:<scene>,
      separated by commas, the scene each condition plays in. A value a level does not know is ignored, with a line in the console. */
   // The helmet and the headline size are read from S each time, since the review bar may set
@@ -96,6 +103,7 @@
   const HOOK = { look: {}, quiet: {}, scenes: {}, get display() {
     const d = {};
     if (hv('ck') !== undefined) d.clock = { 12: 12, 24: 24 }[hv('ck')] || hv('ck');
+    if (hv('tu') !== undefined) d.temperature = { c: 'celsius', f: 'fahrenheit' }[hv('tu')] || hv('tu');
     if (hv('lt') !== undefined) d.lightning = hv('lt') === 'on' ? true : hv('lt') === 'off' ? false : hv('lt');
     if (fixed.has('hs')) d.headline = { s: 'small', m: 'medium', l: 'large' }[S.hs];
     if (fixed.has('h')) d.helmet_indoors = S.h === 'on';
@@ -121,7 +129,7 @@
   const forceDemo = new URLSearchParams(location.search).has('demo');
   const talks = !fromDisk && !forceDemo;
   const store = KW.settings.create({ hooks: HOOK, storage: () => window.localStorage, pack: () => KW.knight.basePack(), cache: talks });
-  let lookKey = '{}', kindsKey = '', wordsKey = '', ovReady = false, twelve = false, flash = true;
+  let lookKey = '{}', kindsKey = '', wordsKey = '', ovReady = false, twelve = false, flash = true, unit = 'celsius';
   /* Puts what the settings say into the knight, the options and the clock. Returns whether the
      knight's look changed. */
   function settle() {
@@ -139,6 +147,7 @@
     if (!fixed.has('h')) S.h = d.helmet_indoors ? 'on' : 'auto';
     if (!fixed.has('hs')) S.hs = { small: 's', medium: 'm', large: 'l' }[d.headline];
     twelve = d.clock === 12;
+    unit = d.temperature === 'fahrenheit' ? 'fahrenheit' : 'celsius';
     flash = d.lightning !== false;
     if (key === lookKey) return false;
     lookKey = key; KW.knight.look(look);
@@ -148,7 +157,8 @@
 
   /* ---- The words over the scene ------------------------------------------------------------- */
   const $ = id => document.getElementById(id);
-  const cv = $('cv'), surface = $('surface'), hl = $('hl'), sub = $('sub'), more = $('more'), streamsEl = $('streams'), quiet = $('quiet'), cap = $('cap'), ov = $('ov'), clock = $('clock');
+  const cv = $('cv'), surface = $('surface'), hl = $('hl'), sub = $('sub'), more = $('more'), streamsEl = $('streams'), quiet = $('quiet'), cap = $('cap'), ov = $('ov'), clock = $('clock'),
+    corner = $('corner'), read = $('read');
   E.init(cv.getContext('2d'));
   /* The overlay's colours and font, as CSS custom properties that display.css reads, each a value
      KW.world has checked. With no overlay none is set, and display.css's own values stand. Set
@@ -162,8 +172,11 @@
   }
   overlay(); ovReady = true;
   /* The quiet line and an event's caption: built from the collector's parts in the world's words,
-     or the collector's own text (KW.world.quietLine and caption). */
-  const quietOf = v => (KW.world ? KW.world.quietLine(v.quietParts, v.quietLine) : v.quietLine);
+     or the collector's own text (KW.world.quietLine and caption). The quiet line is given as
+     { parts, own }, the parts and the collector's own line, and fitted to its box (fitQuiet,
+     below); a text is shown as it is. */
+  const quietOf = v => ({ parts: v.quietParts, own: v.quietLine });
+  const quietAt = (q, limit) => (typeof q === 'string' ? q : !q ? '' : KW.world ? KW.world.quietLine(q.parts, q.own, limit) : q.own || '');
   const captionOf = e => (KW.world ? KW.world.caption(e.type, e.parts, e.text) : e.text);
   /* The streams' words (KW.state.streamWords): the detail line while streaming is shown, each
      stream in turn by the clock, the frozen time of t= for screenshots and the wall clock
@@ -171,16 +184,33 @@
      condition hides streaming. Without sessions the detail is the collector's. */
   const streamClock = () => (freeze ? KW.hooks.t : Date.now());
   const subOf = t => (t.id === 'streaming' && t.streams ? ST.streamWords(t.streams, streamClock()).line || t.sub : t.sub);
-  let capTimer = 0, lastShow = null; if (freeze) cap.style.transition = 'none';
+  let capTimer = 0, lastShow = null, quietSrc = ''; if (freeze) cap.style.transition = 'none';
+  /* The quiet line fitted to its box: built at the most characters that fit its width, so that
+     the world's words drop whole parts from the end rather than the box cutting one. */
+  function fitQuiet() {
+    let shownText = quietAt(quietSrc);
+    quiet.textContent = shownText;
+    if (!surface.classList.contains('quiet') || !quiet.clientWidth) return;
+    for (let n = KW.world ? KW.world.QUIET_MAX - 1 : 0; n > 0 && quiet.scrollWidth > quiet.clientWidth; n--) {
+      const text = quietAt(quietSrc, n);
+      if (text !== shownText) { shownText = text; quiet.textContent = text; }
+    }
+  }
   KW.ui = {
     /* t: { st, hl, sub, quiet, more: { n, crit } }, and with a condition shown its id, the file's
        own (check:<name> for a check acted as streaming, whose detail is its own), the streams the
        file reports (KW.state.map's streams) and behind, whether streaming is up behind it.
-       With no headline the screen is quiet and shows the quiet line instead of the detail. */
+       With no headline the screen is quiet and shows the quiet line instead of the detail: quiet
+       is { parts, own } (quietOf) or a text. temp, the temperature now in degrees Celsius, and
+       rain, rain on the way in the quiet line's words, make the readout under the clock
+       (KW.state.readout), which has none at a warning or a critical level. */
     show(t) {
       lastShow = t;
       surface.className = 'st-' + t.st + ' hs-' + S.hs + (t.hl ? '' : ' quiet');
-      hl.textContent = t.hl; if (!t.hl) quiet.textContent = t.quiet; else sub.textContent = subOf(t);
+      // the readout first: it widens the clock's corner, and with it narrows the quiet line's box
+      read.textContent = ST.readout({ st: t.st, headline: !!t.hl, temp: t.temp, rain: t.rain }, unit);
+      read.className = read.textContent ? 'on' : '';
+      hl.textContent = t.hl; if (!t.hl) { quietSrc = t.quiet; fitQuiet(); } else sub.textContent = subOf(t);
       more.style.display = t.more.n ? 'inline-block' : 'none'; more.textContent = '+' + t.more.n + ' MORE'; more.className = t.more.crit ? 'crit' : '';
       streamsEl.style.display = t.behind ? 'inline-block' : 'none'; streamsEl.textContent = ST.streamWords(t.streams || null, 0).badge; streamsEl.className = t.more.n ? 'after' : '';
       requestAnimationFrame(fit);
@@ -192,7 +222,7 @@
     /* What the engine's input takes from the settings, with ownMs the length of each quiet scene
        while nothing sets one (KW.settings.engineInput). */
     extras: ownMs => KW.settings.engineInput(store.now(), KW.knight.basePack(), ownMs),
-    quietText(text) { quiet.textContent = text; },
+    quietText(q) { quietSrc = q; fitQuiet(); },
     caption(text, ms) { cap.textContent = text; cap.classList.add('on'); clearTimeout(capTimer); if (!freeze) capTimer = setTimeout(() => cap.classList.remove('on'), ms); }
   };
 
@@ -222,14 +252,19 @@
     cv.style.left = Math.round((dW - V.LW * s) / 2) / dpr + 'px'; cv.style.top = (dH - V.LH * s) / dpr + 'px';
     V.X0 = Math.floor((V.LW - V.HW) / 2); V.Y0 = V.LH - V.HH; V.HL = -V.X0 - 16; V.HR = V.LW - V.X0 + 16; V.HT = -V.Y0 - 2;
     V.SC = s / dpr; E.invalidate();
-    hl.style.fontSize = ''; const row = hl.closest('.hrow'), room = row.clientWidth - clock.offsetWidth - row.clientWidth * .04;
+    hl.style.fontSize = ''; const row = hl.closest('.hrow'), room = row.clientWidth - corner.offsetWidth - row.clientWidth * .04;
     if (hl.offsetWidth > room) hl.style.fontSize = parseFloat(getComputedStyle(hl).fontSize) * room / hl.offsetWidth + 'px';
+    fitQuiet();
     const mc = document.createElement('canvas').getContext('2d'), mm = px => Math.round(px / hpx * 196.5);
     const capOf = el => { mc.font = parseFloat(getComputedStyle(el).fontSize) + 'px VT323'; return mc.measureText('H').actualBoundingBoxAscent; };
     capnote.textContent = 'Full screen on the target tablet (196 mm tall): the headline\'s capitals are about ' + (hl.offsetWidth ? mm(capOf(hl)) : 0) + ' mm tall, the clock\'s digits ' + mm(capOf(clock)) + ' mm and the knight ' + mm(270 * V.SC) + ' mm. One pixel of the knight is ' + (s / dpr * 196.5 / hpx).toFixed(2) + ' mm.';
   }
+  /* Fitted again on a resize, and when a font finishes loading: VT323 is swapped in after the first
+     paint (font-display: swap), and a world's overlay may name another font later, so the
+     headline's size and the quiet line's parts are worked out again in the font drawn. */
   window.addEventListener('resize', fit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit);
 
   /* ---- Modes ---------------------------------------------------------------------------------
      wait: served over HTTP, before the first answer for the state file. The quiet scene, no words.
@@ -250,8 +285,9 @@
   /* Shows a valid view's state; its events are played separately. */
   function showLive(v) {
     E.input = Object.assign({ w: v.w || ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: v.devices, tv: v.tv, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
-    showOnce(v.w ? { st: v.w.st, hl: v.w.hl, sub: v.w.sub, quiet: '', more: v.more, id: v.w.file, streams: v.streams, behind: v.streamsBehind }
-      : { st: 'ok', hl: '', sub: '', quiet: quietOf(v), more: { n: 0, crit: false } });
+    const temp = ST.tempNow(v, Date.now()), rain = KW.world ? KW.world.rainWords(v.quietParts) : '';
+    showOnce(v.w ? { st: v.w.st, hl: v.w.hl, sub: v.w.sub, quiet: '', more: v.more, id: v.w.file, streams: v.streams, behind: v.streamsBehind, temp, rain }
+      : { st: 'ok', hl: '', sub: '', quiet: quietOf(v), more: { n: 0, crit: false }, temp, rain });
   }
   function onView(v) {
     if (sync) sync.poll();

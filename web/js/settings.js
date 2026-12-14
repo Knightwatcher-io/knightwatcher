@@ -54,6 +54,7 @@
     display: {
       headline: { values: ['small', 'medium', 'large'], page: 'medium' },
       clock: { values: [24, 12], page: 24 },
+      temperature: { values: ['celsius', 'fahrenheit'], page: 'celsius' },
       helmet_indoors: { values: [true, false], page: false },
       lightning: { values: [true, false], page: true }
     },
@@ -649,17 +650,23 @@
   }
 
   /* The status page's entry for the weather, from the last valid state file as KW.state.map reads
-     it (view, or null before one), the page's mode, the display's clock (24 or 12), and sky, what
-     KW.state.skyOf makes of view now (for its stale) at nowMs: lines of [class, text]. The credit
-     the source asks for, WEATHER_CREDIT, follows them whenever the source is on (weatherOn); the
-     source's own failure is listed under Sources. */
+     it (view, or null before one), the page's mode, the display's clock (24 or 12), sky, what
+     KW.state.skyOf makes of view now (for its stale) at nowMs, and the display's temperature unit
+     (celsius or fahrenheit): lines of [class, text]. The reading's line gives the temperature in
+     that unit, with its letter; while the reading is fresh a line says when rain, snow or sleet is
+     on the way, in the display's clock, unless the collector is from before rain on the way. The
+     credit the source asks for, WEATHER_CREDIT, follows them whenever the source is on
+     (weatherOn); the source's own failure is listed under Sources. */
   const WEATHER_WORDS = { clear: 'Clear', cloud: 'Cloud', overcast: 'Overcast', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', heavy_rain: 'Heavy rain', sleet: 'Sleet', snow: 'Snow', thunder: 'Thunder' };
   const WIND_WORDS = { calm: 'calm', breezy: 'breezy', strong: 'strong' };
   const WEATHER_CREDIT = { text: 'Weather data by ', name: 'Open-Meteo.com', url: 'https://open-meteo.com/', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/' };
   const weatherOn = view => isObj(view) && isObj(view.weather);
   /* Whether the credit is shown: whenever the source is on, its reading drawn or refused. */
   const creditOn = view => weatherOn(view) || (isObj(view) && view.weatherRefused === true);
-  function weatherLines(view, mode, hours, sky, nowMs) {
+  /* KW.state, which state.js sets on the page; under Node, state.js itself. */
+  const stateApi = () => KW.state || (typeof require === 'function' ? require('./state.js') : null);
+  const RAIN_WORDS = { rain: 'Rain', snow: 'Snow', sleet: 'Sleet' };
+  function weatherLines(view, mode, hours, sky, nowMs, unit) {
     if (!view) return [['quiet', mode === 'demo' ? 'Not known. The display is showing the demo.' : 'Not known yet.']];
     if (!weatherOn(view) && view.weatherRefused) return [['warn', 'Refused: the state file\'s weather breaks the contract, so the sky is night.']];
     if (!weatherOn(view)) return [['', 'Off. The sky is night, as the collector reads no weather.']];
@@ -668,8 +675,10 @@
     if (wx.at === null) out.push(['quiet', 'No reading of the weather yet.']);
     else {
       const now = wx.now ? WEATHER_WORDS[wx.now] : 'Not known (weather code ' + wx.code + ')', wind = wx.wind ? WIND_WORDS[wx.wind] : 'wind not known';
-      out.push(['', now + ', ' + wind + ' (' + wx.kmh + ' km/h), as of ' + hm(wx.at) + '.']);
-      if (sky && sky.stale) out.push(['warn', 'Weather from more than two hours ago is not drawn.']);
+      const f = unit === 'fahrenheit', temp = typeof wx.tempC === 'number' ? ', ' + stateApi().temperature(wx.tempC, unit) + (f ? 'F' : 'C') : '';
+      out.push(['', now + ', ' + wind + ' (' + wx.kmh + ' km/h)' + temp + ', as of ' + hm(wx.at) + '.']);
+      if (sky && sky.stale) out.push(['warn', 'Weather from more than two hours ago is not drawn, and its temperature is not shown.']);
+      else if (wx.rainKnown) out.push(['', wx.rain ? RAIN_WORDS[wx.rain.what] + ' on the way at ' + hm(wx.rain.at) + '.' : 'No rain, snow or sleet on the way today.']);
     }
     // today's sun times: the sun list holds one day after another, so today's is found from any day
     // with a time, even when today's own has none (a polar night or day)
@@ -1008,6 +1017,13 @@
     return { poll, state: () => ({ answered: st.answered, stopped: st.stopped, mode: store.mode() }) };
   }
 
+  /* The Display page's defaults in words, for its reset button: a medium headline, a 24-hour
+     clock, the helmet off indoors, the lightning flash on and the temperature in Celsius. */
+  function displayWords(d) {
+    return (d.headline === 'medium' ? 'a medium' : 'a ' + d.headline) + ' headline, a ' + d.clock + '-hour clock, the helmet ' + (d.helmet_indoors ? 'on' : 'off')
+      + ' indoors, the lightning flash ' + (d.lightning ? 'on' : 'off') + ' and the temperature in ' + (d.temperature === 'fahrenheit' ? 'Fahrenheit' : 'Celsius');
+  }
+
   /* What the page has loaded (see worldOf): each loaded scene's can and hosts, and each condition's own scene
      from KW.state.CONDITIONS; over them what KW.world has loaded (KW.world.catalogue), the base
      world's homes and quiet scenes among it when kw.medieval gives its preset. Empty under Node,
@@ -1022,7 +1038,7 @@
 
   const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
     isLong, isPart, itemId, itemChoices, itemsOf, buildsOf, buildName, buildChoices, lookOf, builtIn, worldOf, worldParts, offered, clean, resolve, knightLook, greyed, engineInput, clock, usageLines,
-    WEATHER_WORDS, WIND_WORDS, WEATHER_CREDIT, weatherOn, creditOn, weatherLines,
+    WEATHER_WORDS, WIND_WORDS, RAIN_WORDS, WEATHER_CREDIT, weatherOn, creditOn, weatherLines, displayWords,
     load, save, sharedOf, create, connect, pageWorld };
   KW.settings = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -1105,7 +1121,7 @@
   function partLabel(sec, k, labels) {
     if (sec === 'quiet') return k === 'scenes' ? 'Quiet scenes' : 'Each shows for';
     if (sec === 'scenes') return CONDITION_NAMES[k] || k;
-    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', helmet_indoors: 'Helmet indoors', lightning: 'Lightning flash' }[k] || k;
+    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', temperature: 'Temperature', helmet_indoors: 'Helmet indoors', lightning: 'Lightning flash' }[k] || k;
     const sub = k.indexOf('.') > 0 ? k.split('.') : null;
     if (sub) return partLabel(sec, sub[0], labels) + ', ' + (sub[0] === 'devices' ? (DEVICE_KINDS.find(d => d[0] === sub[1]) || [0, sub[1]])[1] : sub[1]);
     const patron = labelOf(labels, 'patron', 'The monarch').replace(/^The (.)/, (m, c) => c.toUpperCase());
@@ -1874,12 +1890,13 @@
         const twelve = el('span', '', '9:42'); twelve.appendChild(el('small', '', 'PM'));
         list.appendChild(row('clock', 'Clock', [{ id: 24, chip: '21:42', name: '24 hour', kind: 'text' }, { id: 12, html: twelve, name: '12 hour', label: '9:42 PM', kind: 'text' }],
           v.clock, choose('display', 'clock'), hookNote(r, 'display', 'clock')));
+        list.appendChild(row('temperature', 'Temperature', [{ id: 'celsius', chip: '7\u00b0C', name: 'Celsius', kind: 'text' }, { id: 'fahrenheit', chip: '45\u00b0F', name: 'Fahrenheit', kind: 'text' }],
+          v.temperature, choose('display', 'temperature'), hookNote(r, 'display', 'temperature')));
         list.appendChild(row('helmet_indoors', 'Helmet indoors', [{ id: false, chip: 'Off', name: 'In the house and smithy', kind: 'text' }, { id: true, chip: 'On', name: 'Kept on everywhere', kind: 'text' }],
           v.helmet_indoors, choose('display', 'helmet_indoors'), hookNote(r, 'display', 'helmet_indoors')));
         list.appendChild(row('lightning', 'Lightning flash', [{ id: true, chip: 'On', name: 'The sky flashes in a storm', kind: 'text' }, { id: false, chip: 'Off', name: 'The storm without the flash', kind: 'text' }],
           v.lightning, choose('display', 'lightning'), hookNote(r, 'display', 'lightning')));
-        const d = defaultsOf('display').values, dw = (d.headline === 'medium' ? 'a medium' : 'a ' + d.headline) + ' headline, a ' + d.clock + '-hour clock, the helmet ' + (d.helmet_indoors ? 'on' : 'off') + ' indoors and the lightning flash ' + (d.lightning ? 'on' : 'off');
-        list.appendChild(reset('display', 'choices', dw, defaultsOf('display').fromConfig, hooked(r, 'display')));
+        list.appendChild(reset('display', 'choices', displayWords(defaultsOf('display').values), defaultsOf('display').fromConfig, hooked(r, 'display')));
       } },
       quiet: { label: 'Quiet scenes', build(list, prev, r) {
         const on = r.values.quiet.scenes, mins = r.values.quiet.minutes, cat = store.catalogue(), groups = quietGroups(r, cat), sn = k => named('scenes', '', k);
@@ -1952,7 +1969,8 @@
         });
         stat('Weather', dd => {
           const now = Date.now(), sky = view && KW.state ? KW.state.skyOf(view, now) : null;
-          for (const [cls, text] of weatherLines(view, info.mode, store.now().values.display.clock, sky, now)) line(dd, cls, text);
+          const shown = store.now().values.display;
+          for (const [cls, text] of weatherLines(view, info.mode, shown.clock, sky, now, shown.temperature)) line(dd, cls, text);
           if (!creditOn(view)) return;
           // the credit the source's licence asks for, its links opened beside the display as the source code's is
           const C = WEATHER_CREDIT, link = (text, href) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.color = 'inherit'; return a; };

@@ -37,7 +37,10 @@ const FROZEN = new Date(2026, 11, 3, 22).getTime();
 /* Runs main.js at the address `href`, with the page's version `version`. o.now is the wall clock in
    ms, which rec.wall moves on; o.state a state file the page is given for data/state.json. Returns
    what it did: rec.frame(now) runs one frame, rec.sky() is the engine's input.sky after it,
-   rec.warned the console's warnings and rec.hooks the settings hooks main.js gave the store. */
+   rec.warned the console's warnings and rec.hooks the settings hooks main.js gave the store.
+   o.els gives elements of the page by id, each an object of its own over anything(); o.fonts the
+   document's fonts; o.world stands in for KW.world beside anything(); and o.display the display
+   settings the store gives. */
 function run(href, version = 'dev', o = {}) {
   const u = new URL(href);
   const rec = { fetched: [], timers: [], listeners: {}, opened: [], connected: 0, replaced: [], warned: [], frames: [], wall: o.now || Date.UTC(2026, 11, 3, 14, 5) };
@@ -45,23 +48,24 @@ function run(href, version = 'dev', o = {}) {
   const engine = withOwn({ input: {} });
   const location = { protocol: u.protocol, search: u.search, pathname: u.pathname, hash: u.hash, reload() {} };
   const screen = { open: page => rec.opened.push(page), isOpen: () => false, note() {}, cue() {} };
+  const own = o.display ? withOwn({ now: () => withOwn({ values: withOwn({ display: withOwn(o.display) }) }) }) : null;
   const KW = {
-    view: anything(), engine, demo: anything(), world: anything(), draw: anything(), sky: { frozenClock: () => FROZEN },
+    view: anything(), engine, demo: anything(), world: o.world ? withOwn(o.world) : anything(), draw: anything(), sky: { frozenClock: () => FROZEN },
     knight: withOwn({ fetchPacks: f => { f('data/packs/index.json', {}); return anything(); } }),
     settings: withOwn({
       isLong: () => false,
       mount: () => screen,
-      create: so => { rec.hooks = so.hooks; return anything(); },
+      create: so => { rec.hooks = so.hooks; return own || anything(); },
       connect: o => { rec.connected += 1; return { poll: () => o.request('GET') }; }
     })
   };
   const ctx = {
     KW, location, console: { warn: line => rec.warned.push(line), info() {}, log() {}, error() {} },
     history: { replaceState: (s, t, url) => { rec.replaced.push(url); location.hash = new URL(url, href).hash; } },
-    document: withOwn({
+    document: withOwn(Object.assign({
       querySelector: sel => (/kw-version/.test(sel) ? { content: version } : anything()),
       addEventListener: () => {}, visibilityState: 'visible', fullscreenEnabled: false
-    }),
+    }, o.els ? { getElementById: id => (o.els[id] ? withOwn(o.els[id]) : anything()) } : {}, o.fonts ? { fonts: o.fonts } : {})),
     navigator: {}, performance: { now: () => 0 }, crypto: { getRandomValues: a => a },
     getComputedStyle: () => anything(), requestAnimationFrame: f => { rec.frames.push(f); return 0; },
     fetch: url => { rec.fetched.push(url); return url === 'data/state.json' && o.state ? Promise.resolve({ ok: true, json: async () => o.state }) : new Promise(() => {}); },
@@ -228,4 +232,118 @@ test('a forced demo with the sky\'s hooks still asks the display\'s server nothi
   assert.equal(rec.connected, 0);
   // the demo starts from the hooks, which its Sky row then sets
   assert.deepEqual([rec.KW.opts.tod, rec.KW.opts.wx, rec.KW.opts.wn], ['12:00', 'rain', 'breezy']);
+});
+
+// ---- The readout under the clock, the quiet line's fit and the readings' hooks ------------------------
+
+/* The page's elements the readout and the quiet line are written to: the surface, whose classes say
+   whether the quiet line shows; #read; and #quiet, which holds `room` characters before it overflows,
+   one character a pixel. */
+function readEls(room = 100) {
+  const surface = { className: '' }, read = { textContent: '', className: '' };
+  surface.classList = { contains: c => surface.className.split(' ').includes(c) };
+  const quiet = { textContent: '', clientWidth: room, get scrollWidth() { return [...this.textContent].length; } };
+  return { surface, read, quiet };
+}
+/* A stand-in for KW.world's quiet line: the parts' texts joined, the last dropped while the line is
+   longer than limit, as join() drops them; and rain on the way, the first rain part's words. */
+const WORLD = calls => ({
+  QUIET_MAX: 52,
+  quietLine(parts, own, limit) {
+    calls.push(limit);
+    const t = (parts || []).map(p => p.text || p.k.toUpperCase());
+    while (t.length > 1 && t.join(' · ').length > (limit || 52)) t.pop();
+    return t.join(' · ');
+  },
+  rainWords: parts => { const p = (parts || []).find(q => q.k === 'rain'); return p ? 'RAIN ' + p.at : ''; }
+});
+/* The docs' first example as a live file at wall, with the weather fixture's reading and the given
+   conditions and quiet parts. */
+function liveState(wall, conditions, parts) {
+  const doc = fs.readFileSync(path.join(__dirname, '../../docs/state.md'), 'utf8');
+  const state = JSON.parse(doc.match(/```json\n([\s\S]*?)\n```/)[1]);
+  state.generated_at = new Date(wall).toISOString().slice(0, 19) + 'Z';
+  state.facts.weather = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/weather-facts.json'), 'utf8'));
+  state.conditions = conditions;
+  state.quiet_parts = parts;
+  return state;
+}
+const settled = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
+const PARTS = [{ k: 'quiet' }, { k: 'rain', at: '18:00' }, { k: 'reading', text: '212W' }, { k: 'reading', text: '68% tank' }, { k: 'backup', at: '03:12' }];
+
+test('a live state file\'s temperature reaches the readout: alone while all is quiet, with rain under a quiet-level or a work condition, none at a warning', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5);
+  const shown = async (conditions, o = {}) => {
+    const els = readEls(), calls = [];
+    const state = liveState(wall, conditions, PARTS);
+    if (o.at) state.facts.weather.at = o.at;
+    run('http://192.0.2.5:8080/' + (o.hash || ''), 'dev', { now: wall, state, els, world: WORLD(calls), display: o.display || { clock: 24 } });
+    await settled();
+    return [els.read.textContent, els.read.className, els.surface.className.includes('quiet')];
+  };
+  const cond = (id, level) => [{ id, level, since: '2026-12-03T13:00:00Z', headline: id.toUpperCase(), detail: 'detail of ' + id }];
+  assert.deepEqual(await shown([]), ['7°', 'on', true]);
+  assert.deepEqual(await shown([], { display: { clock: 24, temperature: 'fahrenheit' } }), ['45°', 'on', true]);
+  assert.deepEqual(await shown(cond('streaming', 'quiet')), ['7° · RAIN 18:00', 'on', false]);
+  assert.deepEqual(await shown(cond('ssh_session', 'work')), ['7° · RAIN 18:00', 'on', false]);
+  assert.deepEqual(await shown(cond('night', 'sleep')), ['7° · RAIN 18:00', 'on', false]);
+  for (const c of [cond('disk_full', 'warning'), cond('wan_down', 'critical')]) assert.deepEqual(await shown(c), ['', '', false], c[0].id);
+  // a reading more than two hours from the display's clock, in a fresh file: rain on the way alone
+  assert.deepEqual(await shown(cond('ssh_session', 'work'), { at: '2026-12-03T12:00:00Z' }), ['RAIN 18:00', 'on', false]);
+  assert.deepEqual(await shown([], { at: '2026-12-03T12:00:00Z' }), ['', '', true]);
+  // the demo's hooks do nothing on a live display: its readings are its file's
+  assert.deepEqual(await shown([], { hash: '#tc=30&rd=1W' }), ['7°', 'on', true]);
+});
+
+test('the quiet line is fitted to its box when shown, again on a resize, and again when a font finishes loading', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5), els = readEls(100), calls = [], fonts = { ready: [], loading: [] };
+  const docFonts = { ready: { then: f => fonts.ready.push(f) }, addEventListener: (type, f) => { if (type === 'loadingdone') fonts.loading.push(f); } };
+  const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, state: liveState(wall, [], PARTS), els, world: WORLD(calls), fonts: docFonts, display: { clock: 24 } });
+  await settled();
+  const line = 'QUIET · RAIN · 212W · 68% tank · BACKUP';
+  assert.equal(els.quiet.textContent, line);
+  // the fit is set for a resize, for the fonts' first load and for every load after it
+  assert.equal((rec.listeners.resize || []).length, 1);
+  assert.deepEqual([fonts.ready.length, fonts.loading.length], [1, 1]);
+  assert.ok(rec.listeners.resize[0] === fonts.ready[0] && fonts.ready[0] === fonts.loading[0], 'the same fit');
+  // a narrower box, as a resize or a wider font leaves it: whole parts dropped from the end
+  els.quiet.clientWidth = 25; calls.length = 0;
+  rec.listeners.resize[0]();
+  assert.equal(els.quiet.textContent, 'QUIET · RAIN · 212W');
+  assert.equal(calls[0], undefined, 'the whole line first');
+  assert.deepEqual(calls.slice(1, 3), [51, 50]);
+  // the box wider again, when the font comes: the whole line back
+  els.quiet.clientWidth = 100;
+  fonts.loading[0]();
+  assert.equal(els.quiet.textContent, line);
+  els.quiet.clientWidth = 12;
+  fonts.ready[0]();
+  assert.equal(els.quiet.textContent, 'QUIET · RAIN');
+  // the source fits the line on each show, and the headline against the whole corner
+  assert.match(MAIN, /hl\.textContent = t\.hl; if \(!t\.hl\) \{ quietSrc = t\.quiet; fitQuiet\(\); \}/);
+  assert.match(MAIN, /room = row\.clientWidth - corner\.offsetWidth - row\.clientWidth \* \.04;/);
+});
+
+test('tu= sets the temperature\'s unit, and the demo\'s tc=, rn=, rd= and rg= are read, a bad one warned, with nothing asked of the server', () => {
+  assert.equal(run('http://192.0.2.5:8080/#tu=c').hooks.display.temperature, 'celsius');
+  assert.equal(run('http://192.0.2.5:8080/#tu=f').hooks.display.temperature, 'fahrenheit');
+  assert.equal(run('http://192.0.2.5:8080/').hooks.display.temperature, undefined);
+  // a value it does not know goes to the settings as it is, which refuse it with a line
+  assert.equal(run('http://192.0.2.5:8080/#tu=k').hooks.display.temperature, 'k');
+  const rec = run('https://knightwatcher.io/demo/?demo#demo=1&bar=0&tc=-3.6&rn=sleet:23:00&rd=212W,68%25%20tank&rg=1&tu=f');
+  assert.deepEqual(JSON.parse(JSON.stringify(rec.KW.hooks.readings)), { temp: -3.6, rain: { k: 'sleet', at: '23:00' }, texts: ['212W', '68% tank'], rg: true });
+  assert.equal(rec.KW.opts.rg, '1');
+  assert.equal(rec.hooks.display.temperature, 'fahrenheit');
+  assert.deepEqual(rec.warned, []);
+  assert.deepEqual(api(rec), []);
+  assert.ok(!rec.fetched.includes('data/state.json'));
+  assert.equal(rec.connected, 0);
+  // none given: none read, and the Readings group off
+  const none = run('https://knightwatcher.io/demo/?demo#demo=1');
+  assert.deepEqual(JSON.parse(JSON.stringify(none.KW.hooks.readings)), { temp: null, rain: null, texts: null, rg: null });
+  assert.equal(none.KW.opts.rg, '');
+  const bad = run('https://knightwatcher.io/demo/?demo#tc=hot&rn=hail:18:00&rd=a,b,c&rg=yes');
+  assert.deepEqual(JSON.parse(JSON.stringify(bad.KW.hooks.readings)), { temp: null, rain: null, texts: null, rg: null });
+  assert.equal(bad.warned.length, 4, bad.warned.join('\n'));
+  assert.ok(['tc= "hot"', 'rn= "hail:18:00"', 'rd= "a,b,c"', 'rg= "yes"'].every((w, i) => bad.warned[i].includes(w)), bad.warned.join('\n'));
 });

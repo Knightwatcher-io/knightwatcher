@@ -54,7 +54,7 @@ function signedText(text) {
 const keysIn = s => ({ test1: vm.runInContext(`new Uint8Array([${[...Buffer.from(KEY.publicKey.export({ format: 'jwk' }).x, 'base64url')]}])`, s.box) });
 
 /* The quiet line's parts as the collector sends them, for n ads blocked written whole and short. */
-const quiet = (n, short, more) => [{ k: 'quiet' }, { k: 'up', n: '29' }, { k: 'backup', at: '03:12' }, Object.assign({ k: 'ads', n, short }, more)];
+const quiet = (n, short, more) => [{ k: 'quiet' }, { k: 'backup', at: '03:12' }, { k: 'up', n: '29' }, Object.assign({ k: 'ads', n, short }, more)];
 const len = s => Array.from(s).length;
 
 // ---- The words in the pack ---------------------------------------------------------------------------
@@ -73,23 +73,77 @@ test('kw.medieval gives the word set words.medieval as designed', () => {
 
 test('the quiet line from the medieval words: ads slain, shortened and dropped as the line needs', () => {
   const s = started(), Q = (parts, own) => s.W.quietLine(parts, own === undefined ? 'OWN' : own);
-  assert.equal(Q(quiet('4,812', '4,812')), 'ALL QUIET · 29 up · backup 03:12 · 4,812 ads slain');
+  assert.equal(Q(quiet('4,812', '4,812')), 'ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain');
   // 51 characters with the count whole; one more digit takes the short form
-  assert.equal(Q(quiet('12,345', '12.3k')), 'ALL QUIET · 29 up · backup 03:12 · 12,345 ads slain');
-  assert.equal(Q(quiet('123,456', '123k')), 'ALL QUIET · 29 up · backup 03:12 · 123,456 ads slain');
-  assert.equal(Q(quiet('1,234,567', '1.2M')), 'ALL QUIET · 29 up · backup 03:12 · 1.2M ads slain');
-  assert.equal(Q(quiet('1,234,567,890', '12345.6M')), 'ALL QUIET · 29 up · backup 03:12 · 12345.6M slain');
-  // after a longer backup part the count takes its shortest form, then is dropped, and then the
-  // backup is
-  const long = [{ k: 'quiet' }, { k: 'up', n: '29' }, { k: 'backup', at: '03:12 Sun' }, { k: 'ads', n: '1,234,567', short: '1.2M' }];
-  assert.equal(Q(long), 'ALL QUIET · 29 up · backup 03:12 Sun · 1.2M slain');
-  long[2].at = '03:12 on Sunday';
-  assert.equal(Q(long), 'ALL QUIET · 29 up · backup 03:12 on Sunday');
-  long[2].at = 'x'.repeat(40);
-  assert.equal(Q(long), 'ALL QUIET · 29 up');
+  assert.equal(Q(quiet('12,345', '12.3k')), 'ALL QUIET · backup 03:12 · 29 up · 12,345 ads slain');
+  assert.equal(Q(quiet('123,456', '123k')), 'ALL QUIET · backup 03:12 · 29 up · 123,456 ads slain');
+  assert.equal(Q(quiet('1,234,567', '1.2M')), 'ALL QUIET · backup 03:12 · 29 up · 1.2M ads slain');
+  assert.equal(Q(quiet('1,234,567,890', '12345.6M')), 'ALL QUIET · backup 03:12 · 29 up · 12345.6M slain');
+  // after a longer backup part the count takes its shortest form, then is dropped, then the
+  // containers are, and then the backup is
+  const long = [{ k: 'quiet' }, { k: 'backup', at: '03:12 Sun' }, { k: 'up', n: '29' }, { k: 'ads', n: '1,234,567', short: '1.2M' }];
+  assert.equal(Q(long), 'ALL QUIET · backup 03:12 Sun · 29 up · 1.2M slain');
+  long[1].at = '03:12 on Sunday';
+  assert.equal(Q(long), 'ALL QUIET · backup 03:12 on Sunday · 29 up');
+  long[1].at = 'x'.repeat(31);
+  assert.equal(Q(long), 'ALL QUIET · backup ' + 'x'.repeat(31));
+  long[1].at = 'x'.repeat(40);
+  assert.equal(Q(long), 'ALL QUIET');
   // the parts the collector had readings for, and no more
   assert.equal(Q([{ k: 'quiet' }, { k: 'up', n: '29' }]), 'ALL QUIET · 29 up');
   assert.equal(Q([{ k: 'quiet' }]), 'ALL QUIET');
+});
+
+test('the quiet line with rain on the way and the household\'s readings, in the page\'s words for every world', () => {
+  const s = started(), Q = (parts, limit) => s.W.quietLine(parts, 'OWN', limit);
+  const R = [{ k: 'quiet' }, { k: 'rain', at: '18:00' }, { k: 'reading', text: '212W' }, { k: 'backup', at: '03:12' }, { k: 'up', n: '29' }, { k: 'ads', n: '4,812', short: '4,812' }];
+  // the medieval words for the parts they have, the page's for the rest; ads slain the first dropped
+  assert.equal(Q(R), 'ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up');
+  assert.equal(Q(R.slice(0, 2).concat(R.slice(5))), 'ALL QUIET · RAIN 18:00 · 4,812 ads slain');
+  for (const k of ['snow', 'sleet']) assert.equal(Q([{ k: 'quiet' }, { k, at: '16:00' }]), 'ALL QUIET · ' + k.toUpperCase() + ' 16:00');
+  assert.equal(Q([{ k: 'quiet' }, { k: 'reading', text: '212W' }, { k: 'reading', text: '68% tank' }]), 'ALL QUIET · 212W · 68% tank');
+  // a part with no value for its template is passed over, as for every kind
+  assert.equal(Q([{ k: 'quiet' }, { k: 'rain' }, { k: 'reading' }, { k: 'up', n: '29' }]), 'ALL QUIET · 29 up');
+  assert.deepEqual(plain(s.W.PAGE_QUIET), { rain: ['RAIN {at}'], snow: ['SNOW {at}'], sleet: ['SLEET {at}'], reading: ['{text}'] });
+  // a word set cannot give templates for them: the pack library refuses one
+  const refused = PK.read(edited(p => { p.words['words.medieval'].quiet.rain = ['STORM AT {at}']; }), { allowUnsigned: true });
+  assert.equal(refused.ok, false);
+  assert.match(refused.reason, /rain/);
+  // a kind neither the words nor the page know still gives the collector's line
+  assert.equal(Q([{ k: 'quiet' }, { k: 'rain', at: '18:00' }, { k: 'hail', at: '18:00' }]), 'OWN');
+  // with no words, the collector's line as it is
+  assert.equal(sandbox().W.quietLine(R, 'ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up'), 'ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up');
+});
+
+test('the quiet line fitted to its box: whole parts dropped from the end, down to the first, which alone is cut', () => {
+  const s = started(), Q = limit => s.W.quietLine(parts, 'OWN', limit);
+  const parts = [{ k: 'quiet' }, { k: 'rain', at: '18:00' }, { k: 'reading', text: '212W' }, { k: 'reading', text: '68% tank' },
+    { k: 'backup', at: '03:12' }, { k: 'up', n: '29' }, { k: 'ads', n: '4,812', short: '4,812' }];
+  // at most QUIET_MAX whatever the box holds, and the same with no limit or one that is no whole number
+  for (const limit of [undefined, 52, 53, 120, 0, -4, 40.5, '30', null]) assert.equal(Q(limit), 'ALL QUIET · RAIN 18:00 · 212W · 68% tank', String(limit));
+  // the order the parts go in as the box narrows
+  const steps = [];
+  for (let n = 52, last = null; n >= 1; n--) { const l = Q(n); if (l !== last) steps.push([n, l]); last = l; }
+  assert.deepEqual(steps, [[52, 'ALL QUIET · RAIN 18:00 · 212W · 68% tank'], [39, 'ALL QUIET · RAIN 18:00 · 212W'], [28, 'ALL QUIET · RAIN 18:00'],
+    [21, 'ALL QUIET'], [8, 'ALL QUI…'], [7, 'ALL QU…'], [6, 'ALL Q…'], [5, 'ALL…'], [3, 'AL…'], [2, 'A…'], [1, '…']]);
+  // join() alone, past the cap: the blocked count shortens first, then the containers, the backup
+  // and each reading go, the last first
+  const J = n => s.W.join(parts, Object.assign({}, s.W.PAGE_QUIET, s.W.words.quiet), n);
+  assert.deepEqual([81, 80, 76, 62, 54].map(J), ['ALL QUIET · RAIN 18:00 · 212W · 68% tank · backup 03:12 · 29 up · 4,812 ads slain',
+    'ALL QUIET · RAIN 18:00 · 212W · 68% tank · backup 03:12 · 29 up · 4,812 slain', 'ALL QUIET · RAIN 18:00 · 212W · 68% tank · backup 03:12 · 29 up',
+    'ALL QUIET · RAIN 18:00 · 212W · 68% tank · backup 03:12', 'ALL QUIET · RAIN 18:00 · 212W · 68% tank']);
+  // the collector's own line is never fitted: the box cuts it
+  assert.equal(sandbox().W.quietLine(parts, 'A LINE OF THE COLLECTOR\'S OWN THAT IS LONG', 10), 'A LINE OF THE COLLECTOR\'S OWN THAT IS LONG');
+});
+
+test('rain on the way for the readout under the clock: the first rain, snow or sleet part, in the page\'s words', () => {
+  const s = started();
+  assert.equal(s.W.rainWords([{ k: 'quiet' }, { k: 'rain', at: '18:00' }, { k: 'reading', text: '212W' }]), 'RAIN 18:00');
+  assert.equal(s.W.rainWords([{ k: 'quiet' }, { k: 'snow', at: '16:00' }]), 'SNOW 16:00');
+  assert.equal(s.W.rainWords([{ k: 'sleet', at: '07:00' }, { k: 'rain', at: '18:00' }]), 'SLEET 07:00');
+  for (const parts of [null, undefined, [], 'RAIN 18:00', [{ k: 'quiet' }], [{ k: 'rain' }], [null, 5], [{ k: 'reading', text: 'RAIN 18:00' }]]) assert.equal(s.W.rainWords(parts), '', JSON.stringify(parts));
+  // the same words before any world has started, since they are the page's
+  assert.equal(sandbox().W.rainWords([{ k: 'rain', at: '18:00' }]), 'RAIN 18:00');
 });
 
 test('each caption from the medieval words', () => {
@@ -169,11 +223,14 @@ test('join: a value is text, never markup, and main.js writes the words with tex
   const s = started();
   assert.equal(s.W.caption('import', { title: '<b>Bold</b> & "quoted"' }, ''), 'DELIVERED · <b>Bold</b> & "quoted"');
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(MAIN), 'main.js writes no markup');
-  assert.ok(MAIN.includes('quiet.textContent = t.quiet'));
+  assert.ok(MAIN.includes('quiet.textContent = shownText'));
   assert.ok(MAIN.includes('quiet.textContent = text'));
+  assert.ok(MAIN.includes('read.textContent = ST.readout('));
   assert.ok(MAIN.includes('cap.textContent = text'));
-  // the live quiet line and the captions go through the words
-  assert.ok(MAIN.includes('KW.world.quietLine(v.quietParts, v.quietLine)'));
+  // the live quiet line and the captions go through the words, the line fitted to its box
+  assert.ok(MAIN.includes('const quietOf = v => ({ parts: v.quietParts, own: v.quietLine });'));
+  assert.ok(MAIN.includes('KW.world.quietLine(q.parts, q.own, limit)'));
+  assert.ok(MAIN.includes('rain = KW.world ? KW.world.rainWords(v.quietParts)'));
   assert.ok(MAIN.includes('KW.world.caption(e.type, e.parts, e.text)'));
   assert.ok(MAIN.includes('E.fireEvent(e.act, captionOf(e))'));
 });
@@ -192,7 +249,7 @@ test('with no parts, or no words for them, the collector\'s own text is shown as
   const noCaptions = sandbox();
   noCaptions.W.start([edited(p => { delete p.words['words.medieval'].captions; })], true);
   assert.equal(noCaptions.W.caption('backup_done', { at: '03:12' }, 'BACKUP DONE 03:12'), 'BACKUP DONE 03:12');
-  assert.equal(noCaptions.W.quietLine(quiet('4,812', '4,812'), 'OWN'), 'ALL QUIET · 29 up · backup 03:12 · 4,812 ads slain');
+  assert.equal(noCaptions.W.quietLine(quiet('4,812', '4,812'), 'OWN'), 'ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain');
   // a pack without words, and so without the preset that names them: the collector's text, and no
   // line in the console of its own
   const none = sandbox();
@@ -289,7 +346,7 @@ test('a deployed page refuses kw.medieval unsigned: the collector\'s text and di
   s.W.start([TEXT], false);
   assert.deepEqual(plain(s.W.words), { source: 'code', set: null, name: null, watcher: null, labels: null, quiet: null, captions: null, faults: [] });
   assert.deepEqual(plain(s.W.overlay), { source: 'code', id: null, name: null, font: null, props: {}, faults: [] });
-  assert.equal(s.W.quietLine(quiet('4,812', '4,812'), 'ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked'), 'ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked');
+  assert.equal(s.W.quietLine(quiet('4,812', '4,812'), 'ALL QUIET · backup 03:12 · 29 up · 4,812 ads blocked'), 'ALL QUIET · backup 03:12 · 29 up · 4,812 ads blocked');
   assert.equal(s.W.caption('ip_banned', { addr: '203.0.113.77', jail: 'sshd' }, 'BANNED 203.0.113.77 · sshd'), 'BANNED 203.0.113.77 · sshd');
   // signed with a key it knows
   s.W.start([signedText(TEXT)], false, { keys: keysIn(s) });
@@ -323,15 +380,33 @@ test('words or an overlay that fail to compile are the code\'s, each with a line
 test('the demo sends the quiet line\'s parts as the collector does, and its quiet_line in the collector\'s words', () => {
   const s = started(), D = s.KW.demo;
   const q = D.quietFor(4812);
-  assert.deepEqual(plain(q.parts), [{ k: 'quiet' }, { k: 'up', n: '29' }, { k: 'backup', at: '03:12' }, { k: 'ads', n: '4,812', short: '4,812' }]);
-  assert.equal(q.text, 'ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked');
-  assert.equal(s.W.quietLine(q.parts, q.text), 'ALL QUIET · 29 up · backup 03:12 · 4,812 ads slain');
+  assert.deepEqual(plain(q.parts), [{ k: 'quiet' }, { k: 'backup', at: '03:12' }, { k: 'up', n: '29' }, { k: 'ads', n: '4,812', short: '4,812' }]);
+  assert.equal(q.text, 'ALL QUIET · backup 03:12 · 29 up · 4,812 ads blocked');
+  assert.equal(s.W.quietLine(q.parts, q.text), 'ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain');
   // the collector's short counts, and its line at each
   const at = n => { const x = D.quietFor(n); return [x.parts[3].n, x.parts[3].short, x.text, s.W.quietLine(x.parts, x.text)]; };
-  assert.deepEqual(at(9999), ['9,999', '9,999', 'ALL QUIET · 29 up · backup 03:12 · 9,999 ads blocked', 'ALL QUIET · 29 up · backup 03:12 · 9,999 ads slain']);
-  assert.deepEqual(at(11283), ['11,283', '11.3k', 'ALL QUIET · 29 up · backup 03:12 · 11.3k ads blocked', 'ALL QUIET · 29 up · backup 03:12 · 11,283 ads slain']);
-  assert.deepEqual(at(240512), ['240,512', '240k', 'ALL QUIET · 29 up · backup 03:12 · 240k ads blocked', 'ALL QUIET · 29 up · backup 03:12 · 240,512 ads slain']);
-  assert.deepEqual(at(1412345), ['1,412,345', '1.4M', 'ALL QUIET · 29 up · backup 03:12 · 1.4M ads blocked', 'ALL QUIET · 29 up · backup 03:12 · 1.4M ads slain']);
+  assert.deepEqual(at(9999), ['9,999', '9,999', 'ALL QUIET · backup 03:12 · 29 up · 9,999 ads blocked', 'ALL QUIET · backup 03:12 · 29 up · 9,999 ads slain']);
+  assert.deepEqual(at(11283), ['11,283', '11.3k', 'ALL QUIET · backup 03:12 · 29 up · 11.3k ads blocked', 'ALL QUIET · backup 03:12 · 29 up · 11,283 ads slain']);
+  assert.deepEqual(at(240512), ['240,512', '240k', 'ALL QUIET · backup 03:12 · 29 up · 240k ads blocked', 'ALL QUIET · backup 03:12 · 29 up · 240,512 ads slain']);
+  assert.deepEqual(at(1412345), ['1,412,345', '1.4M', 'ALL QUIET · backup 03:12 · 29 up · 1.4M ads blocked', 'ALL QUIET · backup 03:12 · 29 up · 1.4M ads slain']);
+});
+
+test('the demo with readings sends them as the collector does: rain on the way and the readings after all quiet, in its words', () => {
+  const s = started(), D = s.KW.demo;
+  const q = D.quietFor(4812, { temp: 7, rain: { k: 'rain', at: '18:00' }, texts: ['212W', '68% tank'] });
+  assert.deepEqual(plain(q.parts), [{ k: 'quiet' }, { k: 'rain', at: '18:00' }, { k: 'reading', text: '212W' }, { k: 'reading', text: '68% tank' },
+    { k: 'backup', at: '03:12' }, { k: 'up', n: '29' }, { k: 'ads', n: '4,812', short: '4,812' }]);
+  assert.equal(q.text, 'ALL QUIET · RAIN 18:00 · 212W · 68% tank');
+  assert.equal(D.quietFor(4812, { temp: null, rain: { k: 'snow', at: '16:00' }, texts: [] }).text, 'ALL QUIET · SNOW 16:00 · backup 03:12 · 29 up');
+  assert.equal(D.quietFor(4812, { temp: 1, rain: null, texts: ['212W'] }).text, 'ALL QUIET · 212W · backup 03:12 · 29 up');
+  assert.equal(D.quietFor(999, { temp: 1, rain: null, texts: ['5W'] }).text, 'ALL QUIET · 5W · backup 03:12 · 29 up · 999 blocked');
+  assert.deepEqual(plain(D.quietFor(4812, null).parts), plain(D.quietFor(4812).parts));
+  // the Readings group's invented values, by the sky's weather
+  assert.deepEqual(plain(D.READ_BY_WEATHER), { off: [7, 'rain', '18:00'], clear: [9, 'rain', '18:00'], cloud: [8, 'rain', '18:00'], overcast: [7, 'rain', '18:00'],
+    fog: [4, 'rain', '18:00'], drizzle: [8, 'rain', '18:00'], rain: [7, 'rain', '18:00'], heavy_rain: [6, 'rain', '18:00'], thunder: [12, 'rain', '18:00'],
+    sleet: [1, 'sleet', '16:00'], snow: [-2, 'snow', '16:00'] });
+  assert.deepEqual(plain(Object.keys(D.READ_BY_WEATHER).slice(1)), plain(s.KW.state.SKY_STATES));
+  assert.deepEqual(plain(D.READ_TEXTS), ['212W', '68% tank']);
 });
 
 test('the demo\'s three events carry the collector\'s text and parts, and show the medieval captions', () => {
@@ -348,5 +423,5 @@ test('the demo\'s three events carry the collector\'s text and parts, and show t
   d.W.start([TEXT], false);
   assert.deepEqual(['goblin', 'crate', 'feast'].map(d.KW.demo.captionOf), ['BANNED 203.0.113.77 · sshd', 'IMPORTED · Saltmarsh Wardens S02E04', 'BACKUP DONE 03:12']);
   const q = d.KW.demo.quietFor(4812);
-  assert.equal(d.W.quietLine(q.parts, q.text), 'ALL QUIET · 29 up · backup 03:12 · 4,812 ads blocked');
+  assert.equal(d.W.quietLine(q.parts, q.text), 'ALL QUIET · backup 03:12 · 29 up · 4,812 ads blocked');
 });

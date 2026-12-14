@@ -73,7 +73,8 @@ function memoryStorage(seed) {
 const refusing = { getItem() { throw new Error('refused'); }, setItem() { throw new Error('refused'); }, removeItem() { throw new Error('refused'); } };
 
 /* Starts the demo in a sandbox. o: { hash: the address's demo settings, dv: the dv= hook's text,
-   storage }. Returns the sandbox's parts and what was sent. */
+   readings: the readings' hooks as KW.state.readingsHooks reads them, storage }. Returns the
+   sandbox's parts and what was sent. */
 function start(o = {}) {
   const doc = makeDocument(), sent = [], shown = [], hashes = [];
   const storage = o.storage || memoryStorage(o.seed);
@@ -98,10 +99,13 @@ function start(o = {}) {
   const KW = ctx.KW;
   KW.opts = Object.assign({ on: '', is: 'auto', h: 'auto', hs: 'm', bar: '1', demo: '0' }, o.hash || {});
   KW.OPTS = {};
-  KW.hooks = { hv: () => undefined, frozen: true, t: 0, dv: o.dv == null ? null : KW.state.listFromHook(o.dv), fixed: new Set() };
+  KW.hooks = { hv: () => undefined, frozen: true, t: 0, dv: o.dv == null ? null : KW.state.listFromHook(o.dv), fixed: new Set(),
+    readings: o.readings || { temp: null, rain: null, texts: null, rg: null } };
   KW.engine = engine;
   KW.ui = { extras: () => ({}), show: t => shown.push(t), quietText() {} };
-  KW.world = { join: () => 'ALL QUIET', QUIET_MAX: 52, quietLine: (p, t) => t, caption: (t, p, x) => x };
+  // rain on the way in the page's words (KW.world.rainWords), the first rain, snow or sleet part
+  KW.world = { join: () => 'ALL QUIET', QUIET_MAX: 52, quietLine: (p, t) => t, caption: (t, p, x) => x,
+    rainWords: parts => { const p = parts.find(q => ['rain', 'snow', 'sleet'].includes(q.k)); return p ? p.k.toUpperCase() + ' ' + p.at : ''; } };
   vm.runInContext(DEMO, ctx, { filename: 'demo.js' });
   const D = KW.demo;
   D.start();
@@ -111,6 +115,8 @@ function start(o = {}) {
     KW, D, doc, storage, sent, engine, $, key, hashes,
     placed: () => Array.from(engine.input.devices, d => d.place + ':' + d.kind + (d.ok ? '' : '!')),
     words: () => { const t = shown[shown.length - 1]; return [t.hl, t.sub]; },
+    // the readout's temperature and rain, and the quiet line's parts, as last shown
+    readings: () => { const t = shown[shown.length - 1]; return [t.temp, t.rain, t.quiet.parts.map(p => p.k).join(' ')]; },
     devs: () => doc.documentElement.all().find(e => e.id === 'devs'),
     stored: () => (storage.map && storage.map.has(KEY) ? JSON.parse(storage.map.get(KEY)) : null),
     names: () => Array.from(D.devices(), d => d.kind + ':' + d.name + (d.state === 'down' ? '!' : '')),
@@ -495,25 +501,27 @@ test('bar=dev shows the review bar\'s Devices row alone, at load or on a change 
 test('the Sky row sets the time, the weather and the wind, Off by default, and writes them into the address', () => {
   const s = start(), row = s.doc.documentElement.all().find(e => e.id === 'sky');
   const pressed = () => row.children.filter(b => b.attrs['aria-pressed'] === 'true').map(b => b.dataset.key);
-  assert.deepEqual(row.children.filter(e => e.tagName === 'SPAN').map(e => e.textContent), ['Time', 'Weather', 'Wind']);
+  assert.deepEqual(row.children.filter(e => e.tagName === 'SPAN').map(e => e.textContent), ['Time', 'Weather', 'Wind', 'Readings']);
   assert.deepEqual(row.children.filter(e => e.tagName === 'BUTTON').map(e => e.textContent), ['Off', 'Dawn', 'Day', 'Dusk', 'Night', 'Live clock',
-    'Clear', 'Cloud', 'Overcast', 'Fog', 'Drizzle', 'Rain', 'Heavy rain', 'Sleet', 'Snow', 'Thunder', 'Calm', 'Breezy', 'Strong']);
+    'Clear', 'Cloud', 'Overcast', 'Fog', 'Drizzle', 'Rain', 'Heavy rain', 'Sleet', 'Snow', 'Thunder', 'Calm', 'Breezy', 'Strong', 'Off', 'On']);
+  // the Readings group is pressed apart from the sky's: Off throughout below
   const sky = () => plain(s.D.sky()), hash = () => s.hashes[s.hashes.length - 1];
-  assert.deepEqual([sky(), pressed()], [{ tod: null, wx: null, wn: null }, ['time:off']]);
+  const pressedSky = () => pressed().filter(k => !k.startsWith('rg:'));
+  assert.deepEqual([sky(), pressed()], [{ tod: null, wx: null, wn: null }, ['time:off', 'rg:0']]);
   assert.doesNotMatch(hash(), /tod=|wx=|wn=/);
   // each time on the display's date, clear and calm until chosen
   for (const [k, tod] of [['dawn', '07:47'], ['day', '12:00'], ['dusk', '15:53'], ['night', '22:00']]) {
     s.key('time:' + k).click();
-    assert.deepEqual([sky(), pressed()], [{ tod, wx: null, wn: null }, ['time:' + k, 'wx:clear', 'wn:calm']]);
+    assert.deepEqual([sky(), pressedSky()], [{ tod, wx: null, wn: null }, ['time:' + k, 'wx:clear', 'wn:calm']]);
     assert.match(hash(), new RegExp('&tod=' + tod + '$'));
   }
   s.key('wx:heavy_rain').click(); s.key('wn:strong').click();
-  assert.deepEqual([sky(), pressed()], [{ tod: '22:00', wx: 'heavy_rain', wn: 'strong' }, ['time:night', 'wx:heavy_rain', 'wn:strong']]);
+  assert.deepEqual([sky(), pressedSky()], [{ tod: '22:00', wx: 'heavy_rain', wn: 'strong' }, ['time:night', 'wx:heavy_rain', 'wn:strong']]);
   assert.match(hash(), /&tod=22:00&wx=heavy_rain&wn=strong$/);
   s.key('time:live').click();
-  assert.deepEqual([sky(), pressed()], [{ tod: null, wx: 'heavy_rain', wn: 'strong' }, ['time:live', 'wx:heavy_rain', 'wn:strong']]);
+  assert.deepEqual([sky(), pressedSky()], [{ tod: null, wx: 'heavy_rain', wn: 'strong' }, ['time:live', 'wx:heavy_rain', 'wn:strong']]);
   s.key('time:off').click();
-  assert.deepEqual([sky(), pressed()], [{ tod: null, wx: null, wn: null }, ['time:off']]);
+  assert.deepEqual([sky(), pressedSky()], [{ tod: null, wx: null, wn: null }, ['time:off']]);
   assert.doesNotMatch(hash(), /tod=|wx=|wn=/);
   // a weather chosen while Off brings in the night; Live clock from Off is clear
   s.key('wx:snow').click();
@@ -530,10 +538,48 @@ test('the Sky row sets the time, the weather and the wind, Off by default, and w
   assert.equal(a.KW.opts.tod, '15:53');
 });
 
+test('the Readings group shows invented readings by the sky\'s weather, stops the loop, and writes rg= into the address', () => {
+  const s = start(), row = s.doc.documentElement.all().find(e => e.id === 'sky'), hash = () => s.hashes[s.hashes.length - 1];
+  const pressed = () => row.children.filter(b => b.attrs['aria-pressed'] === 'true').map(b => b.dataset.key).filter(k => k.startsWith('rg:'));
+  // off by default: no temperature, no rain on the way and no readings, as a wall without them
+  assert.deepEqual([s.readings(), pressed(), s.D.readings()], [[null, '', 'quiet backup up ads'], ['rg:0'], null]);
+  s.key('rg:1').click();
+  assert.deepEqual([s.readings(), pressed(), s.KW.opts.rg], [[7, 'RAIN 18:00', 'quiet rain reading reading backup up ads'], ['rg:1'], '1']);
+  assert.match(hash(), /&rg=1$/);
+  assert.deepEqual(plain(s.D.readings()), { temp: 7, rain: { k: 'rain', at: '18:00' }, texts: ['212W', '68% tank'] });
+  // by the weather chosen
+  for (const [wx, temp, rain] of [['clear', 9, 'RAIN 18:00'], ['fog', 4, 'RAIN 18:00'], ['thunder', 12, 'RAIN 18:00'], ['sleet', 1, 'SLEET 16:00'], ['snow', -2, 'SNOW 16:00']]) {
+    s.key('wx:' + wx).click();
+    assert.deepEqual(s.readings().slice(0, 2), [temp, rain], wx);
+  }
+  s.key('time:off').click();
+  assert.deepEqual(s.readings().slice(0, 2), [7, 'RAIN 18:00']);
+  s.key('rg:0').click();
+  assert.deepEqual([s.readings(), pressed(), s.KW.opts.rg], [[null, '', 'quiet backup up ads'], ['rg:0'], '']);
+  assert.doesNotMatch(hash(), /rg=/);
+  // the address's rg= and the readings' hooks: tc=, rn= and rd= set what they name, the group the rest
+  const a = start({ hash: { rg: '1', wx: 'snow', tod: '12:00' } });
+  assert.deepEqual(a.readings(), [-2, 'SNOW 16:00', 'quiet snow reading reading backup up ads']);
+  const b = start({ readings: { temp: -3.6, rain: null, texts: ['5W'], rg: null } });
+  assert.deepEqual(b.readings(), [-3.6, '', 'quiet reading backup up ads']);
+  const c = start({ readings: { temp: null, rain: { k: 'sleet', at: '23:00' }, texts: null, rg: true }, hash: { rg: '1' } });
+  assert.deepEqual(c.readings(), [7, 'SLEET 23:00', 'quiet sleet reading reading backup up ads']);
+  // a press stops the loop, as the sky's do
+  const d = start({ hash: { demo: '1' } });
+  d.key('rg:1').click();
+  assert.equal(d.KW.opts.demo, '0');
+});
+
 test('the demo loop shows four skies, each with its own time and weather, and no weather in its other steps', () => {
   const s = start({ hash: { demo: '1', tod: '12:00', wx: 'fog' } }), seen = [];
-  for (let t = 0, i = 0; i < s.D.DEMO.length; i++, t += 60000) { s.D.tick(t); const k = plain(s.D.sky()); if (k.tod || k.wx) seen.push([s.KW.opts.is, k.tod, k.wx, k.wn]); else assert.deepEqual(k, { tod: null, wx: null, wn: null }); }
-  assert.deepEqual(seen, [['battlement', '12:00', 'clear', null], ['camp', '15:53', 'rain', 'breezy'], ['yard', '12:00', 'snow', null], ['battlement', '22:00', 'thunder', 'strong']]);
+  for (let t = 0, i = 0; i < s.D.DEMO.length; i++, t += 60000) {
+    s.D.tick(t); const k = plain(s.D.sky());
+    // the steps with a sky show the readings as the Readings group would, and the others none
+    if (k.tod || k.wx) seen.push([s.KW.opts.is, k.tod, k.wx, k.wn, ...s.readings().slice(0, 2)]);
+    else { assert.deepEqual(k, { tod: null, wx: null, wn: null }); assert.deepEqual(s.readings().slice(0, 2), [null, '']); }
+  }
+  assert.deepEqual(seen, [['battlement', '12:00', 'clear', null, 9, 'RAIN 18:00'], ['camp', '15:53', 'rain', 'breezy', 7, 'RAIN 18:00'], ['yard', '12:00', 'snow', null, -2, 'SNOW 16:00'],
+    ['battlement', '22:00', 'thunder', 'strong', 12, 'RAIN 18:00']]);
   // a press of the Sky row stops the loop and shows the row's own
   s.key('wn:breezy').click();
   assert.equal(s.KW.opts.demo, '0');

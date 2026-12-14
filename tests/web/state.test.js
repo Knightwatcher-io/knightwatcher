@@ -570,10 +570,13 @@ const AT = Date.parse(WEATHER.at), HOUR = 3600 * 1000;
 const wx = over => Object.assign(JSON.parse(JSON.stringify(WEATHER)), over);
 const ms = s => Date.parse(s);
 const SUN = WEATHER.sun.map(d => [ms(d.rise), ms(d.set)]);
+// The reading's temperature and rain on the way, as the page reads them.
+const RAIN = { what: 'rain', at: ms('2026-12-03T14:00:00Z') };
+const READ = { tempC: 7.4, rain: RAIN, rainKnown: true };
 
 test('facts.weather is read into the view, a key the page does not know ignored, and no section is null', () => {
   const v = ST.map(file({ facts: Object.assign({}, EXAMPLE.facts, { weather: Object.assign(wx(), { pressure_hpa: 1012 }) }) }), at(5));
-  assert.deepEqual(v.weather, { at: AT, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: SUN });
+  assert.deepEqual(v.weather, Object.assign({ at: AT, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: SUN }, READ));
   for (const facts of [EXAMPLE.facts, Object.assign({}, EXAMPLE.facts, { weather: null })]) assert.equal(ST.map(file({ facts }), at(5)).weather, null);
   assert.equal(ST.map(file({ facts: 'none' }), at(5)).weather, null);
   // a section given and refused for a breach is marked so, for the status page; none, or null, is not
@@ -592,7 +595,7 @@ test('a facts.weather that breaks section 2.1 reads as none, and a value the pag
     wx({ at: null }), wx({ code: null }), wx({ wind: null }), wx({ wind_kmh: null }), wx(Object.assign({}, none, { now: 'rain' }))];
   for (const sec of refused) assert.equal(ST.weatherOf(sec), null, JSON.stringify(sec).slice(0, 90));
   // no reading yet, an unknown code (now null) and values the page does not know are read
-  assert.deepEqual(ST.weatherOf(wx(none)), { at: null, now: null, wind: null, code: null, kmh: null, sun: SUN });
+  assert.deepEqual(ST.weatherOf(wx(none)), { at: null, now: null, wind: null, code: null, kmh: null, sun: SUN, tempC: null, rain: null, rainKnown: true });
   assert.equal(ST.weatherOf(wx({ now: null, code: 42 })).now, null);
   assert.deepEqual([ST.weatherOf(wx({ now: 'hail', wind: 'gale' })).now, ST.weatherOf(wx({ now: 'hail', wind: 'gale' })).wind], [null, null]);
   // a sun list that breaks its rules is no sun times, the reading kept
@@ -606,6 +609,92 @@ test('a facts.weather that breaks section 2.1 reads as none, and a value the pag
   assert.deepEqual(ST.weatherOf(wx({ sun: [day(null, null), day(null, '2026-12-03T10:02:00Z'), day('2026-12-04T09:58:00Z', null)] })).sun, [[null, null], [null, ms('2026-12-03T10:02:00Z')], [ms('2026-12-04T09:58:00Z'), null]]);
   assert.equal(ST.weatherOf(wx({ sun: WEATHER.sun.slice(0, 1) })).sun.length, 1);
   assert.equal(ST.weatherOf(wx({ sun: WEATHER.sun.concat([day('2026-12-10T07:55:00Z', '2026-12-10T15:51:00Z')]) })).sun.length, 9);
+});
+
+test('facts.weather\'s temperature and rain on the way: eight keys, the six of an older collector, and each broken alone', () => {
+  const six = wx(); delete six.temp_c; delete six.rain;
+  const sky = w => [w.at, w.now, w.wind, w.code, w.kmh, w.sun];
+  // a collector from before them: neither, and no rain to speak of
+  assert.deepEqual(ST.weatherOf(six), { at: AT, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: SUN, tempC: null, rain: null, rainKnown: false });
+  // each kind of rain, a dry day and no temperature
+  for (const what of ST.RAIN_KINDS) assert.deepEqual(ST.weatherOf(wx({ rain: { what, at: '2026-12-03T16:00:00Z' } })).rain, { what, at: ms('2026-12-03T16:00:00Z') });
+  assert.deepEqual([ST.weatherOf(wx({ rain: null })).rain, ST.weatherOf(wx({ rain: null })).rainKnown], [null, true]);
+  assert.equal(ST.weatherOf(wx({ temp_c: null })).tempC, null);
+  for (const t of [-100, 100, 0, -0.4, 31.6]) assert.equal(ST.weatherOf(wx({ temp_c: t })).tempC, t);
+  // a value that breaks its rule is read as none, alone: the sky's reading still stands
+  for (const temp_c of [-100.1, 100.1, '7.4', true, [7.4], { c: 7.4 }]) {
+    const w = ST.weatherOf(wx({ temp_c }));
+    assert.deepEqual([w.tempC, w.rain, ...sky(w)], [null, RAIN, AT, 'rain', 'breezy', 61, 22, SUN], JSON.stringify(temp_c));
+  }
+  for (const rain of ['rain', 18, [], { what: 'hail', at: '2026-12-03T16:00:00Z' }, { what: 'rain' }, { at: '2026-12-03T16:00:00Z' },
+    { what: 'rain', at: '2026-12-03T16:00Z' }, { what: 'rain', at: '2026-12-03T16:00:30Z' }, { what: 'rain', at: 1796313600000 }, { what: 'Rain', at: '2026-12-03T16:00:00Z' }]) {
+    const w = ST.weatherOf(wx({ rain }));
+    assert.deepEqual([w.rain, w.tempC, ...sky(w)], [null, 7.4, AT, 'rain', 'breezy', 61, 22, SUN], JSON.stringify(rain));
+  }
+});
+
+test('the docs\' weather example is read whole, with its temperature, rain on the way and the unit\'s default', () => {
+  const ex = BLOCKS.find(b => b.facts && b.facts.weather);
+  const v = ST.map(ex, Date.parse(ex.generated_at) + 5000);
+  assert.deepEqual(v.weather, Object.assign({ at: AT, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: SUN }, READ));
+  assert.deepEqual(ex.facts.weather, WEATHER, 'tests/web/fixtures/weather-facts.json is the example\'s section');
+  assert.equal(v.quietParts[1].k, 'rain');
+  assert.equal(v.defaults.display.temperature, 'fahrenheit');
+});
+
+test('the temperature now: the reading\'s while it is within two hours of the page\'s clock either way', () => {
+  const view = sec => ({ weather: ST.weatherOf(sec) });
+  for (const t of [AT, AT - 2 * HOUR, AT + 2 * HOUR]) assert.equal(ST.tempNow(view(wx()), t), 7.4, String(t - AT));
+  for (const t of [AT - 2 * HOUR - 1, AT + 2 * HOUR + 1]) assert.equal(ST.tempNow(view(wx()), t), null, String(t - AT));
+  for (const v of [null, {}, { weather: null }, view(wx({ temp_c: null })), view(wx({ at: null, now: null, wind: null, code: null, wind_kmh: null }))]) assert.equal(ST.tempNow(v, AT), null);
+  assert.equal(ST.tempNow(view(wx({ temp_c: -0.4 })), AT), -0.4);
+});
+
+test('the temperature\'s words: the nearest whole degree, a half away from zero, in Celsius or Fahrenheit, never -0', () => {
+  const TABLE = [[7.4, '7°', '45°'], [2.5, '3°', '37°'], [-0.4, '0°', '31°'], [-0.5, '-1°', '31°'], [-40, '-40°', '-40°'], [31.6, '32°', '89°'],
+    [0, '0°', '32°'], [-17.8, '-18°', '0°'], [-17.7, '-18°', '0°'], [-17.5, '-18°', '1°'], [-100, '-100°', '-148°'], [100, '100°', '212°']];
+  for (const [c, cel, fah] of TABLE) assert.deepEqual([ST.temperature(c, 'celsius'), ST.temperature(c, 'fahrenheit')], [cel, fah], String(c));
+  // Celsius for any unit but Fahrenheit
+  for (const unit of [undefined, null, 'kelvin', 'f']) assert.equal(ST.temperature(7.4, unit), '7°');
+  for (let c = -2; c <= 2; c += 0.1) for (const unit of ['celsius', 'fahrenheit']) assert.ok(!ST.temperature(c, unit).startsWith('-0'), c + ' ' + unit);
+});
+
+test('the readout under the clock: the temperature alone while all is quiet, with rain on the way under a headline, and none at a warning', () => {
+  const R = (st, headline, temp, rain, unit = 'celsius') => ST.readout({ st, headline, temp, rain }, unit);
+  // all quiet, the quiet line shown: the temperature alone, rain being in the line
+  assert.equal(R('ok', false, 7.4, 'RAIN 18:00'), '7°');
+  assert.equal(R('ok', false, null, 'RAIN 18:00'), '');
+  // a condition at work, at a quiet level (streaming) or asleep: the temperature and rain on the way, either alone
+  for (const st of ['info', 'ok', 'sleep']) {
+    assert.equal(R(st, true, 7.4, 'RAIN 18:00'), '7° · RAIN 18:00', st);
+    assert.equal(R(st, true, null, 'SNOW 16:00'), 'SNOW 16:00', st);
+    assert.equal(R(st, true, -2, ''), '-2°', st);
+    assert.equal(R(st, true, null, ''), '', st);
+  }
+  assert.equal(R('sleep', true, -2.4, 'SLEET 23:00', 'fahrenheit'), '28° · SLEET 23:00');
+  // a warning or a critical condition, NO SIGNAL among them, and a level the page does not know: none
+  for (const st of ['warn', 'crit', 'unknown', undefined]) assert.equal(R(st, true, 7.4, 'RAIN 18:00'), '', String(st));
+  // a temperature that is no number, and no readout at all
+  for (const temp of [NaN, Infinity, '7', undefined]) assert.equal(R('info', true, temp, 'RAIN 18:00'), 'RAIN 18:00', String(temp));
+  for (const o of [null, undefined, 'ok']) assert.equal(ST.readout(o, 'celsius'), '');
+});
+
+test('the readings\' hooks: tc=, rn=, rd= and rg=, and a value the page cannot read ignored with a line', () => {
+  const lines = [], hooks = h => ST.readingsHooks(k => h[k], l => lines.push(l));
+  assert.deepEqual(hooks({}), { temp: null, rain: null, texts: null, rg: null });
+  assert.deepEqual(hooks({ tc: '7', rn: 'rain:18:00', rd: '212W,68% tank', rg: '1' }), { temp: 7, rain: { k: 'rain', at: '18:00' }, texts: ['212W', '68% tank'], rg: true });
+  assert.deepEqual(hooks({ tc: '-3.6', rn: 'sleet:23:00', rd: ' 212W ', rg: '0' }), { temp: -3.6, rain: { k: 'sleet', at: '23:00' }, texts: ['212W'], rg: false });
+  for (const tc of ['60', '-60', '0', '12.25']) assert.equal(hooks({ tc }).temp, Number(tc));
+  assert.equal(hooks({ rn: 'snow:00:00' }).rain.k, 'snow');
+  assert.deepEqual(hooks({ rd: '21.53°C loft,  a   b ' }).texts, ['21.53°C loft', 'a b']);
+  assert.deepEqual(hooks({ rd: 'x'.repeat(20) }).texts, ['x'.repeat(20)]);
+  assert.deepEqual(lines, []);
+  const bad = [{ tc: '61' }, { tc: '-60.5' }, { tc: '' }, { tc: 'warm' }, { rn: 'hail:18:00' }, { rn: 'rain:24:00' }, { rn: 'rain:18:0' }, { rn: 'rain' },
+    { rd: 'a,b,c' }, { rd: '' }, { rd: 'a,,b' }, { rd: 'x'.repeat(21) }, { rg: '2' }, { rg: 'on' }];
+  for (const h of bad) assert.deepEqual(hooks(h), { temp: null, rain: null, texts: null, rg: null }, JSON.stringify(h));
+  assert.equal(lines.length, bad.length);
+  assert.ok(lines.every(l => l.startsWith('knightwatcher: readings: ') && l.includes('in the address is ignored')), lines.join('\n'));
+  assert.ok(lines[0].includes('tc= "61"'));
 });
 
 test('the sky follows section 2.4: off without weather, the reading while within 2 hours either way, clear and calm otherwise', () => {

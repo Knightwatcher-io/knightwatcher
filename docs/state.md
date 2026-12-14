@@ -235,7 +235,7 @@ of the reading the collector last had, the sunrise and sunset of yesterday and t
 rain on the way, here the rain falling in the hour from 14:00. A check of `[[sources.json]]`,
 `json:solar`, shows its reading in the quiet line, after the rain; the line has no room left for
 the blocked count, which `quiet_parts` still lists. The display's defaults turn the lightning flash
-off. Only the sections of `facts` and `sources` the weather and the reading come from are shown:
+off and give the temperature in Fahrenheit. Only the sections of `facts` and `sources` the weather and the reading come from are shown:
 
 ```json
 {
@@ -278,7 +278,7 @@ off. Only the sections of `facts` and `sources` the weather and the reading come
     "weather": { "ok": true, "at": "2026-12-03T14:02:31Z", "error": "" },
     "json:solar": { "ok": true, "at": "2026-12-03T14:04:40Z", "error": "" }
   },
-  "defaults": { "look": {}, "display": { "lightning": false }, "quiet": {}, "scenes": {} }
+  "defaults": { "look": {}, "display": { "lightning": false, "temperature": "fahrenheit" }, "quiet": {}, "scenes": {} }
 }
 ```
 
@@ -288,7 +288,7 @@ off. Only the sections of `facts` and `sources` the weather and the reading come
   a valid file; see [page.md](./page.md). Fields added later without changing it, such as
   `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
   `facts.weather.temp_c` and `facts.weather.rain`, the parts `rain`, `snow`, `sleet` and `reading`
-  of `quiet_parts`, `defaults.display.lightning`, `analytics` and `machines` on `cpu_hot`, are
+  of `quiet_parts`, `defaults.display.lightning`, `defaults.display.temperature`, `analytics` and `machines` on `cpu_hot`, are
   optional: a page from before them ignores them, and a file from a collector before them lacks
   them. So are the conditions `check:<name>`, which a page from before them skips as ids it does
   not know.
@@ -505,7 +505,12 @@ off. Only the sections of `facts` and `sources` the weather and the reading come
     whole: the sky is night, clear and calm, as with no weather, and the status page says the state
     file's weather breaks the contract. A `sun` that breaks its rules is set aside alone, the
     reading's weather still read, and the sky is then night. A key the page does not know is
-    ignored, and today's page draws nothing from `temp_c` and `rain`.
+    ignored.
+  - **The temperature and rain on the way.** The page shows the temperature under the clock only
+    while the reading is fresh, in the unit `defaults.display.temperature` or a display's own choice
+    gives, and takes rain on the way for that corner from `quiet_parts` ([display.md](./display.md#modes)).
+    A `temp_c` or a `rain` that breaks its rule is set aside alone, as if it were `null`: the sky
+    is still drawn from the rest of the reading.
   - **With no weather**, the section `null` or absent (the source off, or a collector from before
     it), the page draws night, clear and calm, with the moon in each scene's own place.
 
@@ -572,7 +577,8 @@ off. Only the sections of `facts` and `sources` the weather and the reading come
     `defaults` a key set here keeps its value.
   - `display`: `headline` is `small`, `medium` or `large`; `clock` is the number `24` or `12`;
     `helmet_indoors` is `true` or `false`; `lightning` is `true` or `false`, whether thunder
-    lights the sky with a flash.
+    lights the sky with a flash; `temperature` is `celsius` or `fahrenheit`, the unit of the
+    temperature under the clock.
   - `quiet`: `scenes` is a list of one or more of `battlement`, `camp`, `house`, `yard` and `smithy`, or
     long names of quiet scenes, with no repeats, in the order they take turns; `minutes` is a whole number from 1 to 240, how long
     each quiet scene shows.
@@ -595,7 +601,8 @@ off. Only the sections of `facts` and `sources` the weather and the reading come
   other worlds could be drawn ignores a long name in `build`, `skin`, `hair`, `tabard` and
   `plume` the same way, and a page from before parts could be mixed on the screen one in
   `monarch_skin`, `monarch_hair`, `monarch_robe` and `pet_coat`. A page from before the weather
-  ignores `display.lightning` as a key it does not know.
+  ignores `display.lightning` as a key it does not know, and a page from before the readings
+  `display.temperature`.
 
 - **`config`** says which settings the collector is using, for the bundled server's admin page:
   - `admin`: the version of the admin page's `admin.json` laid over `config.toml` (20 hex
@@ -652,9 +659,11 @@ condition maps to, and nothing else; `defaults.scenes` only asks it for another 
 grants that where the scene can act the condition. Thresholds and durations are the collector's
 configuration.
 
-The quiet line and the captions are the places the page may choose words of its own, from
-`quiet_parts` and an event's `parts`. Even then the collector formats every number and time, in its
-own time zone, and the page only picks the words around them and joins them. A reading of
+The quiet line, the captions and the clock's corner are the places the page may choose words of its
+own, from `quiet_parts`, an event's `parts` and `facts.weather`. Even then the collector formats
+every number and time, in its own time zone, and the page only picks the words around them and
+joins them. The one exception is the temperature under the clock, which the page rounds and
+converts, since its unit is each display's choice. A reading of
 `[[sources.json]]` is the household's own text, its value written as the source gives it, and the
 collector decides what counts as rain on the way and writes its hour. The detail line of
 `streaming` is built on the page from `facts.streams.sessions`, so that it can take each stream in
