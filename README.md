@@ -30,8 +30,8 @@ Knightwatcher gives your homelab a knight. A small collector reads your machines
 - While Plex, Jellyfin, Tautulli or Tracearr reports a stream, a television appears in the scene and the knight wanders over to watch (medieval accuracy was never the point).
 - The knight trains when a machine is under strain: this host, or a device read through Prometheus, Beszel or Glances.
 - Your devices stand in the scene as medieval things, and break when they go down. Faults change the scene itself, so a full disk means the cellar, updates mean the smithy, and someone with a shell open gets the royal court.
-- With the weather turned on, the sky follows the real day and night where you live, with the sun and the moon crossing it, and whatever rain, snow, fog, wind or storm is outside comes into the scene too. Weather data by [Open-Meteo.com](https://open-meteo.com/), under CC BY 4.0. Without it the scenes are drawn at night.
-- Anything else that answers with JSON can be read through a provider file or a generic check, with no code at all.
+- With the weather turned on, the sky follows the real day and night where you live, with the sun and the moon crossing it, and whatever rain, snow, fog, wind or storm is outside comes into the scene too. The temperature sits under the clock, in Celsius or Fahrenheit, and the display says when rain, snow or sleet is on the way today. Weather data by [Open-Meteo.com](https://open-meteo.com/), under CC BY 4.0. Without it the scenes are drawn at night.
+- Anything else that answers with JSON can be read through a provider file or a generic check, with no code at all. A generic check can also put one of your own readings on the quiet screen, such as what the solar panels are making or how full the water tank is.
 
 [Supported Feeds](https://knightwatcher.io/feeds/) lists every service it reads out of the box.
 

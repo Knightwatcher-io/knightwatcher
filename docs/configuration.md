@@ -434,7 +434,7 @@ Whether the internet answers.
 
 ### [sources.weather]
 
-Weather and a real day and night, from Open-Meteo or the address url names: the weather now and the wind at the location, and the sunrise and sunset of yesterday and the coming week, which the page draws the sky from. Off until this table is written.
+Weather and a real day and night, from Open-Meteo or the address url names: the weather now, the wind and the temperature at the location, rain, snow or sleet on the way before midnight, and the sunrise and sunset of yesterday and the coming week, which the page draws the sky and the readout under the clock from. Off until this table is written.
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
@@ -1150,9 +1150,9 @@ show = "{value}W"                          # ALL QUIET · 212W · backup 03:12 �
   quiet line would show it (`shows: 212W`), masked when the value found is text, and for a reading
   alone that line in place of the test's. An entry that is off needs only its name.
 
-The admin page lists the checks with what each reads, the condition it acts as, its words and how
-it is doing, but they are set in `config.toml` alone; its Download config.toml writes them as the
-file has them.
+The admin page lists the checks with what each reads, the condition it acts as, its words, what
+it shows in the quiet line and how it is doing, but they are set in `config.toml` alone; its
+Download config.toml writes them as the file has them.
 
 ### Plex Media Server
 

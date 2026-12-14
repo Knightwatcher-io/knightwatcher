@@ -199,8 +199,8 @@ hides the review bar and drives the display:
   the moon's places from the sun times and the display's own clock, and the weather and the wind
   while the reading is no more than two hours old. With no weather in the file the scenes are drawn
   at night, clear and calm. Under NO SIGNAL the sky goes on moving by the clock from the last
-  valid file. The weather is only ever the scenery: it never changes a headline, a scene or the
-  knight's state.
+  valid file. The weather never changes a headline, a scene or the knight's state: it is the
+  scenery, and the temperature and rain on the way in the words (above).
 - Events. The first valid file's events are adopted without playing. After that each event with
   a higher `seq`, oldest first: `ad_blocked` adds `count` flies (at most 100 for one event;
   eight on screen, the rest queued for the next swat), `ip_banned` plays the goblin, `import`
@@ -905,10 +905,11 @@ the code path they do nothing. A value outside the contract's is ignored, as at 
 The demo rewrites the hash as its settings change, with the contract's ids in `on=`. It writes
 `h=` and `hs=` only when the address named them or the review bar's buttons set them
 (`KW.hooks.fixed`), so that a reload keeps the bar's choice and otherwise leaves the settings' in
-force, and `tod=`, `wx=` and `wn=` while the Sky row sets them. A sky hook's value the page does
+force, `tod=`, `wx=` and `wn=` while the Sky row sets them, and `rg=1` while its Readings group is
+on. A sky hook's value the page does
 not know is ignored with a line in the console, `knightwatcher: sky: wx= "hail" in the address is
 ignored: not off or a weather the page knows`. `t=` alone freezes the knight's time and leaves the
-weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `dv=`, `pl=`, `set=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=` and `sm=`)
+weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `dv=`, `pl=`, `set=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=`, `sm=`, and the readings' `tc=`, `rn=` and `rd=`)
 are read once when the page loads, and the rewritten hash leaves them out, so they last until the
 page is opened again. `set=` and `bar=` are also read on a change of the hash, as the table says. The
 demo rewrites the hash with `history.replaceState`, which is no such change.

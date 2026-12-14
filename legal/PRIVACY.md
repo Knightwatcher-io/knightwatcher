@@ -92,8 +92,8 @@ The weather is off unless you turn it on, by writing a `[sources.weather]` table
 latitude and longitude in `config.toml`. While it is off, the collector asks no one for the
 weather and sends your location nowhere.
 
-With it on, the collector asks for the weather and the sunrise and sunset at your location every
-15 minutes or so. Each request carries your latitude and longitude rounded to two decimal places,
+With it on, the collector asks for the weather, the temperature, the chance of rain or snow over
+the next two days, and the sunrise and sunset at your location every 15 minutes or so. Each request carries your latitude and longitude rounded to two decimal places,
 about a kilometre, and nothing more precise. Apart from what you wrote in `config.toml`, the
 collector logs and keeps the location only at that precision. It goes to Open-Meteo (open-meteo.com) by default, or to the address you set in its place,
 such as Open-Meteo's paid service with your own key or a copy of Open-Meteo you run yourself. It
