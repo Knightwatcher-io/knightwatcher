@@ -612,6 +612,24 @@ class SettingsTest(AdminCase):
         status, _, _ = self.s.put({"v": 1, "display": {"lightning": "off"}})
         self.assertEqual(status, 400)
 
+    def test_the_temperature_unit_is_a_display_setting_saved_for_every_display(self):
+        # Saved for every display as the lightning is, and written to the export.
+        status, _, body = self.s.put({"v": 1, "display": {"temperature": "fahrenheit"}})
+        self.assertEqual((status, body["display"]), (200, {"temperature": "fahrenheit"}))
+        status, _, data = self.s.json_call("GET", "/api/admin/export", cookie=self.cookie)
+        self.assertEqual(
+            config.build(tomllib.loads(data.decode())).defaults["display"],
+            {"temperature": "fahrenheit"},
+        )
+        status, _, body = self.s.put({"v": 1, "display": {"temperature": "celsius"}})
+        self.assertEqual((status, body["display"]), (200, {"temperature": "celsius"}))
+        # A value not in the list, of either type, is refused, and the saved one stands.
+        for bad in ("kelvin", "f", 1, True, None):
+            status, _, _ = self.s.put({"v": 1, "display": {"temperature": bad}})
+            self.assertEqual(status, 400, bad)
+        status, _, body = self.s.json_call("GET", "/api/settings")
+        self.assertEqual(body["display"], {"temperature": "celsius"})
+
     def test_the_export_writes_the_weather_ready_to_uncomment_and_names_its_key(self):
         when = dt.datetime(2026, 12, 3, tzinfo=dt.UTC)
         text = admin.export_toml({}, {}, when)

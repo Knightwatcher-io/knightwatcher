@@ -860,6 +860,8 @@ class DefaultsConfigTest(unittest.TestCase):
             {"headline": "small", "clock": 12, "helmet_indoors": True},
             {"headline": "medium", "clock": 24, "helmet_indoors": False},
             {"headline": "large"},
+            {"temperature": "celsius"},
+            {"temperature": "fahrenheit", "lightning": False},
         ):
             self.assertEqual(build({"display": display}).defaults["display"], display)
 
@@ -965,6 +967,16 @@ class DefaultsConfigTest(unittest.TestCase):
         self.assertProblems({"display": {"clock": "12"}}, "display.clock: must be 24 or 12")
         self.assertProblems({"display": {"clock": True}}, "display.clock: must be 24 or 12")
         self.assertProblems({"display": {"clock": 12.0}}, "display.clock: must be 24 or 12")
+        self.assertProblems(
+            {"display": {"temperature": "kelvin"}},
+            'display.temperature: unknown value "kelvin"; use celsius or fahrenheit',
+        )
+        for bad in (1, True, ["celsius"]):
+            with self.subTest(bad=bad):
+                self.assertProblems(
+                    {"display": {"temperature": bad}},
+                    "display.temperature: expected text; use celsius or fahrenheit",
+                )
 
     def test_a_boolean_given_as_text(self):
         for text in ("false", "true", "no"):
@@ -1323,6 +1335,7 @@ class LoadTest(unittest.TestCase):
                 "display": {
                     "headline": "medium",
                     "clock": 24,
+                    "temperature": "celsius",
                     "helmet_indoors": False,
                     "lightning": True,
                 },

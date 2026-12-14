@@ -62,7 +62,7 @@ test('with nothing set, every value is the page\'s own and the knight\'s look is
     look: { world: 'medieval', build: 'a', weapon: 'greatsword', skin: 'warm', hair: 'brown', hair_style: 'short', tabard: 'blue', plume: 'red',
       shield: 'heater', helmet: 'open', plume_style: 'crest', body: 'tabard', shoulders: 'plate', arms: 'plate', hands: 'plate', legs: 'plate', feet: 'leather', back: 'none',
       monarch: 'a', monarch_skin: 'warm', monarch_hair: null, monarch_robe: null, pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} },
-    display: { headline: 'medium', clock: 24, helmet_indoors: false, lightning: true },
+    display: { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true },
     quiet: { scenes: ['battlement', 'camp', 'house', 'yard', 'smithy'], minutes: 10 },
     scenes: { attack: 'battlement', disk_full: 'cellar', backup_overdue: 'house', pi_silent: 'house', cpu_hot: 'yard' } });
   for (const sec of Object.keys(r.from)) for (const k of Object.keys(r.from[sec])) if (!SET.TABLES[k]) assert.equal(r.from[sec][k], 'built-in', sec + '.' + k);
@@ -315,7 +315,7 @@ test('the state file\'s defaults reach the store through KW.state.map, with its 
     monarch: 'b', monarch_skin: 'brown', monarch_hair: 'silver', monarch_robe: 'teal', pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} });
   for (const k of ['shield', 'helmet', 'plume_style', 'body', 'shoulders', 'arms', 'hands', 'legs', 'feet', 'back']) assert.equal(r.from.look[k], 'built-in', k);
   assert.deepEqual([r.values.scenes.cpu_hot, r.from.scenes.cpu_hot, r.values.scenes.pi_silent, r.from.scenes.pi_silent], ['camp', 'defaults', 'battlement', 'defaults']);
-  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, helmet_indoors: true, lightning: true });
+  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, temperature: 'celsius', helmet_indoors: true, lightning: true });
   assert.deepEqual(r.values.quiet, { scenes: ['battlement', 'yard'], minutes: 15 });
   assert.deepEqual(SET.knightLook(r), { build: 'kw.base/build.a', items: { main: 'kw.base/main.arming', off: 'kw.base/off.heater', hair: 'kw.base/hair.curls' },
     swatches: { skin: 'kw.base/deep', hair: 'kw.base/black', tabard: 'kw.base/sable', plume: 'kw.base/gold' } });
@@ -904,6 +904,64 @@ test('the lightning flash comes from each level in turn: lt= in the address, the
   assert.match(text, /choose\('display', 'lightning'\), hookNote\(r, 'display', 'lightning'\)/);
 });
 
+test('the temperature\'s unit comes from each level in turn: tu= in the address, the saved choice, the state file, the page\'s own Celsius', () => {
+  const level = (hook, own, file) => {
+    const st = storage(own === undefined ? undefined : saved({ display: { temperature: own } }));
+    const { s, lines } = store({ storage: st, hooks: hook === undefined ? undefined : { display: { temperature: hook } } });
+    if (file !== undefined) s.defaults({ display: { temperature: file } });
+    const r = s.now();
+    return [r.values.display.temperature, r.from.display.temperature, lines.length];
+  };
+  assert.deepEqual(level(), ['celsius', 'built-in', 0]);
+  assert.deepEqual(level(undefined, undefined, 'fahrenheit'), ['fahrenheit', 'defaults', 0]);
+  assert.deepEqual(level(undefined, 'celsius', 'fahrenheit'), ['celsius', 'saved', 0]);
+  assert.deepEqual(level('fahrenheit', 'celsius', 'celsius'), ['fahrenheit', 'hook', 0]);
+  // a value a level does not know falls to the next, with a line: "f" is tu=f only once main.js reads it
+  assert.deepEqual(level('kelvin', 'f', 'fahrenheit'), ['fahrenheit', 'defaults', 2]);
+  const { s, lines } = store({ hooks: { display: { temperature: 'kelvin' } } });
+  s.now();
+  assert.ok(lines.some(l => l.includes('display.temperature "kelvin" in the address')), lines.join('\n'));
+  // chosen on the screen, it is saved as the other display settings are
+  const st = storage(), a = store({ storage: st });
+  assert.equal(a.s.choose('display', 'temperature', 'fahrenheit'), true);
+  assert.equal(a.s.choose('display', 'temperature', 'kelvin'), false);
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)).display, { temperature: 'fahrenheit' });
+  // the Display page offers it after the clock, under the schema's label, and its reset button names it
+  const text = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8');
+  assert.match(text, /row\('temperature', 'Temperature', \[\{ id: 'celsius', chip: '7\\u00b0C', name: 'Celsius', kind: 'text' \}, \{ id: 'fahrenheit', chip: '45\\u00b0F', name: 'Fahrenheit', kind: 'text' \}\]/);
+  assert.match(text, /choose\('display', 'temperature'\), hookNote\(r, 'display', 'temperature'\)/);
+  assert.ok(text.indexOf("row('clock', 'Clock'") < text.indexOf("row('temperature', 'Temperature'") && text.indexOf("row('temperature', 'Temperature'") < text.indexOf("row('helmet_indoors'"));
+  assert.match(text, /reset\('display', 'choices', displayWords\(defaultsOf\('display'\)\.values\)/);
+  const own = { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true };
+  assert.equal(SET.displayWords(own), 'a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on and the temperature in Celsius');
+  assert.equal(SET.displayWords(Object.assign({}, own, { headline: 'large', clock: 12, temperature: 'fahrenheit', helmet_indoors: true, lightning: false })),
+    'a large headline, a 12-hour clock, the helmet on indoors, the lightning flash off and the temperature in Fahrenheit');
+});
+
+test('the status page\'s Weather entry gives the temperature in the display\'s unit and rain on the way in its clock, while the reading is fresh', () => {
+  const at = new Date(2026, 11, 3, 14).getTime(), now = at + 5 * 60000, rainAt = new Date(2026, 11, 3, 16).getTime();
+  const view = over => ({ weather: Object.assign({ at, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: ST.sunDay(at), tempC: 7.4, rain: { what: 'rain', at: rainAt }, rainKnown: true }, over) });
+  const lines = (v, hours = 24, unit = 'celsius', t = now) => SET.weatherLines(v, 'live', hours, ST.skyOf(v, t), t, unit).map(l => l[1]);
+  assert.deepEqual(lines(view()), ['Rain, breezy (22 km/h), 7°C, as of 14:00.', 'Rain on the way at 16:00.', 'Sunrise 07:47, sunset 15:53.']);
+  assert.deepEqual(lines(view(), 12, 'fahrenheit'), ['Rain, breezy (22 km/h), 45°F, as of 2:00 PM.', 'Rain on the way at 4:00 PM.', 'Sunrise 7:47 AM, sunset 3:53 PM.']);
+  for (const what of ['snow', 'sleet']) assert.equal(lines(view({ rain: { what, at: rainAt } }), 12)[1], SET.RAIN_WORDS[what] + ' on the way at 4:00 PM.');
+  assert.deepEqual(plain(SET.RAIN_WORDS), { rain: 'Rain', snow: 'Snow', sleet: 'Sleet' });
+  assert.equal(lines(view({ rain: null }))[1], 'No rain, snow or sleet on the way today.');
+  // no temperature in the reading, and a collector from before both: the lines as they were
+  assert.equal(lines(view({ tempC: null }))[0], 'Rain, breezy (22 km/h), as of 14:00.');
+  assert.deepEqual(lines(view({ tempC: null, rain: null, rainKnown: false })), ['Rain, breezy (22 km/h), as of 14:00.', 'Sunrise 07:47, sunset 15:53.']);
+  assert.equal(lines(view({ tempC: -0.4 }), 24, 'fahrenheit')[0], 'Rain, breezy (22 km/h), 31°F, as of 14:00.');
+  // stale either way: the temperature not shown and no rain on the way
+  for (const t of [at + 2 * 3600000 + 1, at - 2 * 3600000 - 1]) {
+    const l = SET.weatherLines(view(), 'live', 24, ST.skyOf(view(), t), t, 'celsius');
+    assert.deepEqual(l.slice(1, 2), [['warn', 'Weather from more than two hours ago is not drawn, and its temperature is not shown.']]);
+    assert.equal(l.length, 3);
+  }
+  // the entry is given the display's unit beside its clock
+  const text = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8');
+  assert.match(text, /weatherLines\(view, info\.mode, shown\.clock, sky, now, shown\.temperature\)/);
+});
+
 test('the status page\'s Weather entry: off, the reading in the display\'s clock, the sun times, the stale line and the credit', () => {
   const at = new Date(2026, 11, 3, 14).getTime(), now = at + 5 * 60000;
   const view = over => ({ weather: Object.assign({ at, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: ST.sunDay(at) }, over) });
@@ -917,7 +975,7 @@ test('the status page\'s Weather entry: off, the reading in the display\'s clock
   assert.deepEqual(lines(view(), 12), [['', 'Rain, breezy (22 km/h), as of 2:00 PM.'], ['', 'Sunrise 7:47 AM, sunset 3:53 PM.']]);
   // more than two hours from the display's clock, either way
   assert.deepEqual(lines(view(), 24, at + 2 * 3600000).length, 2);
-  for (const t of [at + 2 * 3600000 + 1, at - 2 * 3600000 - 1]) assert.deepEqual(lines(view(), 24, t)[1], ['warn', 'Weather from more than two hours ago is not drawn.']);
+  for (const t of [at + 2 * 3600000 + 1, at - 2 * 3600000 - 1]) assert.deepEqual(lines(view(), 24, t)[1], ['warn', 'Weather from more than two hours ago is not drawn, and its temperature is not shown.']);
   // an unknown code, a wind the page does not know, and no reading yet
   assert.equal(lines(view({ now: null, code: 42 }))[0][1], 'Not known (weather code 42), breezy (22 km/h), as of 14:00.');
   assert.equal(lines(view({ wind: null }))[0][1], 'Rain, wind not known (22 km/h), as of 14:00.');

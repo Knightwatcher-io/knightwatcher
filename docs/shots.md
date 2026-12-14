@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR` | opens the page from disk once for each of the 386 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 405 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -90,6 +90,35 @@ may name a size after a second `|`, and the comparison scales the clock's mask w
 clock (`ck=12`), whose digits the comparison leaves out with the rest of the clock; and `mon-skin`
 the court with monarch C in the brown skin (`ms=brown`). Against a reference from before the
 settings these eleven are missing and the rest compare as usual.
+
+The nineteen `read-` shots, between `clock-12` and `mon-skin`, show the readings: the temperature
+under the clock and rain on the way, from the demo's hooks (`tc=` the temperature in degrees
+Celsius, `rn=` rain on the way, `rd=` the household's readings, `tu=` the unit). They are taken at
+640 by 400 unless they name a size; the clock's mask, scaled with the shot, covers only part of
+the readout, and the rest of it is compared.
+
+| Shot | Shows |
+|---|---|
+| `read-quiet` | the camp, all quiet: `ALL QUIET · RAIN 18:00 · 212W · 68% tank` and `7°` under the clock |
+| `read-quiet-f` | the battlement in Fahrenheit (`tu=f`, `tc=-3.6`): `26°`, no rain and no readings |
+| `read-quiet-12` | the 12-hour clock, with one reading, so the backup and the containers follow it: `ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up` |
+| `read-snow-day` | the yard at noon in snow: `-2°`, `SNOW 16:00` in the line |
+| `read-sleet-night` | the battlement at night in sleet: `1°`, `SLEET 23:00` in the line |
+| `read-work-s`, `read-work-m`, `read-work-l-12` | at work under each size of headline, the large one with the 12-hour clock: `7° · RAIN 18:00` |
+| `read-stream`, `read-day-stream` | streaming, a quiet-level condition, by night (`8° · SNOW 16:00`) and by day (`9° · RAIN 18:00`) |
+| `read-sleep` | asleep, dimmed: `-2° · SLEET 23:00` |
+| `read-rain-alone` | no temperature: `RAIN 18:00` alone |
+| `read-warn`, `read-crit` | a warning and a critical condition: no readout |
+| `read-long-tablet`, `read-long-small`, `read-long-43` | a line too long for its box, with a second reading of `21.53°C loft`, at the tablet's 1480 by 924, at 640 by 400 and at 640 by 480, where the box holds fewest and the second reading is dropped |
+| `read-tablet` | the corner at work at the tablet's size |
+| `read-bar` | the review bar's Readings group on (`rg=1`), at 960 by 600, in the yard at noon in snow |
+
+`tools/shots.sh take DIR 'read-*'` takes these alone. Against a reference from before the
+readings they are missing, and every shot whose quiet line shows differs in it, the backup now
+before the containers (`backup 03:12 · 29 up`), the settings shots too, where the line shows
+faintly behind the screen. At 4:3 (`ref-43-` and `orbit-deck-43`) the line, now fitted to its box,
+drops the adverts' part where the box cut it with an ellipsis. `settings-display` also differs in
+the Display page's Temperature row, and the rest compare as usual.
 
 The eleven shots after them show the monarch's colours and the scenes chosen per condition.
 `settings-monarch-colours` is the monarch's page at the tablet's size, where the Hair colour and
@@ -381,7 +410,7 @@ CHROME=/path/to/chrome-headless-shell PAGE=/tmp/kw-code/index.html tools/shots.s
 ```
 
 The comparison prints `identical bytes` only when both sets show the same minute on the clock;
-otherwise `pixels equal outside the clock` is the same result. A set of 386 takes long enough that the two
+otherwise `pixels equal outside the clock` is the same result. A set of 405 takes long enough that the two
 sets seldom show the same minute, and `pixels equal outside the clock` is the usual result.
 
 ## The website's pictures

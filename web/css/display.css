@@ -67,5 +67,10 @@ body.nobar { cursor: none; }
 #clock { font-size: 15cqh; line-height: 0.78; color: var(--fg); }
 /* The 12-hour clock's AM or PM, small after the minutes. */
 #clock small { font-size: .42em; margin-left: .12em; }
+/* The clock's corner: the clock, and under it the readout of the temperature and rain on the way,
+   right-aligned, the detail's size and colour. */
+#corner { display: flex; flex-direction: column; align-items: flex-end; }
+#read { display: none; font-size: 6.4cqh; line-height: 1; color: var(--fg2); white-space: nowrap; margin-top: 0.6cqh; }
+#read.on { display: block; }
 #cap { position: absolute; left: 2.6cqw; bottom: 2.6cqh; font-size: 7cqh; line-height: 1; color: var(--fg); background: var(--kw-caption, rgba(0,0,0,.66)); padding: 0.8cqh 1.4cqw 0.4cqh; opacity: 0; transition: opacity .5s; white-space: nowrap; }
 #cap.on { opacity: 1; }

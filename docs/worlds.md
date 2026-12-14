@@ -388,6 +388,8 @@ quiet line, `captions` for the events, each 1 to 8 templates:
 | quiet: `up` | `{n}` |
 | quiet: `backup` | `{at}` |
 | quiet: `ads` | `{n}`, `{short}` |
+| quiet: `rain`, `snow`, `sleet` | none: refused in a word set; the page words them itself, `RAIN {at}`, `SNOW {at}` and `SLEET {at}`, in every world |
+| quiet: `reading` | none: refused in a word set; the page shows its `{text}` as the collector wrote it, in every world |
 | captions: `ip_banned` | `{addr}`, `{jail}` |
 | captions: `import` | `{title}` |
 | captions: `backup_done` | `{at}` |
@@ -441,8 +443,13 @@ sets, limit)` builds a line from them:
   them.
 
 `join` gives `null` when the set has no templates for a kind of part that was sent, or no part can
-be written. The quiet line is joined within 52 characters (`quietLine`), and a caption, one part
-of the event's type, within 44 (`caption`). Either one shows the collector's text as it is when
+be written. `quietLine` gives `join` the page's own templates for rain on the way and the readings,
+`KW.world.PAGE_QUIET`, beside the set's, since no format yet lets a word set word them; so the
+medieval line reads `ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up`. The quiet line is
+joined within 52 characters, or within the characters its box holds when that is fewer
+(`quietLine(parts, text, limit)`, which `main.js` calls with a smaller limit until the line fits;
+[page.md](./page.md#the-words-over-the-scene)), and a caption, one part of the event's type, within
+44 (`caption`). Either one shows the collector's text as it is when
 there are no parts (an older collector, or an event without them), no words in use, or `join`
 gives `null`. So the medieval words give `ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain`
 where the collector wrote `... 4,812 ads blocked`, `BANISHED 203.0.113.77 · sshd` for `BANNED
@@ -586,7 +593,7 @@ world's by the standard sizes the checks hold it to. What the page does when the
 | a condition with no scene in the chosen world | it plays in the base world's own scene for it, which always exists |
 | a part named but not loaded | the base world's part |
 | a scene under another world's sky | the chosen world's sky set, drawn where the scene's own `sky`, `light` and `ground` say |
-| words without a template for a part | the collector's own line |
+| words without a template for a part | the collector's own line, but for rain on the way and the readings, which the page words itself in every world |
 
 So two styles may share a screen: a condition with no scene in the chosen world, or given a scene
 from another world, plays in that other world's scene, and the status page says so, its Parts entry

@@ -44,7 +44,11 @@ posture and colour, and words are kept to one headline and one line of reason.
 Rules that follow from this:
 
 - The scene fills the screen. Text lies over it: a headline and one line when something needs
-  saying, and only the clock and one small line when all is quiet.
+  saying, and only the clock, the temperature under it and one small line when all is quiet. The
+  small line holds rain on the way and up to two of the household's own readings when they are
+  set up, and fits its box by dropping whole parts from the end. Under the clock, beside a headline
+  that is not a warning, the temperature and rain on the way stay; a warning or a critical
+  condition clears the corner to the clock alone.
 - Text colour is the status: green when quiet, amber for a warning, red when critical, blue while
   something is at work. A world's overlay may give its own shade of each, within a band of hue and
   contrast on black that keeps the meaning ([worlds.md](./worlds.md#words-and-the-overlay)); the
@@ -376,8 +380,8 @@ Each display has a settings screen, opened by pressing and holding anywhere on i
 a tap still toggles full screen. It holds the knight's look (build, weapon, skin, hair colour and
 style, tabard, plume, and under Armour the shield, helmet, plume style, body, shoulders, arms,
 hands, legs, feet and back), the monarch and the monarch's skin, hair and robe, the cat's coat, the display preferences
-(headline size, a 24-hour or 12-hour clock, whether the helmet stays on indoors, whether
-lightning flashes in a storm), which quiet
+(headline size, a 24-hour or 12-hour clock, the temperature in degrees Celsius or Fahrenheit,
+whether the helmet stays on indoors, whether lightning flashes in a storm), which quiet
 scenes take turns and for how long, the scene each offered condition plays in, and a read-only
 status page: the page's version, the state file's age, the sources and the packs. A side rail keeps every page one tap away. A choice applies at once, to the scene
 behind as well, which keeps running dimmed, and there is no Save button; each page ends with a
@@ -441,8 +445,9 @@ A small Python program with no third-party dependencies, run as a container:
   or one web request each;
 - one output, written atomically: `state.json` in a folder the bundled server, or a web server
   of your own, serves;
-- one request to the weather service, only when the user writes `[sources.weather]`: the weather and
-  the sun times at a location rounded to about a kilometre, every 15 minutes by default
+- one request to the weather service, only when the user writes `[sources.weather]`: the weather,
+  the temperature, the day's rain, snow and sleet by the hour and the sun times at a location
+  rounded to about a kilometre, every 15 minutes by default
   ([configuration.md](./configuration.md#the-weather));
 - one message to the project, the usage counts, and only when the user turns them on with
   `KW_ANALYTICS=on`: a few counts and built-in ids sent to the project at start and every six

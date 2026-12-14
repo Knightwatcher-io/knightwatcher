@@ -51,8 +51,8 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
 4. **The page's own**, the "page's own" in the reference: the medieval world, which is the base
    pack's defaults for the knight, monarch A with each monarch's own colours, the goblin, the fly,
    the medieval devices, words and overlay, all five quiet scenes, and each condition in its own
-   scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on
-   and ten minutes for each quiet scene.
+   scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on,
+   the temperature in Celsius and ten minutes for each quiet scene.
 
 A value a level holds that the page does not know is ignored at that level, and the next one down
 is used. So is a long name, `"<pack>/<id>"`, of something the display has not loaded.
@@ -701,6 +701,7 @@ How every display shows the words. A choice made on a wall's settings screen or 
 |---|---|---|---|---|
 | `headline` | `"small"`, `"medium"` or `"large"` | none; the page's own is `"medium"` | display | The size of the headline. |
 | `clock` | `24` or `12` | none; the page's own is `24` | display | Whether the clock shows 24 hours or 12. |
+| `temperature` | `"celsius"` or `"fahrenheit"` | none; the page's own is `"celsius"` | display | Whether the temperature by the clock is in degrees Celsius or Fahrenheit. It converts the weather's temperature alone; the household's own readings are shown as their sources give them. |
 | `helmet_indoors` | `true` or `false` | none; the page's own is `false` | display | Whether the helmet stays on in the house and the smithy. |
 | `lightning` | `true` or `false` | none; the page's own is `true` | display | Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true. |
 
@@ -890,6 +891,15 @@ drops the reading the collector kept for the old one.
 **The flash.** `lightning` in `[display]` turns the lightning flash off for every display that has
 not chosen for itself: a storm is then dark rain and cloud with no flash. Each wall may choose on
 its settings screen's Display page ([display.md](./display.md#the-settings-screen)).
+
+**The temperature.** Each wall shows the temperature under its clock, as a whole number of degrees
+with no letter: `7°` while all is quiet, and `7° · RAIN 18:00` beside a headline that is not a
+warning. It is shown while the reading is no more than two hours old, and never under a warning or
+a critical condition. `temperature = "fahrenheit"` in `[display]` gives it in degrees Fahrenheit
+(`45°`) on every display that has not chosen for itself, and each wall may choose on its Display
+page. The setting converts the weather's temperature alone: the household's readings of
+`[[sources.json]]` are shown as their sources give them, and rain on the way keeps the collector's
+24-hour time on every display.
 
 **Far north and far south.** Under a midnight sun the state file holds no sunrise or sunset, the
 same as in a polar night, so the wall draws night until the sun sets again.

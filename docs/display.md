@@ -109,6 +109,23 @@ battlement by day in clear weather, the camp at dusk in rain with a breeze, the 
 snow, and the battlement at night in a storm with a strong wind. Its other steps show no weather,
 the night every shot is compared against.
 
+**The demo's readings.** The demo starts with no readings either, as a wall with no weather source
+and no `show`: no temperature under the clock, and a quiet line of all quiet, the backup, the
+containers up and the blocked count. The Sky row's fourth group, **Readings**, turns them on: a
+temperature and rain on the way by the weather the row has chosen, and two of the household's own
+readings, `212W` and `68% tank`, invented. A press stops the demo loop and writes `rg=1` into the
+address while it is on. The demo loop's four steps with a sky show them as Readings On would, and
+its other steps none. The address's `tc=`, `rn=` and `rd=` turn the readings on and set what they
+name ([The address](#the-address)).
+
+| Sky weather | Temperature | Rain on the way |
+|---|---|---|
+| none (Off) | 7° | `RAIN 18:00` |
+| clear, cloud, overcast, fog | 9°, 8°, 7°, 4° | `RAIN 18:00` |
+| drizzle, rain, heavy rain, thunder | 8°, 7°, 6°, 12° | `RAIN 18:00` |
+| sleet | 1° | `SLEET 16:00` |
+| snow | -2° | `SNOW 16:00` |
+
 **Wait.** Served over HTTP, the page draws the quiet scene with no words and no bar until the
 first answer for the state file arrives.
 
@@ -146,7 +163,23 @@ hides the review bar and drives the display:
 - With no known condition the quiet scenes the settings choose take turns, ten minutes each
   unless the settings set another length (`LIVE_TURN_MS` in `main.js` is the ten), and the small
   line is the quiet line, built from `quiet_parts` in the world's words or `quiet_line` as it is
-  (see [The words over the scene](./page.md#the-words-over-the-scene)).
+  (see [The words over the scene](./page.md#the-words-over-the-scene)). It holds rain on the way
+  and the household's readings of `[[sources.json]]` when the collector has them, after all quiet
+  and before the backup: `ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up`. Built from the
+  parts, it is fitted to its box, dropping whole parts from the end (the blocked count first,
+  then the containers, the backup, the second reading, the first and rain on the way) rather than
+  cutting one, so a narrower screen or the 12-hour clock shows fewer parts. The collector's own
+  line, shown when the world has no words, is cut by the box as before.
+- Under the clock, the readout gives the temperature and rain on the way, in the detail's size
+  and colour. While all is quiet it is the temperature alone, `7°`, since rain on the way is in
+  the quiet line. Under a condition at work, at a quiet level (streaming) or asleep it is the
+  temperature and rain on the way, `7° · RAIN 18:00`, or either alone. Under a warning, a
+  critical condition or NO SIGNAL there is none.
+  The temperature is the reading's, shown while the reading is no more than two hours from the
+  display's clock either way, as a whole number of degrees in the display's unit
+  ([Settings](#settings)), with no letter: `7°` in Celsius is `45°` in Fahrenheit. Rain on the way
+  is the collector's 24-hour time on every display. The household's readings are never in the
+  corner.
 - The file's `defaults` go to the settings (see [Settings](#settings)), which apply any change at
   once. With each fetch of the state file the page also asks `api/settings` for the shared
   settings (see [The shared settings](#the-shared-settings)).
@@ -255,7 +288,7 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
 
 1. **The address's hooks**: `wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
    `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`,
-   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=`, `lt=` and `sc=` (see [The address](#the-address)).
+   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=`, `tu=`, `lt=` and `sc=` (see [The address](#the-address)).
    They keep screenshots the same whatever is saved.
 2. **The saved settings**, made on the settings screen. Served by the bundled server they are the
    deployment's, kept by the server and the same on every display (see
@@ -271,8 +304,8 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
    each monarch's own hair and robe ("As drawn", `null` in what `now()` gives), the mouser cat in
    its calico coat, the goblin, the fly,
    the medieval devices, overlay and words, all five quiet scenes, and each condition in its own
-   scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, and
-   ten minutes for each quiet scene in live mode and one in the demo.
+   scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on,
+   the temperature in Celsius, and ten minutes for each quiet scene in live mode and one in the demo.
 
 The keys, the values each may take and the page's own defaults come from the settings schema,
 `collector/settings-schema.json`, through the copy `tools/settings-schema.js` writes between the
@@ -283,7 +316,7 @@ a long name, is held to its `long_name` by `tests/web/settings-schema.test.js`. 
 `arms`, `hands`, `legs`, `feet` and `back`), `monarch`, `monarch_skin`, `monarch_hair`,
 `monarch_robe`, `pet`, `pet_coat`, `foe`, `critter`, `props`, `overlay` and `words`, and two tables, `items` (a slot to
 an item's long name) and `devices` (a kind of device to a prop set);
-`display` holds `headline`, `clock`, `helmet_indoors` and `lightning`; `quiet` holds `scenes` and `minutes`;
+`display` holds `headline`, `clock`, `temperature`, `helmet_indoors` and `lightning`; `quiet` holds `scenes` and `minutes`;
 `scenes` holds a scene id for each condition offered, by its condition id. Which conditions are
 offered, and which scenes each may take, the store works out from the world it is given: each
 scene's `can` and each condition's own scene in the base world, from the medieval preset or, without
@@ -680,10 +713,14 @@ world's scenes. The page ends with the reset of the look, whose words name the p
 ("the mouser cat, calico"). The pet cannot be turned off. The rail calls it "The cast", and the
 address still opens it with `set=pet`.
 
-**Display.** The headline size (small, medium, large), the clock (24 hour, 12 hour), the helmet
-indoors (off in the house and the smithy, or kept on everywhere) and the lightning flash (On, the
-sky flashes in a storm; Off, the storm without the flash). The flash lights the sky alone, never
-the knight or the words, so the status colours stay true.
+**Display.** The headline size (small, medium, large), the clock (24 hour, 12 hour), the
+temperature (Celsius, `7°C`, or Fahrenheit, `45°F`), the helmet indoors (off in the house and the
+smithy, or kept on everywhere) and the lightning flash (On, the sky flashes in a storm; Off, the
+storm without the flash). The flash lights the sky alone, never the knight or the words, so the
+status colours stay true. The temperature converts the weather's reading alone: the household's
+readings in the quiet line are shown as their sources give them. The reset button names the
+defaults: "a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on and
+the temperature in Celsius".
 
 **Quiet scenes.** The five quiet scenes, each with a picture drawn by its own code and a switch,
 and once another world gives quiet scenes, each world's under its name, the world in use's first;
@@ -719,9 +756,13 @@ The **Weather** entry says what the sky is drawn from, from the last valid state
 - with no `facts.weather`: "Off. The sky is night, as the collector reads no weather.";
 - with a section the page refuses: "Refused: the state file's weather breaks the contract, so the
   sky is night.", in amber;
-- otherwise the reading in the display's clock, "Rain, breezy (22 km/h), as of 14:00." (or "No
-  reading of the weather yet." while `at` is `null`), "Weather from more than two hours ago is not
-  drawn." in amber while it is stale, and today's sun times, "Sunrise 07:47, sunset 15:53.", or
+- otherwise the reading in the display's clock, with the temperature in the display's unit and
+  its letter, "Rain, breezy (22 km/h), 45°F, as of 2:00 PM." (with no temperature in the reading,
+  none; or "No reading of the weather yet." while `at` is `null`); while the reading is fresh,
+  rain on the way in the display's clock, "Rain on the way at 14:00.", "Snow on the way at 4:00
+  PM." or "No rain, snow or sleet on the way today." (no such line from a collector from before
+  rain on the way); "Weather from more than two hours ago is not drawn, and its temperature is not
+  shown." in amber while it is stale; and today's sun times, "Sunrise 07:47, sunset 15:53.", or
   "The sun does not rise or set today." for a polar day or night, or "No sun times for today, so
   the sky is night.";
 - whenever the source is on, its reading drawn or refused, the credit "Weather data by
@@ -797,8 +838,8 @@ the page looks exactly as before there were settings.
 The hash holds the demo's settings and a set of test hooks. `h=`, `hs=`, `t=`, `kx=`, `pt=`, `pl=`,
 `set=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
 `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`, `pc=`,
-`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `lt=`, `sc=`) and the sky's (`tod=`, `wx=`, `wn=` and
-`wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `e=`, `sw=`, `dv=`, `st=` and `sm=` act in the demo and do nothing elsewhere. The
+`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `sc=`) and the sky's (`tod=`, `wx=`, `wn=` and
+`wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=` and `rg=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
 settings hooks, `h=` and `hs=` are the highest of the settings' levels (see [Settings](#settings)):
 each outranks this display's saved choices and the state file's defaults while the address holds
 it, and a value it does not know is ignored, with a line in the console, so that the next level
@@ -830,7 +871,12 @@ down is used.
 | `mh=`, `mr=` | the monarch's hair and robe: the id of one of the base pack's hair swatches and of one of its tabard swatches, such as `mh=silver&mr=teal`. Without them, each monarch's own colours |
 | `sc=` | the scene a condition plays in: `<condition>:<scene>`, by the contract's ids, separated by commas, such as `sc=cpu_hot:camp,pi_silent:battlement`. A pair the page cannot act is ignored, with a line in the console |
 | `ck=` | the clock: `24`, or `12` for 9:42 with a small PM |
+| `tu=` | the temperature's unit: `c` Celsius or `f` Fahrenheit, at the address's level of `display.temperature`. Another value goes to the settings as it is, which ignore it with a line in the console, as for `ck=` |
 | `lt=` | the lightning flash: `on` or `off` |
+| `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
+| `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00` |
+| `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
+| `rg=` | the review bar's Readings group: `1` on, `0` off. A value of `tc=`, `rn=`, `rd=` or `rg=` the page cannot read is ignored with a line in the console, `knightwatcher: readings: tc= "61" in the address is ignored: not a temperature from -60 to 60`, as the sky's are |
 | `tod=` | the sky's clock, in the display's local time: `HH:MM`, `HH:MM:SS` or `YYYY-MM-DDTHH:MM[:SS]`, such as `tod=2026-12-03T15:53`. With `t=` it stays there, and without it runs on from there. A time with no date is on the display's date, or on 3 December 2026 with `t=`. The sun times are the state file's when it has them, and otherwise the demo's sun day (sunrise 07:47, sunset 15:53). With `t=` and no `tod=` the sky's clock stands at 22:00 on 3 December 2026, so a shot's moon is the same whatever day it is taken |
 | `wx=` | the weather now: `off`, no weather at all, or one of `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` and `thunder`. With `tod=` or `wx=` a sky is drawn where the state file has no weather, clear and calm unless the hooks say otherwise |
 | `wn=` | the wind: `calm`, `breezy` or `strong`; calm when `wx=` comes without it |
@@ -921,6 +967,14 @@ and the server's words after "Not saved: ". A new device is filled in first and 
 by Add to the list. A change to the look, display, quiet scenes or scenes is sent to
 `api/settings`, as a wall's screen sends it. Put everything back, at the foot of the `.env`
 section, asks first and says what it clears.
+
+The Household display section holds the rows of a wall's Display page, from the headline size to
+the lightning flash, the temperature's unit (Celsius or Fahrenheit) among them. The entries of
+`[[sources.json]]` are listed as `config.toml` has them, read only, each by what it is: a check
+says the condition it acts as and its words; a reading says what its `show` puts in the quiet
+line, `Shows "{value}W" in the quiet line while all is quiet.`, and how often it is read; and one
+that is both says the first, then `It also shows "disk {value} C" in the quiet line while all is
+quiet.`
 
 `?t=` on its address holds the previews' knights at one moment, for screenshots.
 

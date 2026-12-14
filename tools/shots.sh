@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression screenshots of the page in demo mode, and a comparison of two sets of them.
 #
-#   CHROME=/path/to/chrome-headless-shell tools/shots.sh take DIR
+#   CHROME=/path/to/chrome-headless-shell tools/shots.sh take DIR [PATTERN...]
 #   tools/shots.sh compare REFERENCE_DIR RESULT_DIR
 #   CHROME=/path/to/chrome-headless-shell tools/shots.sh worlds DIR
 #   tools/shots.sh compare-worlds REFERENCE_DIR RESULT_DIR
@@ -9,6 +9,7 @@
 #
 # take opens web/index.html from disk once per entry in SHOTS, with time frozen by the address's
 # t= hook, and writes DIR/<name>.png at 960 by 600, or at the size an entry names after a second |.
+# Given patterns, such as 'read-*', it takes only the shots whose names match one of them.
 # It exits 1, naming each shot, when the browser wrote no file for one. PAGE names another copy of
 # the page to shoot, such as an older version kept outside the repository. compare decodes each
 # pair of PNGs and counts the pixels that differ outside the clock, whose digits change with the
@@ -122,6 +123,33 @@ SHOTS=(
   "settings-tablet|bar=0&t=2300&is=house&set=knight|1480,924"
   "settings-monarch-skin|bar=0&t=2300&is=battlement&set=monarch&mon=b&ms=deep"
   "clock-12|bar=0&t=2300&is=camp&ck=12"
+  # the readings (tc= the temperature in degrees Celsius, rn= rain on the way, rd= the household's
+  # readings, tu= the unit), at 640 by 400 unless an entry names a size: the quiet line with rain on
+  # the way and two readings and the temperature under the clock, in Celsius and in Fahrenheit, and
+  # with the 12-hour clock, whose wider corner leaves the line room for fewer parts; snow by day and
+  # sleet by night; the readout under each size of headline at work, under a quiet-level condition
+  # by night and by day, asleep and with rain on the way alone, and none under a warning or a
+  # critical condition; a line whose parts are dropped to fit its box at the tablet's size, at 640
+  # by 400 and at 640 by 480; the corner at the tablet's size; and the review bar's Readings group on
+  "read-quiet|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,68%25%20tank|640,400"
+  "read-quiet-f|bar=0&t=2300&is=battlement&tc=-3.6&tu=f|640,400"
+  "read-quiet-12|bar=0&t=2300&is=camp&ck=12&tc=7&rn=rain:18:00&rd=212W|640,400"
+  "read-snow-day|bar=0&t=2300&is=yard&tod=12:00&wx=snow&tc=-2&rn=snow:16:00&rd=212W|640,400"
+  "read-sleet-night|bar=0&t=2300&is=battlement&tod=22:00&wx=sleet&tc=1&rn=sleet:23:00&rd=68%25%20tank|640,400"
+  "read-work-s|bar=0&t=2300&on=ssh&hs=s&tc=7&rn=rain:18:00&rd=212W|640,400"
+  "read-work-m|bar=0&t=2300&on=update&hs=m&tc=7&rn=rain:18:00|640,400"
+  "read-work-l-12|bar=0&t=2300&on=ssh&hs=l&ck=12&tc=7&rn=rain:18:00|640,400"
+  "read-stream|bar=0&t=2300&on=plex&tc=8&rn=snow:16:00|640,400"
+  "read-day-stream|bar=0&t=2300&on=plex&tod=12:00&wx=clear&tc=9&rn=rain:18:00|640,400"
+  "read-sleep|bar=0&t=2300&on=night&tc=-2&rn=sleet:23:00|640,400"
+  "read-rain-alone|bar=0&t=2300&on=ssh&rn=rain:18:00|640,400"
+  "read-warn|bar=0&t=2300&on=disk&tc=7&rn=rain:18:00&rd=212W|640,400"
+  "read-crit|bar=0&t=2300&on=wan&tc=7&rn=rain:18:00|640,400"
+  "read-long-tablet|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,21.53%C2%B0C%20loft|1480,924"
+  "read-long-small|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,21.53%C2%B0C%20loft|640,400"
+  "read-long-43|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,21.53%C2%B0C%20loft|640,480"
+  "read-tablet|bar=0&t=2300&on=ssh&tc=7&rn=rain:18:00|1480,924"
+  "read-bar|t=2300&is=yard&rg=1&wx=snow&tod=12:00|960,600"
   "mon-skin|bar=0&t=3450&on=ssh&mon=c&ms=brown"
   # the monarch's hair and robe (mh= and mr=): the monarch's page at the tablet's size, where both
   # rows show, and each monarch at court in two combinations, one of them on another skin
@@ -835,11 +863,28 @@ sys.exit(1 if bad else 0)
 PY
 }
 
+# The entries of SHOTS whose names match one of the patterns given, into picked; exits 2 when a
+# pattern matches none.
+pick() {
+  local pat entry found
+  picked=()
+  for pat in "$@"; do
+    found=""
+    for entry in "${SHOTS[@]}"; do
+      # shellcheck disable=SC2053 # the pattern is matched as a glob
+      if [[ "${entry%%|*}" == $pat ]]; then picked+=("$entry"); found=1; fi
+    done
+    [[ -n "$found" ]] || { echo "shots: no shot's name matches $pat" >&2; exit 2; }
+  done
+}
+
 case "${1:-}" in
-  take) [[ $# -eq 2 ]] || { echo "usage: $0 take DIR" >&2; exit 2; }; take "$2" ;;
+  take)
+    [[ $# -ge 2 ]] || { echo "usage: $0 take DIR [PATTERN...]" >&2; exit 2; }
+    if [[ $# -gt 2 ]]; then pick "${@:3}"; take "$2" "${picked[@]}"; else take "$2"; fi ;;
   compare) [[ $# -eq 3 ]] || { echo "usage: $0 compare REFERENCE_DIR RESULT_DIR" >&2; exit 2; }; compare "$2" "$3" ;;
   worlds) [[ $# -eq 2 ]] || { echo "usage: $0 worlds DIR" >&2; exit 2; }; worlds "$2" ;;
   compare-worlds) [[ $# -eq 3 ]] || { echo "usage: $0 compare-worlds REFERENCE_DIR RESULT_DIR" >&2; exit 2; }; WHICH=worlds compare "$2" "$3" ;;
   site) [[ $# -eq 1 ]] || { echo "usage: $0 site" >&2; exit 2; }; site ;;
-  *) echo "usage: $0 take DIR | compare REFERENCE_DIR RESULT_DIR | worlds DIR | compare-worlds REFERENCE_DIR RESULT_DIR | site" >&2; exit 2 ;;
+  *) echo "usage: $0 take DIR [PATTERN...] | compare REFERENCE_DIR RESULT_DIR | worlds DIR | compare-worlds REFERENCE_DIR RESULT_DIR | site" >&2; exit 2 ;;
 esac

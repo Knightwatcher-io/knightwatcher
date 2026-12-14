@@ -62,7 +62,14 @@
   }
   /* The collector's own words for the quiet line (quiet_line() in collector/runner.py), which write
      the demo's quiet_line, the text shown without a world's words. */
-  const COLLECTOR_QUIET = { quiet: ['ALL QUIET'], up: ['{n} up'], backup: ['backup {at}'], ads: ['{n} ads blocked', '{short} ads blocked', '{short} blocked'] };
+  const COLLECTOR_QUIET = { quiet: ['ALL QUIET'], rain: ['RAIN {at}'], snow: ['SNOW {at}'], sleet: ['SLEET {at}'], reading: ['{text}'],
+    up: ['{n} up'], backup: ['backup {at}'], ads: ['{n} ads blocked', '{short} ads blocked', '{short} blocked'] };
+  /* The invented readings the review bar's Readings group shows, by the sky's weather: the
+     temperature in degrees Celsius and rain on the way ([temperature, kind, at]), with two of the
+     household's own readings beside them. Off, no weather, is a mild night with rain later. */
+  const READ_BY_WEATHER = { off: [7, 'rain', '18:00'], clear: [9, 'rain', '18:00'], cloud: [8, 'rain', '18:00'], overcast: [7, 'rain', '18:00'], fog: [4, 'rain', '18:00'],
+    drizzle: [8, 'rain', '18:00'], rain: [7, 'rain', '18:00'], heavy_rain: [6, 'rain', '18:00'], sleet: [1, 'sleet', '16:00'], snow: [-2, 'snow', '16:00'], thunder: [12, 'rain', '18:00'] };
+  const READ_TEXTS = ['212W', '68% tank'];
   /* The demo loop's steps. A step with sky shows that time, weather and wind, as the Sky row would
      set them ([time, weather, wind], the wind calm when left out); the rest show no weather, the
      night of a wall without the source. */
@@ -90,6 +97,9 @@
   const WEATHERS = { clear: 'Clear', cloud: 'Cloud', overcast: 'Overcast', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', heavy_rain: 'Heavy rain', sleet: 'Sleet', snow: 'Snow', thunder: 'Thunder' };
   const WINDS = { calm: 'Calm', breezy: 'Breezy', strong: 'Strong' };
   const SKY_KEYS = ['tod', 'wx', 'wn'], NO_SKY = Object.freeze({ tod: null, wx: null, wn: null });
+  /* The keys of S written into the address only while they are set: the sky's and the Readings
+     group's, rg. */
+  const WHEN_SET = SKY_KEYS.concat('rg');
   /* Whether a sky asked for ({ tod, wx, wn }) is no weather at all. */
   const skyOff = k => k.wx === 'off' || (!k.tod && !k.wx);
   /* The sky the demo asks for: the loop's step's while the loop runs, none for a step without one,
@@ -230,14 +240,36 @@
      4,812, then 11.3k, 240k, 1.4M. */
   const count = n => n.toLocaleString('en-GB');
   const shortCount = n => (n < 1e4 ? count(n) : n < 1e5 ? (n / 1e3).toFixed(1) + 'k' : n < 1e6 ? Math.floor(n / 1e3) + 'k' : (n / 1e6).toFixed(1) + 'M');
-  /* The quiet line for n adverts blocked, as the collector sends it: its parts, and the quiet_line
-     it writes from them. */
-  function quietFor(n) {
-    const parts = [{ k: 'quiet' }, { k: 'up', n: '29' }, { k: 'backup', at: '03:12' }, { k: 'ads', n: count(n), short: shortCount(n) }];
+  /* The readings the demo shows, or null for none, as a wall with no weather source and no show:
+     { temp, rain, texts }, temp the temperature in degrees Celsius or null, rain rain on the way as
+     the quiet line's part ({ k, at }) or null, and texts the household's readings. The address's
+     tc=, rn= and rd= (KW.hooks.readings) turn them on and set what they name; the rest are the
+     Readings group's invented ones while it is on (rg=1), or while a step of the demo loop shows a
+     sky, and absent otherwise. */
+  function readingsNow() {
+    const h = (KW.hooks && KW.hooks.readings) || {}, given = h.temp != null || h.rain != null || h.texts != null;
+    const group = S && (S.demo === '1' ? !!stepSky : S.rg === '1');
+    if (!given && !group) return null;
+    const sky = skyAsked(), wx = skyOff(sky) ? 'off' : sky.wx || 'clear', inv = READ_BY_WEATHER[wx] || READ_BY_WEATHER.off;
+    return {
+      temp: h.temp != null ? h.temp : group ? inv[0] : null,
+      rain: h.rain || (group ? { k: inv[1], at: inv[2] } : null),
+      texts: h.texts || (group ? READ_TEXTS.slice() : [])
+    };
+  }
+  /* The quiet line for n adverts blocked, as the collector sends it: its parts, in the collector's
+     order (all quiet, rain on the way, the readings, the backup, the containers up and the
+     adverts), and the quiet_line it writes from them. r is readingsNow()'s, or none. */
+  function quietFor(n, r) {
+    const parts = [{ k: 'quiet' }];
+    if (r && r.rain) parts.push({ k: r.rain.k, at: r.rain.at });
+    if (r) for (const text of r.texts) parts.push({ k: 'reading', text });
+    parts.push({ k: 'backup', at: '03:12' }, { k: 'up', n: '29' }, { k: 'ads', n: count(n), short: shortCount(n) });
     return { parts, text: KW.world.join(parts, COLLECTOR_QUIET, KW.world.QUIET_MAX) };
   }
-  /* The quiet line and an event's caption, shown as live mode shows them. */
-  const idleLine = () => { const q = quietFor(ads); return KW.world.quietLine(q.parts, q.text); };
+  /* The quiet line and an event's caption, shown as live mode shows them: the line as its parts and
+     the collector's own text, which main.js fits to its box. */
+  const idleLine = () => { const q = quietFor(ads, readingsNow()); return { parts: q.parts, own: q.text }; };
   const captionOf = type => { const e = EVENTS[type]; return KW.world.caption(e.type, e.parts, e.text); };
   /* The entries on, highest first, each id once: of Under strain's entries the first on. */
   const active = () => { const on = S.on.split(',').filter(Boolean), ids = new Set(); return CONDS.filter(c => on.includes(c.key) && !ids.has(c.id) && ids.add(c.id)); };
@@ -289,11 +321,14 @@
     // knight looks towards the first of them
     if (w.id === 'device_down') w = Object.assign({}, w, downWords(list) || {}, { place: ST.lookPlace(downOf(list), placed.at) });
     E.input = Object.assign({ w, is: S.is, turnMs: DEMO_TURN_MS, devices: placed.devices, tv: isOn('streaming'), helmet: S.h }, KW.ui.extras(DEMO_TURN_MS));
-    KW.ui.show({ st: w.st, hl: w.hl, sub: w.sub, quiet: idleLine(), more: { n: others.length, crit: others.some(c => c.lv >= 4) },
-      id: w.id, streams: ST.streamsOf(streams), behind: isOn('streaming') && w.id !== 'streaming' });
+    const r = readingsNow(), q = idleLine();
+    KW.ui.show({ st: w.st, hl: w.hl, sub: w.sub, quiet: q, more: { n: others.length, crit: others.some(c => c.lv >= 4) },
+      id: w.id, streams: ST.streamsOf(streams), behind: isOn('streaming') && w.id !== 'streaming',
+      temp: r ? r.temp : null, rain: r ? KW.world.rainWords(q.parts) : '' });
     // the helmet and the headline size go into the address only when the address or this bar set
-    // them, otherwise they are the settings' (KW.hooks.fixed); the sky's only while it is set
-    const inHash = ([k, v]) => (SKY_KEYS.includes(k) ? !!v : (k !== 'h' && k !== 'hs') || KW.hooks.fixed.has(k));
+    // them, otherwise they are the settings' (KW.hooks.fixed); the sky's and the Readings group's
+    // only while they are set
+    const inHash = ([k, v]) => (WHEN_SET.includes(k) ? !!v : (k !== 'h' && k !== 'hs') || KW.hooks.fixed.has(k));
     history.replaceState(null, '', '#' + Object.entries(S).filter(inHash).map(([k, v]) => k + '=' + encodeURIComponent(v).replace(/%3A/g, ':')).join('&'));
   }
 
@@ -365,20 +400,23 @@
     if (had) refocus([had]);
   }
 
-  /* The Sky row's buttons pressed for the sky the demo asks for: the loop's step while it runs. */
+  /* The Sky row's buttons pressed for the sky the demo asks for, and its Readings group for the
+     readings it shows: the loop's step while it runs. */
   function renderSky() {
     if (!skyEl) return;
     const k = skyAsked(), off = skyOff(k), time = off ? 'off' : k.tod ? (TIMES.find(t => t[2] && t[2] === k.tod) || [''])[0] : 'live';
+    const reading = S.demo === '1' ? !!stepSky : S.rg === '1';
     for (const b of skyEl.querySelectorAll('button')) {
       const [g, v] = b.dataset.key.split(':');
-      b.setAttribute('aria-pressed', String(g === 'time' ? v === time : !off && v === (g === 'wx' ? k.wx || 'clear' : k.wn || 'calm')));
+      b.setAttribute('aria-pressed', String(g === 'rg' ? (v === '1') === reading : g === 'time' ? v === time : !off && v === (g === 'wx' ? k.wx || 'clear' : k.wn || 'calm')));
     }
   }
   /* A press of the Sky row: stops the demo loop, as the quiet scene's buttons do, and sets the time
-     (by its name in TIMES), the weather or the wind. */
+     (by its name in TIMES), the weather, the wind or the Readings group. */
   function setSky(group, v) {
     if (!running) return;
     S.demo = '0';
+    if (group === 'rg') { S.rg = v === '1' ? '1' : ''; apply(); return; }
     const off = skyOff(S);
     if (group === 'time') {
       if (v === 'off') { S.tod = S.wx = S.wn = ''; }
@@ -419,7 +457,8 @@
     // the Sky row and the Devices panel, rows of their own before the reviewer's notes
     skyEl = el('div', { className: 'grp sky', id: 'sky' });
     skyEl.setAttribute('role', 'group'); skyEl.setAttribute('aria-label', 'Sky');
-    for (const [group, label, list] of [['time', 'Time', TIMES.map(t => [t[0], t[1]])], ['wx', 'Weather', Object.entries(WEATHERS)], ['wn', 'Wind', Object.entries(WINDS)]]) {
+    for (const [group, label, list] of [['time', 'Time', TIMES.map(t => [t[0], t[1]])], ['wx', 'Weather', Object.entries(WEATHERS)], ['wn', 'Wind', Object.entries(WINDS)],
+      ['rg', 'Readings', [['0', 'Off'], ['1', 'On']]]]) {
       skyEl.appendChild(el('span', { textContent: label }));
       for (const [v, name] of list) {
         const b = el('button', { type: 'button', textContent: name });
@@ -513,8 +552,8 @@
     tick,
     /* The quiet line, the events and the streams, for the tests. */
     quietFor, captionOf, EVENTS, STREAMS, streamsFor, detailFor,
-    /* The Sky row's times and the loop, for the tests. */
-    TIMES, DEMO,
+    /* The Sky row's times, the loop and the readings it shows, for the tests. */
+    TIMES, DEMO, READ_BY_WEATHER, READ_TEXTS, readings: () => readingsNow(),
     /* The devices, for the tests: the kinds and the default set, the rules the panel keeps, and
        the panel's set as it stands. */
     SET_KEY, KINDS, DEFAULT_SET, nameMax, cleanName, freshName, fits, readSet, loadSet, listOf, named, downWords, fullNote,

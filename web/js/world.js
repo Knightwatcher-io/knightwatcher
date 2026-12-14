@@ -1368,11 +1368,26 @@
     return clip(line(), limit);
   }
   const text = v => (typeof v === 'string' ? v : '');
+  /* The parts of the quiet line no word set can word, since a pack's quiet templates are for the
+     four kinds of QUIET_PARTS alone (KW.pack): rain on the way and the household's readings, in
+     the collector's own words, the page's for every world. A word set's templates for a kind come
+     first, should a later format allow them. */
+  const PAGE_QUIET = { rain: ['RAIN {at}'], snow: ['SNOW {at}'], sleet: ['SLEET {at}'], reading: ['{text}'] };
+  const RAIN_KINDS = ['rain', 'snow', 'sleet'];
   /* The quiet line the page shows: built from the collector's quiet_parts in the words in use, or
-     the collector's quiet_line as it is. */
-  function quietLine(parts, own) {
-    const sets = api.words && api.words.quiet, s = sets ? filled(parts, sets, QUIET_MAX) : null;
+     the collector's quiet_line as it is. limit is how many characters the line's box holds, at
+     most QUIET_MAX, its length without one: join() drops whole parts from the end until the line
+     fits, so the box never cuts a part. The collector's own line is not fitted. */
+  function quietLine(parts, own, limit) {
+    const n = Number.isInteger(limit) && limit > 0 ? Math.min(limit, QUIET_MAX) : QUIET_MAX;
+    const sets = api.words && api.words.quiet, s = sets ? filled(parts, Object.assign({}, PAGE_QUIET, sets), n) : null;
     return s === null ? text(own) : s;
+  }
+  /* Rain on the way in the quiet line's words, for the readout under the clock: the first part of
+     kind rain, snow or sleet filled from PAGE_QUIET, RAIN 18:00, or '' when there is none. */
+  function rainWords(parts) {
+    const p = Array.isArray(parts) ? parts.find(q => isObj(q) && RAIN_KINDS.includes(q.k)) : null;
+    return (p && fillIn(PAGE_QUIET[p.k][0], p)) || '';
   }
   /* An event's caption: built from its parts in the words in use for its type, or its text as it
      is. */
@@ -2053,5 +2068,5 @@
   }
 
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, changes: 0 };
+    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, changes: 0 };
 })(window.KW);

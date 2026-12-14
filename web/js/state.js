@@ -173,11 +173,26 @@
     return out;
   }
   const wholeIn = (v, lo, hi) => v === null || (Number.isInteger(v) && v >= lo && v <= hi);
+  /* The temperature of a reading as the page reads it: a number from -100 to 100, in degrees
+     Celsius, or null for any other value or none. */
+  const TEMP_C_MAX = 100, RAIN_KINDS = ['rain', 'snow', 'sleet'];
+  const tempOf = v => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= TEMP_C_MAX ? v : null);
+  /* Rain on the way as the page reads it, { what, at } with at in ms, or null for none or a value
+     that breaks its rule. */
+  function rainOf(v) {
+    if (!isObj(v) || !RAIN_KINDS.includes(v.what)) return null;
+    const at = utcMs(v.at, true);
+    return Number.isNaN(at) ? null : { what: v.what, at };
+  }
   /* facts.weather as the page reads it, or null when there is none or it breaks the contract:
-     { at, now, wind, code, kmh, sun }, at the reading's time in ms or null, now and wind a value the
-     page knows or null (a value it does not know reads as null, and is drawn clear or calm), code
-     and kmh the provider's figures for the status page, and sun the sun times (sunOf), null when
-     the list breaks its rules: the reading still stands, and the sky is night. A key the page does
+     { at, now, wind, code, kmh, sun, tempC, rain }, at the reading's time in ms or null, now and
+     wind a value the page knows or null (a value it does not know reads as null, and is drawn clear
+     or calm), code and kmh the provider's figures for the status page, sun the sun times (sunOf),
+     null when the list breaks its rules: the reading still stands, and the sky is night. tempC is
+     the temperature (tempOf) and rain rain on the way (rainOf), each null when the reading has none
+     or breaks its rule, and both null for a reading of a collector from before them, which has the
+     six keys alone: neither ever refuses the section. rainKnown says whether the section has a rain
+     at all, so that the status page says nothing of rain for such a collector. A key the page does
      not know is ignored, as in every section. */
   function weatherOf(sec) {
     if (!isObj(sec) || !['at', 'now', 'wind', 'code', 'wind_kmh', 'sun'].every(k => has(sec, k))) return null;
@@ -188,7 +203,35 @@
     const set = [sec.at, sec.wind, sec.code, sec.wind_kmh].filter(v => v !== null).length;
     if ((set !== 0 && set !== 4) || (at === null && sec.now !== null)) return null;
     return { at, now: SKY_STATES.includes(sec.now) ? sec.now : null, wind: SKY_WINDS.includes(sec.wind) ? sec.wind : null,
-      code: sec.code, kmh: sec.wind_kmh, sun: sunOf(sec.sun) };
+      code: sec.code, kmh: sec.wind_kmh, sun: sunOf(sec.sun),
+      tempC: at === null ? null : tempOf(sec.temp_c), rain: at === null ? null : rainOf(sec.rain), rainKnown: has(sec, 'rain') };
+  }
+  /* The temperature now of a view (map's, or null) at the page's clock nowMs: the reading's tempC
+     while it is fresh, within WEATHER_STALE_MS of nowMs either way, and null otherwise. */
+  function tempNow(view, nowMs) {
+    const wx = isObj(view) && isObj(view.weather) ? view.weather : null;
+    if (!wx || wx.at === null || Math.abs(nowMs - wx.at) > WEATHER_STALE_MS) return null;
+    return wx.tempC;
+  }
+  /* A temperature in degrees Celsius in the words of the readout: the whole number nearest it in
+     unit ('fahrenheit', or Celsius for any other), a half away from zero, and a degree sign with no
+     letter, 7° or -4°; never -0°. */
+  function temperature(c, unit) {
+    const v = unit === 'fahrenheit' ? c * 9 / 5 + 32 : c;
+    return ((v < 0 ? -Math.round(-v) : Math.round(v)) || 0) + '\u00b0';
+  }
+  /* The readout under the clock, or '' for none: { st, headline, temp, rain }, st the level the
+     surface shows, headline whether a headline is up, temp the temperature in degrees Celsius or
+     null, rain rain on the way in the quiet line's words or ''. None at a warning or a critical
+     level (warn, crit). With no headline, the quiet line shows, and with it rain on the way: the
+     readout is the temperature alone. With a headline it is the temperature and rain on the way,
+     either alone when the other is missing, joined by " · ". unit is the temperature's. */
+  const READ_LEVELS = ['ok', 'info', 'sleep'];
+  function readout(o, unit) {
+    if (!isObj(o) || !READ_LEVELS.includes(o.st)) return '';
+    const t = typeof o.temp === 'number' && Number.isFinite(o.temp) ? temperature(o.temp, unit) : '';
+    if (!o.headline) return t;
+    return [t, typeof o.rain === 'string' ? o.rain.trim() : ''].filter(Boolean).join(' \u00b7 ');
   }
   /* What the sky draws from a view (map's, or null) at the page's clock nowMs: { off, sun, now,
      wind, at, stale, fresh }. off with no weather at all, the sky then night, clear and calm; sun
@@ -223,6 +266,31 @@
       if (m && SKY_STATES.includes(m[1]) && Number.isFinite(+m[2])) out.ago = { from: m[1], min: +m[2] };
       else no('wxa', wxa, 'not <weather>:<minutes>');
     }
+    return out;
+  }
+  /* The readings' hooks in the address, for the demo (docs/display.md): tc= the temperature now in
+     degrees Celsius, a number from -60 to 60, decimals allowed; rn= rain on the way,
+     <rain|snow|sleet>:<HH:MM>; rd= up to two readings as the collector writes them, separated by
+     commas, each 1 to 20 characters; and rg= the review bar's Readings group, 1 on or 0 off. get
+     and say as skyHooks's. Returns { temp, rain, texts, rg }: temp a number, rain { k, at } as the
+     quiet line's part, texts a list of one or two, rg true or false, each null without the hook or
+     with a value the page cannot read, which say(line) reports. */
+  const RN = /^(rain|snow|sleet):([01]\d|2[0-3]):([0-5]\d)$/, TC_MAX = 60, READ_MAX = 20, READINGS_MAX = 2;
+  function readingsHooks(get, say) {
+    const out = { temp: null, rain: null, texts: null, rg: null };
+    const no = (k, v, why) => say('knightwatcher: readings: ' + k + '= "' + String(v).slice(0, 40) + '" in the address is ignored: ' + why);
+    const tc = get('tc'), rn = get('rn'), rd = get('rd'), rg = get('rg');
+    if (tc !== undefined) {
+      const n = String(tc).trim() === '' ? NaN : Number(tc);
+      if (Number.isFinite(n) && Math.abs(n) <= TC_MAX) out.temp = n; else no('tc', tc, 'not a temperature from -60 to 60');
+    }
+    if (rn !== undefined) { const m = RN.exec(String(rn)); if (m) out.rain = { k: m[1], at: m[2] + ':' + m[3] }; else no('rn', rn, 'not <rain|snow|sleet>:<HH:MM>'); }
+    if (rd !== undefined) {
+      const list = String(rd).split(',').map(t => t.trim().split(/\s+/).join(' '));
+      if (list.length <= READINGS_MAX && list.every(t => t && chars(t).length <= READ_MAX)) out.texts = list;
+      else no('rd', rd, 'not one or two readings of 1 to 20 characters');
+    }
+    if (rg !== undefined) { if (rg === '1' || rg === '0') out.rg = rg === '1'; else no('rg', rg, 'not 1 or 0'); }
     return out;
   }
   /* A tod= text as ms, the display's local time, or null when it is not one: HH:MM or HH:MM:SS on
@@ -563,7 +631,8 @@
   }
 
   const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
-    SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput };
+    SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput,
+    RAIN_KINDS, tempNow, temperature, readout, readingsHooks };
   KW.state = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? (window.KW = window.KW || {}) : {});

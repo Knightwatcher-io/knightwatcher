@@ -16,7 +16,7 @@ world rule, the shared settings and the screen.
 
 | File | Holds |
 |---|---|
-| `index.html` | the markup: the page's version in the `kw-version` meta tag, the review bar, the display surface, the script tags in load order |
+| `index.html` | the markup: the page's version in the `kw-version` meta tag, the review bar, the display surface with the clock's corner (`#corner`: the clock, and under it the readout, `#read`), the script tags in load order |
 | `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | the page's icons, linked from `index.html`. The SVG changes its outline with the browser's light or dark theme, and the ICO serves browsers that take no SVG |
 | `logo.svg`, `logo-dark.svg`, `logo-mono.svg`, `icon-192.png`, `icon-512.png` | the logo and the app icons. The page itself does not use them; see [development.md](./development.md#the-logo-and-the-icons) |
 | `css/display.css` | the display, the text colours by status, the review bar. The colours and the font of the words over the scene are read through CSS custom properties that the world's overlay sets, with today's values as their fallback; see [The words over the scene](#the-words-over-the-scene) |
@@ -31,15 +31,15 @@ world rule, the shared settings and the screen.
 | `js/scenes/*.js` | one file per scene: battlement, camp, house, yard, cellar, smithy, court. Each declares the conditions it can act out (`can`). The court draws the monarch in the skin, hair and robe it is given |
 | `js/ed25519.js` | `KW.ed25519.verify`: checks a pack's Ed25519 signature, and does nothing else. See [library.md](./library.md#the-verifier) |
 | `js/pack.js` | the pack library: reads, checks and compiles packs and draws from them; see [packs.md](./packs.md) |
-| `js/world.js` | `KW.world`, the scene compiler: turns a scene of a world pack into the scene interface below, and puts the scenes of the medieval world's pack in place of the code scenes of the same names, its devices in `KW.kinds` and its cast in `KW.cast`, which the engine draws them from, and compiles its words and its overlay (`KW.world.words`, `KW.world.overlay`) and builds the quiet line and the captions from the collector's parts; a part that throws while drawing gives way to its code copy alone; see [worlds.md](./worlds.md) |
+| `js/world.js` | `KW.world`, the scene compiler: turns a scene of a world pack into the scene interface below, and puts the scenes of the medieval world's pack in place of the code scenes of the same names, its devices in `KW.kinds` and its cast in `KW.cast`, which the engine draws them from, and compiles its words and its overlay (`KW.world.words`, `KW.world.overlay`) and builds the quiet line and the captions from the collector's parts, with the page's own words for rain on the way and the readings (`PAGE_QUIET`, `rainWords`) and the quiet line fitted to a number of characters; a part that throws while drawing gives way to its code copy alone; see [worlds.md](./worlds.md) |
 | `js/sky.js` | `KW.sky`: the sky, the weather, the light and the shadows of a scene that gives a `sky` or a `light`. From the sun times and the clock it works out the phase, the sun's and the moon's places and the fades; it keeps the slow state (snow lying, the ground wet, the rainbow); it paints the sky and the backdrop per state, a slice at a time, and draws the moving weather and the shadow layer; it holds the code's copy of the sky set `sky.medieval` and the weather's cost functions, which `pack.js` costs a pack by. See [The sky](#the-sky) |
 | `packs/base.pack.js` | the carrier of the base pack: one line that pushes the text of `packs/base.pack.json` onto `KW.packText`. The JSON file is the source and is not loaded itself; see [library.md](./library.md#carriers) |
 | `packs/medieval.pack.js` | the carrier of the medieval world's pack, `packs/medieval.pack.json`, which holds every scene, the devices and the cast as data; see [worlds.md](./worlds.md) |
-| `js/state.js` | reading `data/state.json` and turning it into what the engine needs, the words for the streams (`streamWords`), the weather (`weatherOf`, and `skyOf`, what the sky draws from a file at a moment), the sky's hooks (`skyHooks`, `todOf`), the demo's sun day (`sunDay`) and the engine's `input.sky` (`skyInput`), deciding when to reload for a new version, and the display's id it posts to the server (`displayId`, `reportDisplay`) |
+| `js/state.js` | reading `data/state.json` and turning it into what the engine needs, the words for the streams (`streamWords`), the weather (`weatherOf`, and `skyOf`, what the sky draws from a file at a moment), the temperature and the readout under the clock (`tempNow`, `temperature`, `readout`), the sky's hooks (`skyHooks`, `todOf`) and the readings' (`readingsHooks`), the demo's sun day (`sunDay`) and the engine's `input.sky` (`skyInput`), deciding when to reload for a new version, and the display's id it posts to the server (`displayId`, `reportDisplay`) |
 | `js/engine.js` | the frame: scene choice, the patrol and its walk, the television, the swat, the pet's catch (`KW.engine.pet`), events and the foe player that plays a foe's entrance, strike and exit, and the shot of a foe that fires (`KW.engine.foe`), the shots of a weapon that fires, their flash and their burst (`KW.engine.shots`; see [The effects](#the-effects)), drawing order, and the devices in their places (`KW.devices`) |
-| `js/demo.js` | the invented conditions and streams, the review bar with its Sky and Devices rows, and the demo loop, four of whose steps have a sky of their own |
-| `js/settings.js` | `KW.settings`: the levels the display's settings come from, the saved settings (the server's, shared by every display, or this browser's own), keeping them in step with the server (`connect`), the look and the engine's input made from them, the clock's words, and the settings screen (see [Settings](./display.md#settings)) |
-| `js/main.js` | start-up (starting the knight and then the world from the medieval world's pack, setting the overlay's custom properties on the display, reading the address's hooks, applying the settings and mounting their screen, asking the server for the shared settings, fetching the downloaded packs and starting the world again with them, posting the display's id to the server, sizing), the clock and the words over the scene, the sky's clock and `input.sky` each frame, the choice of mode (a demo forced by `?demo` asks the server nothing), the hash listener that opens the settings screen, the check for a new version |
+| `js/demo.js` | the invented conditions and streams, the review bar with its Sky row (with its Readings group) and its Devices row, the invented readings (`readingsNow`), and the demo loop, four of whose steps have a sky and readings of their own |
+| `js/settings.js` | `KW.settings`: the levels the display's settings come from, the saved settings (the server's, shared by every display, or this browser's own), keeping them in step with the server (`connect`), the look and the engine's input made from them, the clock's words, the status page's lines, and the settings screen (see [Settings](./display.md#settings)) |
+| `js/main.js` | start-up (starting the knight and then the world from the medieval world's pack, setting the overlay's custom properties on the display, reading the address's hooks, applying the settings and mounting their screen, asking the server for the shared settings, fetching the downloaded packs and starting the world again with them, posting the display's id to the server, sizing), the clock, the readout under it and the words over the scene, the quiet line fitted to its box, the sky's clock and `input.sky` each frame, the choice of mode (a demo forced by `?demo` asks the server nothing), the hash listener that opens the settings screen, the check for a new version |
 | `admin/index.html`, `admin/admin.js`, `admin/admin.css` | the admin page, served by the bundled server alone; see [The admin page](./display.md#the-admin-page) |
 
 The tools under `tools/` are listed in [development.md](./development.md#layout), and every test
@@ -478,8 +478,8 @@ in its scene, as plain shapes, loops of fixed shapes (the world format's tiles) 
 
 ## The words over the scene
 
-The headline, the detail, the "+N MORE" badge, the streams' badge, the quiet line, the caption and
-the clock are HTML text over the canvas, in VT323. `KW.ui.show` and `KW.ui.caption` in `main.js`
+The headline, the detail, the "+N MORE" badge, the streams' badge, the quiet line, the caption,
+the clock and the readout under it are HTML text over the canvas, in VT323. `KW.ui.show` and `KW.ui.caption` in `main.js`
 write them with `textContent`, never as markup. The headline, the detail and the badge are the
 collector's words as they come. The detail of `streaming` and the streams' badge are worded on the
 page from `facts.streams` (`streaming` by the file's own id, so a check acted as `streaming` keeps
@@ -487,12 +487,38 @@ its own detail and raises no badge), by `KW.state.streamWords(streams, nowMs)` a
 words and to its own rule (`line()` in `collector/kinds/streams.py`); no world words them yet,
 and `KW.ui.streamTick`, called each second with the clock, moves the line on. The quiet line and the captions are the world's: `KW.state.map` keeps the collector's
 `quiet_parts` and each event's `type` and `parts` beside its text, and `main.js` passes them to
-`KW.world.quietLine(parts, text)` and `KW.world.caption(type, parts, text)`, which build the line
-from the parts in the medieval world's words, `words.medieval`, within the collector's limits of 52
-and 44 characters. With no parts, or no words (a deployed page before `kw.medieval` is signed), they
-give the collector's text as it is. [worlds.md](./worlds.md#the-words-and-the-overlay-on-the-page) gives the
+`KW.world.quietLine(parts, text, limit)` and `KW.world.caption(type, parts, text)`, which build the
+line from the parts in the medieval world's words, `words.medieval`, within the collector's limits
+of 52 and 44 characters. With no parts, or no words (a deployed page before `kw.medieval` is
+signed), they give the collector's text as it is. [worlds.md](./worlds.md#the-words-and-the-overlay-on-the-page) gives the
 rule. The demo goes through the same two calls, with parts and texts as the collector would send
 them.
+
+Rain on the way (`rain`, `snow`, `sleet`) and the household's readings (`reading`) are parts no
+word set can word, since a pack's quiet templates are for `quiet`, `up`, `backup` and `ads` alone
+(`QUIET_PARTS` in `pack.js`). The page words them itself, the same in every world, in the
+collector's words: `KW.world.PAGE_QUIET` gives `RAIN {at}`, `SNOW {at}`, `SLEET {at}` and `{text}`,
+which `quietLine` takes for a kind the word set has no templates for.
+
+`KW.ui.show` takes the quiet line as `{ parts, own }`, and `fitQuiet()` fits it to its box: it
+writes the whole line, and while `#quiet` overflows it builds the line again at one character
+fewer, from 51 down, writing each new text, so the world's words drop whole parts from the end
+rather than the box cutting one. It measures the box rather than counting characters, since a
+world's overlay may name another font. It runs on each show, from `fit()` on a resize, and when
+a font finishes loading (`document.fonts.ready`, and its `loadingdone` for a font loaded later).
+The collector's own line is not fitted, and the box cuts it with an ellipsis as before.
+
+The readout under the clock is `KW.state.readout({ st, headline, temp, rain }, unit)`, written to
+`#read` with the class `on` while it has words: the temperature alone while the quiet line shows,
+the temperature and rain on the way (`KW.world.rainWords(quiet_parts)`, `RAIN 18:00`) under a
+condition at `ok`, `info` or `sleep`, and nothing at `warn` or `crit`. The temperature is
+`KW.state.tempNow(view, nowMs)`, the reading's `temp_c` while it is within two hours of the page's
+clock, and its words `KW.state.temperature(c, unit)`: the nearest whole degree, a half away from
+zero, in Celsius or Fahrenheit, `7°`, `-4°`, never `-0°`. It is the one number the page formats,
+since its unit is each display's choice (`display.temperature`). `#corner` holds the clock and the
+readout, right-aligned, and `fit()` gives the headline the row's width less the corner's, so a
+readout wider than the clock narrows the headline's room. The readout is in the detail's size,
+6.4 `cqh`, and colour, `--fg2`.
 
 The colours come from the world's overlay, `overlay.phosphor`. At start-up `main.js` sets the
 custom properties in `KW.world.overlay.props` on `#surface`: `--kw-ok` to `--kw-sleep` and
