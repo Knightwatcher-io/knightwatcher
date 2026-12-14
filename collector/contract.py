@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -18,7 +19,18 @@ EVENT_PARTS = {
     "backup_done": ({"at"}, set()),
 }
 # The parts of the quiet line, in the order they come, with the names of each one's values.
-QUIET_PARTS = {"quiet": (), "up": ("n",), "backup": ("at",), "ads": ("n", "short")}
+QUIET_PARTS = {
+    "quiet": (), "rain": ("at",), "snow": ("at",), "sleet": ("at",), "reading": ("text",),
+    "backup": ("at",), "up": ("n",), "ads": ("n", "short"),
+}  # fmt: skip
+# Rain on the way is one part, of the kind of what is on the way: facts.weather.rain's `what`.
+RAIN_KINDS = ("rain", "snow", "sleet")
+# Each part's place in the order: rain on the way comes once, as one of its three kinds, and the
+# readings of [[sources.json]] up to READINGS_MAX times; every other kind once.
+QUIET_RANKS = {
+    "quiet": 0, "rain": 1, "snow": 1, "sleet": 1, "reading": 2, "backup": 3, "up": 4, "ads": 5,
+}  # fmt: skip
+READINGS_MAX = 2
 FACT_SECTIONS = (
     "host",
     "containers",
@@ -181,15 +193,42 @@ WEATHER_STATES = (
     "rain", "heavy_rain", "sleet", "snow", "thunder",
 )  # fmt: skip
 WINDS = ("calm", "breezy", "strong")
-WEATHER_KEYS = {"at", "now", "wind", "code", "wind_kmh", "sun"}
+WEATHER_KEYS = {"at", "now", "wind", "code", "wind_kmh", "sun", "temp_c", "rain"}
 SUN_DAYS_MAX = 9
 WIND_KMH_MAX = 500
+# The temperature in °C, to one decimal place, either side of zero.
+TEMP_C_MAX = 100
 # A time to the minute: the seconds are always 00.
 _MINUTE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$")
 
 
 def _whole(value: Any, low: int, high: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+
+
+def _temperature(value: Any) -> bool:
+    """A temperature as the contract has it: a number from -100 to 100, to one decimal place."""
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and -TEMP_C_MAX <= value <= TEMP_C_MAX
+        and round(value, 1) == value
+    )
+
+
+def _rain_problems(rain: Any, w: str) -> list[str]:
+    """Check facts.weather.rain, rain on the way; none for null."""
+    if rain is None:
+        return []
+    if not isinstance(rain, dict) or set(rain) != {"what", "at"}:
+        return [f"{w}.rain is not null or an object of what and at"]
+    p = []
+    if rain["what"] not in RAIN_KINDS:
+        p.append(f"{w}.rain.what is not rain, snow or sleet")
+    if not (_ts(rain["at"]) and _MINUTE.match(rain["at"])):
+        p.append(f"{w}.rain.at is not a UTC timestamp to the minute")
+    return p
 
 
 def weather_problems(weather: Any) -> list[str]:
@@ -199,7 +238,9 @@ def weather_problems(weather: Any) -> list[str]:
     if weather is None:
         return p
     if not isinstance(weather, dict) or set(weather) != WEATHER_KEYS:
-        return [f"{w} is not null or an object of at, now, wind, code, wind_kmh and sun"]
+        return [
+            f"{w} is not null or an object of at, now, wind, code, wind_kmh, sun, temp_c and rain"
+        ]
     at, now, wind = weather["at"], weather["now"], weather["wind"]
     code, kmh = weather["code"], weather["wind_kmh"]
     if at is not None and not _ts(at):
@@ -217,6 +258,15 @@ def weather_problems(weather: Any) -> list[str]:
         p.append(f"{w}: at, wind, code and wind_kmh are not all null or all set")
     if at is None and now is not None:
         p.append(f"{w}.now is set while at is null")
+    temp = weather["temp_c"]
+    if temp is not None and not _temperature(temp):
+        p.append(f"{w}.temp_c is not null or a number from -100 to 100 to one decimal place")
+    elif at is None and temp is not None:
+        p.append(f"{w}.temp_c is set while at is null")
+    rain = _rain_problems(weather["rain"], w)
+    p += rain
+    if not rain and at is None and weather["rain"] is not None:
+        p.append(f"{w}.rain is set while at is null")
     sun = weather["sun"]
     if not isinstance(sun, list) or not 1 <= len(sun) <= SUN_DAYS_MAX:
         p.append(f"{w}.sun is not a list of 1 to {SUN_DAYS_MAX} days")
@@ -263,7 +313,7 @@ def _quiet_parts(parts: Any) -> list[str]:
     if not isinstance(parts, list) or not parts:
         return ["quiet_parts is not a list of parts"]
     p: list[str] = []
-    kinds = []
+    ranks = []
     for i, part in enumerate(parts):
         w = f"quiet_parts[{i}]"
         if not isinstance(part, dict) or part.get("k") not in QUIET_PARTS:
@@ -276,11 +326,31 @@ def _quiet_parts(parts: Any) -> list[str]:
             isinstance(part[n], str) and 0 < len(part[n]) <= text.QUIET_LINE_MAX for n in names
         ):
             p.append(f"{w} has a value that is not text of 1 to {text.QUIET_LINE_MAX}")
-        kinds.append(part["k"])
-    order = list(QUIET_PARTS)
-    if kinds and (kinds[0] != "quiet" or kinds != sorted(set(kinds), key=order.index)):
-        p.append("quiet_parts does not start with quiet and keep the order quiet, up, backup, ads")
+        ranks.append(QUIET_RANKS[part["k"]])
+    readings = QUIET_RANKS["reading"]
+    if ranks and (
+        ranks[0] != 0
+        or ranks != sorted(ranks)
+        or any(ranks.count(r) > (READINGS_MAX if r == readings else 1) for r in set(ranks))
+    ):
+        p.append(
+            "quiet_parts does not start with quiet and keep the order quiet, rain or snow or "
+            "sleet, reading, backup, up, ads"
+        )
     return p
+
+
+def _rain_agrees(parts: Any, weather: Any) -> list[str]:
+    """Check that quiet_parts has rain on the way exactly when facts.weather.rain does, of the
+    same kind; nothing is said while either is broken, which their own checks report."""
+    if not isinstance(parts, list) or not (weather is None or isinstance(weather, dict)):
+        return []
+    rain = weather.get("rain") if isinstance(weather, dict) else None
+    if rain is not None and not isinstance(rain, dict):
+        return []
+    want = [rain.get("what")] if rain is not None else []
+    given = [q["k"] for q in parts if isinstance(q, dict) and q.get("k") in RAIN_KINDS]
+    return [] if given == want else ["quiet_parts disagrees with facts.weather.rain"]
 
 
 def _event_parts(e: dict, w: str) -> list[str]:
@@ -388,6 +458,8 @@ def validate(state: Any) -> list[str]:
             listed = _devices(facts["devices"], p)
         _streams(facts.get("streams"), p)
         p += weather_problems(facts.get("weather"))
+        if "quiet_parts" in state and "weather" in facts:
+            p += _rain_agrees(state["quiet_parts"], facts["weather"])
     for i, c in enumerate(conditions):
         if isinstance(c, dict) and c.get("id") == "device_down":
             # The page finds the devices that are down by their positions in facts.devices.list.

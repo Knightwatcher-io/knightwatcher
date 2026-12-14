@@ -8,9 +8,11 @@ same error text and the same back-off, so a check can ask for exactly what a pro
 
 The kind has no facts and no events. Its reading says whether the entry's test holds on the value
 found, and the condition check:<name> (collector/conditions.py) is raised from it, in the scene of
-the condition the entry borrows (`as`). A path that finds nothing, or null, fails the read for
-every test but `missing`, and so does an object or a list where a value is needed, so that a wrong
-path shows on the status page rather than reading as all well.
+the condition the entry borrows (`as`). An entry with `show` also gives the value as the quiet line
+shows it, and one with `show` and no `test` is a reading alone, which raises nothing. A path that
+finds nothing, or null, fails the read for every test but `missing`, and so does an object or a
+list where a value is needed, so that a wrong path shows on the status page rather than reading as
+all well.
 """
 
 from __future__ import annotations
@@ -32,8 +34,10 @@ TESTS = ("equals", "above", "below", "contains", "missing")
 HEADER_HELP = "The value of the check's header, read from .env and never written anywhere."
 # A string that holds a decimal number, which above and below compare as a number.
 _DECIMAL = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
-# Where a detail's {value} goes.
+# Where a detail's {value} goes, and a reading's.
 VALUE = "{value}"
+# The longest reading in the quiet line, its show filled.
+SHOW_MAX = 20
 
 
 class CheckKind(Kind):
@@ -50,19 +54,29 @@ class CheckKind(Kind):
         return compile_entry(settings)
 
     def reading(self, fill, settings, config, now):
+        """The data of one read: `holds` and `value` for an entry with a test, and `shown`, the
+        reading in the quiet line's words or None, for an entry with a show."""
         path = settings["path"]
         found = "value" in fill
         value = fill.get("value")
         test = settings["test"]
+        data: dict[str, Any] = {}
         if test == "missing":
-            return Reading(None, {"holds": not found, "value": None})
-        if not found:
-            raise SourceError(f"nothing at {path}")
-        if isinstance(value, dict) or (isinstance(value, list) and test != "contains"):
-            what = "an object" if isinstance(value, dict) else "a list"
-            raise SourceError(f"{what} at {path}, where a value is needed")
-        holds, shown = judge(test, settings["value"], value)
-        return Reading(None, {"holds": holds, "value": shown})
+            data = {"holds": not found, "value": None}
+        else:
+            if not found:
+                raise SourceError(f"nothing at {path}")
+            if isinstance(value, dict) or (isinstance(value, list) and test != "contains"):
+                what = "an object" if isinstance(value, dict) else "a list"
+                raise SourceError(f"{what} at {path}, where a value is needed")
+            if test:
+                holds, said = judge(test, settings["value"], value)
+                data = {"holds": holds, "value": said}
+        show = settings.get("show")
+        if show:
+            showable = found and not isinstance(value, (dict, list))
+            data["shown"] = reading_text(show, value) if showable else None
+        return Reading(None, data)
 
 
 KIND = CheckKind
@@ -117,6 +131,12 @@ def shown(value: Any) -> str:
     else:
         said = str(value)
     return text.clip(said, text.DETAIL_MAX)
+
+
+def reading_text(show: str, value: Any) -> str:
+    """An entry's show with its {value} filled as a detail's is, cut to SHOW_MAX with an ellipsis:
+    the value as the source gives it, no number rounded and no unit converted."""
+    return text.clip(show.replace(VALUE, shown(value)), SHOW_MAX)
 
 
 def words(settings: dict, value: Any) -> tuple[str, str]:

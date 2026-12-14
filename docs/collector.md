@@ -168,6 +168,16 @@ reading says whether its test holds on the value its path found. A path that fin
 `null`, or an object, or a list for any test but `contains`, fails the read for every test but
 `missing`.
 
+An entry with `show` gives the value it found to [the quiet line](#the-quiet-line) as well: its
+reading carries `shown`, the template with `{value}` filled as a detail's is (a number as the
+source gives it, no unit converted, `true` and `false` as themselves, text cleaned), the whole cut
+to 20 characters with an ellipsis. There is no `shown` when the path found nothing, `null`, an
+object or a list; with `missing` the reading is shown while the path finds a value. An entry with
+`show` and no `test` is a reading alone: it fails its read as a check does (`nothing at
+$.power_w`, `an object at $.power_w, where a value is needed`), its entry in `sources` says so,
+and it raises no condition, since it has no tracker. At most two enabled entries show a reading,
+which `config.toml` holds to.
+
 While the test holds, the check raises a condition of its own, `check:<name>`, through a tracker
 of its own with its `for_s` and the common `clear_after_s`. A read that fails, the address
 unreachable included, counts as the cause absent, as for every source. The condition borrows
@@ -181,8 +191,9 @@ the borrowed condition in `as`. A check reads nothing of what the borrowed condi
 acted as `attack` leaves `facts.security.attack` alone.
 
 When a change is taken up, a check whose address, path, test, `value`, header, `secret`,
-`verify_tls` and `as` stay the same keeps its state, taking up new words and a new `for_s`; any other change starts it afresh,
-and a check taken away is forgotten.
+`verify_tls` and `as` stay the same keeps its state, taking up new words, a new `show` and a new
+`for_s`; any other change starts it afresh, adding a `test` to a reading alone included, and a
+check taken away is forgotten.
 
 ### Under strain
 
@@ -458,12 +469,22 @@ appears.
 
 ## The quiet line
 
-The line the page shows while all is quiet is made of up to four parts, in this order:
-`ALL QUIET`; the running containers (`29 up`), when the containers source has a reading; the last
-backup (`backup 03:12`, in the collector's time zone), once a completion is known; and the queries
-blocked today (`4,812 ads blocked`), when the adblock source has a reading. The line is at most 52
-characters, so a large blocked count is shortened (`11.3k ads blocked`, then `11.3k blocked`), and
-a part that still does not fit is dropped from the end.
+The line the page shows while all is quiet is made of up to seven parts, in this order:
+
+1. `ALL QUIET`;
+2. rain on the way (`RAIN 18:00`, `SNOW 16:00` or `SLEET 07:00`, the hour in the collector's time
+   zone), while `facts.weather.rain` names one ([Rain on the way](#rain-on-the-way));
+3. the readings of `[[sources.json]]`, up to two, each as its `show` makes it (`212W`, `68%
+   tank`), in the order of `config.toml`, while its last read found a value to show;
+4. the last backup (`backup 03:12`, in the collector's time zone), once a completion is known;
+5. the running containers (`29 up`), when the containers source has a reading;
+6. the queries blocked today (`4,812 ads blocked`), when the adblock source has a reading.
+
+The line is at most 52 characters, so a large blocked count is shortened (`11.3k ads blocked`,
+then `11.3k blocked`), and a part that still does not fit is dropped from the end: the order is
+also the order of what is kept, so the counts give way before the backup, the readings and the
+rain. `ALL QUIET · RAIN 14:00 · 212W · backup 03:12 · 29 up` is 52 characters, the whole line, so
+the blocked count has no room beside it.
 
 The file carries the line whole as `quiet_line` and its parts as `quiet_parts`, every value
 formatted as the line has it. Each part the collector has a reading for is in `quiet_parts`,
@@ -477,7 +498,7 @@ its own fitting. The line is built from the same parts, so the two always agree.
 | `host` | `host.py` | `/proc/stat`, `/proc/meminfo`, `/proc/loadavg` under `proc_root`, and `statvfs` on each configured disk | `host` |
 | `containers` | `containers.py` | `GET /containers/json?all=1` on a read-only Docker API proxy | `containers` |
 | `wan` | `wan.py` | each URL in turn until one answers with a 2xx | `wan` |
-| `weather` | `weather.py` | one `GET` to Open-Meteo's forecast API, or the address `url` names, for the weather now, the wind and the sun times at the rounded location ([below](#the-weather)) | `weather` |
+| `weather` | `weather.py` | one `GET` to Open-Meteo's forecast API, or the address `url` names, for the weather now, the wind, the temperature, the sun times and the next 48 hours' rain at the rounded location ([below](#the-weather)) | `weather` |
 | `dns` | `dns.py` | one A query over UDP to the configured server, with a random id, from a socket connected to it so that a reply from another address is dropped | `dns` |
 | `backup` | `backup.py` | the tail of the backup log | `backup` |
 | `pi` | `devices.py` | a TCP connection to every port at once; a refusal counts as an answer | `pi` |
@@ -489,7 +510,7 @@ its own fitting. The line is built from the same parts, so the two always agree.
 | `sonarr`, `radarr`, `lidarr` | the imports kind, `kinds/imports.py`, through the provider of each one's name | the last ten import records in each one's history; for Lidarr, its album records alone (`eventType=8`), so an album is one import | none |
 | `imports:<name>` | the imports kind, through the provider its entry of `[[sources.imports]]` names | as its provider reads | none |
 | `usage:<name>` | the usage kind, `kinds/usage.py`, through the provider its entry of `[[sources.usage]]` names, or with `from = "json"` the provider it is compiled into | as its provider reads; with `json`, one `GET` to the entry's address, and the figures its `cpu` and `memory` paths find | none; the machines it lists feed `cpu_hot` |
-| `json:<name>` | the check kind, `kinds/check.py`, through the provider its entry of `[[sources.json]]` is compiled into | one `GET` to the entry's address, and the first value its path finds | none; the condition `check:<name>` |
+| `json:<name>` | the check kind, `kinds/check.py`, through the provider its entry of `[[sources.json]]` is compiled into | one `GET` to the entry's address, and the first value its path finds | none; the condition `check:<name>` with a `test`, and a part of the quiet line with a `show` |
 | `device:<name>` | `devices.py` | a TCP connection to every port at once, or one `GET` to a web address | none; `devices` is built from the conditions |
 
 Modules are in `collector/sources/` unless the table says otherwise.
@@ -502,8 +523,9 @@ matching its command line against the configured patterns.
 
 ### The weather
 
-`[sources.weather]` gives the page the weather and the sun times it draws the sky from
-([state.md](./state.md#fields), `facts.weather`). It is off until the table is written, and every
+`[sources.weather]` gives the page the weather and the sun times it draws the sky from, the
+temperature now, and rain on the way for the quiet line ([state.md](./state.md#fields),
+`facts.weather`). It is off until the table is written, and every
 key of it is set in `config.toml` alone: the admin page shows them and cannot change them, and the
 collector refuses each of them in `admin.json`, since together they decide where the location goes
 ([configuration.md](./configuration.md#the-weather)). It reads Open-Meteo, whose free API needs no
@@ -515,10 +537,11 @@ key, and reads no provider: one module, `collector/sources/weather.py`.
 
 ```
 {url}/v1/forecast?latitude=51.50&longitude=-0.12
-  &current=weather_code,wind_speed_10m
+  &current=weather_code,wind_speed_10m,temperature_2m
+  &hourly=weather_code,precipitation_probability
   &daily=sunrise,sunset,daylight_duration
-  &wind_speed_unit=kmh&timezone=auto&timeformat=unixtime
-  &past_days=1&forecast_days=7
+  &wind_speed_unit=kmh&temperature_unit=celsius&timezone=auto&timeformat=unixtime
+  &past_days=1&forecast_days=7&forecast_hours=48
   [&apikey=<KW_WEATHER_API_KEY>]
 ```
 
@@ -529,13 +552,18 @@ a kilometre, and nothing more precise is sent, logged or kept. The key goes in `
 `KW_WEATHER_API_KEY` holds one, and is scrubbed from every error as every credential is.
 `timezone=auto` divides the days at the location's own midnight, so each day's sunrise and sunset
 belong together, and `timeformat=unixtime` gives every time as seconds since the epoch, so the
-collector never converts a time zone.
+collector never converts a time zone to read them. `temperature_unit=celsius` is Open-Meteo's
+default, written out as the wind's unit is: the collector always asks in degrees Celsius.
+`forecast_hours=48` keeps the hourly lists to the 48 hours from the hour now rather than the 192
+of the eight days, which is more than the 27 hours rain on the way can need (the next midnight at
+most 25 hours away, and a reading used for up to two hours), and leaves the daily lists alone.
 
-**The reply.** Only `current.time`, `current.weather_code`, `current.wind_speed_10m` and the
-daily `sunrise`, `sunset` and `daylight_duration` are read. A reply that is not JSON fails with
-`response is not JSON`; one that lacks a field, gives it the wrong type, or gives daily lists of
-different lengths fails with `reply is not Open-Meteo's`. The weather code becomes one of ten
-states:
+**The reply.** Only `current.time`, `current.weather_code`, `current.wind_speed_10m`,
+`current.temperature_2m`, the hourly `time`, `weather_code` and `precipitation_probability`, and
+the daily `sunrise`, `sunset` and `daylight_duration` are read. A reply that is not JSON fails with
+`response is not JSON`; one that lacks a field, gives it the wrong type, or gives daily or hourly
+lists of different lengths fails with `reply is not Open-Meteo's`, and so the whole read fails,
+sky included. The weather code becomes one of ten states:
 
 | WMO code | State |
 |---|---|
@@ -552,24 +580,30 @@ states:
 
 Any other code reads `now` as `null`, and the read is ok with the note `weather code 42 not known`.
 The wind is rounded half up to a whole km/h, written as `wind_kmh`, and mapped to `calm` (0 to 11),
-`breezy` (12 to 38) or `strong` (39 and above); a negative or missing speed fails the read. Each
-day's sunrise and sunset are rounded to the minute. A day whose `daylight_duration` is 0 or at
-least 86 340 seconds (a minute short of a whole day) has no sunrise or no sunset, and both are
-written `null`, since Open-Meteo gives such a day midnight to midnight; a time out of order fails
-the read. The request asks for eight days (yesterday, today and the six after), a reply of up to 16 is
-accepted, and the first nine are kept. A day with no sunrise and a
-day with no sunset are written alike, so under a midnight sun the page cannot tell the day from a
-polar night and draws night until the sun sets again, a known limit
+`breezy` (12 to 38) or `strong` (39 and above); a negative or missing speed fails the read. The
+temperature is written as `temp_c`, rounded half away from zero to one decimal place (7.45 is 7.5,
+and -0.04 is 0.0, never -0.0), or `null` when Open-Meteo gives `null`; a missing key, a value other
+than a number, and one outside -100 to 100 fail the read. Each day's sunrise and sunset are rounded
+to the minute. A day whose `daylight_duration` is 0 or at least 86 340 seconds (a minute short of a
+whole day) has no sunrise or no sunset, and both are written `null`, since Open-Meteo gives such a
+day midnight to midnight; a time out of order fails the read. The request asks for eight days
+(yesterday, today and the six after), a reply of up to 16 is accepted, and the first nine are kept.
+A day with no sunrise and a day with no sunset are written alike, so under a midnight sun the page
+cannot tell the day from a polar night and draws night until the sun sets again, a known limit
 ([state.md](./state.md#fields)).
 
 **Kept through a restart and an outage.** After every good read, `observe()` keeps the reading in
-the source's part of `memory.json`, in the state folder, with the rounded location it is for. While
+the source's part of `memory.json`, in the state folder, with the rounded location it is for and
+its wet hours (`wet`, [below](#rain-on-the-way)). While
 the source has no fresh reading (the first read after a start, a failed or timed-out read, a pause
 after a refused key) the runner writes that kept reading, if it is for the location configured now
 and still keeps the contract, and nothing otherwise. `sources.weather` meanwhile says why there is
 no fresh one. A changed location drops the kept reading rather than show another place's sky. So a
 restart draws the right sky from the first file, an outage keeps the sun times for a week, and the
-page alone judges how old the weather is.
+page alone judges how old the weather is. A reading kept by a collector from before the
+temperature has six keys; it is taken with `temp_c` and `rain` `null`, so the first file after an
+upgrade still has the sky. Wet hours that are missing or not as written are taken as none, and
+the reading still stands.
 
 | What happens | `sources.weather` | `facts.weather` |
 |---|---|---|
@@ -583,6 +617,55 @@ page alone judges how old the weather is.
 Open-Meteo's own reason for a 400 is not passed on, since it may quote the location. The weather is
 read every `every_s` seconds (900 by default, at least 600) plus an offset of up to three minutes
 drawn afresh at each read, so that no install waits on Open-Meteo's quarter hours.
+
+#### Rain on the way
+
+`facts.weather.rain` names the first rain, snow or sleet likely in the rest of the collector's
+day, and the quiet line carries it as `RAIN 18:00`. It comes from the hourly lists at no extra
+request.
+
+**The wet hours.** Open-Meteo gives each hourly step for the hour before its time: the step
+written `14:00` is the rain from 13:00 to 14:00. The collector keeps each step as the hour that
+starts an hour before it, and keeps only the wet ones, as `[start, kind]`, the start in seconds
+since the epoch. An hour is wet when its code is one of precipitation and its
+`precipitation_probability` is at least 50 (`RAIN_LIKELY_PCT`), or is `null`: the code says what
+falls, from one model run, and the chance, from an ensemble of runs, says whether it is likely,
+so a run's stray drizzle at a 2% chance is passed over. A `null` chance leaves the code to decide.
+What falls comes from the states the sky uses:
+
+| WMO code | State | Kind | In the quiet line |
+|---|---|---|---|
+| 51 to 55, 61 to 65, 80 to 82, 95 to 99 | `drizzle`, `rain`, `heavy_rain`, `thunder` | `rain` | `RAIN 18:00` |
+| 56, 57, 66, 67 | `sleet` | `sleet` | `SLEET 18:00` |
+| 71 to 77, 85, 86 | `snow` | `snow` | `SNOW 18:00` |
+| any other, or `null` | | dry | |
+
+An hourly code the table does not know is a dry hour, with no note.
+
+**The rest of the day** runs to the next midnight in the collector's time zone (`[collector]
+timezone`), worked out for the day itself, so a day the clocks change has its own length. An hour
+counts when it ends after now and starts before that midnight: the hour from 23:00 counts, the
+hour from midnight does not. `rain` is the first such wet hour that has not ended, so it names the
+hour the rain starts, then, once it has started, the wet hour now (at 13:20, `RAIN 13:00`; at
+14:20, with the next hour wet too, `RAIN 14:00`), then after a dry spell the next wet hour, and
+nothing once the last wet hour of the day is over. A location in another zone from the collector
+shows its hours in the collector's clock, on the half hour for a place such as India seen from
+London.
+
+**When there is none.** `rain` is `null` when the reading's `at` is `null`, when it is more than
+two hours from now either way (the page's limit for drawing the weather), and when the reading
+has no wet hours. The runner works it out afresh at every poll, after the readings are held, so a
+fresh reading, the last one reused between reads and a kept one all move on with the clock, and
+an outage of more than two hours takes it off the wall when the page stops drawing the weather.
+
+| Now (the reading at 14:00, London in December) | `rain` | In the quiet line |
+|---|---|---|
+| 13:20 | rain at 13:00 | `RAIN 13:00` |
+| 14:59 | rain at 14:00 | `RAIN 14:00` |
+| 15:00, the hours to 17:00 dry | sleet at 17:00 | `SLEET 17:00` |
+| 18:00, the last wet hour of the day over | `null` | none |
+| 00:10 the next day, the last read at 23:55 | snow at 01:00 | `SNOW 01:00` |
+| 16:30, no good read since 14:15 | `null` | none |
 
 ## Kinds and providers
 

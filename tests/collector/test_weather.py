@@ -1,35 +1,59 @@
 """The weather source, collector/sources/weather.py, against a local HTTP server and the replies in
-fixtures/weather/, shaped as Open-Meteo answers: a winter week near London, a polar night near
-Tromso and a midnight sun near McMurdo. Every value in them is invented. No test reaches
-Open-Meteo."""
+fixtures/weather/, shaped as Open-Meteo answers: a winter week near London with a wet afternoon, a
+polar night near Tromso and a midnight sun near McMurdo, each with its temperature and its next 48
+hours. Every value in them is invented. No test reaches Open-Meteo."""
 
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import json
+import math
 import os
 import tempfile
 import threading
 import unittest
 import urllib.parse
+import zoneinfo
+from typing import ClassVar
 
 from collector import contract
 from collector.config import ConfigError
 from collector.net import AuthError, SourceError
 from collector.runner import Runner
 from collector.sources import build_sources
-from collector.sources.weather import WeatherSource, address, reading_of, rounded
+from collector.sources.weather import (
+    WeatherSource,
+    address,
+    rain_on_the_way,
+    rain_part,
+    reading_of,
+    rounded,
+)
 from collector.store import Memory
 from kw_helpers import T0, Clock, FakeHttp, at, closed_port, listener, make_config
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "weather")
 PARAMS = (
-    "&current=weather_code,wind_speed_10m&daily=sunrise,sunset,daylight_duration"
-    "&wind_speed_unit=kmh&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=7"
+    "&current=weather_code,wind_speed_10m,temperature_2m"
+    "&hourly=weather_code,precipitation_probability"
+    "&daily=sunrise,sunset,daylight_duration"
+    "&wind_speed_unit=kmh&temperature_unit=celsius&timezone=auto&timeformat=unixtime"
+    "&past_days=1&forecast_days=7&forecast_hours=48"
 )
 # A key with characters that a query carries percent-encoded.
 KEY = "Kw/Weather+Key=&x y"
 DAY = 86_400
+HOUR = 3600
+LONDON = zoneinfo.ZoneInfo("Europe/London")
+
+
+def utc(text: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(text).replace(tzinfo=dt.UTC)
+
+
+def unix(text: str) -> int:
+    return int(utc(text).timestamp())
 
 
 def reply(name: str) -> dict:
@@ -170,10 +194,121 @@ class MappingTest(unittest.TestCase):
                 "code": 61,
                 "wind_kmh": 22,
                 "sun": want,
+                "temp_c": 7.4,
+                "rain": None,
             },
         )
         self.assertEqual(r.note, "")
         self.assertEqual(contract.weather_problems(r.facts), [])
+        # The wet hours of the afternoon, each starting an hour before its step: rain from 13:00
+        # and 14:00, sleet from 17:00, and snow from 01:00 the next day.
+        self.assertEqual(
+            r.data["wet"],
+            [
+                [unix("2026-12-03T13:00"), "rain"],
+                [unix("2026-12-03T14:00"), "rain"],
+                [unix("2026-12-03T17:00"), "sleet"],
+                [unix("2026-12-04T01:00"), "snow"],
+            ],
+        )
+
+    def test_the_temperature(self):
+        for given, kept in (
+            (7.4, 7.4), (7.45, 7.5), (7.44, 7.4), (-7.45, -7.5), (-0.04, 0.0), (0, 0.0),
+            (12, 12.0), (100, 100.0), (-100, -100.0), (99.96, 100.0), (None, None),
+        ):  # fmt: skip
+            with self.subTest(given=given):
+                temp = self.read(temperature_2m=given).facts["temp_c"]
+                self.assertEqual(temp, kept)
+                if temp == 0:
+                    self.assertEqual(math.copysign(1, temp), 1, "-0.0 is written 0.0")
+        for bad in (True, "7.4", 100.1, -100.5, float("inf"), float("nan"), [7.4]):
+            with self.subTest(bad=bad), self.assertRaises(SourceError) as cm:
+                self.read(temperature_2m=bad)
+            self.assertEqual(str(cm.exception), "reply is not Open-Meteo's")
+        doc = reply("london")
+        del doc["current"]["temperature_2m"]
+        with self.assertRaises(SourceError):
+            reading_of(doc)
+        # A null temperature leaves the rest of the reading as it is.
+        r = self.read(temperature_2m=None)
+        self.assertEqual((r.facts["now"], contract.weather_problems(r.facts)), ("rain", []))
+
+    def hours(self, *steps):
+        """The wet hours of a reply whose hourly lists are steps of (code, chance), an hour apart
+        from 10:00 UTC on 3 December 2026."""
+        doc = reply("london")
+        start = unix("2026-12-03T10:00")
+        doc["hourly"] = {
+            "time": [start + HOUR * i for i in range(len(steps))],
+            "weather_code": [code for code, _ in steps],
+            "precipitation_probability": [chance for _, chance in steps],
+        }
+        return [[(t - start) // HOUR, falls] for t, falls in reading_of(doc).data["wet"]]
+
+    def test_an_hour_is_wet_when_its_code_falls_and_its_chance_is_at_least_half(self):
+        # Each hour as (code, chance), and what it keeps: the hour starts an hour before its step.
+        for step, wet in (
+            ((61, 70), "rain"), ((61, 50), "rain"), ((61, 49), None), ((53, 2), None),
+            ((3, 85), None), ((0, 100), None), ((45, 90), None), ((61, None), "rain"),
+            ((None, 90), None), ((42, 90), None), ((4, None), None), ((100 - 1, 60), "rain"),
+        ):  # fmt: skip
+            with self.subTest(step=step):
+                self.assertEqual(self.hours(step), [[-1, wet]] if wet else [])
+        # What falls, by code: a storm is rain, freezing drizzle and freezing rain are sleet.
+        table = {
+            "rain": (51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99),
+            "sleet": (56, 57, 66, 67),
+            "snow": (71, 73, 75, 77, 85, 86),
+        }
+        for falls, codes in table.items():
+            got = self.hours(*((code, 100) for code in codes))
+            self.assertEqual(got, [[i - 1, falls] for i in range(len(codes))], falls)
+        self.assertEqual(
+            self.hours((3, 0), (66, 55), (3, 0), (71, None)), [[0, "sleet"], [2, "snow"]]
+        )
+
+    def test_hourly_lists_that_are_not_open_meteos_are_refused(self):
+        def refused(change):
+            doc = reply("london")
+            change(doc["hourly"])
+            with self.assertRaises(SourceError) as cm:
+                reading_of(doc)
+            self.assertEqual(str(cm.exception), "reply is not Open-Meteo's")
+
+        def bigger(h, n):
+            for key in ("weather_code", "precipitation_probability"):
+                h[key] = (h[key] * 9)[:n]
+            h["time"] = [h["time"][0] + HOUR * i for i in range(n)]
+
+        refused(lambda h: h.clear())
+        refused(lambda h: h.pop("precipitation_probability"))
+        refused(lambda h: h.update(time=[], weather_code=[], precipitation_probability=[]))
+        refused(lambda h: bigger(h, 401))
+        refused(lambda h: h["time"].__setitem__(1, h["time"][0]))
+        refused(lambda h: h["time"].reverse())
+        refused(lambda h: h["time"].__setitem__(0, float(h["time"][0])))
+        refused(lambda h: h["time"].__setitem__(0, True))
+        refused(lambda h: h["weather_code"].pop())
+        refused(lambda h: h["precipitation_probability"].append(0))
+        refused(lambda h: h["weather_code"].__setitem__(0, 100))
+        refused(lambda h: h["weather_code"].__setitem__(0, "61"))
+        refused(lambda h: h["weather_code"].__setitem__(0, 61.0))
+        refused(lambda h: h["precipitation_probability"].__setitem__(0, 101))
+        refused(lambda h: h["precipitation_probability"].__setitem__(0, -1))
+        refused(lambda h: h["precipitation_probability"].__setitem__(0, "70"))
+        refused(lambda h: h["precipitation_probability"].__setitem__(0, True))
+        refused(lambda h: h["precipitation_probability"].__setitem__(0, float("nan")))
+        doc = reply("london")
+        doc["hourly"] = []
+        with self.assertRaises(SourceError):
+            reading_of(doc)
+        # A copy that ignores forecast_hours sends all 192, which are read; 400 is the most.
+        doc = reply("london")
+        bigger(doc["hourly"], 400)
+        self.assertTrue(reading_of(doc).data["wet"])
+        doc["hourly"]["precipitation_probability"][0] = 49.5
+        reading_of(doc)
 
     def test_a_polar_night_and_a_midnight_sun_have_no_rise_or_set(self):
         # Open-Meteo gives a polar night's rise and set both at its midnight, and a midnight
@@ -265,6 +400,84 @@ class MappingTest(unittest.TestCase):
             with self.assertRaises(SourceError) as cm:
                 reading_of(doc)
             self.assertEqual(str(cm.exception), "reply is not Open-Meteo's")
+
+
+class RainOnTheWayTest(unittest.TestCase):
+    """Rain on the way, worked out from the wet hours at a moment, in the collector's zone."""
+
+    # The wet hours of the London fixture: rain from 13:00 and 14:00, sleet from 17:00, and snow
+    # from 01:00 the next day (UTC, which is London's time in December).
+    WET: ClassVar[list] = [
+        [unix("2026-12-03T13:00"), "rain"],
+        [unix("2026-12-03T14:00"), "rain"],
+        [unix("2026-12-03T17:00"), "sleet"],
+        [unix("2026-12-04T01:00"), "snow"],
+    ]
+
+    def rain(self, now, read=None, wet=None, tz=LONDON):
+        at = read or now
+        return rain_on_the_way(f"{at}:00Z", self.WET if wet is None else wet, utc(now), tz)
+
+    def test_the_examples(self):
+        for now, read, want in (
+            ("2026-12-03T11:40", "2026-12-03T11:30", ("rain", "2026-12-03T13:00:00Z")),
+            ("2026-12-03T13:20", None, ("rain", "2026-12-03T13:00:00Z")),
+            ("2026-12-03T14:59", "2026-12-03T14:00", ("rain", "2026-12-03T14:00:00Z")),
+            ("2026-12-03T15:00", "2026-12-03T14:00", ("sleet", "2026-12-03T17:00:00Z")),
+            ("2026-12-03T17:59", "2026-12-03T17:00", ("sleet", "2026-12-03T17:00:00Z")),
+            ("2026-12-03T18:00", "2026-12-03T17:00", None),
+            ("2026-12-04T00:10", "2026-12-03T23:55", ("snow", "2026-12-04T01:00:00Z")),
+            ("2026-12-03T16:30", "2026-12-03T14:15", None),
+        ):
+            with self.subTest(now=now):
+                got = self.rain(now, read)
+                self.assertEqual(got and (got["what"], got["at"]), want)
+
+    def test_stale_either_way_and_with_no_reading(self):
+        self.assertIsNotNone(self.rain("2026-12-03T13:00", "2026-12-03T11:00"))
+        self.assertIsNone(self.rain("2026-12-03T13:00", "2026-12-03T10:59"))
+        self.assertIsNotNone(self.rain("2026-12-03T13:00", "2026-12-03T15:00"))
+        self.assertIsNone(self.rain("2026-12-03T13:00", "2026-12-03T15:01"))
+        self.assertIsNone(rain_on_the_way(None, self.WET, utc("2026-12-03T13:00"), LONDON))
+        self.assertIsNone(self.rain("2026-12-03T13:00", wet=[]))
+
+    def test_the_rest_of_the_day_ends_at_the_collectors_midnight(self):
+        # The hour from 23:00 counts, and the hour from midnight does not.
+        late = [[unix("2026-12-03T23:00"), "rain"], [unix("2026-12-04T00:00"), "snow"]]
+        got = self.rain("2026-12-03T22:00", wet=late)
+        self.assertEqual(got, {"what": "rain", "at": "2026-12-03T23:00:00Z"})
+        self.assertIsNone(self.rain("2026-12-03T22:00", wet=late[1:]))
+        # In Tokyo the same hours are tomorrow morning, after its midnight at 15:00 UTC.
+        tokyo = zoneinfo.ZoneInfo("Asia/Tokyo")
+        self.assertIsNone(self.rain("2026-12-03T14:30", wet=late, tz=tokyo))
+        self.assertIsNotNone(self.rain("2026-12-03T15:00", wet=late, tz=tokyo))
+
+    def test_the_days_the_clocks_change(self):
+        # 25 October 2026 in London has 25 hours: its midnight is 00:00 UTC on the 26th, not
+        # 23:00 UTC on the 25th, so the hour from 23:00 UTC is still that day.
+        back = [[unix("2026-10-25T23:00"), "rain"]]
+        self.assertIsNotNone(self.rain("2026-10-25T21:30", wet=back))
+        self.assertIsNone(self.rain("2026-10-25T21:30", wet=[[unix("2026-10-26T00:00"), "rain"]]))
+        # 29 March 2026 has 23: its midnight is 23:00 UTC, so the hour from 22:00 UTC (23:00 in
+        # London) counts and the hour from 23:00 UTC is the next day.
+        self.assertIsNotNone(
+            self.rain("2026-03-29T21:00", wet=[[unix("2026-03-29T22:00"), "snow"]])
+        )
+        self.assertIsNone(self.rain("2026-03-29T21:00", wet=[[unix("2026-03-29T23:00"), "snow"]]))
+        self.assertEqual(
+            rain_part({"what": "snow", "at": "2026-03-29T22:00:00Z"}, LONDON),
+            {"k": "snow", "at": "23:00"},
+        )
+
+    def test_a_location_on_the_half_hour(self):
+        # A place in India seen from London: its hours start on the half hour in UTC.
+        wet = [[unix("2026-12-03T13:30"), "rain"]]
+        got = self.rain("2026-12-03T12:40", wet=wet)
+        self.assertEqual(got, {"what": "rain", "at": "2026-12-03T13:30:00Z"})
+        self.assertEqual(rain_part(got, LONDON), {"k": "rain", "at": "13:30"})
+        kolkata = zoneinfo.ZoneInfo("Asia/Kolkata")
+        self.assertEqual(rain_part(got, kolkata), {"k": "rain", "at": "19:00"})
+        self.assertIsNone(rain_part(None, LONDON))
 
 
 class _Collector(unittest.TestCase):
@@ -401,7 +614,8 @@ class CacheTest(_Collector):
         self.assertEqual(good["now"], "rain")
         with open(os.path.join(self.var, "memory.json"), encoding="utf-8") as fh:
             kept = json.load(fh)["sources"]["weather"]
-        self.assertEqual(kept, {"for": "51.50,-0.12", "facts": good})
+        wet = reading_of(reply("london")).data["wet"]
+        self.assertEqual(kept, {"for": "51.50,-0.12", "facts": good, "wet": wet})
 
         # A restart: the first read is held up past the poll, and the file still has the weather.
         gate = threading.Event()
@@ -467,6 +681,64 @@ class CacheTest(_Collector):
             self.assertIsNone(s.held(broken, T0))
         self.assertIsNone(s.held({"for": "51.50,-0.12", "facts": ["x"]}, T0))
         self.assertIsNone(s.held({}, T0))
+
+    def test_the_wet_hours_are_kept_and_an_older_reading_is_taken_up(self):
+        s = source(self.server.url)
+        r = reading_of(reply("london"))
+        memory = {}
+        s.observe(r, memory, T0)
+        self.assertEqual(memory["wet"], r.data["wet"])
+        held = s.held(copy.deepcopy(memory), T0)
+        self.assertEqual((held.facts, held.data), (r.facts, {"wet": r.data["wet"]}))
+        # Kept before the temperature and rain on the way: taken with neither, so a restart
+        # after the upgrade still draws the sky from the first file.
+        old = copy.deepcopy(memory)
+        del old["facts"]["temp_c"], old["facts"]["rain"], old["wet"]
+        held = s.held(old, T0)
+        self.assertEqual(held.facts, {**r.facts, "temp_c": None, "rain": None})
+        self.assertEqual(held.data, {"wet": []})
+        # Wet hours that are not as written are none, and the reading still stands.
+        for wet in (
+            "rain", [[1, "rain"], [1, "snow"]], [[2, "rain"], [1, "snow"]], [[1, "hail"]],
+            [[1.0, "rain"]], [[1, "rain", 2]], [None], [[1, "rain"]] * 401,
+        ):  # fmt: skip
+            broken = {**copy.deepcopy(memory), "wet": wet}
+            self.assertEqual(s.held(broken, T0).data, {"wet": []}, wet)
+        self.assertIsNone(s.held({**old, "facts": {**old["facts"], "temp_c": 7.45}}, T0))
+
+    def test_rain_on_the_way_from_a_held_reading_through_a_restart(self):
+        self.server.routes["/v1/forecast"] = (200, reply("london"))
+        # The London reading is of 14:00 on 3 December; the file is written five minutes later.
+        self.clock.now = utc("2026-12-03T14:05")
+        self.runner().cycle()
+        got, _ = self.state()
+        self.assertEqual(
+            got["facts"]["weather"]["rain"], {"what": "rain", "at": "2026-12-03T14:00:00Z"}
+        )
+        self.assertEqual(got["quiet_parts"][1], {"k": "rain", "at": "14:00"})
+        self.assertEqual(got["quiet_line"], "ALL QUIET · RAIN 14:00")
+        self.assertEqual(contract.validate(got), [])
+        # A restart with the service failing: the held reading's wet hours still move on.
+        self.server.routes["/v1/forecast"] = (500, {})
+        memory = Memory(self.var)
+        memory.load()
+        self.clock.now = utc("2026-12-03T15:10")
+        self.runner(memory=memory).cycle()
+        got, _ = self.state()
+        self.assertEqual(got["sources"]["weather"]["error"], "HTTP 500")
+        self.assertEqual(
+            got["facts"]["weather"]["rain"], {"what": "sleet", "at": "2026-12-03T17:00:00Z"}
+        )
+        self.assertEqual(got["quiet_line"], "ALL QUIET · SLEET 17:00")
+        # Two hours after the reading it is stale, and there is no rain on the way.
+        self.clock.now = utc("2026-12-03T16:01")
+        memory = Memory(self.var)
+        memory.load()
+        self.runner(memory=memory).cycle()
+        got, _ = self.state()
+        self.assertIsNone(got["facts"]["weather"]["rain"])
+        self.assertEqual(got["quiet_parts"], [{"k": "quiet"}])
+        self.assertEqual(contract.validate(got), [])
 
 
 class PaceTest(unittest.TestCase):

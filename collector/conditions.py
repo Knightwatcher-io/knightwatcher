@@ -80,7 +80,7 @@ FIRST_READ = "first read still running"
 # What makes a device the same device across a change of configuration.
 _CHECK_KEYS = ("kind", "host", "ports", "url", "refused_counts", "verify_tls", "legacy")
 # What makes a generic check the same check across a change: what it reads, how it tests it, and
-# what it borrows. A change of its words or of for_s keeps its state.
+# what it borrows. A change of its words, of the reading it shows or of for_s keeps its state.
 _SAME_CHECK = ("url", "path", "test", "value", "header", "secret", "verify_tls", "as")
 
 # Under strain: the resources judged on each machine, in the order a machine's entry gives them,
@@ -388,11 +388,12 @@ class Conditions:
     def _take_checks(self, config: Config) -> None:
         """The generic checks of a configuration. A check keeps its state while what it reads,
         tests and borrows stays the same, taking up a new for_s and words; one changed or added
-        starts afresh, and one taken away is forgotten."""
+        starts afresh, and one taken away is forgotten. An entry with no test only shows a
+        reading, and is no check."""
         clear = config.conditions["clear_after_s"]
         checks: dict[str, dict] = {}
         for name, settings in config.sources.items():
-            if kind_of(name) != "check":
+            if kind_of(name) != "check" or not settings["test"]:
                 continue
             cid = f"check:{settings['name']}"
             checks[cid] = {"source": name, "settings": settings}

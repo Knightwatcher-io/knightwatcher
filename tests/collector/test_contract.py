@@ -363,10 +363,14 @@ if __name__ == "__main__":
 
 QUIET_PARTS = [
     {"k": "quiet"},
-    {"k": "up", "n": "29"},
     {"k": "backup", "at": "03:12"},
+    {"k": "up", "n": "29"},
     {"k": "ads", "n": "4,812", "short": "4.8k"},
 ]
+# Rain on the way and two readings, in their places between quiet and the backup.
+RAIN = {"k": "rain", "at": "14:00"}
+SOLAR = {"k": "reading", "text": "212W"}
+TANK = {"k": "reading", "text": "68% tank"}
 
 
 def event(type_, parts, text="CAPTION"):
@@ -398,13 +402,83 @@ class PartsContractTest(unittest.TestCase):
             broken(lambda s: s.update(quiet_parts=[{"k": "quiet"}, {"k": "ads", "n": "4,812"}])),
             ["quiet_parts[1] does not have the values of its kind"],
         )
-        order = "quiet_parts does not start with quiet and keep the order quiet, up, backup, ads"
+        order = (
+            "quiet_parts does not start with quiet and keep the order quiet, rain or snow or "
+            "sleet, reading, backup, up, ads"
+        )
+        quiet, backup, up, _ = QUIET_PARTS
         for parts in (
-            [QUIET_PARTS[1]],
-            [QUIET_PARTS[0], QUIET_PARTS[2], QUIET_PARTS[1]],
-            [QUIET_PARTS[0], QUIET_PARTS[1], QUIET_PARTS[1]],
+            [backup],
+            [quiet, up, backup],
+            [quiet, backup, backup],
+            [quiet, backup, RAIN],
+            [quiet, SOLAR, RAIN],
+            [quiet, RAIN, {"k": "snow", "at": "16:00"}],
+            [quiet, RAIN, RAIN],
+            [quiet, SOLAR, TANK, SOLAR],
         ):
             self.assertEqual(broken(lambda s, p=parts: s.update(quiet_parts=p)), [order])
+
+    def test_rain_on_the_way_and_the_readings_take_their_places(self):
+        quiet, backup, up, ads = QUIET_PARTS
+        for parts in (
+            [quiet, SOLAR],
+            [quiet, SOLAR, TANK, backup, up, ads],
+            [quiet, TANK, up],
+        ):
+            self.assertEqual(broken(lambda s, p=parts: s.update(quiet_parts=p)), [])
+        kind = "quiet_parts[1] does not have the values of its kind"
+        value = "quiet_parts[1] has a value that is not text of 1 to 52"
+        for part, problem in (
+            ({"k": "reading"}, kind),
+            ({"k": "reading", "text": "212W", "at": "14:00"}, kind),
+            ({"k": "reading", "text": ""}, value),
+            ({"k": "reading", "text": 212}, value),
+            ({"k": "sleet", "n": "07:00"}, kind),
+            ({"k": "snow", "at": "x" * 53}, value),
+        ):
+            with self.subTest(part=part):
+                self.assertEqual(
+                    broken(lambda s, q=part: s.update(quiet_parts=[quiet, q])), [problem]
+                )
+
+    def test_rain_on_the_way_agrees_with_the_weather(self):
+        quiet, backup, _, _ = QUIET_PARTS
+
+        def written(parts, rain, section=True):
+            def change(s):
+                s["quiet_parts"] = parts
+                if section:
+                    s["facts"]["weather"] = {**copy.deepcopy(WEATHER), "rain": rain}
+
+            return broken(change)
+
+        rain = {"what": "rain", "at": "2026-12-03T14:00:00Z"}
+        snow = {"what": "snow", "at": "2026-12-03T16:00:00Z"}
+        self.assertEqual(written([quiet, RAIN, SOLAR, backup], rain), [])
+        self.assertEqual(written([quiet, {"k": "snow", "at": "16:00"}], snow), [])
+        self.assertEqual(written([quiet, backup], None), [])
+        # A file whose facts leave the weather out is not held to it, as the docs' examples do.
+        self.assertEqual(written([quiet, RAIN], None, section=False), [])
+        disagrees = "quiet_parts disagrees with facts.weather.rain"
+        for parts, given in (
+            ([quiet, backup], rain),
+            ([quiet, RAIN], None),
+            ([quiet, RAIN], snow),
+        ):
+            with self.subTest(parts=parts, rain=given):
+                self.assertEqual(written(parts, given), [disagrees])
+        self.assertEqual(
+            broken(
+                lambda s: s.update(quiet_parts=[quiet, RAIN]) or s["facts"].update(weather=None)
+            ),
+            [disagrees],
+        )
+        # A broken rain is reported once, by its own rule.
+        self.assertEqual(
+            written([quiet, RAIN], "rain"),
+            ["facts.weather.rain is not null or an object of what and at"],
+        )
 
     def test_event_parts_are_optional_and_named_by_type(self):
         def events(*given):
@@ -506,6 +580,8 @@ WEATHER = {
         {"rise": "2026-12-02T07:46:00Z", "set": "2026-12-02T15:53:00Z"},
         {"rise": "2026-12-03T07:47:00Z", "set": "2026-12-03T15:53:00Z"},
     ],
+    "temp_c": 7.4,
+    "rain": {"what": "rain", "at": "2026-12-03T14:00:00Z"},
 }
 
 
@@ -523,7 +599,13 @@ class WeatherContractTest(unittest.TestCase):
         self.assertEqual(broken(lambda s: s["facts"].update(weather=None)), [])
         # No current reading yet: the sun times alone.
         none = {"at": None, "now": None, "wind": None, "code": None, "wind_kmh": None}
-        self.assertEqual(weather(lambda w: w.update(none)), [])
+        self.assertEqual(weather(lambda w: w.update(none, temp_c=None, rain=None)), [])
+        # No temperature from Open-Meteo, or none kept from before the readings; no rain on the way.
+        self.assertEqual(weather(lambda w: w.update(temp_c=None, rain=None)), [])
+        for temp in (-100, 100, 0, -0.1, 12, 7.5, -37.2):
+            self.assertEqual(weather(lambda w, t=temp: w.update(temp_c=t)), [], temp)
+        for what in ("rain", "snow", "sleet"):
+            self.assertEqual(weather(lambda w, k=what: w["rain"].update(what=k)), [], what)
         # An unknown code: no state, the rest set.
         self.assertEqual(weather(lambda w: w.update(now=None, code=42)), [])
         # A polar night, and a list from 1 to 9 days.
@@ -538,11 +620,18 @@ class WeatherContractTest(unittest.TestCase):
 
     def test_each_rule(self):
         w = "facts.weather"
-        shape = f"{w} is not null or an object of at, now, wind, code, wind_kmh and sun"
+        shape = (
+            f"{w} is not null or an object of at, now, wind, code, wind_kmh, sun, temp_c and rain"
+        )
+        temp = f"{w}.temp_c is not null or a number from -100 to 100 to one decimal place"
+        rain = f"{w}.rain is not null or an object of what and at"
+        unset = [f"{w}.temp_c is set while at is null", f"{w}.rain is set while at is null"]
         together = f"{w}: at, wind, code and wind_kmh are not all null or all set"
         for change, problems in (
             (lambda x: x.update(extra=1), [shape]),
             (lambda x: x.pop("code"), [shape]),
+            (lambda x: x.pop("temp_c"), [shape]),
+            (lambda x: x.pop("rain"), [shape]),
             (lambda x: x.update(at="2026-12-03 14:00"), [f"{w}.at is not null or a UTC timestamp"]),
             (lambda x: x.update(now="hail"), [f"{w}.now is not null or a weather state"]),
             (lambda x: x.update(wind="gale"), [f"{w}.wind is not null, calm, breezy or strong"]),
@@ -567,10 +656,34 @@ class WeatherContractTest(unittest.TestCase):
                 [f"{w}.wind_kmh is not null or a whole number from 0 to 500"],
             ),
             (lambda x: x.update(wind=None), [together]),
-            (lambda x: x.update(at=None), [together, f"{w}.now is set while at is null"]),
+            (
+                lambda x: x.update(at=None),
+                [together, f"{w}.now is set while at is null", *unset],
+            ),
             (
                 lambda x: x.update(at=None, wind=None, code=None, wind_kmh=None),
-                [f"{w}.now is set while at is null"],
+                [f"{w}.now is set while at is null", *unset],
+            ),
+            (lambda x: x.update(temp_c=7.45), [temp]),
+            (lambda x: x.update(temp_c=100.1), [temp]),
+            (lambda x: x.update(temp_c=-101), [temp]),
+            (lambda x: x.update(temp_c=True), [temp]),
+            (lambda x: x.update(temp_c="7.4"), [temp]),
+            (lambda x: x.update(temp_c=float("nan")), [temp]),
+            (lambda x: x.update(rain="rain"), [rain]),
+            (lambda x: x.update(rain={"what": "rain"}), [rain]),
+            (lambda x: x["rain"].update(until="2026-12-03T15:00:00Z"), [rain]),
+            (
+                lambda x: x["rain"].update(what="hail"),
+                [f"{w}.rain.what is not rain, snow or sleet"],
+            ),
+            (
+                lambda x: x["rain"].update(at="2026-12-03T14:00:30Z"),
+                [f"{w}.rain.at is not a UTC timestamp to the minute"],
+            ),
+            (
+                lambda x: x["rain"].update(at="14:00"),
+                [f"{w}.rain.at is not a UTC timestamp to the minute"],
             ),
             (lambda x: x.update(sun=[]), [f"{w}.sun is not a list of 1 to 9 days"]),
             (lambda x: x.update(sun=x["sun"] * 5), [f"{w}.sun is not a list of 1 to 9 days"]),

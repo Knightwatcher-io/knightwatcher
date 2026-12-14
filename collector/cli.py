@@ -200,7 +200,8 @@ def _probe(config, name: str, record: str | None) -> int:
     source = KindSource(name, config.sources[name], config)
     settings = source.settings
     said = [f"provider {source.spec.id} ({source.spec.name})"]
-    if "show" in settings:
+    # The streams' show says what a session may hold; a check's is the reading's words, below.
+    if source.kind.name == "streams" and "show" in settings:
         said.append(f"show = {settings['show']}")
     print(f"probe {name}: " + ", ".join(said))
     variables = [f"KW_{settings['secret'].upper()}_{f.upper()}" for f in source.spec.credentials]
@@ -229,9 +230,17 @@ def _probe(config, name: str, record: str | None) -> int:
     print(json.dumps(_mask(fill), ensure_ascii=False, indent=1))
     print("facts:")
     print(json.dumps(_mask(reading.facts), ensure_ascii=False, indent=1))
-    if source.kind.name == "check":
+    if source.kind.name == "check" and settings["test"]:
         holds = "holds" if reading.data["holds"] else "does not hold"
         print(f"test: {settings['test']} {holds}")
+    if source.kind.name == "check" and settings.get("show"):
+        # The reading as the quiet line would show it, masked as the fill is when the value
+        # found is text, so that a probe prints no text of the service's.
+        shown = reading.data["shown"]
+        if shown is None:
+            print("shows: nothing; the path found no value to show")
+        else:
+            print(f"shows: {_mask(shown) if isinstance(fill.get('value'), str) else shown}")
     if source.kind.name == "usage":
         # Each listed machine by its place in machines, with the figures read for it: the numbers
         # a threshold is tuned against, and no text of the service's.

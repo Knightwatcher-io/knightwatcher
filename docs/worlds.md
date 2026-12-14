@@ -419,7 +419,7 @@ describes both.
 
 The collector writes the quiet line and each event's caption whole, in plain words, and beside them
 sends the parts they were written from ([state.md](./state.md)): `quiet_parts` beside `quiet_line`,
-as `[{ "k": "quiet" }, { "k": "up", "n": "29" }, { "k": "backup", "at": "03:12" }, { "k": "ads",
+as `[{ "k": "quiet" }, { "k": "backup", "at": "03:12" }, { "k": "up", "n": "29" }, { "k": "ads",
 "n": "4,812", "short": "4,812" }]`, and `parts` beside an event's `text` for a ban (`addr`, and
 `jail` when it has one), an import (`title`) and a finished backup (`at`). Every value is a string
 the collector has formatted, in its time zone and with its separators, so the page only chooses
@@ -444,7 +444,7 @@ sets, limit)` builds a line from them:
 be written. The quiet line is joined within 52 characters (`quietLine`), and a caption, one part
 of the event's type, within 44 (`caption`). Either one shows the collector's text as it is when
 there are no parts (an older collector, or an event without them), no words in use, or `join`
-gives `null`. So the medieval words give `ALL QUIET · 29 up · backup 03:12 · 4,812 ads slain`
+gives `null`. So the medieval words give `ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain`
 where the collector wrote `... 4,812 ads blocked`, `BANISHED 203.0.113.77 · sshd` for `BANNED
 203.0.113.77 · sshd`, `DELIVERED · <title>` for `IMPORTED · <title>` and `STORES SAFE 03:12` for
 `BACKUP DONE 03:12`. A count too long for the line takes its short form, `1.2M ads slain` for
