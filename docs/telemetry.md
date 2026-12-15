@@ -1,9 +1,10 @@
 # Usage counts
 
 Knightwatcher's collector can send a small heartbeat to the project: a random install id, the
-version, and counts of which built-in parts and sources are in use. It shows how many installs are
-running, which versions they run, and which worlds, parts and services they use. This page is the
-complete description of what is sent, what is kept, and how to turn it on and off.
+version, counts of which built-in parts and sources are in use, and whether the realm is on. It
+shows how many installs are running, which versions they run, and which worlds, parts and services
+they use. This page is the complete description of what is sent, what is kept, and how to turn it
+on and off.
 
 It is off unless you turn it on. `KW_ANALYTICS=on` in `.env` turns it on
 ([Turning it on and off](#turning-it-on-and-off)). If you are happy to help the project, please
@@ -28,7 +29,9 @@ and nothing else:
   "sources": ["adblock:pihole", "dns", "host", "imports:sonarr", "streams:jellyfin", "wan"],
   "imports": 1,
   "checks": 2,
-  "displays": 1
+  "displays": 1,
+  "realm": "on",
+  "preset": "normal"
 }
 ```
 
@@ -47,9 +50,15 @@ and nothing else:
 | `imports` | How many `[[sources.imports]]` entries are enabled. A count only, never their names |
 | `checks` | How many `[[sources.json]]` entries are enabled. A count only |
 | `displays` | How many different displays have shown the page in the last six hours |
+| `realm` | `"on"` or `"off"`: whether the realm is on, from `[realm] enabled`. Nothing else about it is sent: not the purse, what was bought or what the realm holds |
+| `preset` | The speed the realm earns at, `"slow"`, `"normal"` or `"fast"`: `economy.preset` as the collector uses it, so a choice made on a wall or the admin page counts. `null` when the realm is off |
 
 Anything you made yourself, such as a world, an item, a colour or a provider file, is sent as
 `"custom"` or counted, never by its name.
+
+`realm` and `preset` are optional for the receiver: a heartbeat from an older collector that lacks
+them is accepted and stored with both empty. When present they must be valid, or the heartbeat is
+refused. The current collector always sends both.
 
 The body carries no timestamp. The receiver uses its own clock for the day and the time.
 

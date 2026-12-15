@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 
-import { COLUMNS, FIELDS, KEEP_MONTHS, parseHeartbeat } from "../src/payload.ts";
-import { SCHEMA_SQL } from "./helpers.ts";
+import { buildRow, COLUMNS, FIELDS, KEEP_MONTHS, parseHeartbeat, UPSERT_SQL } from "../src/payload.ts";
+import { SCHEMA_SQL, valid as validBody } from "./helpers.ts";
 
 /** JSON with comments: drops `//` comments outside strings, then parses. */
 function parseJsonc(text: string): unknown {
@@ -111,6 +111,10 @@ describe("schema.sql", () => {
     for (const count of ["schema", "install_age_days", "uptime_hours", "imports", "checks", "displays"]) {
       assert.equal(types[count], "INTEGER", count);
     }
+    for (const text of ["realm", "preset"]) {
+      assert.equal(types[text], "TEXT", text);
+    }
+    assert.equal(db.prepare("PRAGMA table_info(heartbeats)").all().filter((c) => c.name === "realm" || c.name === "preset").every((c) => c.notnull === 0), true);
     for (const json of ["items", "look", "sources"]) {
       assert.equal(types[json], "TEXT", json);
     }
@@ -120,10 +124,27 @@ describe("schema.sql", () => {
     const db = new DatabaseSync(":memory:");
     db.exec(SCHEMA_SQL);
     db.prepare(
-      `INSERT INTO heartbeats VALUES ('6f1c2b9e-3d4a-4e8f-9a7b-0c5d1e2f3a4b', '2026-11-22', 1, NULL, 1, 'v', 0, 0, NULL, NULL, '[]', '{}', '[]', 0, 0, 0)`,
+      `INSERT INTO heartbeats VALUES ('6f1c2b9e-3d4a-4e8f-9a7b-0c5d1e2f3a4b', '2026-11-22', 1, NULL, 1, 'v', 0, 0, NULL, NULL, '[]', '{}', '[]', 0, 0, 0, NULL, NULL)`,
     ).run();
     db.exec(SCHEMA_SQL);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM heartbeats").get()!.n, 1);
+  });
+
+  it("is matched by the two ALTER TABLE statements for a database made before the realm columns", () => {
+    const old = SCHEMA_SQL.split("\n").filter((l) => !/^\s+(realm|preset)\s+TEXT/.test(l)).join("\n");
+    const db = new DatabaseSync(":memory:");
+    db.exec(old);
+    db.exec("INSERT INTO heartbeats VALUES ('6f1c2b9e-3d4a-4e8f-9a7b-0c5d1e2f3a4b', '2026-11-21', 1, NULL, 1, 'v', 0, 0, NULL, NULL, '[]', '{}', '[]', 0, 0, 0)");
+    db.exec("ALTER TABLE heartbeats ADD COLUMN realm TEXT");
+    db.exec("ALTER TABLE heartbeats ADD COLUMN preset TEXT");
+    const names = db.prepare("PRAGMA table_info(heartbeats)").all().map((c) => c.name);
+    assert.deepEqual(names, [...COLUMNS]);
+    assert.equal(db.prepare("SELECT realm, preset FROM heartbeats").get()!.realm, null);
+    const parsed = parseHeartbeat(validBody());
+    assert.ok(parsed.ok);
+    const row = buildRow(parsed.heartbeat, 1, null);
+    db.prepare(UPSERT_SQL).run(...COLUMNS.map((c) => row[c] as string | number | null));
+    assert.equal(db.prepare("SELECT realm FROM heartbeats WHERE day = ?").get(row.day as string)!.realm, "on");
   });
 
   it("creates only if not exists", () => {
@@ -147,6 +168,10 @@ describe("docs/telemetry.md", () => {
     const example = JSON.parse(block[1]!);
     assert.deepEqual(Object.keys(example), [...FIELDS]);
     assert.equal(parseHeartbeat(example).ok, true);
+  });
+
+  it("matches the table's columns for the optional fields, after the displays", () => {
+    assert.deepEqual([...FIELDS].slice(-3), ["displays", "realm", "preset"]);
   });
 
   it("has a row for every field", () => {

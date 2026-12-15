@@ -27,7 +27,8 @@ then one every six hours. After a failed attempt it tries again an hour later. A
   own, such as `host` or `weather`, and otherwise by the name of the built-in provider it uses
   (or `custom` for a provider file of your own), never with its settings; and how many imports
   and generic checks there are;
-- how many displays have shown the page in the last six hours.
+- how many displays have shown the page in the last six hours;
+- whether the realm is on, and the speed chosen for it.
 
 Anything you made yourself, such as a world, an item, a colour or a provider file, is sent as
 `"custom"` or counted, never by its name. [docs/telemetry.md](../docs/telemetry.md) lists every

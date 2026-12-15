@@ -27,6 +27,8 @@ export function valid(): Record<string, unknown> {
     imports: 1,
     checks: 2,
     displays: 1,
+    realm: "on",
+    preset: "normal",
   };
 }
 
@@ -62,7 +64,7 @@ export class FakeD1 {
   seed(installId: string, day: string): void {
     this.sqlite
       .prepare(
-        `INSERT INTO heartbeats VALUES (?, ?, ?, NULL, 1, 'v', 0, 0, NULL, NULL, '[]', '{}', '[]', 0, 0, 0)`,
+        `INSERT INTO heartbeats VALUES (?, ?, ?, NULL, 1, 'v', 0, 0, NULL, NULL, '[]', '{}', '[]', 0, 0, 0, NULL, NULL)`,
       )
       .run(installId, day, Date.parse(`${day}T12:00:00Z`));
   }

@@ -29,10 +29,11 @@ and a test fails if it ever prepares one.
 ## What it stores, and what it drops
 
 The payload's fields are fixed by schema 1, described field by field in
-[docs/telemetry.md](../docs/telemetry.md). A documented field that is missing or malformed refuses
-the whole heartbeat with `400`, for example `{"error":"missing","field":"look"}` or
+[docs/telemetry.md](../docs/telemetry.md). A required field that is missing, or any documented field
+that is malformed, refuses the whole heartbeat with `400`, for example `{"error":"missing","field":"look"}` or
 `{"error":"invalid","field":"items"}`; a body that is JSON but not an object is
-`{"error":"not_object"}`. A field the schema does not name is dropped before the row is built and
+`{"error":"not_object"}`. An optional field (`realm` and `preset`, which collectors before them
+do not send) that is absent is stored as `NULL`; present, it is checked like the rest. A field the schema does not name is dropped before the row is built and
 never stored, so a newer collector is not refused by an older Worker, and an unknown field cannot
 reach the table.
 
@@ -144,8 +145,19 @@ it does not add a column to a table already made, which needs an `ALTER TABLE` o
 The schema is shared with the collector, which sends it. A new field needs a column in
 `schema.sql` (and an `ALTER TABLE` on the live database), the field and its check in
 `src/payload.ts`, its tests, and its row in [docs/telemetry.md](../docs/telemetry.md), in the same
-change. Until then the Worker drops it. A change to the meaning of an existing field is a new
-`schema` number.
+change. Until then the Worker drops it. A field that collectors already in use do not send is
+added to `OPTIONAL` in `src/payload.ts`, with a nullable column, so that they are not refused.
+
+A push to `main` deploys the Worker, so run the `ALTER TABLE` on the live database before the
+merge, not after. A nullable column added at the end leaves the old Worker working, since it
+names its columns. For `realm` and `preset`:
+
+```bash
+npx wrangler d1 execute knightwatcher-telemetry --remote --command "ALTER TABLE heartbeats ADD COLUMN realm TEXT"
+npx wrangler d1 execute knightwatcher-telemetry --remote --command "ALTER TABLE heartbeats ADD COLUMN preset TEXT"
+```
+
+A change to the meaning of an existing field is a new `schema` number.
 
 ## Keeping rows for 24 months
 

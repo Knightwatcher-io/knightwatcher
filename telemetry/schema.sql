@@ -4,7 +4,10 @@
 --   npx wrangler d1 execute knightwatcher-telemetry --remote --file=./schema.sql
 --
 -- Safe to run again: it creates what is missing and changes nothing that exists. It does not
--- add a column to a table already made; that needs an ALTER TABLE of its own.
+-- add a column to a table already made; that needs an ALTER TABLE of its own. The realm and
+-- preset columns were added so:
+--   ALTER TABLE heartbeats ADD COLUMN realm TEXT;
+--   ALTER TABLE heartbeats ADD COLUMN preset TEXT;
 --
 -- One row per install per UTC day. The primary key is the whole of the deduplication: each
 -- heartbeat upserts its install's row for the day, so a retry or a restart rewrites that row and
@@ -34,6 +37,8 @@ CREATE TABLE IF NOT EXISTS heartbeats (
   imports          INTEGER NOT NULL,
   checks           INTEGER NOT NULL,
   displays         INTEGER NOT NULL,
+  realm            TEXT,              -- on or off; NULL from a collector that does not send it
+  preset           TEXT,              -- slow, normal or fast; NULL when the realm is off or not sent
 
   PRIMARY KEY (install_id, day)
 );

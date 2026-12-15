@@ -71,7 +71,7 @@ cp .env.example .env &amp;&amp; chmod 600 .env</pre>
   <div class="leaves">
     <div class="panel">
       <h3>The usage counts</h3>
-      <p>If you turn them on, the collector sends one small report at start and every six hours: a random install id, the version, the install's age and uptime, the world and look you chose, which built-in sources are on, how many imports and checks you have, and how many displays opened the page in the last six hours. The receiver adds the day and the country Cloudflare sees. No name, address, title or credential is in it. The receiver runs on Cloudflare, keeps no IP address, and its code is in the repository's <code>telemetry/</code> folder. They stay off unless <code>.env</code> says <code>KW_ANALYTICS=on</code>; with <code>off</code>, or the line left out, nothing is sent.</p>
+      <p>If you turn them on, the collector sends one small report at start and every six hours: a random install id, the version, the install's age and uptime, the world and look you chose, which built-in sources are on, how many imports and checks you have, how many displays opened the page in the last six hours, and whether the realm is on and at what speed. The receiver adds the day and the country Cloudflare sees. No name, address, title or credential is in it. The receiver runs on Cloudflare, keeps no IP address, and its code is in the repository's <code>telemetry/</code> folder. They stay off unless <code>.env</code> says <code>KW_ANALYTICS=on</code>; with <code>off</code>, or the line left out, nothing is sent.</p>
       <p><a href="/docs/telemetry/">Every field</a> &middot; <a href="/privacy/">Privacy notice</a></p>
     </div>
     <div class="panel">
