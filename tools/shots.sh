@@ -708,8 +708,8 @@ FIRE_SHOTS=(
 )
 
 # The website's pictures, which site writes to site/img/ under these names; site/pages/index.html
-# shows them. Each is 640 by 400 but the settings screen, 1280 by 800, and each has a set of devices
-# of its own, so that the pictures show more than one setup: the Pi stands in ev-pie alone, and the
+# shows them. Each is 640 by 400 but the settings screen and the Decorate page, 1280 by 800, and
+# each has a set of devices of its own, so that the pictures show more than one setup: the Pi stands in ev-pie alone, and the
 # pie is drawn besides only in the settings screen's picture of the house. The stream shows the
 # second of the demo's invented streams (t=10300), and the crate the demo's invented title.
 # docs/shots.md says what each shows.
@@ -735,6 +735,9 @@ SITE_SHOTS=(
   "look-c|bar=0&t=2300&is=camp&bd=c&arm=crossbow&hm=kettle&ps=feather&bk=cloak&tb=forest&pm=gold&dv=vm,camera"
   "look-mon|bar=0&t=3450&on=ssh&mon=b&dv=machine,camera"
   "settings|bar=0&t=2300&is=battlement&set=knight|1280,800"
+  "decorate|bar=0&t=2300&is=camp&set=decorate&ds=camp|1280,800"
+  "decor-yard|bar=0&t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging&dv=camera,box"
+  "readings|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&dv=camera,vm"
 )
 
 take() {
