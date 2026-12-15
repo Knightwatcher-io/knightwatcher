@@ -1,8 +1,7 @@
 // The contact sweep's harness: the page's scripts loaded as the tests load them, the swung weapon's
 // drawn pixels and the goblin's drawn pixels on the grid, and the depth and gap between them. Used
 // by the sweep (sweep.js and the files beside it, run by tools/contact-sweep.sh) and by the contact
-// checks of tests/web/foe.test.js and tests/web/world-scenes.test.js, so that both hold the same
-// standard (docs/tests.md, The contact standard).
+// checks of tests/web/foe.test.js, so that both hold the same standard (docs/tests.md, The contact standard).
 //
 // The page's scripts run in a vm sandbox, as in tests/web/foe.test.js, with two additions:
 //   - the knight is drawn into a recording context, and every fill made while the weapon is drawn

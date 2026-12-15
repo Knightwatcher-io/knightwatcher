@@ -13,6 +13,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+// each pack is read once in the process, for every sandbox of the page's scripts (fixtures/once.js)
+const { once } = require('./fixtures/once.js');
 const SIGN = require('../../tools/sign-pack.js');
 
 const WEB = path.join(__dirname, '../../web');
@@ -43,7 +45,7 @@ function page(world) {
     if (box.window.KW) box.KW = box.window.KW;
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   }
-  const KW = box.window.KW, texts = [BASE_TEXT, MED_TEXT];
+  const KW = once(box.window.KW, SCRIPTS), texts = [BASE_TEXT, MED_TEXT];
   KW.knight.start(texts, true, { look: {} });
   if (world) KW.world.start(texts, true);
   KW.ui = { caption() {} };
@@ -163,12 +165,13 @@ test('while something streams the knight walks to the set at once, watches 30 s,
   assert.equal(w.x, sc.tv.watch * U, 'at the set');
   assert.equal(w.look, -1, 'looking at it, to the left'); assert.equal(w.mouth, 'smile');
   assert.equal(at(m, walk.t1 + 6600).eyes, 'happy', 'a happy blink');
-  // the visits over four minutes and more, drawn from the start again
+  // the visits over four minutes and more, drawn from the start again, a frame every second: each
+  // visit is taken from the plan's own leg, so its times are exact, and a visit lasts 30 s
   const P = () => E.patrol.plan();
   engine(m, 'streaming', 'battlement');
   const visits = [];
   let was = false;
-  for (let tt = 0; tt < 260000; tt += 100) {
+  for (let tt = 0; tt < 260000; tt += 1000) {
     at(m, tt);
     const p = P(), l = p.legs.find(x => tt >= x.t0 && tt < x.t1);
     const now = !!(l && l.act === 'watch');

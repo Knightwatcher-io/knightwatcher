@@ -8,14 +8,16 @@
 // members otherwise. Each member is drawn from the pack and from code, and the two records must be
 // the same call for call; the engine's own frames are compared too, with the cast drawn from the
 // pack on one page and from code on the other. tests/web/scenes.test.js holds the pack's cast to the
-// stored records of the code's, fixtures/scenes/cast.json, and tests/web/world-scenes.test.js runs
-// the checks of tests/web/foe.test.js on the pack's goblin.
+// stored records of the code's, fixtures/scenes/cast.json, and tests/web/world-scenes.test.js holds
+// the goblin's plan in the pack's scenes to the code's, with the pack's goblin.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+// each pack is read once in the process, for every sandbox of the page's scripts (fixtures/once.js)
+const { once } = require('./fixtures/once.js');
 const SIGN = require('../../tools/sign-pack.js');
 const PK = require('../../web/js/pack.js');
 
@@ -71,7 +73,7 @@ function page(texts, allowUnsigned, world) {
     if (box.window.KW) box.KW = box.window.KW;
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   }
-  const KW = box.window.KW;
+  const KW = once(box.window.KW, SCRIPTS);
   KW.knight.start([], false);
   const st = texts ? KW.world.start(texts, allowUnsigned === true) : null;
   return { KW, box, lines, st };

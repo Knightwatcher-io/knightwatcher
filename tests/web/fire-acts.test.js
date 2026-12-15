@@ -15,6 +15,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+// each pack is read once in the process, for every sandbox of the page's scripts (fixtures/once.js)
+const { once } = require('./fixtures/once.js');
 const SIGN = require('../../tools/sign-pack.js');
 const ORBIT = require('./fixtures/worlds/orbit.js');
 const { TRIAL } = require('./fixtures/crossbow.js');
@@ -57,7 +59,7 @@ function page(look, world) {
     if (box.window.KW) box.KW = box.window.KW;
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   }
-  const KW = box.window.KW, texts = [BASE_TEXT, MED_TEXT, FIRE_TEXT, TRIAL];
+  const KW = once(box.window.KW, SCRIPTS), texts = [BASE_TEXT, MED_TEXT, FIRE_TEXT, TRIAL];
   KW.knight.start(texts, true, { look: look || {} });
   if (world) KW.world.start(texts, true);
   assert.equal(KW.knight.source, 'pack');

@@ -2,9 +2,9 @@
 
 For contributors: what the tests check and how to read a failure. The commands that run them,
 inside the ceiling every run keeps to, are in [development.md](./development.md#checks); the
-screenshots are in [shots.md](./shots.md). Every run of a test goes through `tools/capped.sh` with
-`--test-concurrency=2`, as development.md says, though the shorter commands below leave the wrapper
-out.
+screenshots are in [shots.md](./shots.md). Every run of a test goes through `tools/capped.sh`, with
+as many test files at once as the machine has cores, at most 8, as development.md says, though the
+shorter commands below leave the wrapper out.
 
 ## Every test file
 
@@ -35,12 +35,14 @@ out.
 | `tests/web/props.test.js` | the devices inside their places, gone against up, only what moves drawn each frame |
 | `tests/web/scenes.test.js` | every scene's paint and draw against the stored records, from code and from the pack |
 | `tests/web/settings-schema.test.js` | the page's lists of settings, scenes and conditions against the settings schema |
-| `tests/web/settings.test.js` | the settings' levels, storage, look and engine input, the knight in 1 080 looks, the lightning flash and the temperature's unit from each level in turn, every display setting on the wall's Display page and the admin page's Household display, the Display page's reset sentence, the status page's read-only line on the usage counts, its Weather entry (the temperature in the display's unit, rain on the way in its clock, the stale line) and Open-Meteo's credit, and its source code link; the keep cleaned by the server's rules, `setKeep`, each world's entry kept apart, the Decorate page's writes row by row and its layout held to `KW.world.useKeep`'s, and its build at three sizes |
+| `tests/web/settings.test.js` | the settings' levels, storage, look and engine input, the knight in 1 080 looks within the caps and in 216 of them drawn, the lightning flash and the temperature's unit from each level in turn, every display setting on the wall's Display page and the admin page's Household display, the Display page's reset sentence, the status page's read-only line on the usage counts, its Weather entry (the temperature in the display's unit, rain on the way in its clock, the stale line) and Open-Meteo's credit, and its source code link; the keep cleaned by the server's rules, `setKeep`, each world's entry kept apart, the Decorate page's writes row by row and its layout held to `KW.world.useKeep`'s, and its build at three sizes |
 | `tests/web/shared-settings.test.js` | the shared settings against a fake server, the keep among them: a keep-only change applied in place with no reload, carried over, refused by an older server, and two displays' layouts, the last write winning |
+| `tests/web/sky-budget.test.js` | the frame budget of `sky.test.js`, in a process of its own |
 | `tests/web/sky.test.js` | the sky: the phase to the second, the sun's and the moon's arcs, polar nights and days, the fades as functions of the clock, the slow state and `wxa=`, the flash off, the code's sky set against the pack's, the night with no weather, the frame budget of every scene in every phase, weather and wind, the pixels a repaint visits, a sky that throws, stale readings, the faint shadows of the open sky, a frozen frame drawn the same whatever frames came before it, and a new scene's fade in timed from the frame after its first ([The page's tests](#the-pages-tests)) |
 | `tests/web/state.test.js` | reading the state file, against the examples in [state.md](./state.md); Under strain bloated while any machine in `machines` has `memory`, `memory_tight` from a collector from before acted as Under strain on memory, and a check that borrows either never bloated; a generic check acted as the condition it borrows, its words and level its own, a check the page cannot act skipped, and none of the borrowed condition's facts taken (the television, the streams' badge and detail, the pie's dish); `analytics` read as on, off or not known; `facts.weather` read, a section that breaks the contract refused whole, a value the page does not know read as none, the temperature and rain on the way read with it, each set aside alone when it breaks its rule, and none from an older collector, and the sky's input from it, its freshness and the hooks; the docs' weather example read whole; the temperature now while the reading is fresh, its words in Celsius and Fahrenheit, the readout under the clock at each level, and the readings' hooks; the display's id made once and kept, replaced when malformed, fresh each load without storage, and posted to `api/displays` at load and every 30 minutes |
 | `tests/web/streams.test.js` | the streams' detail line and badge |
 | `tests/web/world.test.js` | the scene compiler and the medieval world's pack |
+| `tests/web/world-scenes-acts.test.js`, `world-scenes-acts-house.test.js` | the checks of `world-scenes.test.js` that the yard and the smithy, and the house and the court, act as the code scenes do, frame by frame, in processes of their own |
 | `tests/web/world-cast.test.js`, `world-knight.test.js`, `world-props.test.js`, `world-scenes.test.js`, `world-words.test.js` | the medieval world's cast, the house and the smithy with the knight's gear, devices, scenes, and words and overlay, each from the pack against the code; the decorations placed in the scenes, where they draw, the layout and what it leaves out, one that throws, and `decorationOf` by long name; the page's own words for rain on the way and the readings, the quiet line fitted to a limit, and the rain words for the readout |
 | `tests/web/world-loading.test.js` | the medieval world's pack refused, missing, failing to compile or throwing while drawing |
 | `tests/web/world-mix.test.js` | parts mixed across worlds, on the settings screen and the admin page |
@@ -318,7 +320,7 @@ each, call for call, every skin with every hair among them. It holds the goblin'
 call for call, and runs the goblin's whole event every 20 ms at the battlement and at the camp from
 both; with the rest of what the compiler does for the cast ([cast.md](./cast.md#the-cast-on-the-page)).
 `tests/web/foe.test.js` loads no compiler, so it checks the code's goblin;
-`tests/web/world-scenes.test.js` runs its checks on the pack's.
+`tests/web/world-scenes.test.js` runs its checks of the goblin's plan on the pack's.
 
 `tests/web/pet.test.js` holds the mouser cat from the pack to the cat from code, every pose in both
 coats call for call, and plays the engine's catch with time frozen: who a fly belongs to, the swat
@@ -401,17 +403,24 @@ look's build, its grip raised by the build's height, and the present knight's on
 blade too short to reach it anywhere, its reach and its point shortened, keeps the goblin away.
 
 `tests/web/world-scenes.test.js` runs those of its checks that depend on a scene again on each scene
-of the medieval world's pack that hosts a foe, compiled from the pack: the entrance and the poof,
-where the goblin stands, the hits on every build and the contact standard with each swung weapon on
-each build, with the goblin from the pack's cast.
-It also holds the goblin's whole plan there (where it stands, the line it comes over, the moment of
-the hit) to the plan in the code scene, for every weapon and build, and runs the checks of
-`places.test.js` on every scene of the pack. It runs every scene of the pack that has an act (a
+of the medieval world's pack that hosts a foe, compiled from the pack: the entrance and the poof
+and where the goblin stands, with the goblin from the pack's cast. It holds the goblin's whole plan
+there (where it stands, the line it comes over, the moment of the hit) to the plan in the code
+scene, for every weapon and build, wherever the knight stands on its patrol and at the spots where
+`foe.test.js` takes the contact standard and the hits, and runs the checks of `places.test.js` on
+every scene of the pack. The contact standard and the hits are taken on the code scenes alone:
+what they measure is the plan, the knight and the goblin as drawn, and on the pack's scenes the
+plan is the code scene's at every one of those spots, the knight the same base pack's, and the
+goblin's poses the code's call for call (`world-cast.test.js`). It runs every scene of the pack that has an act (a
 `target`, an `anvil`, a `bed` or a `screen`) frame by frame beside its code scene, comparing every
 call, `over`'s among them, every change to the knight's pose, `strike` and the knight's move off
 its spot (`s.dx`): the smithy's through the whole quench at its stop, all quiet and while something
 streams, the hammer and the bellows, the yard's training while all is quiet and while something
-streams, and the target's and the bellows' under strain short of memory, the knight bloated.
+streams, and the target's and the bellows' under strain short of memory, the knight bloated; these
+run in two processes of their own, `world-scenes-acts.test.js` for the yard and the smithy and
+`world-scenes-acts-house.test.js` for the house and the court, which load `world-scenes.test.js`
+with `WORLD_SCENES_PART` naming the parts of scene they take, and a test of the file itself holds
+that each scene with an act is taken by exactly one of them.
 `tests/web/world-knight.test.js` runs the knight test's checks of the house and the smithy on the
 two from the pack: the ten records of them painted and drawn against the stored ones, with the
 knight from code and from the base pack; in each of the base pack's other looks (the arming sword
@@ -496,12 +505,15 @@ swatch's colours alone for every monarch), the monarch's hair and robe (the cour
 none is given or one cannot be read, each swatch's bands where one is, and the backdrop's key), and
 `look()`. It checks the build row's choices (`KW.settings.buildChoices`): Classic, Broad and Slim
 from the base pack's names with Ready under each, a renamed build shown by its new name, and a
-base pack that draws build A alone greying the other two by their letters. It also draws the
-knight from the base pack in every combination the settings offer, weapon by skin by hair by hair
-style with the build, the tabard and the plume cycled, 1 080 looks, the build turning so that each
-meets every weapon, skin, hair colour and hair style, each standing, attacking and swinging both
-ways, helmet on and off, the bare head and the gear at rest, and checks that none throws, falls
-back or passes the caps, that it is rigged on its build, and that its colours are drawn; every
+base pack that draws build A alone greying the other two by their letters. It resolves the knight
+from the base pack in every combination the settings offer, weapon by skin by hair by hair style
+with the build, the tabard and the plume cycled, 1 080 looks, and checks that none falls back or
+passes the caps. It draws 216 of them, the weapon turning with the skin, the hair and the style so
+that every build, weapon, skin, hair colour and hair style is drawn with each value of each of the
+others, which the test counts: each choice draws from lists of its own, so a fault between two of
+them shows in a pair. Each is drawn standing, attacking and swinging both ways, helmet on and off,
+with the bare head and the gear at rest, and the test checks that none throws or falls back, that
+it is rigged on its build, and that its colours are drawn; every
 choice of the gear on every build, 111 looks, beside the longsword and the mace in turn, the long
 cloak drawn in the gold plume's colours; and every monarch in every skin, hair and robe, "As drawn"
 among them, 882 courts, each drawing its own colours. For the gear it checks that every value names
@@ -580,13 +592,15 @@ parts drawn. The records are
 stored from code alone: `SCENES_LOG=write` never stores the pack's copy, and `SCENES_LOG=dump:`
 writes it to a folder of its own, such as `cellar@kw.medieval`.
 
-The 2 367 records are stored in `tests/web/fixtures/scenes/`, one file per scene and `cast.json`:
+The 2 115 records are stored in `tests/web/fixtures/scenes/`, one file per scene and `cast.json`:
 for each record the first 16 characters of the hash of its calls, and for each distinct record its
-number of calls and a hash of each block of 1 024 calls, about 270 KB in all, where the records in
-full would weigh 373 MB (133 MB counting each distinct record once). A run takes about four and a half minutes,
-the 2 346 records of the scenes from the pack and the 21 of its cast included (the court's 540, the
-house's 342, the smithy's 294, the battlement's, the yard's and the camp's 324 each and the
-cellar's 198). When a record differs, the test draws it again
+number of calls and a hash of each block of 1 024 calls, about 215 KB in all, where the records in
+full would weigh 318 MB (90 MB counting each distinct record once). A run takes about 40 seconds,
+the 2 094 records of the scenes from the pack and the 21 of its cast included (the house's 342, the
+smithy's 294, the battlement's, the yard's and the camp's 324 each, the court's 288 and the
+cellar's 198). Each record is drawn in a sandbox of its own, so that nothing one state leaves
+behind reaches another; kw.medieval is checked once in the process and each sandbox compiles its
+scenes from what that gave (`tests/web/fixtures/once.js`). When a record differs, the test draws it again
 from the repository's `HEAD` (`git show`), and when `HEAD` draws the stored record it names the
 scene, the state, the size, the record and the first call that differs, with what `HEAD` drew there
 and what was drawn. Without git, or when `HEAD` draws something else too, it names the block the
@@ -705,10 +719,12 @@ which never strikes, must never be drawn on the goblin at all.
 
 `tools/contact-sweep/lib.js` and `measure.js` measure it from the page's own drawing: the knight
 drawn into a recording context, its weapon's fills told apart from the rest, and the goblin's pose
-laid on the grid as the engine draws it. `tests/web/foe.test.js` (on the code scenes) and
-`tests/web/world-scenes.test.js` (on the pack's) use them for each swung weapon on each build, at
-about 25 spots, every 8 ms and every ms around the hit and around anything deep; each weapon and
-build takes 2 to 3 seconds, about 35 seconds in each file.
+laid on the grid as the engine draws it. `tests/web/foe.test.js` uses them on the code scenes for
+each swung weapon on each build, at about 25 spots, every 8 ms and every ms around the hit and
+around anything deep; each weapon and build takes 2 to 4 seconds, about 40 seconds in all.
+`tests/web/world-scenes.test.js` holds the goblin's plan in the pack's scenes to the code scenes'
+at those spots, so the standard is not measured a second time there. The full sweep below measures
+both.
 
 The full sweep checks every spot. Run it after any change to a weapon, the strike, the goblin or
 a scene that hosts it:
@@ -745,12 +761,12 @@ stored record, in about a second. The record is stored again only when the knigh
 [The page's tests](#the-pages-tests) says how. The same file draws every frame of the swings, the attack
 and the goblin strike with the greatsword and with the sword and shield, and fails if an arm is
 drawn over a blade or a shield ([rig.md](./rig.md#anchors-values-and-poses)). The same checks for the
-base pack's free items of 1.4.0 (every new weapon with every shield it may carry, the mail and
-padded sleeves and gloves, every free item in every pose, on each build) and for its crossbow of
+base pack's free items of 1.4.0 (every new weapon and every new shield, the shields on the mace,
+the mail and padded sleeves and gloves, every free item in every pose, on each build) and for its crossbow of
 1.5.0 (every pose, aimed and fired, cold on the anvil) run from
 `knight-free-classic.test.js`, `knight-free-broad.test.js` and `knight-free-slim.test.js`, which
 load `knight.test.js` with `KNIGHT_PART` naming one build, so that they run in processes of their
-own beside it; each takes about two minutes, the longest files of the suite. For the three builds it draws
+own beside it; each takes about a minute. For the three builds it draws
 Classic, chosen by name, against the stored record; Broad and Slim with each weapon in every pose
 and swing frame without a throw and within the look's cost; the hands on the grip on every build
 through both swings, the attack and the goblin strike; and the arm check on Broad and Slim.
@@ -784,9 +800,11 @@ bellows bloated under strain short of memory, and its spot with a device down), 
 it covers to those accepted: `h1` and `h2` at the forge and the bellows, bloated or not,
 `g3` at the water, none at the spot. `tests/web/world-scenes.test.js` runs those checks of
 `foe.test.js` and `places.test.js` that depend on a scene on each scene of the medieval world's pack,
-compiled from it with the goblin from its cast, holds the goblin's plan there to the code scene's
-with the code's goblin for every weapon and build, runs
-each scene of the pack with an act frame by frame beside its code scene, and checks each scene's `quiet` and `hosts` against the engine's and the settings' own lists of the quiet
+compiled from it with the goblin from its cast, but the contact standard and the hits, holds the
+goblin's plan there to the code scene's with the code's goblin for every weapon and build, at
+every spot of the patrol and every spot where `foe.test.js` takes the standard and the hits, runs
+each scene of the pack with an act frame by frame beside its code scene (in
+`world-scenes-acts.test.js` and `world-scenes-acts-house.test.js`), and checks each scene's `quiet` and `hosts` against the engine's and the settings' own lists of the quiet
 scenes and the events. `tests/web/world-knight.test.js` runs the checks `knight.test.js` makes of the
 house and the smithy on the two compiled from the pack: their paint and draw against the knight's
 stored records with the knight from code and from the base pack, the same calls as the code scenes
@@ -867,23 +885,25 @@ scene can act, the helmet the other way from the scene's own, the sky's dawn, da
 scene with a sky and the camp at night in weather that is not fair, the television on, the house at
 night with it on, the smithy with the knight away from its spot, the yard's dummy struck, the devices in all seven places up and gone, and at court
 each monarch in its own colours, in each of the six skins and in a sample of hair and robe; each at
-960 by 600, 1400 by 600 and 960 by 720, at five moments chosen to catch what moves. The devices are
+960 by 600, 1400 by 600 and 960 by 720, but the monarchs' skins, hair and robes at 960 by 600 alone
+(the patron stands on the grid, and the sizes are drawn in the court's other states), at five
+moments chosen to catch what moves. The devices are
 drawn by the engine's own `KW.devices`, and a canvas drawn with `drawImage` (a device's still part,
 the pie's lamp, a pose of the goblin) is written into the record with its calls. Where a scene calls
 on the knight (the sleeper's head, the gear at rest, the speech bubble, a swing) the record holds
 one line with the call and its arguments, since the knight test checks the knight. The goblin, the
 flies and the other props of the events are recorded apart. A scene is recorded with no sky drawn
 under it: the mark that clears the sky's box is a call in the record, and the sky, the weather and
-the shadows are `tests/web/sky.test.js`'s. It compares 2 367 records with those in
+the shadows are `tests/web/sky.test.js`'s. It compares 2 115 records with those in
 `tests/web/fixtures/scenes/`, one file per scene and one for those props (`cast.json`). Then it draws
-each scene the medieval world's pack holds (today every scene, 2 346 records) a second time, compiled
+each scene the medieval world's pack holds (today every scene, 2 094 records) a second time, compiled
 from the pack and with the devices from its prop set and the monarchs from its cast, against the
 same stored records, and the rest of the cast the pack gives against `cast.json`; checks that the compiled scene's backdrop key tells
 the recorded states apart exactly as the code scene's does; and checks that it gives the code scene's
 interface, the crate's stretch among it, with `decor` the one field a compiled scene of 1.6 adds.
 The compiled scenes are drawn with nothing placed in their decor places, so they make the same
 calls as before ([world-loading.md](./world-loading.md#two-copies-held-equal)). All of it takes
-about four and a half minutes. A failure names the scene, the state, the size, the record and the first call that
+about 40 seconds. A failure names the scene, the state, the size, the record and the first call that
 differs, with what `HEAD` draws there and what was drawn; without git, the block of 1 024 calls
 where the difference lies. Store the records again only when a scene is meant to change, from code
 whose drawing is known to be right, as the redesign of the scenes and devices of 17 November 2026
@@ -919,7 +939,10 @@ against the pack's, value for value; every scene at night, clear and calm, with 
 the frame budget. For that it draws every scene of the medieval world, from code and from
 `kw.medieval`, through the engine at 1 400 by 600, in every phase, weather state and wind, and
 through the fades between the heaviest states and between the phases, with a meter that counts
-fills, glows and blits, and holds each frame within 16 000 fills, 24 glows and 256 blits; and one
+fills, glows and blits, and holds each frame within 16 000 fills, 24 glows and 256 blits (this
+runs in a process of its own, `tests/web/sky-budget.test.js`, which loads `sky.test.js` with
+`SKY_PART=budget`; the frame is drawn once, since with time frozen the still layers are painted at
+once into canvases of their own and are not counted); and one
 repaint of the still layers of each scene with a sky, in its costliest state, within 4 000 000
 pixel visits. It checks too a sky box under a pixel tall, a throw in the sky turning the sky off for
 that scene with the fault reported and the knight still drawn, a stale reading drawn clear and calm
@@ -929,12 +952,12 @@ after `KW.sky.invalidate()`, and holds the three to the same calls, since a scre
 of them ([page.md](./page.md#the-draw-order), step 7); live, the knight is still drawn once a frame. It draws a change of scene with the frame after the
 first 700 ms late, as a slow first frame leaves it, and holds that frame's black to the fade's first
 step, where timed from the first frame the fade would be over.
-With `SKY_COSTS=1` it prints
+With `SKY_COSTS=1` the two files print
 the worst frame of each scene and the pixels its repaint visits
 ([worlds.md](./worlds.md#the-medieval-worlds-pack) has the figures):
 
 ```bash
-SKY_COSTS=1 node --test tests/web/sky.test.js
+SKY_COSTS=1 node --test tests/web/sky-budget.test.js tests/web/sky.test.js
 ```
 
 The repository's own page draws the knight from the base pack, and every scene, every device, the cast, the words and the overlay from the medieval world's pack, so the screenshots of the repository's page check the pack paths, and the knight test
@@ -1034,13 +1057,15 @@ list to paint each pixel of the grid, every frame of `AIM2` or `AIM1` at every 0
 range both ways, of `fire()` at every 0.01 of q both ways, aimed high, level and low, of two
 volleys of the swat every 10 ms, one starting each way and turning across the body six times
 between them at flies level, high and nearly overhead, and of the attack every 100 ms: 1 089
-frames for each of 50 sets, the base pack's crossbow, the test world's blaster with and without its
-deflector, its prod and the trial crossbow (`fixtures/crossbow.js`), on the base pack's three builds
-in plate, mail and padded sleeves and on the test world's unit. No arm or gauntlet may paint a pixel the weapon
+frames for each of 40 sets, the base pack's crossbow, the test world's blaster with and without its
+deflector and its prod, on the base pack's three builds in plate, mail and padded sleeves and on the
+test world's unit. The trial crossbow (`fixtures/crossbow.js`) has the base pack's crossbow's grip,
+stations and barrel, which its own test checks, so it is posed as that one is in every frame and is
+not swept again. No arm or gauntlet may paint a pixel the weapon
 painted at or beyond its barrel's `from`, nor one of the shield's, in any frame: with the deflector
 the turns across the body lift it ([rig.md](./rig.md#aiming-and-firing)). Drawn with the barrel from
 the frame's origin instead, the same check finds the hands on the weapon, for both crossbows and the
-blaster, which shows it sees what it looks for. It takes about three minutes, in a process of its own.
+blaster, which shows it sees what it looks for. It takes about a minute and a half, in a process of its own.
 
 `tests/web/fire-acts.test.js` plays the acts with a weapon that fires, on the page's scripts under
 Node with time frozen, with the test world's copy of 1.2, the trial crossbow, the base pack's
@@ -1201,8 +1226,10 @@ swing to the left, the pegs, the shield's places and the backdrop keys, and, fra
 no arm is drawn over a blade or a shield, in the swings, the attack and the goblin strike ([rig.md](./rig.md#anchors-values-and-poses)). [The page's tests](#the-pages-tests) describes it.
 The same checks for the free items of 1.4.0 run in `tests/web/knight-free-classic.test.js`,
 `knight-free-broad.test.js` and `knight-free-slim.test.js`, one build each in a process of its own:
-the frame-by-frame arm check with every new weapon and every shield it may carry, and with the mail
-and the padded sleeves and gloves beside a two-handed and a one-handed weapon; every free item in
+the frame-by-frame arm check with every new weapon and every new shield, the round and the kite
+on the mace, and the mail and the padded sleeves and gloves beside a two-handed and a one-handed weapon (the arming
+sword with the round and the kite shield is left to the mace with them, held where the arming
+sword is, and to the arming sword with the heater); every free item in
 every pose of the call record, both swings and the attack, without a throw and within its look's
 cost; the longsword and the mace held exactly where the greatsword and the arming sword are, frame
 by frame; the mace's head glowing on the smithy's anvil; and the crossbow of 1.5.0 in every pose of
@@ -1232,11 +1259,12 @@ from the packs already read, a signed downloaded pack's tabard included, keeps e
 nothing new in the console, and does nothing before `start()`, where `start()` again loses the
 downloaded pack.
 
-`tests/web/settings.test.js` draws the knight from the base pack, through the settings and
-`KW.knight.look()`, in each of the 1 080 looks of weapon by skin by hair colour by hair style, the
-tabard and the plume cycled through their six, standing, attacking and swinging, helmet on and off,
-with the bare head and the gear at rest; each draws its colours with no throw, no fallback and no
-refused pack, within the shape and cost caps. It draws every choice of the gear the same way on
+`tests/web/settings.test.js` resolves the knight from the base pack in each of the 1 080 looks of
+weapon by skin by hair colour by hair style, the tabard and the plume cycled through their six,
+with no fallback and within the shape and cost caps, and draws it, through the settings and
+`KW.knight.look()`, in the 216 of them in which every build, weapon, skin, hair colour and hair
+style meets each of the others: standing, attacking and swinging, helmet on and off, with the bare
+head and the gear at rest, each drawing its colours with no throw, no fallback and no refused pack. It draws every choice of the gear the same way on
 every build, beside a two-handed and a one-handed weapon in turn. It also draws every monarch in
 every skin, hair and robe of the base pack, each monarch's own hair and robe among them.
 [The page's tests](#the-pages-tests) lists the rest of what it checks.

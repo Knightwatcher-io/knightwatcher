@@ -439,10 +439,10 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
   with the code scene's at every whole x from -1 200 to 2 400.
 - `tests/web/world-scenes.test.js` runs the checks of `foe.test.js` and `places.test.js` that depend
   on a scene on each scene the pack gives, compiled from it, with the goblin from the pack's cast:
-  the goblin's way in, where it stands, its hit and the blade against it in every scene that hosts a
-  foe, and the places of the devices on the grid and clear of each other. It also holds the foe's
-  whole plan in a scene from the pack, for every weapon and build, to the plan in the code scene with
-  the code's goblin, and each scene's `quiet` and `hosts` to the
+  the goblin's way in and where it stands in every scene that hosts a foe, and the places of the devices on the grid and clear of each other. It also holds the foe's
+  whole plan in a scene from the pack, for every weapon and build, at every patrol spot and every
+  contact spot, to the plan in the code scene with the code's goblin (the hit and the blade against
+  it are taken in `foe.test.js` alone), and each scene's `quiet` and `hosts` to the
   engine's and the settings' lists. The two older files draw the code scenes and stay as they are.
 - `tests/web/world-cast.test.js` draws the fly from the pack's cast beside the code's, both frames
   and what falls, at whole and fractional points, and runs the engine's frames every 20 ms for 4.6
@@ -459,9 +459,7 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
   names, a member that fails to compile and one the engine does not know, and what the compiler
   refuses in the cast. `tests/web/scenes.test.js` draws the pack's fly and the goblin's six poses
   against the stored records of the code's, `cast.json`, and the court from the pack, with its
-  monarchs from the pack's patrons, against `court.json`, all 522 of them; and
-  `tests/web/world-scenes.test.js` runs the goblin checks of `foe.test.js` on the pack's goblin, the
-  blade against the drawn pixels of its poses among them.
+  monarchs from the pack's patrons, against `court.json`, all 288 of them.
 - `tests/web/world-props.test.js` draws every kind of device from the prop set beside the code's
   drawing of it, through the engine's `KW.devices`, in every place of every scene (the court's among
   them), up and gone, with and without its question mark, at seven moments, 13 720 drawings compared

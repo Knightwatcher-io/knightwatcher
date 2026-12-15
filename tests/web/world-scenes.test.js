@@ -12,14 +12,25 @@
 // places of the devices, on the code scenes, and stay as they are. The rest of this file runs the
 // same checks on each scene the pack gives, compiled from it as a 'dev' page compiles it, with the
 // goblin from the pack's cast, and holds the foe's plan there to the plan in the code scene with the
-// code's goblin, for every weapon and build.
+// code's goblin, for every weapon and build. The contact standard and the hits are checked on the
+// code scenes alone, in foe.test.js: what they measure is the plan, the knight and the goblin as
+// drawn, and the plan here is the code scene's at every spot they measure, the knight the same base
+// pack's, and the goblin's poses the code's call for call (world-cast.test.js).
 // The page's scripts run under Node in a sandbox, as in those two files.
+//
+// The checks that each scene with an act acts as the code scene does, frame by frame, run in two
+// processes of their own, each setting WORLD_SCENES_PART to the parts of scene it takes:
+// tests/web/world-scenes-acts.test.js the yard's target and the smithy's anvil, and
+// world-scenes-acts-house.test.js the house's bed and the court's seat. This file on its own runs
+// every other test here.
 'use strict';
-const test = require('node:test');
+const SPLIT = process.env.WORLD_SCENES_PART || '';
+const test = SPLIT ? () => {} : require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { once } = require('./fixtures/once.js');
 const PK = require('../../web/js/pack.js');
 const SET = require('../../web/js/settings.js');
 
@@ -116,7 +127,8 @@ function load(from, pack, opts) {
     if (box.window.KW) box.KW = box.window.KW;
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   }
-  const KW = box.window.KW;
+  // each pack is read once in the process, for every sandbox (fixtures/once.js)
+  const KW = once(box.window.KW, PAGE);
   KW.knight.start(pack ? KW.packText : [], true, opts || undefined);
   assert.equal(KW.knight.source, pack ? 'pack' : 'code');
   if (opts && opts.look.items) assert.equal(KW.knight.rest.key('main'), opts.look.items.main, 'the weapon asked for is held');
@@ -143,8 +155,8 @@ function spots(m, scene) {
   return [...out].sort((a, b) => a - b);
 }
 /* A plan as plain data: everything but the foe and lineAt, and the line the foe comes over at every
-   tenth x across the grid. */
-const planData = pl => pl && Object.assign(plain(Object.assign({}, pl, { F: null, lineAt: null })), { line: Array.from({ length: 97 }, (_, i) => pl.lineAt(i * 10)) });
+   whole x across the grid, where the contact standard clips the goblin drawn behind it. */
+const planData = pl => pl && Object.assign(plain(Object.assign({}, pl, { F: null, lineAt: null })), { line: Array.from({ length: 961 }, (_, i) => pl.lineAt(i)) });
 const SETS = [[PIE], [PIE, device('g3')], [PIE, device('g1'), device('g2')], [PIE, device('g1'), device('g2'), device('g3')], [device('g1')]];
 
 test('the scenes from the pack that host a foe: the entrance runs in order and the poof is over within the event, wherever the knight stands, with either weapon', () => {
@@ -200,76 +212,34 @@ test('the scenes from the pack that host a foe: the goblin stands in its zone, c
   }
 });
 
+/* The spots foe.test.js measures the contact standard at beyond the patrol's (spots): those the full
+   sweep (tools/contact-sweep.sh) found hardest. */
+const HARD = { battlement: [445, 448, 451, 453, 455, 459, 464, 467, 471, 474, 475, 479], camp: [493, 497, 501, 508, 513, 518] };
+
+/* The plan foe.test.js holds to the contact standard and to its hits, on the code scenes, is the one
+   the pack's scenes make: wherever the knight stands on its patrol with every set of devices, and at
+   the spots the sweep found hardest and the scene's spot, where the hits are taken, with the devices
+   foe.test.js measures there, the pie alone and the pie beside g3. */
 test('the scenes from the pack that host a foe: the goblin\'s plan is the code scene\'s, for every weapon and build, wherever the knight stands', () => {
   let plans = 0;
+  // the hardest spots are foe.test.js's own
+  const foeHard = fs.readFileSync(path.join(__dirname, 'foe.test.js'), 'utf8').match(/^const HARD = (\{.*\});$/m);
+  assert.ok(foeHard, 'foe.test.js writes down its hardest spots');
+  assert.deepEqual(plain(vm.runInNewContext('(' + foeHard[1] + ')')), HARD);
   for (const [name, pack, opts] of WEAPONS.concat(BUILT)) {
     const p = load('pack', pack, opts), c = load('code', pack, opts);
-    for (const scene of FOES) for (const kx of spots(c, scene)) for (const devices of SETS) {
-      const a = planData(planFor(p, scene, kx, devices)), b = planData(planFor(c, scene, kx, devices));
-      assert.deepEqual(a, b, `${name}, ${scene}, knight ${kx}, ${devices.map(t => t.place)}`);
-      if (b) plans++;
+    for (const scene of FOES) {
+      assert.ok(HARD[scene], `${scene}: the hardest spots are written down here`);
+      const patrol = spots(c, scene), more = [...new Set(HARD[scene].concat([READ.data.scenes[scene].spot * 5]))].filter(x => !patrol.includes(x));
+      for (const [kx, sets] of patrol.map(x => [x, SETS]).concat(more.map(x => [x, SETS.slice(0, 2)]))) for (const devices of sets) {
+        const a = planData(planFor(p, scene, kx, devices)), b = planData(planFor(c, scene, kx, devices));
+        assert.deepEqual(a, b, `${name}, ${scene}, knight ${kx}, ${devices.map(t => t.place)}`);
+        if (b) plans++;
+      }
     }
   }
   assert.ok(plans > 50);
 });
-
-/* The hit at the scene's spot, where the knight comes in, the pie alone, for each weapon on Classic,
-   Broad and Slim, as foe.test.js has it. */
-const HITS = {
-  battlement: { two: [1657, 1659, 1655], long: [1658, 1661, 1657], one: [1702, 1706, 1698], mace: [1703, 1709, 1690] },
-  camp: { two: [1661, 1663, 1659], long: [1662, 1664, 1660], one: [1710, 1712, 1709], mace: [1706, 1710, 1702] } };
-
-test('the scenes from the pack that host a foe: on every build the goblin is struck when foe.test.js says', () => {
-  const ITEMS = { one: ONE.look.items, long: LONG.look.items, mace: MACE.look.items };
-  for (const scene of FOES) {
-    assert.ok(HITS[scene], `${scene}: the hits are written down here as foe.test.js has them`);
-    const kx0 = READ.data.scenes[scene].spot * 5;
-    for (const grip of ['two', 'long', 'one', 'mace']) {
-      const got = ['build.a', 'build.b', 'build.c'].map(b => planFor(load('pack', true, { look: Object.assign({ build: 'kw.base/' + b }, ITEMS[grip] ? { items: ITEMS[grip] } : {}) }), scene, kx0, [PIE]).hit);
-      assert.deepEqual(got, HITS[scene][grip], `${grip} ${scene}`);
-    }
-  }
-});
-
-/* The contact standard, as tests/web/foe.test.js checks it on the code scenes (docs/tests.md, The
-   contact standard), on the scenes and the goblin from the pack: the whole drawn weapon against
-   every drawn pixel of the goblin through the whole strike, the bounce included, never more than
-   2 px in, and at the hit no more than 3 px from the goblin as drawn then, for each swung weapon on
-   each build, at the stops of the patrol, every 30 between and the spots the full sweep
-   (tools/contact-sweep.sh) found hardest. */
-const CONTACT_LIB = require('../../tools/contact-sweep/lib.js');
-const { measurePlan } = require('../../tools/contact-sweep/measure.js');
-const HARD = { battlement: [445, 448, 451, 453, 455, 459, 464, 467, 471, 474, 475, 479], camp: [493, 497, 501, 508, 513, 518] };
-const CONTACT = [];
-for (const [b, bn] of [['a', 'Classic'], ['b', 'Broad'], ['c', 'Slim']]) {
-  for (const [w, wn] of [['great', 'the greatsword'], ['arming', 'the arming sword'], ['long', 'the longsword'], ['mace', 'the flanged mace']]) CONTACT.push([`${wn}, ${bn}`, w, b, true]);
-}
-CONTACT.push(['the greatsword, from code', 'great', 'a', false]);
-
-for (const [name, weapon, build, pack] of CONTACT) {
-  test(`the scenes from the pack that host a foe: the whole drawn weapon meets the drawn goblin at the hit and never goes more than 2 px into it, the bounce included (${name})`, () => {
-    const C = CONTACT_LIB, m = C.load({ from: 'pack', pack, build, weapon }), fb = C.frameBox(m);
-    assert.ok(m.KW.cast.foes.goblin.from, 'the goblin is the pack\'s');
-    let plans = 0;
-    for (const scene of FOES) {
-      assert.ok(HARD[scene], `${scene}: the hardest spots are written down here`);
-      for (const kx of [...new Set(C.testSpots(m, scene).concat(HARD[scene]))]) {
-        const pl = C.planFor(m, scene, kx, [PIE]), at = `${scene} knight ${kx}`;
-        assert.ok(pl, `${at}: the goblin comes with the pie alone`);
-        plans++;
-        const g = m.F.gaps(pl.F, C.pose(m, kx, 0), pl.side), d = Math.abs(pl.x - kx);
-        assert.ok(g && d >= g[0] && d <= g[2], `${at}: gap ${d} within the weapon's reach ${g}`);
-        const oh = C.pose(m, kx, pl.hit); m.F.strike(oh, pl.hit, pl);
-        const gapAtHit = m.F.bladeGap(m.F.bladeOf(oh), pl.F, pl.x, pl.side, m.V.HFL);
-        assert.ok(Math.abs(gapAtHit) < 3, `${at}: the blade meets the crown at the hit (${gapAtHit.toFixed(1)})`);
-        const r = measurePlan(m, kx, pl, fb, 8), w = r.worst;
-        assert.equal(r.over2, null, `${at}: the weapon is ${w && w.depth} px into the goblin at ${w && w.el} ms (hit ${pl.hit}), at (${w && w.glocal}) on the goblin's ${w && w.pose} pose, (${w && w.wlocal}) on the weapon`);
-        assert.ok(r.gap <= 3, `${at}: the weapon is ${r.gap} px from the goblin at the hit (${pl.hit} ms), at (${r.gapAt && r.gapAt.glocal}) on its ${r.gapAt && r.gapAt.pose} pose`);
-      }
-    }
-    assert.ok(plans >= 20, `${plans} plans`);
-  });
-}
 
 // ---- The places ----------------------------------------------------------------------------------
 // As in tests/web/places.test.js: everything a place may show, as boxes on the grid.
@@ -410,8 +380,17 @@ const RUNS = {
   seat: [['ssh_session', 10, 12800], ['idle', 10, 12800]]
 };
 
-for (const name of ACTED) {
-  test(`${name} from kw.medieval acts as the code scene does, frame by frame`, () => {
+test('each scene of the pack with an act is checked frame by frame in exactly one of the processes of acts', () => {
+  const named = ['world-scenes-acts.test.js', 'world-scenes-acts-house.test.js']
+    .flatMap(f => fs.readFileSync(path.join(__dirname, f), 'utf8').match(/WORLD_SCENES_PART = 'acts:([a-z,]+)'/)[1].split(','));
+  assert.ok(ACTED.length >= 4, ACTED.join(' '));
+  for (const n of ACTED) assert.equal(named.filter(p => p === PART(READ.data.scenes[n])).length, 1, n);
+});
+
+/* The acts this process checks: those of the parts WORLD_SCENES_PART names, as acts:target,anvil. */
+const ACTS = SPLIT.startsWith('acts:') ? SPLIT.slice(5).split(',') : [];
+for (const name of ACTED.filter(n => ACTS.includes(PART(READ.data.scenes[n])))) {
+  require('node:test')(`${name} from kw.medieval acts as the code scene does, frame by frame`, () => {
     let frames = 0;
     for (const [id, every, until, kx, stop] of RUNS[PART(READ.data.scenes[name])]) {
       const c = loadDrawn('code'), p = loadDrawn('pack');
