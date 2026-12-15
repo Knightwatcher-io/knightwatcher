@@ -424,7 +424,7 @@ the television in every scene and the devices' resting places, was signed on 25 
 Version 0.11.0, which moves it to format `[1, 5]` for the sky, the weather, the light and the
 shadows, was signed on 3 December. Version 0.12.0, which moves it to format `[1, 6]` for the
 decorations, adds the eight decorations of the starter set, every scene's decor places and the
-preset's `keep`; it is unsigned on its branch until its signing run. It holds every scene as data, its sky, light and ground
+preset's `keep`; it was signed on 15 December. It holds every scene as data, its sky, light and ground
 among it, the sky set `sky.medieval`, the three
 monarchs, the goblin, the fly and the mouser cat as its cast, the devices and the television as the
 prop set `props.medieval`, the word set `words.medieval`, the overlay `overlay.phosphor`, the preset
