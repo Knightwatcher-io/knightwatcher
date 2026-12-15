@@ -738,7 +738,7 @@ class ContractTest(unittest.TestCase):
             "events": [],
             "facts": {},
             "sources": {"json:nas-temp": {"ok": True, "at": "2026-01-15T21:00:00Z", "error": ""}},
-            "defaults": {"look": {}, "display": {}, "quiet": {}, "scenes": {}},
+            "defaults": {"look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}},
         }
 
     def cond(self, **over):

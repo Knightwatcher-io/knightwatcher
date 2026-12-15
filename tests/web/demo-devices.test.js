@@ -1,8 +1,8 @@
 // Tests for the demo's devices, web/js/demo.js: the default set, the review bar's Devices panel (add
 // by kind, name, remove, up and down, the page's limits of places, the set kept in this browser's
-// storage and restored, Reset), device_down's words held to the collector's, the Pi added for
-// pi_silent, the address's dv= hook and the demo loop taking the set's place, nothing sent anywhere,
-// and nothing done once the demo has stopped for live mode. Run with:
+// storage and restored, Reset), device_down's words and the adverts' short count held to the
+// collector's, the Pi added for pi_silent, the address's dv= hook and the demo loop taking the set's
+// place, nothing sent anywhere, and nothing done once the demo has stopped for live mode. Run with:
 // node --test 'tests/web/**/*.test.js'
 //
 // demo.js runs in a sandbox with the real KW.state, a small stand-in for the document (elements
@@ -426,6 +426,20 @@ test('device_down\'s words are the collector\'s for the same devices', t => {
   const collector = JSON.parse(execFileSync('python3', ['-I', '-c', script, ROOT, JSON.stringify(cases)], { encoding: 'utf8' }));
   const page = cases.map(down => { const w = s.D.downWords(down.map(([kind, name]) => ({ kind, name, state: 'down', alert: true }))); return [w.hl, w.sub]; });
   assert.deepEqual(page, collector);
+});
+
+test('the adverts\' short count is the collector\'s, a figure rounding up to 100 in the next form', t => {
+  let python;
+  try { python = execFileSync('python3', ['--version'], { encoding: 'utf8' }); } catch (e) { python = null; }
+  if (!python) { t.skip('python3 is not on the path'); return; }
+  const s = start();
+  const cases = [9999, 10000, 11349, 99949, 99950, 99999, 100000, 240512, 999999, 1000000, 1449999, 99949999, 99950000, 240000000];
+  const script = 'import json, sys\nsys.path.insert(0, sys.argv[1])\nfrom collector import text\n' +
+    'print(json.dumps([text.short_count(n) for n in json.loads(sys.argv[2])]))';
+  const collector = JSON.parse(execFileSync('python3', ['-I', '-c', script, ROOT, JSON.stringify(cases)], { encoding: 'utf8' }));
+  const page = cases.map(n => s.D.quietFor(n).parts.find(p => p.k === 'ads').short);
+  assert.deepEqual(page, collector);
+  assert.deepEqual([page[4], page[12]], ['100k', '100M']);
 });
 
 // ---- Under strain in the demo -------------------------------------------------------------------

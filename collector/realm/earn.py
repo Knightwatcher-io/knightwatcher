@@ -42,28 +42,18 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from collector import text
+from collector import schema, text
 
 # A crown in the purse's carry.
 MICRO = 1_000_000
 
-# The rates at the normal preset, as the [economy] table names them. These, CAPS, RENOWN_DAY,
-# RENOWN_FIX and LADDER are the numbers tools/realm-sim.py tunes against the pace: a first purchase
-# on the first evening, the grandest item after about three months, wages the bulk of income.
+# The rates at the normal preset, and the preset: the page's own defaults of the [economy] table of
+# collector/settings-schema.json, the one place they are written down (knight_shops, which is
+# not a rate, left out). These, CAPS, RENOWN_DAY, RENOWN_FIX and LADDER are the numbers
+# tools/realm-sim.py tunes against the pace: a first purchase on the first evening, the grandest
+# item after about three months, wages the bulk of income. The schema is read once, at import.
 DEFAULTS: dict[str, Any] = {
-    "preset": "normal",
-    "wage": 12,
-    "work_times": 2,
-    "sleep_times": 0.5,
-    "device_wage": 1,
-    "goblin_bounty": 2,
-    "crate_bounty": 5,
-    "flies_bounty": 5,
-    "backup_bounty": 20,
-    "update_bounty": 10,
-    "stream_bounty": 5,
-    "fix_reward": 15,
-    "day_bonus": 50,
+    s["key"]: s["page_default"] for s in schema.settings("economy") if s["key"] != "knight_shops"
 }
 # Every rate, wages and bounties alike, is multiplied by its preset's factor.
 PRESETS = {"slow": 0.5, "normal": 1, "fast": 2}
@@ -136,16 +126,21 @@ class Poll:
 def poll_from_state(
     state: Mapping[str, Any], at: dt.datetime, day: str, started: bool = False
 ) -> Poll:
-    """A Poll from the state the collector is about to write."""
+    """A Poll from the state the collector is about to write, at.
+
+    The state's events are the last 20 the collector kept, for the page; only those raised at this
+    poll, stamped with its time, are the poll's, so an event pays once however long it is listed.
+    """
     facts = state.get("facts") or {}
     devices = facts.get("devices") or {}
     streams = facts.get("streams")
+    stamp = text.iso(at)
     return Poll(
         at=at,
         day=day,
         interval_s=state["interval_s"],
         conditions=state.get("conditions") or (),
-        events=state.get("events") or (),
+        events=[e for e in state.get("events") or () if e.get("at") == stamp],
         devices=len(devices.get("list") or ()),
         streams=streams.get("count") if streams else None,
         started=started,

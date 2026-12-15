@@ -344,6 +344,29 @@ ignore_sources = []
 # pi_silent = "house"         # battlement, camp or house
 # cpu_hot = "yard"            # battlement, camp, house, yard, cellar or smithy
 
+# What the knight earns, at the normal speed: each wage in crowns an hour, each bounty in crowns,
+# all before the speed is applied. A wall's Economy tab saves its own choice over these.
+# [economy]
+# preset = "normal"           # slow, normal or fast: every rate times 0.5, 1 or 2
+# wage = 12                   # on patrol, 0 to 1000
+# work_times = 2              # the wage at work, at court or in the smithy, 1 to 10
+# sleep_times = 0.5           # the wage asleep, 0 to 1
+# device_wage = 1             # each device on watch, 0 to 100
+# goblin_bounty = 2           # each goblin banished, at most 25 a day
+# crate_bounty = 5            # each crate delivered, at most 10 a day
+# flies_bounty = 5            # each hundred flies, at most 600 flies a day
+# backup_bounty = 20          # each backup done, at most 4 a day
+# update_bounty = 10          # each update run finished, at most 4 a day
+# stream_bounty = 5           # each stream finished, at most 10 a day
+# fix_reward = 15             # each fault fixed, at most 20 a day
+# day_bonus = 50              # each full local day on watch, 0 to 10000
+# knight_shops = true         # false: the knight only saves; the owner buys from the Shop tab
+
+# The realm: the knight's purse and shop.
+# [realm]
+# enabled = true              # false turns the realm off: no coffer, no earning, no shop
+# open = false                # true makes every item free to place; nothing is bought
+
 # Devices: machines on the network, each drawn as a prop in the scene that changes when
 # its machine has been silent for its down_after_s. Remove the "# " before a setting to use it.
 # Here the main LAN is 192.0.2.0/24, the cameras sit on a VLAN of their own (198.51.100.0/24) and

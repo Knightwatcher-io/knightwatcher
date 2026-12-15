@@ -33,14 +33,18 @@ standard library alone, and it runs as a container. Its settings are in
 3. **Judge.** The conditions are judged from the readings, in priority order. Devices
    are judged from their sources' entries in `sources` as well, which say whether a check ran out
    of time.
-4. **Write.** The collector builds the state document, checks it against the contract (a
+4. **The realm.** From the conditions and events about to be written, the knight earns, the
+   owner's orders are answered, and the knight shops and places what it buys; the realm file is
+   written when it is due, and the `realm` section is made (see [The realm](#the-realm)). A
+   failure here is logged and leaves the section out of this file; the rest is written as ever.
+5. **Write.** The collector builds the state document, checks it against the contract (a
    breach is logged, and the file is still written), and writes it to a temporary name in the
    output folder before renaming it into place. The file is mode 644 so that the web server can
    read it. The memory file is then saved if anything in it changed. Every file also carries
    `defaults`, the settings screen's household defaults, copied unchanged from the `[look]`,
-   `[display]`, `[quiet]` and `[scenes]` tables of `config.toml`, `config`, which says which
-   settings are in use (see [Taking up a change](#taking-up-a-change)), and `analytics`, whether
-   the usage counts are on (see [The usage counts](#the-usage-counts)).
+   `[display]`, `[quiet]`, `[scenes]` and `[economy]` tables of `config.toml`, `config`, which
+   says which settings are in use (see [Taking up a change](#taking-up-a-change)), and
+   `analytics`, whether the usage counts are on (see [The usage counts](#the-usage-counts)).
 
 Before step 1, the collector looks at whether `config.toml` or the admin page's `admin.json` has
 been written since it last read them, and takes up a change between polls.
@@ -748,6 +752,117 @@ service never holds up a poll; a read still in flight ends it as it finishes), a
 has read. Only a collector killed without the chance leaves its session to expire on its own
 (Pi-hole: 30 minutes after its last use), one of Pi-hole's 16 seats until then.
 
+## The realm
+
+The knight earns crowns for keeping watch, keeps them in a purse, and buys decorations for the
+scenes with them (`collector/realm/`). It is on by default; `[realm] enabled = false` in
+`config.toml`, or the admin page, turns it off ([configuration.md](./configuration.md#realm)).
+Only the loop of `python -m collector` earns, answers and buys: `--once` writes the `realm`
+section from the file as it stands and writes no realm file, and `--probe`, `--check-config` and
+`--health` do not touch it.
+
+**The realm file** is `realm.json` in the memory folder (`collector.state_dir`), mode 640, apart
+from `memory.json` so that a reset of one never touches the other. It holds the purse, in whole
+crowns and millionths carried, every crown ever earned, the renown's two counts, every item owned
+with when and by whom it was bought (`knight` or `owner`), where the knight placed its items, the
+day on watch and what the bounties follow, the day's earnings by earner, and the answers to the
+last 64 orders. Keys it does not know are kept as they are, so a later release can add to it. It
+is written whole, to a temporary name and renamed into place: at most once a minute while only
+wages accrue, at once after a purchase, an order answered or a placement dropped, at the local
+day's turn, and as the collector stops cleanly. A crash loses at most a minute of wages. At the
+day's turn it is also copied to `realm.yesterday.json` beside it. Each write also copies it to
+`realm.json` in the output folder, mode 644, for the admin page's download; it holds no name,
+address or credential.
+
+**A file that cannot be used.** At start the file is read and checked (`collector/realm/file.py`).
+A field out of its range, such as crowns earned below 0, is mended, that field alone, and logged as
+`realm: realm file mended: earned is below 0`. A file that is not JSON, not an object, has a
+field of the wrong type or is larger than 1 MiB is damaged: it is renamed aside as
+`realm.damaged-<UTC time>.json`, kept, and the day's copy is used in its place, or a new realm
+when that will not do either. A file of a later version than this collector knows is left exactly
+as it is, and nothing is earned or bought until it is replaced. Each says so in `realm.problem`
+([state.md](./state.md#fields)) for the admin page and the Status page.
+
+**Earning** follows the conditions and events of each poll (`collector/realm/earn.py`):
+
+- the wage, for each second since the last poll, at most three intervals of them: `wage` crowns
+  an hour, times `work_times` at work and times `sleep_times` asleep, by the level of the first
+  condition, plus `device_wage` for each device on watch, up or down alike, all times the speed
+  (`preset`: 0.5, 1 or 2). The first poll after a start, or after the realm is turned on again,
+  pays no wage, so the time the collector was stopped or the realm off earns nothing;
+- a bounty for each goblin banished (`ip_banned`, each address it names), crate delivered
+  (`import`), hundred flies (`ad_blocked`, at most 8 flies a read), backup done (`backup_done`),
+  update run finished (`updating` clears) and stream finished (the count of streams falls), each
+  capped a day: 25 goblins, 10 crates, 600 flies, 4 backups, 4 update runs, 10 streams;
+- a fix reward each time a condition at warning or critical clears, at most 20 a day, which also
+  adds one to the renown; none at the first poll after a start, which has nothing to compare;
+- a day bonus for each full local day the collector ran without a gap between polls longer than
+  five minutes or three intervals, whichever is longer, paid at the first poll after the midnight
+  that ends it, which also adds ten to the renown. The day the collector starts on never pays.
+
+The rates are the household's, as the walls' Economy tab shows them: the shared settings' `economy`
+in the bundled server's `settings.json`, over `config.toml`'s `[economy]`, over the page's own
+defaults in the schema. A value `config.toml`'s checks would refuse is dropped, key by key.
+`settings.json` is read again only when it changes. Money never comes from the page: a wall sets
+the rates and the wish list, and the collector does the arithmetic.
+
+**The shop** is every decoration of a pack in `web/packs/` at format 1.7 or later that has a
+price and is not free in its world (`collector/realm/catalogue.py`); a pack of an older format
+sells nothing. The wish list is the shop less what is owned and what is struck (`wishes.off` of
+the shared settings): first the items of `wishes.order`, in that order, then the rest by price and
+then by name. At each poll, after earning:
+
+1. each order in the bundled server's `orders.json` that has not been answered is applied, oldest
+   first (`collector/orders.py`), and answered in `realm.orders`: `bought`, `short` when the purse
+   does not cover it, `owned`, `unknown` when no pack sells it, or `open` while everything is
+   open. An item the owner buys goes to the stores, for the owner to place;
+2. a placement of the knight's that the owner has taken over on the Decorate page (the place used,
+   the item moved or put away) is dropped, and the item goes to the stores for good;
+3. the knight buys the head of the wish list once the purse covers it, at most one item a poll,
+   unless everything is open, `knight_shops` is off, or a condition at warning or critical is
+   active. It places the item in the world in use: the first free place that fits, in the quiet
+   scenes in the order they take turns, then battlement, camp, house, yard, cellar, smithy and
+   court, the same fit as the page's (`collector/realm/place.py`). A place the owner has used, or
+   that the world's own layout fills, is not free. With no place free the item goes to the stores.
+
+With the realm off nothing is read, earned or written, and an order from a wall is answered `off`
+in `state.json` alone and never applied, even once the realm is on again. With everything open
+(`[realm] open = true`) earning and renown go on, the knight does not shop, and an order is
+answered `open`.
+
+**Restore and reset.** The admin page's Restore the realm and Reset the realm reach the collector
+through `realm-admin.json` in the bundled server's folder, beside `orders.json`: one action, with
+an id, `restore` with a whole realm file or `reset` alone (`collector/realm/file.py`). At the next
+poll with the realm on, an action whose id is not the realm file's `admin` is applied once, before
+earning: the realm file as it stands is copied to `realm.previous.json` in the memory folder, then
+the restored file, or an empty realm, is written at once with `admin` set to the id, and the
+answer is `realm.admin` in `state.json`, `ok` true, or false with the reason. A restored file is
+checked as the realm file is at start; one with any problem, even one that would be mended, is
+refused whole and the realm left as it was. A reset clears the purse, every crown earned, the
+renown, what is owned and the knight's placements, and keeps the orders already answered so that
+none is applied twice. Either one replaces a file of a newer version, and the first poll after
+pays no wage for the time before. `realm.previous.json` is one step of undo: to go back, restore
+it from the admin page. An action made while the realm is off waits until it is on; `--once`
+applies none.
+
+**The log** says what the realm did, at info, in lines a replay of the day can be built from
+(`tools/realm-sim.py --replay`):
+
+```
+realm: watching conditions=container_unhealthy:warning devices=4 streams=1
+realm: events ip_banned 1, ad_blocked 3
+realm: order 6f1c0b9e2d4a47e88a3e1c5d7b9f0a12 for kw.medieval/birdcage: bought
+realm: the knight bought kw.medieval/tankard for 40; placed in camp decor2
+realm: kw.medieval/tankard in camp decor2 taken by the owner; to the stores
+realm: a new day, 2026-12-24; renown 33
+realm: reset from the admin page applied (c03e5a71f9d24b6c8e0a2b4d6f8a1c3e); the file before is in realm.previous.json
+```
+
+`watching` is written each time the conditions, the devices on watch or the streams change, and
+`events` at each poll with an event that pays. A warning says when `settings.json` or `orders.json`
+cannot be read, an order in it is malformed, the realm file cannot be written, or an action in
+`realm-admin.json` cannot be read or is refused.
+
 ## The usage counts
 
 When the user turns them on, the long-running collector sends the project a heartbeat at start
@@ -868,7 +983,7 @@ resolver hangs is caught only by the poll's limit on the read. An address avoids
 
 ```bash
 python3 -m collector --check-config     # validate config.toml alone, its credentials and the provider files, then exit
-python3 -m collector --once             # one poll, write state.json, exit
+python3 -m collector --once             # one poll, write state.json, exit; the realm earns nothing
 python3 -m collector --health           # exit 1 if state.json is older than three intervals
 python3 -m collector --probe streams    # read one source through its provider once, masked
 python3 -m collector                    # poll until stopped, sending the usage counts if they are on

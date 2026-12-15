@@ -6,6 +6,7 @@ import tempfile
 import tomllib
 import unittest
 
+from collector import schema
 from collector.config import (
     CONDITION_IDS,
     LOOK_CHOICES,
@@ -817,7 +818,7 @@ FULL_LOOK = {
     "monarch_hair": "silver",
     "monarch_robe": "wine",
 }
-EMPTY = {"look": {}, "display": {}, "quiet": {}, "scenes": {}}
+EMPTY = {"look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}}
 QUIET_ALLOWED = 'use battlement, camp, house, yard or smithy, or a long name, "<pack>/<id>"'
 SCENES_ALLOWED = (
     'use battlement, camp, house, yard, cellar, smithy or court, or a long name, "<pack>/<id>"'
@@ -825,8 +826,8 @@ SCENES_ALLOWED = (
 
 
 class DefaultsConfigTest(unittest.TestCase):
-    """The [look], [display], [quiet] and [scenes] tables: the settings screen's household
-    defaults."""
+    """The [look], [display], [quiet], [scenes] and [economy] tables: the settings screen's
+    household defaults."""
 
     def assertProblems(self, raw, *expected):
         self.assertEqual(problems(raw), list(expected))
@@ -839,7 +840,7 @@ class DefaultsConfigTest(unittest.TestCase):
         c = build({"look": {"skin": "deep"}, "quiet": {"minutes": 3}})
         self.assertEqual(
             c.defaults,
-            {"look": {"skin": "deep"}, "display": {}, "quiet": {"minutes": 3}, "scenes": {}},
+            {**EMPTY, "look": {"skin": "deep"}, "quiet": {"minutes": 3}},
         )
         c = build({"scenes": {"cpu_hot": "camp"}})
         self.assertEqual(c.defaults, {**EMPTY, "scenes": {"cpu_hot": "camp"}})
@@ -1253,7 +1254,8 @@ class LoadTest(unittest.TestCase):
         # header of a defaults table; a commented note is not.
         setting = re.compile(
             r"^# (\[\[device\]\]|\[\[sources\.(?:imports|usage|json)\]\]|\[sources\.[a-z]+\]"
-            r"|\[(?:look|look\.items|look\.devices|display|quiet|scenes)\]|[a-z_]+ = .+)$"
+            r"|\[(?:look|look\.items|look\.devices|display|quiet|scenes|economy|realm)\]"
+            r"|[a-z_]+ = .+)$"
         )
         lines = [
             m.group(1) if (m := setting.match(line)) else line for line in example.splitlines()
@@ -1350,8 +1352,44 @@ class LoadTest(unittest.TestCase):
                     "pi_silent": "house",
                     "cpu_hot": "yard",
                 },
+                # the realm's rates as the example writes them, the page's own defaults
+                "economy": {
+                    **{s["key"]: s["page_default"] for s in schema.settings("economy")},
+                },
             },
         )
+        self.assertEqual(c.realm, {"enabled": True, "open": False})
+
+
+class RealmConfigTest(unittest.TestCase):
+    def test_the_realms_switches_and_rates(self):
+        c = build({})
+        self.assertEqual((c.realm, c.defaults["economy"]), ({"enabled": True, "open": False}, {}))
+        c = build({"realm": {"enabled": False}, "economy": {"sleep_times": 0, "day_bonus": 75.5}})
+        self.assertEqual(c.realm, {"enabled": False, "open": False})
+        self.assertEqual(c.defaults["economy"], {"sleep_times": 0, "day_bonus": 75.5})
+
+    def test_a_rate_out_of_range_or_a_switch_of_the_wrong_type_is_refused(self):
+        for raw, problem in (
+            ({"economy": {"wage": 1001}}, "economy.wage: must be a number from 0 to 1000"),
+            ({"economy": {"work_times": 0.5}}, "economy.work_times: must be a number from 1 to 10"),
+            (
+                {"economy": {"sleep_times": True}},
+                "economy.sleep_times: must be a number from 0 to 1",
+            ),
+            (
+                {"economy": {"preset": "brisk"}},
+                'economy.preset: unknown value "brisk"; use slow, normal or fast',
+            ),
+            ({"economy": {"knight_shops": "yes"}}, "economy.knight_shops: expected true or false"),
+            ({"economy": {"price": 5}}, "economy.price: unknown setting"),
+            ({"realm": {"enabled": "no"}}, "realm.enabled: expected bool"),
+            ({"realm": {"shop": True}}, "realm.shop: unknown setting"),
+            ({"realm": True}, "realm: expected a table"),
+        ):
+            with self.assertRaises(ConfigError) as cm:
+                build(raw)
+            self.assertIn(problem, cm.exception.problems, raw)
 
 
 if __name__ == "__main__":

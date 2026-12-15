@@ -64,6 +64,26 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(text.plural(1, "ban"), "1 ban")
         self.assertEqual(text.plural(3, "ban"), "3 bans")
 
+    def test_short_count_takes_the_next_form_at_a_hundred_and_holds_five_characters(self):
+        # A total that rounds up to 100.0 is written in the next form, never as 100.0k.
+        for n, want in (
+            (0, "0"),
+            (9_999, "9,999"),
+            (10_000, "10.0k"),
+            (99_949, "99.9k"),
+            (99_950, "100k"),
+            (99_999, "100k"),
+            (100_000, "100k"),
+            (999_999, "999k"),
+            (1_000_000, "1.0M"),
+            (99_949_999, "99.9M"),
+            (99_950_000, "100M"),
+            (999_999_999, "999M"),
+            (9_999_999_999, "9999M"),
+        ):
+            self.assertEqual(text.short_count(n), want, n)
+            self.assertLessEqual(len(want), 5, n)
+
     def test_iso_round_trip(self):
         t = dt.datetime(2026, 1, 15, 21, 42, 10, 123456, tzinfo=dt.UTC)
         self.assertEqual(text.iso(t), "2026-01-15T21:42:10Z")

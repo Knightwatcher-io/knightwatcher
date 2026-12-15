@@ -1,10 +1,17 @@
-"""One poll: read the sources that are due in parallel, judge the conditions, write state.json.
+"""One poll: read the sources that are due in parallel, judge the conditions, take the realm's
+step, write state.json.
 
 Each source is read at its own pace (`every_s`). Between reads its last reading stands: it is
 shown and judged again, but it is not observed again, so it raises no events, and its entry in
 `sources` keeps the time of the real read. Rain on the way is worked out afresh at every poll from
 the weather's wet hours, whether its reading is fresh, the last one again or held, so that it
 moves on with the clock.
+
+The realm's step (collector/realm/shop.py) comes after the conditions are judged, from the state
+about to be written, when the command line has given the runner a keeper; a runner made in code
+with none, as most tests make, writes no `realm` section. The step also applies the admin page's
+restore or reset of the realm, from the bundled server's realm-admin.json, before it earns. A step
+that fails is logged and leaves the section out: the watch matters more than the purse.
 """
 
 from __future__ import annotations
@@ -101,6 +108,9 @@ class Runner:
         # Whether the usage counts are on, {"on": true}, written to the file as `analytics` when
         # the command line sets it (collector/cli.py); left out otherwise.
         self.analytics: dict | None = None
+        # The realm's keeper (collector/realm/shop.py), which writes the `realm` section, when
+        # the command line sets it; no section otherwise.
+        self.realm = None
 
     # Taking up a change ------------------------------------------------------------------------
 
@@ -476,6 +486,11 @@ class Runner:
         }
         if self.analytics is not None:
             state["analytics"] = dict(self.analytics)
+        if self.realm is not None:
+            try:
+                state["realm"] = self.realm.step(state, now, self.config)
+            except Exception:
+                log.exception("the realm's step failed")
         problems = contract.validate(state)
         for problem in problems:
             log.error("state breaks the contract: %s", problem)

@@ -12,10 +12,16 @@ from unittest import mock
 
 from collector import contract, net, text
 from collector.net import AuthError, SourceError
+from collector.realm import catalogue, shop
 from collector.runner import Runner, scrub_forms
 from collector.sources import Reading, Source
 from collector.store import Memory
 from kw_helpers import Clock, FakeHttp, closed_port, listener, make_config, unanswering
+
+# The priced fixture pack, as the shop of the realm's tests (tests/collector/test_realm_shop.py).
+CAT, _ = catalogue.read(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "realm")
+)
 
 
 class Fake(Source):
@@ -97,10 +103,35 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(mode, 0o644)
         self.assertEqual(sorted(os.listdir(self.out)), ["state.json"])  # no temporary left
 
+    def test_the_realm_is_written_beside_the_watch_and_never_stops_it(self):
+        wan = Fake("wan", "wan", self.config, {"up": True})
+        r = self.runner([wan])
+        r.cycle()
+        self.assertNotIn("realm", self.read_state())  # no keeper, no section
+        r.realm = shop.Keeper(self.var, self.out, None, catalogue=CAT)
+        for _ in range(3):
+            self.clock.advance(5)
+            r.cycle()
+        state = self.read_state()
+        self.assertEqual(contract.validate(state), [])
+        self.assertEqual(state["realm"]["ledger"], {"total": "0", "rate": "+12/h"})
+        self.assertTrue(os.path.exists(os.path.join(self.var, "realm.json")))
+        # A step that fails leaves the section out and the rest of the file as it was.
+        with (
+            mock.patch.object(r.realm, "step", side_effect=RuntimeError("an invented fault")),
+            self.assertLogs("collector", "ERROR") as said,
+        ):
+            self.clock.advance(5)
+            r.cycle()
+        state = self.read_state()
+        self.assertNotIn("realm", state)
+        self.assertEqual(state["facts"]["wan"], {"up": True})
+        self.assertIn("the realm's step failed", said.output[0])
+
     def test_defaults_hold_only_the_keys_the_config_set(self):
         wan = Fake("wan", "wan", self.config, {"up": True})
         r = self.runner([wan])
-        empty = {"look": {}, "display": {}, "quiet": {}, "scenes": {}}
+        empty = {"look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}}
         self.assertEqual(r.cycle()["defaults"], empty)
         self.assertEqual(self.read_state()["defaults"], empty)
 
@@ -110,6 +141,7 @@ class RunnerTest(unittest.TestCase):
                 "look": {"skin": "deep", "monarch": "b", "monarch_robe": "teal"},
                 "display": {"clock": 12, "helmet_indoors": False},
                 "scenes": {"cpu_hot": "camp"},
+                "economy": {"preset": "slow", "sleep_times": 0},
             }
         )
         r = self.runner([Fake("wan", "wan", config, {"up": True})], config=config)
@@ -118,6 +150,7 @@ class RunnerTest(unittest.TestCase):
             "display": {"clock": 12, "helmet_indoors": False},
             "quiet": {},
             "scenes": {"cpu_hot": "camp"},
+            "economy": {"preset": "slow", "sleep_times": 0},
         }
         for _ in range(2):  # written on every write of the file
             r.cycle()
@@ -144,6 +177,7 @@ class RunnerTest(unittest.TestCase):
                 "display": {},
                 "quiet": {"scenes": ["yard", "house"], "minutes": 4},
                 "scenes": {},
+                "economy": {},
             },
         )
         self.assertEqual(config.defaults["quiet"]["scenes"], ["yard", "house"])

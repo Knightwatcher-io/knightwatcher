@@ -7,9 +7,10 @@ The bundled server keeps what is set on its admin page in one file in its own fo
 Each key of `set` is the dotted path of one setting of config.toml (its table and its key), and
 each value replaces what config.toml holds there, or the default where the file leaves it out. A
 list is one value: set here, it replaces the file's list whole. `device` is the whole list of
-[[device]] tables in the same way. Only the collector's settings are kept here, and only those the
-schema marks editable; the look, display, quiet scenes and scenes are the shared settings of
-settings.json (server/store.py), and credentials are never in either.
+[[device]] tables in the same way. Only the collector's settings are kept here, the realm's two
+switches of [realm] among them, and only those the schema marks editable; the look, display, quiet
+scenes, scenes and the realm's rates ([economy]) are the shared settings of settings.json
+(server/store.py), and credentials are never in either.
 
 The server writes the file after the collector's own checks pass on the result; the collector
 reads it at start and again whenever it changes, and lays it over config.toml with lay(). Both
@@ -37,7 +38,7 @@ DEFAULT_PATH = "/var/lib/knightwatcher-server/admin.json"
 # The key of the devices' list, the [[device]] tables of config.toml.
 DEVICES = "device"
 # The tables whose settings the admin page may set, by the first part of their names.
-_TABLES = ("collector", "conditions", "sources")
+_TABLES = ("collector", "conditions", "sources", "realm")
 
 
 def _paths() -> dict[str, dict[str, Any]]:

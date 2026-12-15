@@ -2,7 +2,7 @@
 // Writes what is made from the settings schema, collector/settings-schema.json:
 //
 //   - the page's copy, between the settings-schema markers in web/js/settings.js: the settings of
-//     the four sections the display chooses (look, display, quiet, scenes) with the values each may
+//     the five sections the display chooses (look, display, quiet, scenes, economy) with the values each may
 //     take and the page's own default, and every scene;
 //   - the reference of every setting, every built-in provider and every .env variable (the host
 //     paths, the bundled server's address and port, the usage counts and the credentials), between the

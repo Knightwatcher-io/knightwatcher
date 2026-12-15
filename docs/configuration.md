@@ -71,10 +71,15 @@ The admin page sets the same household defaults through the same store, so a cho
 is a saved setting like any display's, and a choice made on a display shows on the admin page as
 Set here.
 
+**The realm's rates** (`[economy]`) come from the same levels but the address: what a wall's
+Economy tab or the admin page saves, then `config.toml`, then the page's own. They are the
+household's, not a display's, and the collector earns at what the walls show
+([collector.md](./collector.md#the-realm)).
+
 ### Where the collector's settings come from
 
-Every other setting (the collector, the conditions, the sources and the devices) has three
-levels, highest first, path by path:
+Every other setting (the collector, the conditions, the sources, the devices and the realm's
+switches in `[realm]`) has three levels, highest first, path by path:
 
 1. **Set on the admin page**, kept by the bundled server in `admin.json`.
 2. **`config.toml`.**
@@ -286,8 +291,8 @@ How the collector runs. The whole table may be left out to take the defaults.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `interval_s` | a whole number of seconds, at least 5 | `10` | household | Seconds between polls. The displays treat a state file older than three polls as stale and say so. |
-| `output_dir` | a folder inside the container | `"/out"` | household | Folder state.json is written to. compose.yaml mounts KW_OUT here. |
-| `state_dir` | a folder inside the container | `"/var/lib/knightwatcher"` | household | Folder for memory.json, the usage counts' install.json and the collector's lock. compose.yaml mounts KW_VAR here. |
+| `output_dir` | a folder inside the container | `"/out"` | household | Folder state.json is written to, with a copy of the realm file, realm.json, for the admin page's download. compose.yaml mounts KW_OUT here. |
+| `state_dir` | a folder inside the container | `"/var/lib/knightwatcher"` | household | Folder for memory.json, the realm file realm.json and its day's copy, the usage counts' install.json and the collector's lock. compose.yaml mounts KW_VAR here. |
 | `timezone` | an IANA time zone, such as "Europe/London" | `"UTC"` | household | Zone for the night hours and the times shown in words. |
 | `http_timeout_s` | a number of seconds, above zero | `5.0` | household | Timeout for each network call. Must be shorter than the time between polls, so a poll every 5 seconds needs it lowered. A device's check uses at most 3 seconds of it for each step. |
 | `auth_backoff_s` | a whole number of seconds, at least 1200 | `1200` | household | Pause after a 401, 403 or 429 before the service is called again. Cannot be set below 1200. |
@@ -726,6 +731,36 @@ Where the knight acts out each condition that more than one scene can play, for 
 | `pi_silent` | any scene, or a long name, `"<pack>/<id>"`; the page acts it in `"battlement"`, `"camp"` or `"house"` | none; the page's own is `"house"` | display | Where the knight acts out a silent Pi. |
 | `cpu_hot` | any scene, or a long name, `"<pack>/<id>"`; the page acts it in `"battlement"`, `"camp"`, `"house"`, `"yard"`, `"cellar"` or `"smithy"` | none; the page's own is `"yard"` | display | Where the knight acts out a machine under strain: its CPU or its memory, on any watched machine. The knight trains, and is bloated as well while a machine is short of memory. |
 
+### [economy]
+
+What the knight earns, for the whole household: the speed, and under it every wage and bounty at the normal speed. A choice made on a wall's Economy tab or the admin page is saved over this table, for the whole deployment, and the collector earns at what the walls show. Item prices are the packs' and are not set here. With the realm off ([realm]) nothing is earned.
+
+| Key | Values | Default | Scope | What it does |
+|---|---|---|---|---|
+| `preset` | `"slow"`, `"normal"` or `"fast"` | none; the page's own is `"normal"` | display | How fast the knight earns: every wage and bounty below is multiplied by 0.5 at slow, 1 at normal and 2 at fast. Renown is not. |
+| `wage` | a number, from 0 to 1000 | none; the page's own is `12.0` | display | Crowns an hour the knight earns on patrol, before the speed is applied. What the knight is doing changes it: times work_times at work, times sleep_times asleep. 0 pays no wage. |
+| `work_times` | a number, from 1 to 10 | none; the page's own is `2.0` | display | What the hourly wage is multiplied by while the knight is at work: at court, in the smithy. |
+| `sleep_times` | a number, from 0 to 1 | none; the page's own is `0.5` | display | What the hourly wage is multiplied by while the knight sleeps through the night watch. 0 pays nothing at night. |
+| `device_wage` | a number, from 0 to 100 | none; the page's own is `1.0` | display | Crowns an hour each device on watch adds to the wage, up or down alike, before the speed is applied. 0 pays nothing for devices. |
+| `goblin_bounty` | a number, from 0 to 1000 | none; the page's own is `2.0` | display | Crowns a goblin banished pays, before the speed is applied: each address a ban names. At most 25 a day pay. 0 pays nothing for goblins. |
+| `crate_bounty` | a number, from 0 to 1000 | none; the page's own is `5.0` | display | Crowns a crate delivered pays, before the speed is applied: each import of a film, an episode or an album. At most 10 a day pay. 0 pays nothing for crates. |
+| `flies_bounty` | a number, from 0 to 1000 | none; the page's own is `5.0` | display | Crowns each hundred flies pay, before the speed is applied: the adverts blocked, at most 8 flies a read. At most 600 flies a day pay. 0 pays nothing for flies. |
+| `backup_bounty` | a number, from 0 to 1000 | none; the page's own is `20.0` | display | Crowns a backup done pays, before the speed is applied. At most 4 a day pay. 0 pays nothing for backups. |
+| `update_bounty` | a number, from 0 to 1000 | none; the page's own is `10.0` | display | Crowns an update run finished pays, before the speed is applied: each time Updating clears. At most 4 a day pay. 0 pays nothing for updates. |
+| `stream_bounty` | a number, from 0 to 1000 | none; the page's own is `5.0` | display | Crowns a stream finished pays, before the speed is applied. At most 10 a day pay. 0 pays nothing for streams. |
+| `fix_reward` | a number, from 0 to 1000 | none; the page's own is `15.0` | display | Crowns a fault fixed pays, before the speed is applied: each condition at warning or critical that clears, every time. At most 20 a day pay. 0 pays nothing for fixes. |
+| `day_bonus` | a number, from 0 to 10000 | none; the page's own is `50.0` | display | Crowns each full local day the collector ran without a gap pays, before the speed is applied, at the first poll after the midnight that ends it. 0 pays nothing for days. |
+| `knight_shops` | `true` or `false` | none; the page's own is `true` | display | Whether the knight buys the head of the wish list once the purse covers it. Off, the knight only saves, and every purchase is made from the Shop tab. |
+
+### [realm]
+
+The realm, the knight's purse and shop: on or off, and everything free to place. Set in config.toml or on the admin page, never on a wall.
+
+| Key | Values | Default | Scope | What it does |
+|---|---|---|---|---|
+| `enabled` | `true` or `false` | `true` | household | Whether the knight earns, keeps a purse and shops. false turns the realm off: no coffer, no earning, no shop, and the realm file is left as it is; true again resumes from it, with no pay for the time it was off. Items already bought stay where they hang. |
+| `open` | `true` or `false` | `false` | household | Whether every item is free to place. true opens the stores: the knight does not shop and nothing is bought, while earning and renown go on. |
+
 ### Providers
 
 The services the sections read through a kind can read, each by its provider. A section with `from` reads the provider it names, of its own kind; any other reads the provider of its own name. Each entry of a list such as `[[sources.imports]]` names its provider in `from`. A provider names the credentials it reads from `.env`, `KW_<SECRET>_<FIELD>`, where `<SECRET>` is the section's `secret`, the provider's id when it is left out. [providers.md](./providers.md) describes the provider files.
@@ -758,9 +793,9 @@ Every variable the project reads from `.env`. The paths are the folders and file
 | `KW_OUT` | path | empty for the volume out, or a host folder, such as `./var/out` | `out` | Where the collector writes state.json. Left empty, the Docker volume out (knightwatcher_out), which starts owned by the collector's account. A host folder instead, such as one a web server of your own serves, must exist and be writable by uid 10001. Mounted at /out in both containers, read-only in the server's, which serves it as data/: state.json, and the packs placed in its packs/ folder, which the page reads. |
 | `KW_BACKUP_LOG` | path | a host file, such as `/var/log/backup.log` | `/dev/null` | The host's backup log, a single file. Mounted read-only at /host/backup.log. Left empty, /dev/null, which reads as an empty log and raises nothing: point it at the real log once there is one. |
 | `KW_DATA_DISK` | path | a host folder, such as `/data/lost+found` | `./providers` | Any folder on the data volume, so the collector can see the volume's size. Mounted read-only at /host/disks/data. An empty folder shares nothing but the size. Left empty, the repository's providers folder, which the collector reads already, on whichever disk holds the checkout: point it at a folder on the disk to watch. |
-| `KW_VAR` | path | empty for the volume var, or a host folder, such as `./var` | `var` | Where the collector keeps its memory between restarts. Left empty, the Docker volume var (knightwatcher_var), which starts owned by the collector's account. A host folder instead must exist and be writable by uid 10001. Mounted at /var/lib/knightwatcher. |
+| `KW_VAR` | path | empty for the volume var, or a host folder, such as `./var` | `var` | Where the collector keeps its memory between restarts, the realm's purse and items among it. Left empty, the Docker volume var (knightwatcher_var), which starts owned by the collector's account. A host folder instead must exist and be writable by uid 10001. Mounted at /var/lib/knightwatcher. |
 | `KW_PROVIDERS` | path | a host path, such as `./providers` | `./providers` | The host folder of provider files of your own, for services no built-in provider reads. Mounted read-only at /etc/knightwatcher/providers in both containers: the collector reads the files, and the server checks a change on the admin page by them. Must exist and be readable by uid 10001; the repository's own providers folder, empty, is the default. |
-| `KW_SERVER_VAR` | path | empty for the volume server, or a host folder, such as `./var/server` | `server` | Where the bundled server keeps its own files: the settings saved for every display, in settings.json, and those set on the admin page, in admin.json, with the admin page's sessions. Left empty, the Docker volume server (knightwatcher_server), which starts owned by the server's account. A host folder instead must exist and be writable by uid 10001. Mounted at /var/lib/knightwatcher-server, the one place the server writes, and read-only at the same place in the collector, which takes up admin.json. |
+| `KW_SERVER_VAR` | path | empty for the volume server, or a host folder, such as `./var/server` | `server` | Where the bundled server keeps its own files: the settings saved for every display, in settings.json, and those set on the admin page, in admin.json, with the admin page's sessions. Left empty, the Docker volume server (knightwatcher_server), which starts owned by the server's account. A host folder instead must exist and be writable by uid 10001. Mounted at /var/lib/knightwatcher-server, the one place the server writes, and read-only at the same place in the collector, which takes up admin.json and reads the shared settings and the orders from the walls. |
 | `KW_SERVER_ADDRESS` | server | an address of this host, or 0.0.0.0 for every IPv4 address, such as `192.0.2.3` | required | The host address the bundled server is published on. Required, so that where the walls can be reached is chosen rather than inherited: docker compose refuses to start without it. One of the host's own addresses, such as its address on the home network, keeps it to that network; 127.0.0.1 keeps it to this machine, for a reverse proxy or a monitor on the host; 0.0.0.0 publishes it on every IPv4 address, a public one included, and Docker's published ports go around a host firewall such as ufw. An IPv6 address goes in brackets, such as [2001:db8::3]. |
 | `KW_SERVER_PORT` | server | a TCP port number from 1 to 65535, such as `8080` | `8080` | The host port the bundled server is published on. The server listens on 8080 inside its container whatever this is. |
 | `KW_SERVER_HOSTS` | server | host names separated by commas, or empty for the machine's addresses alone, such as `knightwatcher.example.com, wall.lan` | empty | The names the bundled server answers to, beside any IP address of the machine and localhost, which it always answers to: a reverse proxy's name, or a name your router or mDNS gives the machine, such as wall.lan. A request for any other name is refused with 421, so that a page on another site whose name is made to point at this server (DNS rebinding) can neither read the state file nor change a setting. * answers to every name and turns that protection off. |
@@ -1586,11 +1621,11 @@ headline and the detail say.
 
 ## The settings screen's defaults
 
-The `[look]`, `[display]`, `[quiet]` and `[scenes]` tables set the household defaults for the
+The `[look]`, `[display]`, `[quiet]`, `[scenes]` and `[economy]` tables set the household defaults for the
 display's settings screen: what every display starts from, and what it goes back to when told to
 use the config default. What the screens choose is saved over them, by the bundled server for every
 display, and checked by the same rules, so a value refused here is refused there in the same
-words ([server.md](./server.md#put-apisettings)). All four tables and every setting in them are optional, and none has a
+words ([server.md](./server.md#put-apisettings)). All five tables and every setting in them are optional, and none has a
 default in `config.toml`. The collector writes exactly what they set into `state.json` as
 `defaults` (see [state.md](./state.md)), and for a setting left out the page uses its own default.
 
@@ -1608,7 +1643,7 @@ clock = 12
 cpu_hot = "camp"
 ```
 
-`config.example.toml` has all four tables commented out, every setting shown with the allowed
+`config.example.toml` has all five tables commented out, every setting shown with the allowed
 values beside it. The short names of the colours, tones, hair styles and gear are those of the base
 pack (`web/packs/base.pack.json`); another loaded pack's are given by their long names. The monarch's hair and robe have no value for "as drawn": leaving the
 setting out is how a display keeps the monarch's own colours.
@@ -1660,7 +1695,7 @@ scene.
 
 The check is strict, as it is everywhere else in the file. A value outside these lists, a value
 of the wrong type (`"false"` in quotes for `helmet_indoors`, `"12"` for `clock`, `2.5` for
-`minutes`) and an unknown setting in any of the four tables each stop the collector from
+`minutes`) and an unknown setting in any of the five tables each stop the collector from
 starting, and `check-config` names the table, the setting and what it allows. The collector
 knows nothing of packs, so it checks a long name only for its form,
 `^[a-z][a-z0-9-]{1,31}(\.[a-z0-9-]{1,31}){0,3}/[a-z][a-z0-9.-]{0,47}$` (the schema's `long_name`); a
@@ -1674,6 +1709,34 @@ config: quiet.scenes: "camp" listed twice
 config: quiet.minutes: must be a whole number from 1 to 240
 config: scenes.cpu: unknown condition
 config: scenes.cpu_hot: unknown value "forest"; use battlement, camp, house, yard, cellar, smithy or court, or a long name, "<pack>/<id>"
+config: economy.wage: must be a number from 0 to 1000
+```
+
+### The realm's rates and switches
+
+`[economy]` holds what the knight earns at the normal speed: the wage an hour, what it is
+multiplied by at work and asleep, what each device on watch adds an hour, each bounty, the fix
+reward and the day bonus, with `preset` multiplying them all (0.5, 1 or 2) and `knight_shops`
+saying whether the knight buys from the wish list by itself. Every key is optional; the page's own
+values are in the reference. A wall's Economy tab saves its choice over the table for the whole
+household, and the collector earns at that. Prices are the packs', and nothing here sets them.
+
+```toml
+[economy]
+preset = "slow"
+sleep_times = 0              # nothing earned at night
+```
+
+`[realm]` holds the realm's two switches, set here or on the admin page, never on a wall.
+`enabled = false` turns the realm off: no coffer on the wall, no earning and no shop, and the
+collector leaves the realm file as it is, so turning it on again resumes from the same purse,
+with nothing paid for the time it was off. `open = true` makes every item free to place: the
+knight stops shopping and nothing is bought, while earning and renown go on, so turning it off
+again finds the purse as it would have been.
+
+```toml
+[realm]
+enabled = false
 ```
 
 ## The accounts

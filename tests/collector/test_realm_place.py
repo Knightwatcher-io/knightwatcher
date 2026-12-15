@@ -1,0 +1,116 @@
+"""Where the knight puts what it buys (collector/realm/place.py): the quiet scenes first, a free
+place, the owner's taking it, `away`, and the same answers as the page's fitsPlace on the medieval
+pack's places.
+
+tests/collector/fixtures/places.json holds the medieval pack's decor places, a set of decorations'
+boxes and the names web/js/pack.js's fitsPlace says fit each place, written from the page; a change
+to either side's rule fails here. The worlds come from the priced fixture pack of
+tests/collector/fixtures/realm/, whose places are the medieval pack's. Every name is invented.
+"""
+
+import json
+import os
+import unittest
+
+from collector.realm import catalogue, place
+from collector.realm.catalogue import Decoration, Place
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FIXTURES = os.path.join(HERE, "fixtures")
+CAT, _ = catalogue.read(os.path.join(FIXTURES, "realm"))
+WORLD = CAT.world("medieval")
+SMALL = Decoration(("hang", "surface", "floor"), (16, 16))
+HANG = Decoration(("hang",), (40, 60))
+
+
+class FitsPlaceTest(unittest.TestCase):
+    def test_the_same_answers_as_the_pages_fits_place(self):
+        with open(os.path.join(FIXTURES, "places.json"), encoding="utf-8") as fh:
+            fixture = json.load(fh)
+        decs = {
+            name: Decoration(tuple(d["fits"]), tuple(d["box"]))
+            for name, d in fixture["decorations"].items()
+        }
+        checked = 0
+        for scene, places in fixture["places"].items():
+            for name, p in places.items():
+                pl = Place(p["kind"], p["w"], p["h"])
+                want = fixture["fits"][scene][name]
+                got = [d for d, dec in decs.items() if place.fits(dec, pl)]
+                self.assertEqual(got, want, f"{scene}.{name}")
+                checked += len(decs)
+        self.assertGreater(checked, 100)
+
+    def test_the_fixtures_places_are_the_shipped_packs(self):
+        with open(os.path.join(FIXTURES, "places.json"), encoding="utf-8") as fh:
+            fixture = json.load(fh)
+        shipped, _ = catalogue.read()
+        world = shipped.world("medieval")
+        want = {s: {n: vars(p) for n, p in places.items()} for s, places in world.places.items()}
+        self.assertEqual({s: p for s, p in want.items() if p}, fixture["places"])
+        self.assertEqual(WORLD.places, world.places, "the priced fixture has the shipped places")
+
+
+class PlaceTest(unittest.TestCase):
+    def test_the_quiet_scenes_first_in_the_worlds_turns_then_the_decorate_pages_order(self):
+        self.assertEqual(
+            place.scene_order(WORLD),
+            ["battlement", "camp", "house", "yard", "smithy", "cellar", "court"],
+        )
+        # the household's rotation, of the quiet scenes alone
+        self.assertEqual(
+            place.scene_order(WORLD, ("yard", "cellar", "camp")),
+            ["yard", "camp", "battlement", "house", "cellar", "smithy", "court"],
+        )
+
+    def test_the_first_free_place_that_fits(self):
+        # The battlement's floor place holds the lantern and the camp's first the horn, by the
+        # world's own layout, so a small item goes to the camp's second.
+        self.assertEqual(place.place(WORLD, SMALL, None, {}), ("camp", "decor2"))
+        # the camp's second is 64 by 64: an item 60 tall fits it, one 90 tall goes to the yard's
+        self.assertEqual(place.place(WORLD, HANG, None, {}), ("camp", "decor2"))
+        tall = Decoration(("hang",), (40, 90))
+        self.assertEqual(place.place(WORLD, tall, None, {}), ("yard", "decor2"))
+        self.assertIsNone(place.place(WORLD, Decoration(("floor",), (65, 10)), None, {}))
+
+    def test_a_place_the_owner_or_the_knight_holds_is_not_free(self):
+        owner = {"placed": {"camp": {"decor2": "kw.medieval/cask"}}}
+        self.assertEqual(place.place(WORLD, SMALL, owner, {}), ("yard", "decor2"))
+        knight = {"camp": {"decor2": "kw.medieval/tankard"}}
+        self.assertEqual(place.place(WORLD, SMALL, None, knight), ("yard", "decor2"))
+
+    def test_a_default_place_frees_when_its_item_is_away_or_placed_elsewhere(self):
+        # the battlement's lantern, by the layout, put away or moved: its place is free
+        away = {"away": ["kw.medieval/lantern"]}
+        self.assertEqual(place.place(WORLD, SMALL, away, {}), ("battlement", "decor1"))
+        moved = {"placed": {"court": {"decor1": "kw.medieval/lantern"}}}
+        self.assertEqual(place.place(WORLD, SMALL, moved, {}), ("battlement", "decor1"))
+
+    def test_the_knights_placements_the_owner_took_over(self):
+        knight = {
+            "camp": {"decor2": "kw.medieval/tankard"},
+            "yard": {"decor2": "kw.medieval/pennant"},
+            "cellar": {"decor2": "kw.medieval/hourglass"},
+            "court": {"decor1": "kw.medieval/antlers"},
+        }
+        entry = {
+            "placed": {
+                "camp": {"decor2": "kw.medieval/cask"},  # its place taken
+                "house": {"decor1": "kw.medieval/pennant"},  # its item moved
+            },
+            "away": ["kw.medieval/hourglass"],  # its item put away
+        }
+        self.assertEqual(
+            place.taken(knight, entry),
+            [
+                ("camp", "decor2", "kw.medieval/tankard"),
+                ("yard", "decor2", "kw.medieval/pennant"),
+                ("cellar", "decor2", "kw.medieval/hourglass"),
+            ],
+        )
+        self.assertEqual(place.taken(knight, None), [])
+        self.assertEqual(place.taken(knight, {"placed": "not a table", "away": "x"}), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

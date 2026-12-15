@@ -1,0 +1,343 @@
+{
+ "about": "The medieval pack's decor places, decorations' boxes, and the names web/js/pack.js's fitsPlace says fit each place. Written from the page; tests/collector/test_realm_place.py holds collector/realm/place.py to the same answers.",
+ "places": {
+  "battlement": {
+   "decor1": {
+    "kind": "floor",
+    "w": 64,
+    "h": 48
+   }
+  },
+  "camp": {
+   "decor1": {
+    "kind": "hang",
+    "w": 64,
+    "h": 80
+   },
+   "decor2": {
+    "kind": "hang",
+    "w": 64,
+    "h": 64
+   }
+  },
+  "yard": {
+   "decor1": {
+    "kind": "hang",
+    "w": 64,
+    "h": 80
+   },
+   "decor2": {
+    "kind": "hang",
+    "w": 56,
+    "h": 96
+   }
+  },
+  "cellar": {
+   "decor1": {
+    "kind": "hang",
+    "w": 64,
+    "h": 80
+   },
+   "decor2": {
+    "kind": "surface",
+    "w": 48,
+    "h": 56
+   }
+  },
+  "smithy": {
+   "decor1": {
+    "kind": "hang",
+    "w": 64,
+    "h": 80
+   }
+  },
+  "house": {
+   "decor1": {
+    "kind": "hang",
+    "w": 48,
+    "h": 48
+   }
+  },
+  "court": {
+   "decor1": {
+    "kind": "hang",
+    "w": 64,
+    "h": 80
+   },
+   "decor2": {
+    "kind": "hang",
+    "w": 64,
+    "h": 80
+   }
+  }
+ },
+ "decorations": {
+  "kw.medieval/shield": {
+   "fits": [
+    "hang"
+   ],
+   "box": [
+    40,
+    44
+   ]
+  },
+  "kw.medieval/banner": {
+   "fits": [
+    "hang"
+   ],
+   "box": [
+    44,
+    76
+   ]
+  },
+  "kw.medieval/horn": {
+   "fits": [
+    "hang"
+   ],
+   "box": [
+    56,
+    32
+   ]
+  },
+  "kw.medieval/lantern": {
+   "fits": [
+    "hang",
+    "surface",
+    "floor"
+   ],
+   "box": [
+    28,
+    48
+   ]
+  },
+  "kw.medieval/candle": {
+   "fits": [
+    "surface",
+    "floor"
+   ],
+   "box": [
+    20,
+    40
+   ]
+  },
+  "kw.medieval/cask": {
+   "fits": [
+    "floor",
+    "surface"
+   ],
+   "box": [
+    32,
+    40
+   ]
+  },
+  "kw.medieval/herbs": {
+   "fits": [
+    "hang"
+   ],
+   "box": [
+    36,
+    48
+   ]
+  },
+  "kw.medieval/hanging": {
+   "fits": [
+    "hang"
+   ],
+   "box": [
+    56,
+    76
+   ]
+  },
+  "kw.test/wide-hang": {
+   "fits": [
+    "hang"
+   ],
+   "box": [
+    64,
+    40
+   ]
+  },
+  "kw.test/too-wide": {
+   "fits": [
+    "hang",
+    "surface",
+    "floor"
+   ],
+   "box": [
+    65,
+    40
+   ]
+  },
+  "kw.test/tall-hang": {
+   "fits": [
+    "hang"
+   ],
+   "box": [
+    40,
+    96
+   ]
+  },
+  "kw.test/too-tall": {
+   "fits": [
+    "hang"
+   ],
+   "box": [
+    40,
+    97
+   ]
+  },
+  "kw.test/shelf-cup": {
+   "fits": [
+    "surface"
+   ],
+   "box": [
+    20,
+    24
+   ]
+  },
+  "kw.test/floor-chest": {
+   "fits": [
+    "floor"
+   ],
+   "box": [
+    64,
+    48
+   ]
+  },
+  "kw.test/exact-shelf": {
+   "fits": [
+    "surface"
+   ],
+   "box": [
+    48,
+    56
+   ]
+  },
+  "kw.test/any-small": {
+   "fits": [
+    "hang",
+    "surface",
+    "floor"
+   ],
+   "box": [
+    1,
+    1
+   ]
+  }
+ },
+ "fits": {
+  "battlement": {
+   "decor1": [
+    "kw.medieval/lantern",
+    "kw.medieval/candle",
+    "kw.medieval/cask",
+    "kw.test/floor-chest",
+    "kw.test/any-small"
+   ]
+  },
+  "camp": {
+   "decor1": [
+    "kw.medieval/shield",
+    "kw.medieval/banner",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.medieval/hanging",
+    "kw.test/wide-hang",
+    "kw.test/any-small"
+   ],
+   "decor2": [
+    "kw.medieval/shield",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.test/wide-hang",
+    "kw.test/any-small"
+   ]
+  },
+  "yard": {
+   "decor1": [
+    "kw.medieval/shield",
+    "kw.medieval/banner",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.medieval/hanging",
+    "kw.test/wide-hang",
+    "kw.test/any-small"
+   ],
+   "decor2": [
+    "kw.medieval/shield",
+    "kw.medieval/banner",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.medieval/hanging",
+    "kw.test/tall-hang",
+    "kw.test/any-small"
+   ]
+  },
+  "cellar": {
+   "decor1": [
+    "kw.medieval/shield",
+    "kw.medieval/banner",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.medieval/hanging",
+    "kw.test/wide-hang",
+    "kw.test/any-small"
+   ],
+   "decor2": [
+    "kw.medieval/lantern",
+    "kw.medieval/candle",
+    "kw.medieval/cask",
+    "kw.test/shelf-cup",
+    "kw.test/exact-shelf",
+    "kw.test/any-small"
+   ]
+  },
+  "smithy": {
+   "decor1": [
+    "kw.medieval/shield",
+    "kw.medieval/banner",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.medieval/hanging",
+    "kw.test/wide-hang",
+    "kw.test/any-small"
+   ]
+  },
+  "house": {
+   "decor1": [
+    "kw.medieval/shield",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.test/any-small"
+   ]
+  },
+  "court": {
+   "decor1": [
+    "kw.medieval/shield",
+    "kw.medieval/banner",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.medieval/hanging",
+    "kw.test/wide-hang",
+    "kw.test/any-small"
+   ],
+   "decor2": [
+    "kw.medieval/shield",
+    "kw.medieval/banner",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.medieval/hanging",
+    "kw.test/wide-hang",
+    "kw.test/any-small"
+   ]
+  }
+ }
+}

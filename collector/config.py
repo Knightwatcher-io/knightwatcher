@@ -5,13 +5,15 @@ its default. The defaults and the plain checks here are built from it, and the c
 plain (the priority list, addresses, patterns, devices and the Pi) are written out below.
 A source runs when its table is present in config.toml and its `enabled` is not false.
 Devices are the `[[device]]` tables, checked here and turned into one list with the Pi of
-`[sources.pi]` first. The `[look]`, `[display]`, `[quiet]` and `[scenes]` tables are the settings
-screen's household defaults; they have no defaults here, and only what they set is written to
-state.json. Where they take the long name of a part from a pack, "<pack>/<id>", only its form is
-checked here. The sections read through a kind (collector/kinds/) take their provider from
-`from`, or the provider of their own name, and the provider's file names the credentials it needs
-and any settings of its own, which the section may then set; a key of the section that its
-provider does not use (url and verify_tls with fail2ban, database with any other) is refused by
+`[sources.pi]` first. The `[look]`, `[display]`, `[quiet]`, `[scenes]` and `[economy]` tables are
+the settings screen's household defaults; they have no defaults here, and only what they set is
+written to state.json. `[economy]` is the one the collector reads as well, for the realm's rates
+(collector/realm/shop.py). `[realm]` holds the realm's two switches, with their defaults. Where
+they take the long name of a part from a pack, "<pack>/<id>", only its form is checked here.
+The sections read through a kind (collector/kinds/) take their provider from `from`, or the
+provider of their own name, and the provider's file names the credentials it needs and any
+settings of its own, which the section may then set; a key of the section that its provider does
+not use (url and verify_tls with fail2ban, database with any other) is refused by
 name, and verify_tls = false needs an https url. An old [sources.security] that still reads the
 fail2ban summary (a url with no `from`, or from = "summary") is refused with a message that names
 fail2ban's own database instead. The providers are the built-in ones and the user's own files in
@@ -55,6 +57,8 @@ from collector.kinds import GENERIC_USAGE, LISTS, SECTIONS, kind_of, provider_of
 CONDITION_IDS = schema.condition_ids()
 
 COLLECTOR_DEFAULTS: dict[str, Any] = schema.defaults("collector")
+# The realm's two switches, [realm].
+REALM_DEFAULTS: dict[str, Any] = schema.defaults("realm")
 
 CONDITION_DEFAULTS: dict[str, Any] = {
     **schema.defaults("conditions"),
@@ -179,8 +183,8 @@ _PLAIN_URL = re.compile(r"^[!-~]+$")
 # The name the Pi of [sources.pi] has as a device.
 PI_NAME = "Pi"
 
-# The household defaults for the display's settings screen: the [look], [display], [quiet] and
-# [scenes] tables, written to state.json as `defaults` with only the keys the config sets. The
+# The household defaults for the display's settings screen: the [look], [display], [quiet], [scenes]
+# and [economy] tables, written to state.json as `defaults` with only the keys the config sets. The
 # schema gives the values each key may take, in the order the messages list them. The swatch
 # families (skin, hair, tabard, plume) are those of web/packs/base.pack.json and the hair styles
 # its hair.* items; the page would ignore a value the base pack lacks, so the lists follow the pack.
@@ -203,8 +207,6 @@ CLOCKS = tuple(schema.setting("display", "clock")["values"])
 QUIET_SCENES = tuple(schema.scene_ids(quiet_only=True))
 _MINUTES = schema.setting("quiet", "minutes")
 QUIET_MINUTES = (_MINUTES["min"], _MINUTES["max"])
-DISPLAY_SETTINGS = tuple(s["key"] for s in schema.settings("display"))
-QUIET_SETTINGS = tuple(s["key"] for s in schema.settings("quiet"))
 # Every scene the page draws, as ALL_SCENES in web/js/settings.js names them (the files of
 # web/js/scenes/). [scenes] maps a condition id to one of them, or to a long name. Which scene can
 # act which condition is the page's to know: a known scene that cannot act a condition is accepted
@@ -232,6 +234,8 @@ class Config:
     defaults: dict[str, dict[str, Any]] = field(
         default_factory=lambda: {t: {} for t in DEFAULT_TABLES}
     )
+    # The realm's switches, [realm]: whether it is on, and whether everything is open.
+    realm: dict[str, Any] = field(default_factory=lambda: dict(REALM_DEFAULTS))
 
     @property
     def interval_s(self) -> int:
@@ -873,17 +877,14 @@ def _choice(
 
 
 def _defaults(raw: dict, problems: list[str]) -> dict[str, dict[str, Any]]:
-    """Check the [look], [display], [quiet] and [scenes] tables and return what they set.
+    """Check the [look], [display], [quiet], [scenes] and [economy] tables and return what they
+    set.
 
     Nothing is filled in: a key the config leaves out is left out, and the page uses its own
     default for it.
     """
-    known = {
-        "look": tuple(s["key"] for s in schema.settings("look")),
-        "display": DISPLAY_SETTINGS,
-        "quiet": QUIET_SETTINGS,
-        "scenes": tuple(CONDITION_IDS),
-    }
+    known = {t: tuple(s["key"] for s in schema.settings(t)) for t in DEFAULT_TABLES}
+    known["scenes"] = tuple(CONDITION_IDS)
     out: dict[str, dict[str, Any]] = {t: {} for t in DEFAULT_TABLES}
     for table in DEFAULT_TABLES:
         given = raw.get(table, {})
@@ -908,7 +909,7 @@ def _defaults(raw: dict, problems: list[str]) -> dict[str, dict[str, Any]]:
 
 
 def _check_default(w: str, spec: dict, value: Any, problems: list[str]) -> None:
-    """One setting of [look], [display] or [quiet], by its type in the schema."""
+    """One setting of [look], [display], [quiet] or [economy], by its type in the schema."""
     kind = spec["type"]
     if kind == "string":
         _choice(w, value, tuple(spec["values"]), problems, spec.get("long", False))
@@ -932,12 +933,17 @@ def _check_default(w: str, spec: dict, value: Any, problems: list[str]) -> None:
         low, high = spec["min"], spec["max"]
         if not _is_int(value) or not low <= value <= high:
             problems.append(f"{w}: must be a whole number from {low} to {high}")
+    elif kind == "number":  # the realm's rates
+        low, high = spec["min"], spec["max"]
+        if not _number(value) or not low <= value <= high:
+            problems.append(f"{w}: must be a number from {low} to {high}")
     elif kind == "list":  # quiet.scenes
         _quiet_scenes(w, value, problems)
 
 
 def check_defaults(tables: dict) -> list[str]:
-    """Every problem with the [look], [display], [quiet] and [scenes] tables of a parsed config."""
+    """Every problem with the [look], [display], [quiet], [scenes] and [economy] tables of a parsed
+    config."""
     problems: list[str] = []
     _defaults(tables, problems)
     return problems
@@ -1550,9 +1556,15 @@ def build(
     problems: list[str] = []
     raw, warnings = translate(raw, problems)
     for key in raw:
-        if key not in ("collector", "conditions", "sources", "device", *DEFAULT_TABLES):
+        if key not in ("collector", "conditions", "sources", "device", "realm", *DEFAULT_TABLES):
             problems.append(f"{key}: unknown table")
     collector = _merge("collector", COLLECTOR_DEFAULTS, raw.get("collector", {}), problems)
+    realm = raw.get("realm", {})
+    if isinstance(realm, dict):
+        realm = _merge("realm", REALM_DEFAULTS, realm, problems)
+    else:
+        problems.append("realm: expected a table")
+        realm = dict(REALM_DEFAULTS)
     conditions = _merge("conditions", CONDITION_DEFAULTS, raw.get("conditions", {}), problems)
     sources: dict[str, dict] = {}
     places: dict[str, str] = {}
@@ -1614,6 +1626,7 @@ def build(
         secrets,
         devices,
         defaults,
+        realm,
         scrub,
         lacking,
         registry,

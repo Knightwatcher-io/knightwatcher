@@ -649,14 +649,14 @@ def _variables(found: providers.Providers, provider: str | None, secret: str) ->
 def export_toml(
     raw: dict, shared: dict, when: dt.datetime, found: providers.Providers | None = None
 ) -> str:
-    """A complete config.toml: raw (the file with the admin page's settings laid over it) in
-    every table of the schema, the defaults written where it leaves a setting out, and the
-    shared settings over its look, display, quiet scenes and scenes. A section also keeps the
-    settings its provider declares, with the provider file's help, and writes a key of its own that
-    its provider does not use (url with fail2ban, database with any other) commented, so that the
-    file reads back. A list of tables under [sources], [[sources.imports]] or [[sources.json]], is
-    set in config.toml alone and written as raw has it. found is the providers folder, or None for
-    the built-in providers alone."""
+    """A complete config.toml: raw (the file with the admin page's settings laid over it) in every
+    table of the schema, the defaults written where it leaves a setting out, and the shared settings
+    over its look, display, quiet scenes, scenes and economy. A section also keeps the settings its
+    provider declares, with the provider file's help, and writes a key of its own that its provider
+    does not use (url with fail2ban, database with any other) commented, so that the file reads
+    back. A list of tables under [sources], [[sources.imports]] or [[sources.json]], is set in
+    config.toml alone and written as raw has it. found is the providers folder, or None for the
+    built-in providers alone."""
     found = found if found is not None else providers.builtin_only()
     stamp = when.astimezone(dt.UTC).strftime("%d %B %Y at %H:%M UTC").lstrip("0")
     out = _comment(

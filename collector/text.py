@@ -76,15 +76,19 @@ def count(n: int) -> str:
 
 
 def short_count(n: int) -> str:
-    """A whole number in few characters: 4,812, then 11.3k, 240k, 1.4M."""
+    """A whole number in at most five characters: 4,812, then 11.3k, 240k, 1.4M, 240M.
+
+    A figure that rounds up to 100.0 takes the next form, so 99,950 is 100k and 99,950,000 is
+    100M, never 100.0k. Five characters hold every number below ten thousand million (9999M).
+    """
     n = int(n)
     if n < 10_000:
         return count(n)
-    if n < 100_000:
-        return f"{n / 1000:.1f}k"
     if n < 1_000_000:
-        return f"{n // 1000}k"
-    return f"{n / 1_000_000:.1f}M"
+        k = f"{n / 1000:.1f}"
+        return f"{k}k" if float(k) < 100 else f"{max(n // 1000, 100)}k"
+    m = f"{n / 1_000_000:.1f}"
+    return f"{m}M" if float(m) < 100 else f"{max(n // 1_000_000, 100)}M"
 
 
 def times(n: int) -> str:

@@ -5,8 +5,8 @@ to a temporary name and then renamed into place, so the page never reads half a 
 fetches it every five seconds.
 
 Every value below is invented. The examples keep to the parts they are about: the collector writes
-`quiet_parts` and `config` in every file, and `facts` has a key for every section named below,
-`null` for one that has no reading.
+`quiet_parts` and `config` in every file, and `realm` in every file its command line writes,
+and `facts` has a key for every section named below, `null` for one that has no reading.
 
 ```json
 {
@@ -69,10 +69,28 @@ Every value below is invented. The examples keep to the parts they are about: th
               "monarch_robe": "teal" },
     "display": { "clock": 12 },
     "quiet": {},
-    "scenes": { "cpu_hot": "camp" }
+    "scenes": { "cpu_hot": "camp" },
+    "economy": { "preset": "slow" }
   },
   "config": { "admin": "3f9c0d12ab45e6789a0b", "at": "2026-01-15T21:30:02Z", "problems": [] },
-  "analytics": { "on": true }
+  "analytics": { "on": true },
+  "realm": {
+    "on": true,
+    "open": false,
+    "purse": 412,
+    "earned": 1532,
+    "rate": 8,
+    "ledger": { "total": "412", "rate": "+8/h" },
+    "renown": { "score": 32, "days": 3, "fixes": 2 },
+    "owned": ["kw.medieval/tankard", "kw.medieval/birdcage", "kw.medieval/pennant"],
+    "knight": { "medieval": { "camp": { "decor2": "kw.medieval/tankard" },
+                              "court": { "decor1": "kw.medieval/pennant" } } },
+    "wish": { "item": "kw.medieval/hourglass", "price": 600 },
+    "today": { "crowns": 131, "wages": 118 },
+    "orders": [ { "id": "6f1c0b9e2d4a47e88a3e1c5d7b9f0a12", "result": "bought" } ],
+    "admin": null,
+    "problem": null
+  }
 }
 ```
 
@@ -120,7 +138,8 @@ says where the two are in `facts.devices.list`. The laptop, which does not alert
               "monarch_robe": "teal" },
     "display": { "clock": 12 },
     "quiet": {},
-    "scenes": { "cpu_hot": "camp" }
+    "scenes": { "cpu_hot": "camp" },
+    "economy": { "preset": "slow" }
   }
 }
 ```
@@ -162,7 +181,7 @@ and `sources` the parts come from are shown:
     "backup": { "ok": true, "at": "2026-01-16T20:14:40Z", "error": "" },
     "adblock": { "ok": true, "at": "2026-01-16T20:14:50Z", "error": "" }
   },
-  "defaults": { "look": {}, "display": {}, "quiet": {}, "scenes": {} }
+  "defaults": { "look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {} }
 }
 ```
 
@@ -191,7 +210,7 @@ level; its source is `json:nas-temp`. Only that source is shown:
   "sources": {
     "json:nas-temp": { "ok": true, "at": "2026-01-16T21:31:02Z", "error": "" }
   },
-  "defaults": { "look": {}, "display": {}, "quiet": {}, "scenes": {} }
+  "defaults": { "look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {} }
 }
 ```
 
@@ -226,7 +245,7 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
   "sources": {
     "host": { "ok": true, "at": "2026-01-16T21:42:10Z", "error": "" }
   },
-  "defaults": { "look": {}, "display": {}, "quiet": {}, "scenes": {} }
+  "defaults": { "look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {} }
 }
 ```
 
@@ -278,7 +297,7 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
     "weather": { "ok": true, "at": "2026-12-03T14:02:31Z", "error": "" },
     "json:solar": { "ok": true, "at": "2026-12-03T14:04:40Z", "error": "" }
   },
-  "defaults": { "look": {}, "display": { "lightning": false, "temperature": "fahrenheit" }, "quiet": {}, "scenes": {} }
+  "defaults": { "look": {}, "display": { "lightning": false, "temperature": "fahrenheit" }, "quiet": {}, "scenes": {}, "economy": {} }
 }
 ```
 
@@ -288,7 +307,8 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   a valid file; see [page.md](./page.md). Fields added later without changing it, such as
   `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
   `facts.weather.temp_c` and `facts.weather.rain`, the parts `rain`, `snow`, `sleet` and `reading`
-  of `quiet_parts`, `defaults.display.lightning`, `defaults.display.temperature`, `analytics` and `machines` on `cpu_hot`, are
+  of `quiet_parts`, `defaults.display.lightning`, `defaults.display.temperature`,
+  `defaults.economy`, `analytics`, `realm` and `machines` on `cpu_hot`, are
   optional: a page from before them ignores them, and a file from a collector before them lacks
   them. So are the conditions `check:<name>`, which a page from before them skips as ids it does
   not know.
@@ -539,12 +559,12 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   time (`timed out`, then `previous read still running` while it hangs on).
 - **`defaults`** is the household default for the display's settings screen: what a display
   shows until someone changes a setting on it, and what it goes back to when told to use the
-  config default. It comes from the `[look]`, `[display]`, `[quiet]` and `[scenes]` tables of
-  `config.toml` (see [configuration.md](./configuration.md#the-settings-screens-defaults)), as the
-  collector last read it, and is written unchanged into every file. It always has four
-  objects, `look`, `display`, `quiet` and `scenes`, and each holds only the settings the config
-  sets, so a table the config leaves out is `{}`. The collector fills in nothing: for a setting
-  that is absent the page uses its own default.
+  config default. It comes from the `[look]`, `[display]`, `[quiet]`, `[scenes]` and `[economy]`
+  tables of `config.toml` (see [configuration.md](./configuration.md#the-settings-screens-defaults)),
+  as the collector last read it, and is written unchanged into every file. It always has five
+  objects, `look`, `display`, `quiet`, `scenes` and `economy`, and each holds only the settings
+  the config sets, so a table the config leaves out is `{}`. The collector fills in nothing: for a
+  setting that is absent the page uses its own default.
   - `look`: `world` is `medieval` or a long name; `build` and `monarch` are `a`, `b` or `c`,
     each also a long name (a body of a world pack for `build`, a patron for `monarch`); `weapon` is `greatsword`,
     `sword_and_shield`, `longsword`, `mace_and_shield` or `crossbow`; `skin` and `monarch_skin` are `fair`,
@@ -590,6 +610,13 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
     cannot act, and a short name for a condition it offers no choice for (such as `night`). A
     loaded world's scene by its long name may be given any condition that has a scene of its
     own, offered or not, when it can act it.
+  - `economy`: the realm's rates at the normal speed. `preset` is `slow`, `normal` or `fast`;
+    `wage`, `work_times`, `sleep_times`, `device_wage`, the six bounties (`goblin_bounty`,
+    `crate_bounty`, `flies_bounty`, `backup_bounty`, `update_bounty`, `stream_bounty`),
+    `fix_reward` and `day_bonus` are numbers within the ranges of
+    [configuration.md](./configuration.md#economy); `knight_shops` is `true` or `false`. The
+    collector earns at these under any choice saved on a wall's Economy tab, and the page shows
+    them as the household's default there.
 
   This collector writes only the values above. The page ignores a value it does not know and
   uses its own default in its place, so a later collector can offer more. A page from before
@@ -602,7 +629,8 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   `plume` the same way, and a page from before parts could be mixed on the screen one in
   `monarch_skin`, `monarch_hair`, `monarch_robe` and `pet_coat`. A page from before the weather
   ignores `display.lightning` as a key it does not know, and a page from before the readings
-  `display.temperature`.
+  `display.temperature`. A page from before the realm ignores `economy` as a key it does not know,
+  and a file from a collector before it has the other four.
 
 - **`config`** says which settings the collector is using, for the bundled server's admin page:
   - `admin`: the version of the admin page's `admin.json` laid over `config.toml` (20 hex
@@ -627,6 +655,60 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   collector writes it whenever it runs from its command line, `--once` included, though only its
   loop sends; a runner made in code with no word on it, as the collector's own tests make, leaves
   it out, and so does a collector from before the counts. A page shows "not known" without it.
+
+- **`realm`** is the knight's purse and shop, kept by the collector in its realm file
+  ([collector.md](./collector.md#the-realm)). The collector writes it whenever it runs from its
+  command line, `--once` included, though only its loop earns and buys; a runner made in code
+  with none, as most of the collector's own tests make, leaves it out, and so does a collector
+  from before the realm. It takes one of three forms.
+
+  With the realm on and its file in use, every field below:
+  - `on`: `true`. `open`: whether everything is free to place (`[realm] open`), the stores open.
+  - `purse`: the whole crowns in the purse. `earned`: every crown ever earned, spent or not.
+  - `rate`: the wage an hour now, in whole crowns, before any bounty: the wage for what the knight
+    is doing (on patrol, at work, asleep), the devices on watch and the speed. A bounty is coins
+    as it falls, never part of the rate.
+  - `ledger`: the two figures the ledger draws, formatted by the collector. `total` is the purse
+    in at most five characters: `412`, `9,999`, `48.1k`, `100k`, `240k`, `1.4M`, `100M`; a total
+    that rounds up to 100.0 takes the next form, so 99,950 is `100k`. `rate` is the rate in at
+    most six: `+14/h` up to `+999/h`, then `+1k/h` to `+99k/h`.
+  - `renown`: `score`, ten for each full day on watch and one for each fault fixed, never spent,
+    with its two counts, `days` and `fixes`.
+  - `owned`: the long names of every item bought, `"<pack>/<id>"`, in the order bought.
+  - `knight`: where the knight placed what it bought, by world (`medieval`, or a world's long
+    name), then scene, then decor place: `{ "medieval": { "camp": { "decor2":
+    "kw.medieval/tankard" } } }`. The owner's own placements on the Decorate page, in the shared
+    settings' `keep`, come first; the page draws the knight's where the owner has placed nothing.
+  - `wish`: the item the knight is saving for, `{ "item": "<pack>/<id>", "price": 600 }`, the
+    head of the wish list with its price; `null` when the list is empty, `knight_shops` is off or
+    everything is open.
+  - `today`: the crowns earned this local day, `crowns`, and the wages among them, `wages`.
+  - `orders`: the answers to the owner's last orders from a wall, newest first, at most eight,
+    each `{ "id": "<32 hex>", "result": ... }`. `result` is `bought`; `short`, the purse did not
+    cover it; `owned`, it was owned already; `unknown`, no loaded pack sells it; `open`, everything
+    is free to place and nothing is bought; or `off`, the realm was off when the order came. The
+    server drops an order from its file once it is answered here.
+  - `admin`: the answer to the admin page's last restore or reset of the realm, or `null` when
+    none has been applied since the file was started. `{ "id": "<32 hex>", "ok": true }` once the
+    action of that id is applied, or `{ "id": ..., "ok": false, "reason": "..." }`, the reason in
+    at most 200 characters, when it was refused (a restored file the collector would not take, or
+    a file it could not write). The page shows "Waiting for the collector" until its id appears.
+  - `problem`: `null`, or one line for the admin page and the Status page when the realm file
+    was damaged at start: "The realm file was damaged and was set aside; started from
+    yesterday's copy." or "... started afresh."
+
+  With the realm on and its file left alone, `{ "on": true, "open": false, "problem": "The realm
+  file is from a newer Knightwatcher and was left as it is.", "admin": null }`: the file is from
+  a newer release and nothing is earned or bought until it is replaced, which a restore or a
+  reset from the admin page does; `admin` is then their answer, as above. `--once` writes the same form with "The
+  realm file is damaged; the collector sets it aside when it runs." for a damaged file, since it
+  writes no realm file.
+
+  With the realm off (`[realm] enabled = false`), `{ "on": false }`, and `orders` beside it while
+  an order made meanwhile is answered `off`.
+
+  A page from before the realm ignores `realm`: no coffer, no ledger, no shop, and the knight's
+  items do not show. A page from the realm reads a file without it as the realm off.
 
 ## Under strain across versions
 
@@ -668,6 +750,11 @@ converts, since its unit is each display's choice. A reading of
 collector decides what counts as rain on the way and writes its hour. The detail line of
 `streaming` is built on the page from `facts.streams.sessions`, so that it can take each stream in
 turn, in the collector's words: the same rule as the collector's `detail`, and no world's words yet.
+
+The realm follows it too. The collector decides what is earned, from the conditions and events it
+writes in the same file, what is bought and where the knight places it, and writes the ledger's
+figures; the page draws the coffer, the ledger as written, the coins and the items where the
+owner's placements and then the knight's put them, and decides nothing about money.
 
 The weather follows the same split. The collector decides the weather, the wind and the
 temperature from the provider's figures, the sun times, and rain on the way; the page decides the
