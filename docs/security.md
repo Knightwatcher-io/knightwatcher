@@ -299,7 +299,10 @@ port, so it gets less than the collector:
 
 The page fetches `state.json`, `version.json`, the packs in `data/packs/` and, served,
 `api/settings` from its own origin and nothing else, loads no third-party script, and sends nothing
-anywhere but the settings chosen on its screen and its random display id, to its own server. Forced
+anywhere but the settings chosen on its screen (the realm's rates and wish list among them), its
+random display id, and an order the owner places on the Shop tab, an id it draws and an item's long
+name posted to `api/realm/buy`, all to its own server. It never sends the purse or a price: the
+collector checks both. Forced
 into the demo by `?demo`, as on the website, it asks nothing under `api/` and sends nothing at all.
 Only the collector contacts anything outside the host: the internet check's addresses
 (`https://1.1.1.1/cdn-cgi/trace` by default), the weather's address when the weather is on, and the

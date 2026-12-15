@@ -1,11 +1,21 @@
-"""What the shop sells, and where a bought item can go: read from the packs shipped with the page.
+"""What the shop sells, and where a bought item can go: read from the packs the page loads.
 
 The shop is every decoration with a `price` in the packs shipped in the image,
-web/packs/*.pack.json, read once as the collector starts (a new image is a new start). A price is
-a whole number from 1 to 1,000,000, given by a pack of format 1.7 or later; a pack before 1.7 sells
-nothing, and neither does a decoration its own world gives away (its preset's keep.free).
-Downloaded packs sell nothing: the collector, with the standard library alone, cannot check their
-signatures, and every wall that loads the shipped packs checks theirs.
+web/packs/*.pack.json, and in the downloaded packs the walls load, those that the index of the
+collector's packs folder (<out>/packs/index.json, served as data/packs/) names. Both are read
+once as the collector starts: a new image, or a pack added to or taken from the packs folder,
+takes effect at the next start. A price is a whole number from 1 to 999,999, given by a pack of
+format 1.7 or later; a pack before 1.7 sells nothing, and neither does a decoration its own world
+gives away (its preset's keep.free).
+
+A downloaded pack is read by the page's rules (web/js/knight.js, fetchPacks, and pack.js,
+gather): an index of at most 16 KiB naming at most 32 files, each a plain pack file's name of at
+most 64 characters listed once, each file at most 512 KiB and never through a link. Of two packs
+with one id, the higher version is read, and the shipped one where the versions are equal; at
+most 32 packs are read in all. The collector, with the standard library alone, cannot check a
+signature, so a downloaded pack's prices are read unchecked: a wall refuses a pack whose
+signature fails, and an item bought from it then stays in the stores, owned but not drawn, until
+a pack that gives it loads.
 
 The files are read as plain JSON for the parts the realm needs and nothing else: each decoration's
 `fits`, `box` and `price`, each scene's decor places and whether it is quiet, and each world
@@ -22,6 +32,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import stat
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -34,9 +46,20 @@ BASE_PRESET = "world.medieval"
 # The first format with decor places, and the first with prices.
 DECOR_FORMAT = (1, 6)
 PRICE_FORMAT = (1, 7)
-PRICE_MAX = 1_000_000
-# The most of a pack file that is read: the packs' own limit is 512 KiB.
+# The page's json step takes no number of a million or more, so no pack can price higher.
+PRICE_MAX = 999_999
+# The most of a pack file that is read: the packs' own limit is 512 KiB, and a shipped file is
+# read to twice that, so that the shipped packs are never left out by a near miss.
 PACK_MAX = 1024 * 1024
+# A downloaded pack and its index, as the page fetches them (web/js/knight.js, INDEX).
+DOWNLOADED_MAX = 512 * 1024
+INDEX_MAX = 16 * 1024
+INDEX_FILES = 32
+INDEX_NAME = 64
+PACK_FILE = re.compile(r"[a-z0-9](?:[a-z0-9_-]|\.(?!\.))*\.pack\.json")
+VERSION = re.compile(r"(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})")
+# The most packs read at once (web/js/pack.js, LIMITS.packs).
+PACKS_MAX = 32
 KINDS = ("hang", "surface", "floor")
 
 
@@ -195,26 +218,120 @@ def from_packs(packs: list[dict]) -> tuple[Catalogue, list[str]]:
     return Catalogue(prices, decorations, worlds), said
 
 
-def read(folder: str = PACKS) -> tuple[Catalogue, list[str]]:
-    """The catalogue of the packs in folder, *.pack.json in name order; and a line for each file
-    or part left out."""
+def _read_file(path: str, most: int, follow: bool = True) -> bytes:
+    """The bytes of a regular file of at most `most` bytes; never through a link unless follow."""
+    fd = os.open(path, os.O_RDONLY | (0 if follow else os.O_NOFOLLOW) | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("not a file")
+        with os.fdopen(fd, "rb", closefd=False) as fh:
+            data = fh.read(most + 1)
+    finally:
+        os.close(fd)
+    if len(data) > most:
+        raise ValueError(f"larger than {most} bytes")
+    return data
+
+
+def _pack_of(data: bytes) -> dict:
+    pack = json.loads(data.decode("utf-8"))["pack"]
+    if not isinstance(pack, dict):
+        raise ValueError("pack is not an object")
+    return pack
+
+
+def _version(pack: dict) -> tuple[int, int, int] | None:
+    v = pack.get("version")
+    m = VERSION.fullmatch(v) if isinstance(v, str) else None
+    return (int(m[1]), int(m[2]), int(m[3])) if m else None
+
+
+def _shipped(folder: str) -> tuple[list[dict], list[str]]:
     try:
         names = sorted(n for n in os.listdir(folder) if n.endswith(".pack.json"))
     except OSError as exc:
-        return Catalogue(), [f"{folder}: cannot list ({exc.strerror})"]
+        return [], [f"{folder}: cannot list ({exc.strerror})"]
     packs, said = [], []
     for name in names:
         try:
-            with open(os.path.join(folder, name), "rb") as fh:
-                data = fh.read(PACK_MAX + 1)
-            if len(data) > PACK_MAX:
-                raise ValueError(f"larger than {PACK_MAX} bytes")
-            pack = json.loads(data.decode("utf-8"))["pack"]
-            if not isinstance(pack, dict):
-                raise ValueError("pack is not an object")
+            packs.append(_pack_of(_read_file(os.path.join(folder, name), PACK_MAX)))
         except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
             said.append(f"{name}: left out ({exc})")
+    return packs, said
+
+
+def _downloaded(folder: str) -> tuple[list[dict], list[str]]:
+    """The packs the index of folder names, by the page's rules. A missing index is no packs, and
+    says nothing, as on the page."""
+    try:
+        index = json.loads(
+            _read_file(os.path.join(folder, "index.json"), INDEX_MAX, False).decode("utf-8")
+        )
+    except FileNotFoundError:
+        return [], []
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        return [], [f"downloaded packs: index.json left out ({exc})"]
+    names = index.get("packs") if isinstance(index, dict) else None
+    if not isinstance(names, list):
+        return [], ["downloaded packs: index.json gives no list of packs"]
+    if len(names) > INDEX_FILES:
+        n = len(names)
+        return [], [f"downloaded packs: index.json lists {n} files; at most {INDEX_FILES} are read"]
+    packs, said, seen = [], [], set()
+    for i, name in enumerate(names):
+        if (
+            not (isinstance(name, str) and len(name) <= INDEX_NAME and PACK_FILE.fullmatch(name))
+            or name in seen
+        ):
+            said.append(
+                f"downloaded packs: packs[{i}] left out, not a pack file's name or listed twice"
+            )
+            continue
+        seen.add(name)
+        try:
+            pack = _pack_of(_read_file(os.path.join(folder, name), DOWNLOADED_MAX, False))
+        except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+            said.append(f"downloaded packs: {name} left out ({exc})")
             continue
         packs.append(pack)
-    catalogue, more = from_packs(packs)
-    return catalogue, said + more
+    return packs, said
+
+
+def _gather(packs: list[dict]) -> tuple[list[dict], list[str]]:
+    """The packs in use, as the page gathers them: of two with one id the higher version, the
+    earlier where they are equal, and at most PACKS_MAX in all."""
+    chosen: dict[str, dict] = {}
+    said: list[str] = []
+    for pack in packs:
+        pid, ver = pack.get("id"), _version(pack)
+        if not isinstance(pid, str) or not pid or ver is None:
+            said.append(
+                f"{pid if isinstance(pid, str) and pid else 'a pack'}: left out, no id or version"
+            )
+            continue
+        old = chosen.get(pid)
+        if old is not None:
+            if ver > _version(old):
+                chosen[pid] = pack
+            continue
+        if len(chosen) >= PACKS_MAX:
+            said.append(f"{pid}: left out, more than {PACKS_MAX} packs")
+            continue
+        chosen[pid] = pack
+    return list(chosen.values()), said
+
+
+def read(folder: str = PACKS, downloaded: str | None = None) -> tuple[Catalogue, list[str]]:
+    """The catalogue of the packs in folder, *.pack.json in name order, and of the downloaded
+    packs that the index of the folder downloaded names, when it is given; and a line for each
+    file or part left out."""
+    shipped, said = _shipped(folder)
+    if not shipped and said and said[0].startswith(f"{folder}:"):
+        return Catalogue(), said
+    more: list[str] = []
+    if downloaded is not None:
+        got, more = _downloaded(downloaded)
+        shipped = shipped + got
+    packs, left = _gather(shipped)
+    catalogue, parts = from_packs(packs)
+    return catalogue, said + more + left + parts

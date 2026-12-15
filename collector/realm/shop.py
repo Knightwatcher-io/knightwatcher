@@ -266,7 +266,8 @@ class Keeper:
         self.out_dir = out_dir
         self.server_dir = server_dir
         if catalogue is None:
-            catalogue, said = catalogue_mod.read()
+            # the shipped packs and the downloaded ones the walls load, read once at the start
+            catalogue, said = catalogue_mod.read(downloaded=os.path.join(out_dir, "packs"))
             for line in said:
                 log.warning("realm: pack %s", line)
         self.catalogue = catalogue

@@ -135,8 +135,9 @@ README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example 
   `tests/web/sky.test.js` holds equal value for value. The mouser cat is written
   into the pack by a tool: after a change to `web/js/cat.js`, run `node tools/cat-stamps.js` and
   then `node tools/pack-carrier.js`, and `node --test 'tests/tools/**/*.test.js'` fails while the pack and the
-  code differ. Decorations are the exception: they are pack data only, with no code copy, so a
-  decoration is changed in the pack alone ([world-loading.md](./world-loading.md#decorations)).
+  code differ. Decorations and the counting corner's ledger and coffer are the exceptions: they are
+  pack data only, with no code copy, so each is changed in the pack alone
+  ([world-loading.md](./world-loading.md#decorations), [cast.md](./cast.md#the-counting-corner)).
 - **A setting starts in the schema.** Every setting of `config.toml` and every variable of `.env`
   is described in `collector/settings-schema.json`. A new or changed one is written there first,
   then in `config.example.toml` or `.env.example`; then run `node tools/settings-schema.js`, which

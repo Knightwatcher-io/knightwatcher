@@ -446,11 +446,14 @@ const OWNED = ['banner', 'shield', 'horn', 'lantern', 'herbs', 'candle', 'cask',
 /* Another pack of format 1.6, giving one decoration and no world. */
 const URN = JSON.stringify({ kwpack: 1, pack: { id: 'kw.example', version: '1.0.0', name: 'Example', licence: 'CC BY-SA 4.0', format: [1, 6], provides: ['decorations'],
   decorations: { urn: { name: 'Urn', fits: ['floor', 'surface'], box: [20, 30], shapes: [{ k: 'rect', p: [-10, 0], w: 20, h: 30, fill: '@base.k' }] } } } });
-/* The medieval pack as format 1.5 had it: no decorations, no decor places and no keep. */
+/* The medieval pack as format 1.5 had it: no decorations, no decor places and no keep, and none of
+   1.7's parts, the currency, the counting corners and their drawings. */
 function before16() {
   const env = JSON.parse(MEDIEVAL), p = env.pack;
   p.format = [1, 5]; delete p.decorations; delete p.palettes.decor; p.provides = p.provides.filter(k => k !== 'decorations');
-  for (const sc of Object.values(p.scenes)) delete sc.decor;
+  for (const w of Object.values(p.words)) delete w.currency;
+  for (const x of Object.values(p.props)) { delete x.ledger; delete x.coffer; }
+  for (const sc of Object.values(p.scenes)) { delete sc.decor; delete sc.realm; }
   for (const w of Object.values(p.worlds)) delete w.keep;
   return JSON.stringify(env);
 }
@@ -511,7 +514,7 @@ test('the pack\'s decor places are the layout\'s, and its world owns the eight i
   // nothing is placed until a layout is put in use, and then, with no keep, the default
   assert.equal(m.W.keep, null);
   assert.equal(m.W.useKeep('medieval', null, false), true);
-  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: DEFAULT, stores: [M('candle'), M('cask'), M('hanging')], ignored: [] });
+  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: DEFAULT, knight: [], stores: [M('candle'), M('cask'), M('hanging')], ignored: [] });
   // the same layout again is no change
   assert.equal(m.W.useKeep('medieval', null, false), false);
   assert.equal(m.W.useKeep('medieval', { placed: {}, away: [] }, false), false);
@@ -529,7 +532,7 @@ test('with nothing placed a scene from the pack keys, paints, draws and costs as
   // the default layout changes the five quiet scenes, in every run, and nothing else
   assert.equal(differs, 5 * RUNS_DECOR.length);
   assert.equal(m.W.useKeep('medieval', { placed: {} }, true), true);
-  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: {}, stores: OWNED, ignored: [] });
+  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: {}, knight: [], stores: OWNED, ignored: [] });
   for (const n of GIVEN) for (const [id, t] of RUNS_DECOR) assert.deepEqual(sceneOut(m, n, id, t), before[label(n, id, t)], label(n, id, t) + ', under dc=none');
   // withoutDecor gives what fn gives, and puts the layout back even when fn throws
   m.W.useKeep('medieval', null, false);
@@ -575,7 +578,7 @@ test('the layout: the owner\'s placements first, each item once, then the world\
   assert.equal(m.W.useKeep('medieval', entry, false), true);
   assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED,
     placed: { camp: { decor2: M('lantern'), decor1: M('horn') }, yard: { decor2: M('hanging'), decor1: M('banner') }, smithy: { decor1: M('herbs') } },
-    stores: [M('shield'), M('candle'), M('cask')], ignored: [] });
+    knight: [], stores: [M('shield'), M('candle'), M('cask')], ignored: [] });
   // each scene keys its places in the order it gives them
   assert.match(m.KW.scenes.camp.key(frameAt(m.KW, 'camp', 'idle', 0)), /\|d:decor1=kw\.medieval\/horn,decor2=kw\.medieval\/lantern$/);
   assert.doesNotMatch(m.KW.scenes.battlement.key(frameAt(m.KW, 'battlement', 'idle', 0)), /\|d:/);
@@ -586,7 +589,7 @@ test('the layout: the owner\'s placements first, each item once, then the world\
   assert.deepEqual(plain(m.W.keep).stores, [M('shield'), M('candle'), M('cask'), M('hanging')]);
   // a world no pack the page has loaded gives is the base world, with no entry of its own
   m.W.useKeep('kw.gone/world.lost', entry, false);
-  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: DEFAULT, stores: [M('candle'), M('cask'), M('hanging')], ignored: [] });
+  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: DEFAULT, knight: [], stores: [M('candle'), M('cask'), M('hanging')], ignored: [] });
 });
 
 test('an entry the layout cannot use is left out with its reason, and the rest placed', () => {
@@ -624,7 +627,7 @@ test('an entry the layout cannot use is left out with its reason, and the rest p
   for (const texts of [[before16()], []]) {
     const o = loadDecor(texts);
     assert.equal(o.W.useKeep('medieval', { placed: { camp: { decor2: M('lantern') } } }, false), false);
-    assert.deepEqual(plain(o.W.keep), { world: 'medieval', free: [], placed: {}, stores: [], ignored: [{ scene: 'camp', place: 'decor2', decoration: M('lantern'), reason: 'the scene has no such place' }] });
+    assert.deepEqual(plain(o.W.keep), { world: 'medieval', free: [], placed: {}, knight: [], stores: [], ignored: [{ scene: 'camp', place: 'decor2', decoration: M('lantern'), reason: 'the scene has no such place' }] });
   }
 });
 

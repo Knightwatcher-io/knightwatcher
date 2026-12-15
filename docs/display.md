@@ -730,6 +730,58 @@ item off the scene to put it away." Under the address's `dc=` the page changes w
 placed, on that display alone, and the line under the title says "Set by the address: not saved.";
 AS THE WORLD SETS IT then puts the world's own layout there, unsaved.
 
+### The realm
+
+While the state file's `realm` is on, the rail's Decorate entry is Realm, and the page has three
+tabs over it: DECORATE, the page above, unchanged; SHOP; and ECONOMY. With the realm off, or from a
+collector before the realm, the entry is Decorate as before. A bought item is owned in every world
+for good, and the Decorate page's stores show it beside the world's own, the newest first. While the
+realm is open, every priced item of the packs loaded is in the stores, free to place. The money's
+name is the word set's `currency`, crowns in the medieval world, or gold where the words give none
+([worlds.md](./worlds.md#format-17)). The shop sells the priced items of the packs shipped with the
+page and of the downloaded packs in `data/packs/` its index names, as a wall loads them; the
+collector reads those packs once as it starts, so a pack added to `data/packs/`, or taken away,
+changes what the collector sells at its next start, while a wall shows the new pack at its next
+load. The knight's own placements, `realm.knight`, show on the wall
+under the owner's: an item the owner placed or put away, or a place the owner took, wins
+([world-loading.md](./world-loading.md#decorations)).
+
+**Shop.** On top, the coffer as the wall draws it, the purse, and under it what the knight saves
+for: "Saving for: Songbird cage, 300. 52 to go.", "Every item is free to place. Earning carries
+on." while the realm is open, "The knight does not shop: buy from the list yourself." while
+`knight_shops` is off, or "Everything on the list is bought."; at the right the renown. Then the
+wish list, everything for sale that is not owned and not struck off: first the owner's order, then
+the rest by price, cheapest first, as the collector works it out
+([collector.md](./collector.md)). The first is marked SAVING FOR while the knight shops. Each row
+shows the item drawn, its name and its price, with ▲ and ▼ to move it and STRIKE to take it off the
+list; a row also moves by its grip, ≡, dragged by touch or mouse. Each change is one write of
+`wishes`, `{ order, off }`, to the shared settings ([server.md](./server.md#the-settings-api)), and
+the order written is the list as shown down to the item moved, or to the last item the order already
+named where that is lower, so an item placed by hand keeps its place. An item the purse covers has BUY,
+served alone, which posts `{ id, buy }` to `api/realm/buy` with a fresh id of 32 hexadecimal
+characters ([server.md](./server.md#post-apirealmbuy)); the line under the purse says "Buying the
+songbird cage…" until the state file's `realm.orders` answers that id, then "Bought. It is in the
+stores." with PLACE IT, which opens the Decorate tab with the item in hand, on the scene shown when
+a free place there takes it, or else on the first scene that has one; "Not enough crowns: 300
+needed, 248 in the purse."; "The songbird cage is owned already."; "No pack the collector reads
+sells the songbird cage."; or "The realm is off. Nothing was spent." A `503` says "The server is
+not taking orders just now. Nothing was spent.", no answer at all "The order did not reach the
+server. Nothing was spent.", and an order the collector has not answered in two minutes "The
+collector has not answered. The order may still go through." From disk, or in the demo, there is no
+BUY, and the line "Buying needs the bundled server. The list still reorders here." Under the list,
+Owned: each item bought, placed in a scene or in the stores with PLACE IT; and Struck off, each with
+PUT BACK. The line under the screen's title says "Prices are the packs'. Bought is owned for good,
+in every world." A collector from before the realm says "The collector does not keep a purse yet;
+update it to the release with the realm."
+
+**Economy.** The rates of `[economy]`, a level of the shared settings as the look is
+([server.md](./server.md#the-settings-api)). First "Today: 312 crowns, 288 of them wages, at +14/h
+now."; then Speed, Slow, Normal or Fast, which halves, keeps or doubles every rate; then the switch
+"The knight buys from the wish list". ADVANCED: EVERY RATE opens the twelve rates, each with − and
++ in its step, RESET once it is set here, its meaning and its default. A rate whose source the
+collector does not read is greyed, with the reason, such as "No backup is read, so none is paid for
+(see [sources.backup]). The rate can still be set."
+
 **The knight.** Build, weapon, skin tone, hair colour, hair style, tabard and plume, each a row of
 choices, and under a line headed Armour ten more rows of gear: shield, helmet, plume style, body,
 shoulders, arms, hands, legs, feet and back; names and colours come from the base pack, and each
@@ -910,13 +962,16 @@ outranking the saved choices until the page is opened without them, and the scre
 the bar while open, shows those rows as set by the address. Its quiet scene buttons keep one scene
 as `is=` does, over the rotation. Everything chosen on the screen in the demo is saved as in live mode.
 
-**The calls.** `KW.settings.mount({ store, surface, info, time, keep, decorate })`, from `main.js`,
+**The calls.** `KW.settings.mount({ store, surface, info, time, keep, decorate, realm, served, buy })`, from `main.js`,
 builds the screen into `#kws` and `#kws-cue` in `index.html`: `surface` is where the hold is
 watched, `info()` gives the status page `{ version, mode, view }`, and `time()` the time the
 knight's preview and the Decorate page's decorations are drawn at, the frozen time when `t=`
 freezes it. `keep`, given under `dc=` and `null` otherwise, is `{ entry(world), set(world, entry) }`,
 which the Decorate page reads and writes in place of the store's keep; `decorate` is the page's
-hooks, `{ scene, pick, drag }`, from `ds=`, `dp=` and `dg=`. What the World page, the part pages, the Decorate page and the
+hooks, `{ scene, pick, drag }`, from `ds=`, `dp=` and `dg=`; `realm()` gives the realm in use,
+the state file's or the demo's with the address's `rp=`, `ro=` and `rk=` over it, `served()`
+whether the page talks to the bundled server, and `buy(order)` posts an order and gives the
+answer's status, `0` for none. What the World page, the part pages, the Decorate page and the
 status page's world entries show is worked out in `KW.settings.screen`, apart from the drawing, so that
 `tests/web/worlds.test.js` and `tests/web/world-mix.test.js` read it. It returns `open(page)`, `close()`, `isOpen()` and
 `cue(x, y, q)`. Nothing of the screen is drawn while it is shut, so with it shut and nothing saved
@@ -970,11 +1025,15 @@ down is used.
 | `wx=` | the weather now: `off`, no weather at all, or one of `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` and `thunder`. With `tod=` or `wx=` a sky is drawn where the state file has no weather, clear and calm unless the hooks say otherwise |
 | `wn=` | the wind: `calm`, `breezy` or `strong`; calm when `wx=` comes without it |
 | `wxa=` | the weather before `wx=` and how many minutes ago it changed, `<state>:<minutes>`, decimals allowed: the slow changes and the fade worked out as if that had happened. `wx=clear&wxa=rain:5` is the ground drying under a rainbow, `wx=snow&wxa=cloud:30` snow half settled, and `wxa=rain:0.75` half way through the 90-second fade |
-| `set=` | opens the settings screen at load on a page: `world`, `decorate`, `knight`, `monarch`, `pet` (the cast), `display`, `quiet`, `scenes` or `status`. `set=hold` instead shows the cue of the hold seven tenths of the way through, over the knight's head, and leaves it there; for screenshots. A later change of the hash to one holding `set=<page>` opens the screen at that page without a reload, and takes the `set=` out of the hash again, so the same change works each time; the website's Open the settings button sets its demo frame's hash so. `set=hold` does nothing then |
+| `set=` | opens the settings screen at load on a page: `world`, `decorate`, `knight`, `monarch`, `pet` (the cast), `display`, `quiet`, `scenes` or `status`, or the Realm entry at its tab, `shop` or `economy`, while the realm is on. `set=hold` instead shows the cue of the hold seven tenths of the way through, over the knight's head, and leaves it there; for screenshots. A later change of the hash to one holding `set=<page>` opens the screen at that page without a reload, and takes the `set=` out of the hash again, so the same change works each time; the website's Open the settings button sets its demo frame's hash so. `set=hold` does nothing then |
 | `ds=` | the scene the Decorate page opens on, by the name `KW.scenes` gives it, such as `set=decorate&ds=cellar`. Without it, or for a scene with no decor places, the page opens on the scene on the wall when that scene has some, and otherwise on the first that has |
 | `dp=` | chooses an item on the Decorate page as a tap would, by its long name or its id in the pack of the world in use: an item in the stores, or one placed in the scene shown, such as `ds=camp&dp=horn`; another is ignored |
 | `dg=` | holds an item on the Decorate page mid-drag, for screenshots, `<decoration>:<x>,<y>`, the item named as for `dp=` and the point on the scene's grid of 960 by 600: `dg=horn:820,430`. An item placed in the scene shown is lifted from its place, any other from the tray; a point off the grid is off the scene, over the tray: `dg=horn:480,690` |
 | `dc=` | the decorations placed, in place of the keep and the world's own layout: `none` places nothing, and `<scene>.<place>:<decoration>`, separated by commas, places exactly those, a decoration by its long name or its id in the pack of the world in use, such as `dc=camp.decor1:horn,yard.decor2:hanging` ([world-loading.md](./world-loading.md#decorations)). The Decorate page then changes what it placed, on this display alone and unsaved |
+| `rp=` | the realm's purse, a whole number of crowns, with the ledger's total worked out from it as the collector would, laid over the state file's realm or the demo's and turning the realm on: `rp=48100` shows `48.1k`. `rp=off` turns the realm off, as from a collector before it. Another value is ignored, with the line `knightwatcher: rp=lots is ignored: it is not a whole number of crowns or off` ([The realm](#the-realm)) |
+| `ro=` | what the realm owns, in place of the state file's, separated by commas, each decoration by its long name or its id in `kw.medieval`: `ro=birdcage,pennant`. With `rp=` or alone it turns the realm on as `rp=` does |
+| `rk=` | what the knight has placed, in place of the state file's, in the world in use: `<scene>:<place>:<decoration>`, separated by commas, the decoration named as for `ro=`: `rk=camp:decor2:birdcage`. An item without the three is left out, with the line `knightwatcher: rk=camp:birdcage is ignored: it is not <scene>:<place>:<decoration>` |
+| `rc=` | `rc=1` shows a coin caught mid-drop into the coffer, at the frozen time of `t=`, for screenshots |
 | `dv=` | the demo's list of devices: kinds separated by commas, each followed by `-` for down or `!` for down and alerting, placed by the filling rule. `dv=pi,camera!,camera,machine,vm-,x` fills the pie's place, two high places and three ground places, the third with the plain box. An empty item is an entry the page cannot read. Each device is named after its kind, as the Devices row names them (NAS, Cam, VM, Router, Pi, Cam 2 for a second camera), for `device_down`'s words: `dv=machine!` reads `NAS DOWN`. Without the hook the demo shows the Devices row's set ([The demo's devices](#modes)). With `device_down` on, the knight looks towards the first device that is down and alerts |
 | `wd=` | the world: `medieval`, or a loaded world by its long name, such as `wd=kw.example/world.neon`, chosen at the address's level, so that it sets every part the address leaves alone. A hook's value may hold the slash of a long name, as `bd=kw.example/body.courier` or `sk=kw.example/chrome` |
 | `bd=` | the knight's build: `a` Classic, `b` Broad or `c` Slim, the base pack's `build.<value>`, or a loaded body by its long name. A page that cannot draw from the base pack draws Classic whatever the hook says |

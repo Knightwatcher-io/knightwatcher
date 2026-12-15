@@ -98,15 +98,17 @@
   const ONE_OF = { look: pick('look', 'values'), display: pick('display', 'values') };
   /* The scenes section's keys are condition ids, and which of them take part depends on what the
      scenes can act (see offered); KEYS.scenes is filled per store from the world it is given. */
-  const KEYS = { look: Object.keys(ONE_OF.look), display: Object.keys(ONE_OF.display), quiet: Object.keys(SCHEMA.quiet), scenes: [] };
+  const KEYS = { look: Object.keys(ONE_OF.look), display: Object.keys(ONE_OF.display), quiet: Object.keys(SCHEMA.quiet), scenes: [], economy: Object.keys(SCHEMA.economy) };
   /* The sections the levels set, config.toml's tables, which resolve() works out; and the sections
      saved, in this browser and on the server: those and the keep, the household's decorations in
-     each world (docs/display.md, The shared settings). The keep has no key of the contract, no
-     default and no level but the saved one; the address's dc= says what is placed in its stead
-     (main.js). KEEP holds its limits, server/store.py's. */
+     each world, and the wish list, what the knight buys first and never (docs/display.md, The
+     shared settings). The keep and the wish list have no key of the contract, no default and no
+     level but the saved one; the address's dc= says what is placed in the keep's stead (main.js).
+     KEEP and WISHES hold their limits, server/store.py's. */
   const LEVEL_SECTIONS = Object.keys(KEYS);
-  const SECTIONS = LEVEL_SECTIONS.concat('keep');
+  const SECTIONS = LEVEL_SECTIONS.concat('keep', 'wishes');
   const KEEP = { worlds: 16, scenes: 32, places: 16, away: 128 };
+  const WISHES = { order: 64, off: 128, long: 80 };
   const MINUTES = { least: SCHEMA.quiet.minutes.min, most: SCHEMA.quiet.minutes.max };
   /* A long name, "<pack>/<id>", which a key marked long takes besides its short names: the
      schema's long_name, which tests/web/settings-schema.test.js holds this equal to. The look's two
@@ -140,9 +142,10 @@
      first monarch with the court's own skin and each monarch's own hair and robe (null: as drawn),
      a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, all five
      quiet scenes for ten
-     minutes each, and each condition in its own scene (filled from the world, see builtIn). The
-     demo keeps its own minute while no level above this one sets the length. */
-  const BUILT_IN = { look: pick('look', 'page'), display: pick('display', 'page'), quiet: pick('quiet', 'page'), scenes: {} };
+     minutes each, each condition in its own scene (filled from the world, see builtIn), and the
+     economy's page defaults, the normal speed at a wage of 12 with the knight shopping. The demo
+     keeps its own minute while no level above this one sets the length. */
+  const BUILT_IN = { look: pick('look', 'page'), display: pick('display', 'page'), quiet: pick('quiet', 'page'), scenes: {}, economy: pick('economy', 'page') };
 
   const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -470,6 +473,29 @@
     return out;
   }
 
+  /* The wish list, cleaned by the rules server/store.py checks it by: { order, off }, each a list of
+     long names, at most 64 and 128, each of at most 80 characters and named once in its list. What
+     breaks a rule is left out with no(key, value, why); the rest is kept in the order given. Whether
+     a pack sells what is named is the collector's to say. */
+  function cleanWishes(raw, no) {
+    const out = {};
+    for (const k of Object.keys(raw)) if (!has(WISHES, k) || k === 'long') no(k, raw[k], 'not a key of the wish list: order or off');
+    for (const k of ['order', 'off']) {
+      if (!has(raw, k)) continue;
+      const v = raw[k];
+      if (!Array.isArray(v)) { no(k, v, 'not a list'); continue; }
+      const list = [];
+      for (const d of v) {
+        if (list.length >= WISHES[k]) no(k, d, 'more than ' + WISHES[k] + ' items');
+        else if (!isLong(d) || d.length > WISHES.long) no(k, d, 'not an item\'s long name, "<pack>/<item>"');
+        else if (list.includes(d)) no(k, d, 'it is listed twice');
+        else list.push(d);
+      }
+      out[k] = list;
+    }
+    return out;
+  }
+
   /* One section of one level, with only the keys and values the page knows. say(line, fault) is
      told of each thing left out, fault being { section, key, value, where, why }. ready is the list
      of builds the packs make ready: a build outside it is left out as well. world is what the page
@@ -482,6 +508,18 @@
     if (!isObj(raw)) { say('knightwatcher: settings: ' + section + ' in ' + WHERE[where] + ' is not an object, so it is ignored', { section, key: null, value: raw, where, why: 'not an object' }); return out; }
     const no = (k, v, why) => say('knightwatcher: settings: ' + section + '.' + k + ' ' + show(v) + ' in ' + WHERE[where] + ' is ignored: ' + why, { section, key: k, value: v, where, why });
     if (section === 'keep') return cleanKeep(raw, no);
+    if (section === 'wishes') return cleanWishes(raw, no);
+    if (section === 'economy') {
+      // a number within the schema's range, or one of its values
+      for (const k of Object.keys(raw)) {
+        const v = raw[k], f = has(SCHEMA.economy, k) ? SCHEMA.economy[k] : null;
+        if (!f) no(k, v, 'not a setting the page knows');
+        else if (f.values) { if (f.values.includes(v)) out[k] = v; else no(k, v, 'not a value the page knows'); }
+        else if (typeof v !== 'number' || !Number.isFinite(v) || v < f.min || v > f.max) no(k, v, 'not a number from ' + f.min + ' to ' + f.max);
+        else out[k] = v;
+      }
+      return out;
+    }
     const W = worldOf(world), named = (kind, v) => (typeof v === 'string' && has(W.names[kind], v) ? W.names[kind][v] : null);
     const unknown = (v, what) => (isLong(v) ? 'no pack the page has loaded gives ' + what : 'not ' + (what === 'it' ? 'a value' : what.replace(/^that/, 'a')) + ' the page knows');
     if (section === 'scenes') {
@@ -862,8 +900,10 @@
     }
     /* The saved keep, cleaned (see cleanKeep): each world's entry, { placed, away }. */
     const keepOf = quiet => clean('keep', saved.keep, src === 'local' ? 'saved' : 'shared', [], quiet ? () => {} : say, null);
-    /* What the display shows, and keep, the saved keep. */
-    const now = () => Object.assign(resolved(true), { keep: keepOf(false) });
+    /* The saved wish list, cleaned (see cleanWishes): { order, off }, each present only if saved. */
+    const wishesOf = quiet => clean('wishes', saved.wishes, src === 'local' ? 'saved' : 'shared', [], quiet ? () => {} : say, null);
+    /* What the display shows, and keep and wishes, the saved keep and wish list. */
+    const now = () => Object.assign(resolved(true), { keep: keepOf(false), wishes: wishesOf(false) });
     /* What the display shows apart from the keep, as text to compare: what was ignored, and where,
        changes nothing on screen. */
     const shownKey = () => { const r = resolved(true); delete r.ignored; return JSON.stringify(r); };
@@ -871,13 +911,13 @@
        own. */
     const fallback = () => resolved(false);
     function changed() {
-      const shown = shownKey(), key = shown + '\n' + JSON.stringify(keepOf(true));
+      const shown = shownKey(), key = shown + '\n' + JSON.stringify(keepOf(true)) + '\n' + JSON.stringify(wishesOf(true));
       if (key === last) return;
       const moved = shown !== lastShown;
       last = key; lastShown = shown;
       for (const fn of listeners) fn(moved);
     }
-    lastShown = shownKey(); last = lastShown + '\n' + JSON.stringify(keepOf(true));
+    lastShown = shownKey(); last = lastShown + '\n' + JSON.stringify(keepOf(true)) + '\n' + JSON.stringify(wishesOf(true));
     return {
       now, fallback,
       /* Saves value for section.key on this display. A value the page does not know is refused
@@ -925,6 +965,17 @@
         }
         saved = Object.assign({}, saved, { keep });
         commit(['keep']); changed();
+        return true;
+      },
+      /* Saves the wish list ({ order, off }, either left out for none) on this display, in one write
+         naming the wish list. Returns false, saving nothing, for a list the server would not hold
+         as it is (see cleanWishes). */
+      setWishes(entry) {
+        let left = 0;
+        const one = clean('wishes', isObj(entry) ? entry : {}, 'saved', [], () => { left++; }, null);
+        if (left || !isObj(entry)) return false;
+        saved = Object.assign({}, saved, { wishes: one });
+        commit(['wishes']); changed();
         return true;
       },
       /* Saves the part id for the key k on this display, in one write naming the look: an item of
@@ -1139,7 +1190,7 @@
     return Object.assign({ can, hosts, homes }, cat);
   }
 
-  const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, SECTIONS, LEVEL_SECTIONS, KEEP, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
+  const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, SECTIONS, LEVEL_SECTIONS, KEEP, WISHES, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
     isLong, isPart, itemId, itemChoices, itemsOf, buildsOf, buildName, buildChoices, lookOf, builtIn, worldOf, worldParts, offered, clean, resolve, knightLook, greyed, engineInput, clock, usageLines,
     WEATHER_WORDS, WIND_WORDS, RAIN_WORDS, WEATHER_CREDIT, weatherOn, creditOn, weatherLines, displayWords,
     load, save, sharedOf, create, connect, pageWorld };
@@ -1501,23 +1552,29 @@
   }
 
   /* ---- The Decorate page's working ---------------------------------------------------------------
-     A world's decorations, w: { free, layout, fits }. free is the long names the world owns, in its
-     order; layout is where the world itself puts them, { <scene>: { <place>: <long name> } }, each
-     scene as KW.scenes names it; fits(d, scene, place) says whether the decoration d may go in the
-     place, and with no fits every place takes every item. An entry is the world's entry of the keep,
-     { placed, away }, or null. */
+     A world's decorations, w: { free, layout, knight, fits }. free is the long names the world owns,
+     in its order, what the realm has bought included; layout is where the world itself puts them,
+     { <scene>: { <place>: <long name> } }, each scene as KW.scenes names it; knight is where the
+     knight has put what it bought, in the same form, or left out for nothing; fits(d, scene, place)
+     says whether the decoration d may go in the place, and with no fits every place takes every
+     item. An entry is the world's entry of the keep, { placed, away }, or null. */
   const DECOR_ORDER = ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court'];
   /* What stands in each place with the entry over the world's layout, as KW.world.useKeep works it
      out: { <scene>: { <place>: <long name> } }. The entry's placements first, each decoration once
-     and only one the world owns and the place takes; then the layout's, in each place still empty,
-     but for a decoration placed already or put away. */
+     and only one the world owns and the place takes; then the knight's, but for a decoration the
+     owner placed or put away, or a place the owner took; then the layout's, in each place still
+     empty, but for a decoration placed already or put away. */
   function decorLayout(entry, w) {
     const W = isObj(w) ? w : {}, owned = new Set(Array.isArray(W.free) ? W.free : []), fits = typeof W.fits === 'function' ? W.fits : () => true;
-    const L = isObj(W.layout) ? W.layout : {}, e = isObj(entry) ? entry : {}, mine = isObj(e.placed) ? e.placed : {};
+    const L = isObj(W.layout) ? W.layout : {}, K = isObj(W.knight) ? W.knight : {}, e = isObj(entry) ? entry : {}, mine = isObj(e.placed) ? e.placed : {};
     const out = {}, used = new Set(), away = new Set(Array.isArray(e.away) ? e.away : []);
     const ok = (s, p, d) => owned.has(d) && !used.has(d) && fits(d, s, p);
     const put = (s, p, d) => { (out[s] = out[s] || {})[p] = d; used.add(d); };
     for (const s of Object.keys(mine)) for (const p of Object.keys(isObj(mine[s]) ? mine[s] : {})) if (ok(s, p, mine[s][p])) put(s, p, mine[s][p]);
+    for (const s of Object.keys(K)) for (const p of Object.keys(isObj(K[s]) ? K[s] : {})) {
+      const d = K[s][p];
+      if (!(out[s] && has(out[s], p)) && !away.has(d) && ok(s, p, d)) put(s, p, d);
+    }
     for (const s of Object.keys(L)) for (const p of Object.keys(isObj(L[s]) ? L[s] : {})) {
       const d = L[s][p];
       if (!(out[s] && has(out[s], p)) && !away.has(d) && ok(s, p, d)) put(s, p, d);
@@ -1532,17 +1589,18 @@
   /* The stores: what the world owns that the layout puts nowhere, in free's order. */
   const decorStores = (lay, w) => (isObj(w) && Array.isArray(w.free) ? w.free : []).filter(d => !decorWhere(lay, d));
   /* The entry after one change, op: { place: [scene, place, d] }, d put up in the place, from the
-     stores or from another place, and what stood there to the stores; or { away: d }, d to the
      stores. The page writes what the owner sees, so nothing comes out of the stores by itself: an
-     item of the world's layout goes into away when it goes to the stores, and so does any the
-     change would bring out of them by freeing its place; an item put up leaves away. Returns the
+     item of the world's layout or the knight's placements goes into away when it goes to the
+     stores, and so does any the change would bring out of them by freeing its place; an item put
+     up leaves away. Returns the
      new entry, { placed, away }, away in order. An entry with both empty is a real entry: it holds
      the world's layout back (docs/display.md, the settings screen's Decorate). */
   function decorate(entry, op, w) {
     const W = isObj(w) ? w : {}, L = isObj(W.layout) ? W.layout : {}, free = Array.isArray(W.free) ? W.free : [];
     const e = isObj(entry) ? entry : {}, before = decorLayout(entry, W);
     const keep = { placed: isObj(e.placed) ? JSON.parse(JSON.stringify(e.placed)) : {}, away: Array.isArray(e.away) ? e.away.slice() : [] };
-    const byLayout = d => Object.keys(L).some(s => isObj(L[s]) && Object.keys(L[s]).some(p => L[s][p] === d));
+    const K = isObj(W.knight) ? W.knight : {}, inOf = M => d => Object.keys(M).some(s => isObj(M[s]) && Object.keys(M[s]).some(p => M[s][p] === d));
+    const byLayout = d => inOf(L)(d) || inOf(K)(d);
     const mine = d => Object.keys(keep.placed).some(s => Object.keys(keep.placed[s]).some(p => keep.placed[s][p] === d));
     const unplace = d => { for (const s of Object.keys(keep.placed)) for (const p of Object.keys(keep.placed[s])) if (keep.placed[s][p] === d) delete keep.placed[s][p]; };
     if (isObj(op) && Array.isArray(op.place) && op.place.length === 3) {
@@ -1676,8 +1734,10 @@
       const k = KW.world && KW.world.keep, m = k && isObj(k.placed) && typeof name === 'string' ? k.placed[name] : null;
       return m ? '|d:' + Object.keys(m).map(p => p + '=' + m[p]).join(',') : '';
     };
+    /* What the ledger shows, as text for a picture's key: '' with the realm off. */
+    const ledgerKey = () => { const R = KW.world && KW.world.realm; return R && R.shown ? '|r:' + R.shown.total + ':' + R.shown.rate : ''; };
     function scenePicture(name, helmetIndoors) {
-      return picture('scene|' + name + placedKey(name), () => {
+      return picture('scene|' + name + placedKey(name) + ledgerKey(), () => {
         const sc = KW.scenes[name], o2 = K.pose('idle', 2300);
         o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = helmetIndoors ? true : sc.helmet !== false; if (sc.sword === false) o2.sword = false;
         const s = sceneState(sc, o2, { id: 'a', skin: null, hair: null, robe: null });
@@ -2092,9 +2152,11 @@
     const ghost = el('canvas', 'kdc-ghost'); ghost.hidden = true; kws.appendChild(ghost);
     const smallWindow = () => !!(window.matchMedia && window.matchMedia('(max-width: 1200px), (max-height: 760px)').matches);
     const decOf = d => (KW.world && KW.world.decorationOf ? KW.world.decorationOf(d) : null);
-    /* The world in use's decorations: { world, pack, free, layout, own, fits } (see decorate). own is
-       the layout its pack gives, each scene as KW.scenes names it and each item by its long name;
-       layout is own, or none with dc=, which places exactly what it names. */
+    /* The world in use's decorations: { world, pack, free, layout, knight, own, fits } (see
+       decorate). free is what the world owns, what the realm bought first, newest first; own is the
+       layout its pack gives, each scene as KW.scenes names it and each item by its long name;
+       layout is own, or none with dc=, which places exactly what it names; knight is where the
+       knight has put what it bought in this world. */
     function decorWorld() {
       const W = KW.world, k = W.keep, wd = store.catalogue().worlds[k.world] || {}, pack = typeof wd.pack === 'string' ? wd.pack : 'kw.medieval';
       const pre = isObj(wd.preset) && isObj(wd.preset.keep) && isObj(wd.preset.keep.layout) ? wd.preset.keep.layout : {}, own = {};
@@ -2103,7 +2165,10 @@
         for (const p of Object.keys(isObj(pre[s]) ? pre[s] : {})) (own[scene] = own[scene] || {})[p] = pack + '/' + pre[s][p];
       }
       const fits = (d, s, p) => { const pl = W.decorPlaces(s); return !!(pl && has(pl, p) && KW.pack.fitsPlace(decOf(d), pl[p])); };
-      return { world: k.world, pack, free: k.free.slice(), layout: keepHook ? {} : own, own, fits };
+      const R = typeof o.realm === 'function' ? o.realm() : null, on = !!(R && R.on);
+      const bought = !on ? [] : (R.open === true ? W.priced() : (R.owned || []).slice().reverse()).filter(d => !k.free.includes(d) && decOf(d));
+      const knight = on && isObj(R.knight) && isObj(R.knight[k.world]) ? R.knight[k.world] : {};
+      return { world: k.world, pack, free: bought.concat(k.free), layout: keepHook ? {} : own, knight, own, fits };
     }
     const entryOf = world => (keepHook ? keepHook.entry(world) : store.now().keep[world] || null);
     function dropNote(text) { dc.note = text; dc.noteAt = performance.now(); }
@@ -2118,7 +2183,7 @@
     }
     /* The scene without its decorations, as the Scenes page draws it, painted once and kept. */
     function barePicture(name, helmetIndoors) {
-      return picture('bare|' + name + '|' + helmetIndoors, () => KW.world.withoutDecor(() => {
+      return picture('bare|' + name + '|' + helmetIndoors + ledgerKey(), () => KW.world.withoutDecor(() => {
         const sc = KW.scenes[name], o2 = K.pose('idle', 2300);
         o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = helmetIndoors ? true : sc.helmet !== false; if (sc.sword === false) o2.sword = false;
         const s = sceneState(sc, o2, { id: 'a', skin: null, hair: null, robe: null });
@@ -2353,13 +2418,314 @@
       if (P.note.textContent !== text) P.note.textContent = text;
     }
 
+    /* ---- The Realm entry: Decorate, Shop and Economy (docs/display.md, The Realm)
+       While the collector keeps a realm, the Decorate entry is the Realm, with three tabs: Decorate,
+       the Decorate page as it was; Shop, the purse, the wish list, what is owned and what is struck
+       off; and Economy, the speed, whether the knight shops and every rate. With no realm it is
+       Decorate alone, as before. o.realm() gives the realm in use (KW.state.realmOf's form), o.served()
+       whether the bundled server keeps the settings, and o.buy({ id, buy }) posts an order, giving
+       the server's status. */
+    const rl = { tab: 'decorate', answer: null, adv: false, held: null };
+    const realmIn = () => (typeof o.realm === 'function' ? o.realm() : null);
+    const realmOn = () => { const R = realmIn(); return !!(R && R.on); };
+    const realmTab = () => (realmOn() ? rl.tab : 'decorate');
+    const commaOf = n => Math.round(n).toLocaleString('en-GB');
+    /* The money's name: the word set's currency, or "gold" where it gives none. */
+    const money = n => { const w = KW.world && KW.world.words, c = w && w.currency ? w.currency : { one: 'gold', many: 'gold' }; return commaOf(n) + ' ' + (n === 1 ? c.one : c.many); };
+    const moneyMany = () => { const w = KW.world && KW.world.words; return w && w.currency ? w.currency.many : 'gold'; };
+    /* What the shop sells: each priced decoration of the packs loaded, { long, name, price }. */
+    const forSale = () => (KW.world && typeof KW.world.priced === 'function' ? KW.world.priced() : []).map(d => { const x = decOf(d); return x ? { long: d, name: x.name, price: x.price } : null; }).filter(Boolean);
+    const saleOf = d => forSale().find(x => x.long === d) || null;
+    /* The wish list, as the collector keeps it (collector/realm/shop.py, wish_list): every item for
+       sale not owned and not struck off, those the order names first in its order, then the rest
+       by price, then by long name. */
+    function wishList(R, wishes) {
+      const owned = new Set(R && Array.isArray(R.owned) ? R.owned : []), off = new Set(wishes.off || []);
+      const left = forSale().filter(x => !owned.has(x.long) && !off.has(x.long)), by = new Map(left.map(x => [x.long, x]));
+      const up = (wishes.order || []).filter(d => by.has(d)).map(d => by.get(d));
+      const rest = left.filter(x => !up.includes(x)).sort((a, b) => a.price - b.price || (a.long < b.long ? -1 : a.long > b.long ? 1 : 0));
+      return up.concat(rest);
+    }
+    const wishesNow = () => { const w = store.now().wishes || {}; return { order: (w.order || []).slice(), off: (w.off || []).slice() }; };
+    /* Moves d to position i of the list as shown: the list as shown becomes the order, down to the item
+       moved or the last item the order named before, whichever is lower, so no named item loses its place. */
+    function moveTo(d, i) {
+      const R = realmIn(), w = wishesNow(), list = wishList(R, w).map(x => x.long).filter(x => x !== d), at = Math.max(0, Math.min(i, list.length));
+      list.splice(at, 0, d);
+      // the order runs down to the item moved, or to the last item the order named, whichever is lower
+      const named = new Set(w.order);
+      let end = at;
+      list.forEach((x, j) => { if (named.has(x)) end = Math.max(end, j); });
+      const order = list.slice(0, end + 1).slice(0, WISHES.order);
+      store.setWishes({ order, off: w.off });
+    }
+    const strike = d => { const w = wishesNow(); store.setWishes({ order: w.order.filter(x => x !== d), off: w.off.concat([d]).slice(-WISHES.off) }); };
+    const putBack = d => { const w = wishesNow(); store.setWishes({ order: w.order, off: w.off.filter(x => x !== d) }); };
+    /* A decoration drawn into a canvas of its own, at whole times its size, as large as fits the chip. */
+    function drawnItem(d, most) {
+      const dec = decOf(d), cv = document.createElement('canvas');
+      if (!dec) return cv;
+      const [w, h] = dec.box, z = Math.max(1, Math.min(3, Math.floor((most || 96) / Math.max(w, h))));
+      cv.width = w; cv.height = h; cv.style.width = w * z + 'px'; cv.style.height = h * z + 'px';
+      try { onGrid(cv.getContext('2d'), () => drawItem(dec, w / 2, 0, 0)); } catch (e) { /* drawn as far as it went */ }
+      return cv;
+    }
+    function drawnCoffer() {
+      const cv = document.createElement('canvas'), [w, h] = KW.pack.REALM.box.coffer;
+      cv.width = w; cv.height = h; cv.className = 'krl-coffer';
+      try { onGrid(cv.getContext('2d'), () => { if (KW.world && KW.world.drawCornerPart) KW.world.drawCornerPart('coffer', 0, 0); }); } catch (e) { /* drawn as far as it went */ }
+      return cv;
+    }
+    const realmLines = {
+      disk: 'Buying needs the bundled server. The list still reorders here.',
+      old: 'The collector does not keep a purse yet; update it to the release with the realm.',
+      open: 'Every item is free to place. Earning carries on.',
+      noShop: 'The knight does not shop: buy from the list yourself.',
+      none: 'Everything on the list is bought.'
+    };
+    /* The answer to the last purchase as a line: { text, kind, place }. */
+    const LATE_MS = 120000;
+    function answerLine(a) {
+      const x = saleOf(a.item), nm = x ? x.name.toLowerCase() : a.item, R = realmIn();
+      if (a.state === 'buying') return performance.now() - a.at > LATE_MS ? { text: 'The collector has not answered. The order may still go through.', kind: 'poor' } : { text: 'Buying the ' + nm + '…', kind: 'buying' };
+      if (a.state === 'bought') return { text: 'Bought. It is in the stores.', kind: 'bought', place: true };
+      if (a.state === 'short') return { text: 'Not enough ' + moneyMany() + ': ' + commaOf(x ? x.price : 0) + ' needed, ' + commaOf(R && Number.isInteger(R.purse) ? R.purse : 0) + ' in the purse.', kind: 'poor' };
+      if (a.state === 'owned') return { text: 'The ' + nm + ' is owned already.', kind: 'buying' };
+      if (a.state === 'open') return { text: realmLines.open, kind: 'buying' };
+      if (a.state === 'unknown') return { text: 'No pack the collector reads sells the ' + nm + '.', kind: 'poor' };
+      if (a.state === 'off') return { text: 'The realm is off. Nothing was spent.', kind: 'poor' };
+      if (a.state === 'busy') return { text: 'The server is not taking orders just now. Nothing was spent.', kind: 'poor' };
+      return { text: 'The order did not reach the server. Nothing was spent.', kind: 'poor' };
+    }
+    /* A purchase: the order posted with an id of its own, the collector's answer from the state file. */
+    async function buyItem(d) {
+      if (typeof o.buy !== 'function') return;
+      const b = new Uint8Array(16);
+      (typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto.getRandomValues(b) : b.forEach((_, i) => { b[i] = Math.floor(Math.random() * 256); }));
+      const id = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+      rl.answer = { id, item: d, state: 'buying', at: performance.now() };
+      render();
+      const status = await o.buy({ id, buy: d });
+      if (!rl.answer || rl.answer.id !== id) return;
+      if (status === 202) setTimeout(() => { if (st.open && rl.answer && rl.answer.id === id) render(); }, LATE_MS + 50);
+      else rl.answer.state = status === 503 ? 'busy' : 'lost';
+      realmHeard();
+    }
+    /* A new state file: the answer to the order waited on, from realm.orders. */
+    function realmHeard() {
+      const a = rl.answer, R = realmIn();
+      if (a && a.state === 'buying' && R && Array.isArray(R.orders)) {
+        const got = R.orders.find(x => x.id === a.id);
+        if (got) a.state = got.result;
+      }
+      if (st.open && st.page === 'decorate' && realmTab() !== 'decorate' && !rl.held) render();
+    }
+    function realmTabs(box) {
+      const bar = el('div', 'krl-tabs');
+      bar.setAttribute('role', 'tablist');
+      for (const [k, text] of [['decorate', 'DECORATE'], ['shop', 'SHOP'], ['economy', 'ECONOMY']]) {
+        const b = el('button', 'kws-btn krl-tab' + (rl.tab === k ? ' on' : ''), text);
+        b.type = 'button'; b.dataset.focus = 'rt|' + k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(rl.tab === k));
+        b.addEventListener('click', () => { rl.tab = k; render(); });
+        bar.appendChild(b);
+      }
+      box.appendChild(bar);
+    }
+    function buildShop(list, r) {
+      const R = realmIn(), w = r.wishes || {}, wishes = wishList(R, w), served = typeof o.served === 'function' && o.served();
+      if (!R || R.purse === null || !Number.isInteger(R.purse)) { list.appendChild(el('p', 'kws-line', R && R.problem ? R.problem : realmLines.old)); return; }
+      const shops = r.values.economy.knight_shops !== false, head = wishes[0] || null;
+      const top = el('div', 'krl-purse'), figs = el('div', 'krl-figs');
+      figs.appendChild(el('div', 'krl-total', money(R.purse)));
+      figs.appendChild(el('div', 'krl-saving', R.open ? realmLines.open : !shops ? realmLines.noShop : !head ? realmLines.none
+        : 'Saving for: ' + head.name + ', ' + commaOf(head.price) + (head.price > R.purse ? '. ' + commaOf(head.price - R.purse) + ' to go.' : '.')));
+      top.append(drawnCoffer(), figs, el('div', 'krl-renown', 'RENOWN ' + commaOf(R.renown.score)));
+      list.appendChild(top);
+      if (!served) list.appendChild(el('p', 'kws-line', realmLines.disk));
+      if (rl.answer) {
+        const a = answerLine(rl.answer), box = el('div', 'krl-answer ' + a.kind);
+        box.appendChild(el('span', '', a.text));
+        if (a.place) {
+          const b = el('button', 'kws-btn krl-place', 'PLACE IT'), d = rl.answer.item;
+          b.type = 'button'; b.dataset.focus = 'place|' + d;
+          b.addEventListener('click', () => { rl.answer = null; placeIt(d); });
+          box.appendChild(b);
+        }
+        list.appendChild(box);
+      }
+      // the wish list
+      list.appendChild(el('p', 'krl-h', 'The wish list'));
+      list.appendChild(el('p', 'krl-note', 'The knight saves for the first and buys it once the purse covers it, never while a warning is up. Move an item up, or strike it off.'));
+      const rows = el('div', 'krl-wishes'), buying = !!(rl.answer && rl.answer.state === 'buying' && performance.now() - rl.answer.at <= LATE_MS);
+      wishes.forEach((x, i) => {
+        const first = i === 0 && shops && !R.open, row = el('div', 'krl-item' + (first ? ' head' : '')), grip = el('span', 'krl-grip', '≡'), chip = el('span', 'chip'), info = el('div', 'krl-info'), acts = el('div', 'krl-acts');
+        grip.setAttribute('aria-hidden', 'true');
+        chip.appendChild(drawnItem(x.long));
+        const nm = el('div', 'name', x.name), low = x.name.toLowerCase();
+        if (first) nm.appendChild(el('small', '', 'SAVING FOR'));
+        info.append(nm, el('div', 'price', money(x.price)));
+        const btn = (text, label, fn, off, cls, key) => { const b = el('button', 'kws-btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; b.disabled = !!off; b.dataset.focus = key + '|' + x.long; b.setAttribute('aria-label', label); b.addEventListener('click', fn); acts.appendChild(b); };
+        if (served && !R.open && x.price <= R.purse) btn('BUY', 'Buy the ' + low + ' for ' + money(x.price), () => buyItem(x.long), buying, 'krl-buy', 'buy');
+        btn('▲', 'Move the ' + low + ' up', () => moveTo(x.long, i - 1), i === 0, '', 'up');
+        btn('▼', 'Move the ' + low + ' down', () => moveTo(x.long, i + 1), i === wishes.length - 1, '', 'down');
+        btn('STRIKE', 'Strike the ' + low + ' off the list', () => strike(x.long), false, '', 'strike');
+        // a drag by the grip, with the mouse or a finger
+        grip.addEventListener('pointerdown', e => { e.preventDefault(); rl.held = { id: x.long, y0: e.clientY, at: i }; row.classList.add('held'); if (grip.setPointerCapture) grip.setPointerCapture(e.pointerId); });
+        grip.addEventListener('pointermove', e => {
+          if (!rl.held || rl.held.id !== x.long) return;
+          const h = row.getBoundingClientRect().height + 8, n = rows.children.length;
+          rl.held.at = Math.max(0, Math.min(n - 1, i + Math.round((e.clientY - rl.held.y0) / h)));
+          row.style.transform = 'translateY(' + (e.clientY - rl.held.y0) + 'px)';
+        });
+        const drop = () => { if (!rl.held || rl.held.id !== x.long) return; const at = rl.held.at; rl.held = null; if (at !== i) moveTo(x.long, at); else render(); };
+        grip.addEventListener('pointerup', drop); grip.addEventListener('pointercancel', drop);
+        row.append(grip, chip, info, acts);
+        rows.appendChild(row);
+      });
+      if (!wishes.length) rows.appendChild(el('p', 'kws-line', 'Nothing left to buy.'));
+      list.appendChild(rows);
+      // what is owned, newest first, and where it stands
+      const owned = (R.open ? [] : R.owned.slice().reverse()).filter(d => decOf(d));
+      if (owned.length) {
+        list.appendChild(el('p', 'krl-h', 'Owned'));
+        const own = el('div', 'krl-owned'), K = KW.world && KW.world.keep ? KW.world.keep.placed : {};
+        for (const d of owned) {
+          const row = el('div', 'krl-item own'), chip = el('span', 'chip'), info = el('div', 'krl-info'), dec = decOf(d);
+          let at = null;
+          for (const s of Object.keys(K || {})) for (const p of Object.keys(K[s])) if (K[s][p] === d) at = sceneTitle(s, store.catalogue());
+          chip.appendChild(drawnItem(d));
+          info.append(el('div', 'name', dec.name), el('div', 'price', at ? 'Placed in ' + lower(at) + '.' : 'In the stores.'));
+          row.append(chip, info);
+          if (!at) {
+            const acts = el('div', 'krl-acts'), b = el('button', 'kws-btn krl-place', 'PLACE IT');
+            b.type = 'button'; b.dataset.focus = 'own|' + d; b.setAttribute('aria-label', 'Place the ' + dec.name.toLowerCase());
+            b.addEventListener('click', () => placeIt(d));
+            acts.appendChild(b); row.appendChild(acts);
+          }
+          own.appendChild(row);
+        }
+        list.appendChild(own);
+      }
+      // struck off
+      const off = (w.off || []).map(saleOf).filter(Boolean);
+      if (off.length) {
+        list.appendChild(el('p', 'krl-h', 'Struck off'));
+        const box = el('div', 'krl-owned');
+        for (const x of off) {
+          const row = el('div', 'krl-item own struck'), chip = el('span', 'chip'), info = el('div', 'krl-info'), acts = el('div', 'krl-acts');
+          chip.appendChild(drawnItem(x.long));
+          info.append(el('div', 'name', x.name), el('div', 'price', money(x.price) + '. The knight never buys it; you still can.'));
+          const b = el('button', 'kws-btn', 'PUT BACK'); b.type = 'button'; b.dataset.focus = 'back|' + x.long; b.setAttribute('aria-label', 'Put the ' + x.name.toLowerCase() + ' back on the list');
+          b.addEventListener('click', () => putBack(x.long));
+          acts.appendChild(b); row.append(chip, info, acts);
+          box.appendChild(row);
+        }
+        list.appendChild(box);
+      }
+    }
+    /* The Decorate tab with d in hand, on the scene shown when a free place there takes d, or else on
+       the first scene, in the page's order, that has one; with none free, on the scene shown. */
+    function placeIt(d) {
+      const W = KW.world, placed = W && W.keep ? W.keep.placed : {}, w = W && W.keep ? decorWorld() : null;
+      const scenes = W && typeof W.decorPlaces === 'function' ? decorScenes(Object.keys(KW.scenes), n => W.decorPlaces(n)) : [];
+      const shown = KW.engine && KW.engine.scene ? KW.engine.scene() : '';
+      const room = sc => { const pl = W.decorPlaces(sc) || {}, lay = placed[sc] || {}; return Object.keys(pl).some(p => !lay[p] && w.fits(d, sc, p)); };
+      const order = scenes.includes(shown) ? [shown].concat(scenes.filter(sc => sc !== shown)) : scenes;
+      dc.hooks = { scene: w ? order.find(room) || null : null, pick: d, drag: null }; rl.tab = 'decorate'; render();
+    }
+    /* The rates of the economy section, each with its step and the source it is paid for. */
+    const RATES = [
+      ['wage', 'Wage, an hour', 1, '', 'an hour on patrol, before the speed'],
+      ['work_times', 'At work, times the wage', 0.5, '', 'times the wage at the smithy or at court', true],
+      ['sleep_times', 'Asleep, times the wage', 0.25, '', 'times the wage while the knight sleeps', true],
+      ['device_wage', 'Each device on watch, an hour', 1, 'device', 'an hour for each device, up or down'],
+      ['goblin_bounty', 'Each goblin banished', 1, 'security', 'a goblin'],
+      ['crate_bounty', 'Each crate delivered', 1, 'imports', 'a crate'],
+      ['flies_bounty', 'Each hundred flies', 1, 'adblock', 'a hundred flies'],
+      ['backup_bounty', 'Each backup done', 5, 'backup', 'a backup'],
+      ['update_bounty', 'Each update run finished', 5, 'updates', 'an update run'],
+      ['stream_bounty', 'Each stream finished', 1, 'streams', 'a stream'],
+      ['fix_reward', 'Each fault fixed', 5, '', 'a fault fixed'],
+      ['day_bonus', 'Each full day on watch', 10, '', 'a full day on watch']
+    ];
+    const NO_SOURCE = {
+      security: 'No ban list is read, so no goblins come (see [sources.security]).',
+      imports: 'No library is read, so no crates come (see [sources.sonarr], [sources.radarr], [sources.lidarr] or [sources.imports]).',
+      adblock: 'No ad blocker is read, so no flies come (see [sources.adblock]).',
+      backup: 'No backup is read, so none is paid for (see [sources.backup]).',
+      updates: 'No updater is read, so no update runs are paid for (see [sources.updates]).',
+      streams: 'No media server is read, so no streams finish (see [sources.streams]).',
+      device: 'No device is watched (see the [sources.device:] tables).'
+    };
+    const SPEED = { slow: ['Slow', 'Half', 'Slow halves every wage and bounty.'], normal: ['Normal', 'As set', 'Normal pays every wage and bounty as set below.'], fast: ['Fast', 'Double', 'Fast doubles every wage and bounty.'] };
+    /* Whether the state file's sources read what pays the rate: null when there is no state file. */
+    function sourceRead(src) {
+      const v = o.info ? o.info().view : null;
+      if (!src || !v || !Array.isArray(v.sources)) return true;
+      const names = v.sources.map(s => s.name);
+      if (src === 'imports') return ['sonarr', 'radarr', 'lidarr', 'imports'].some(n => names.includes(n));
+      if (src === 'device') return names.some(n => n.indexOf('device:') === 0);
+      return names.includes(src);
+    }
+    const numText = v => (Number.isInteger(v) ? commaOf(v) : String(v));
+    function toggleRow(key, label, on, flip, line) {
+      // one column, the label over the switch, for a label longer than the label column holds
+      const r = el('div', 'kws-row krl-one'), box = el('div', 'kws-opts');
+      r.appendChild(el('div', 'kws-label', label));
+      box.appendChild(toggle(label, on, flip, key));
+      r.appendChild(box); r.appendChild(el('div', 'kws-note', line));
+      return r;
+    }
+    function buildEconomy(list, r) {
+      const R = realmIn(), E = r.values.economy, S = SCHEMA.economy;
+      if (R && R.on && Number.isInteger(R.purse)) list.appendChild(el('p', 'krl-today', 'Today: ' + money(R.today.crowns) + ', ' + commaOf(R.today.wages) + ' of them wages, at ' + (R.ledger.rate || '+' + R.rate + '/h') + ' now.'));
+      list.appendChild(row('economy.preset', 'Speed', Object.keys(SPEED).map(k => ({ id: k, chip: SPEED[k][0], name: SPEED[k][1], kind: 'wide' })), E.preset, choose('economy', 'preset'), hookNote(r, 'economy', 'preset') || SPEED[E.preset][2]));
+      const shops = E.knight_shops !== false;
+      list.appendChild(toggleRow('economy.knight_shops', 'The knight buys from the wish list', shops, () => store.choose('economy', 'knight_shops', !shops),
+        shops ? 'The knight buys the first item on the wish list once the purse covers it.' : 'The knight saves and buys nothing: buy from the Shop yourself.'));
+      const adv = el('button', 'kws-btn krl-adv', (rl.adv ? '▾' : '▸') + ' ADVANCED: EVERY RATE');
+      adv.type = 'button'; adv.dataset.focus = 'adv'; adv.setAttribute('aria-expanded', String(rl.adv));
+      adv.addEventListener('click', () => { rl.adv = !rl.adv; render(); });
+      list.appendChild(adv);
+      if (!rl.adv) list.appendChild(el('p', 'krl-note', 'Twelve rates: the wage, the work and sleep factors, each device, the six bounties, the reward for a fault fixed and the bonus for a full day. Each is the normal speed\'s; the speed above multiplies it.'));
+      else for (const [k, label, step, src, unit, times] of RATES) {
+        const v = E[k], f = S[k], read = sourceRead(src), d = f.page, mine = r.from.economy[k] === 'saved', rowEl = el('div', 'krl-rate' + (read ? '' : ' grey'));
+        const set = n => store.choose('economy', k, Math.max(f.min, Math.min(f.max, Math.round(n * 100) / 100)));
+        const stepEl = el('div', 'krl-step'), minus = el('button', 'kws-btn', '−'), plus = el('button', 'kws-btn', '+'), val = el('span', 'krl-val', (times ? 'x' : '') + numText(v));
+        minus.type = plus.type = 'button'; minus.dataset.focus = 'm|' + k; plus.dataset.focus = 'p|' + k;
+        minus.setAttribute('aria-label', 'Less: ' + label); plus.setAttribute('aria-label', 'More: ' + label);
+        minus.disabled = v <= f.min; plus.disabled = v >= f.max;
+        minus.addEventListener('click', () => set(v - step)); plus.addEventListener('click', () => set(v + step));
+        stepEl.append(minus, val, plus);
+        const rs = el('button', 'kws-btn krl-reset', 'RESET'); rs.type = 'button'; rs.dataset.focus = 'r|' + k; rs.disabled = !mine;
+        rs.setAttribute('aria-label', 'Reset: ' + label);
+        rs.addEventListener('click', () => store.clear('economy', k));
+        const per = times ? numText(v) + ' ' + unit : numText(v) + ' ' + moneyMany() + ' ' + unit;
+        rowEl.append(el('div', 'krl-rlabel', label), stepEl, rs, el('div', 'krl-help', read ? per + '. Default ' + numText(d) + '.' : NO_SOURCE[src] + ' The rate can still be set.'));
+        list.appendChild(rowEl);
+      }
+      const dv = defaultsOf('economy');
+      list.appendChild(reset('economy', 'rates', 'the ' + dv.values.preset + ' speed at a wage of ' + numText(dv.values.wage) + ' an hour', dv.fromConfig, false));
+    }
+    /* Whether the Decorate page itself is shown: the entry, on its Decorate tab. */
+    const decorOn = () => st.page === 'decorate' && realmTab() === 'decorate';
+    function buildRealm(box, prev, r) {
+      if (!realmOn()) { buildDecorate(box, prev, r); return; }
+      realmTabs(box);
+      if (rl.tab === 'shop') buildShop(box, r);
+      else if (rl.tab === 'economy') buildEconomy(box, r);
+      else buildDecorate(box, prev, r);
+    }
+
     /* ---- The pages ---------------------------------------------------------------------------------- */
     const choose = (sec, k) => v => store.choose(sec, k, v);
     /* Each page, in the rail's order; a label as a function takes the words of the world in use. */
     const PAGES = {
       world: { label: 'World', build: buildWorld },
-      // the whole page, a scene that takes the room it has: no list that scrolls and no preview
-      decorate: { label: 'Decorate', whole: true, scope: () => (keepHook ? decorLines.hook : ''), build: buildDecorate },
+      // the whole page, a scene that takes the room it has: no list that scrolls and no preview;
+      // while the collector keeps a realm, the Realm, whose Shop and Economy tabs are lists
+      decorate: { label: () => (realmOn() ? 'Realm' : 'Decorate'), whole: () => realmTab() === 'decorate',
+        scope: () => (realmTab() === 'shop' ? 'Prices are the packs\'. Bought is owned for good, in every world.' : realmTab() === 'decorate' && keepHook ? decorLines.hook : ''), build: buildRealm },
       knight: { label: () => pageLabel('knight'), build(list, prev, r) {
         const pack = K.basePack(), cat = store.catalogue();
         if (!pack) list.appendChild(el('p', 'kws-line', 'The knight is drawn from code, which has only the default look: the base pack could not be used (see Status). Choices made here are kept and show once it can.'));
@@ -2602,8 +2968,10 @@
       const pk = JSON.stringify(knightLook(r)) + '|' + r.values.display.helmet_indoors + '|' + (KW.world ? KW.world.changes : 0);
       if (pk !== picKey) { picKey = pk; pics.clear(); }
       main.textContent = ''; main.dataset.page = st.page; dc.renders++;
-      if (st.page !== 'decorate') dc.P = null;
-      const list = el('div', page.whole ? 'kdc' : 'kws-list'); main.appendChild(list);
+      const whole = typeof page.whole === 'function' ? page.whole() : page.whole;
+      if (!decorOn()) dc.P = null;
+      main.dataset.tab = st.page === 'decorate' ? realmTab() : '';
+      const list = el('div', whole ? 'kdc' : 'kws-list'); main.appendChild(list);
       let prev = null;
       if (st.page === 'knight' || st.page === 'monarch' || st.page === 'pet') { prev = el('div', 'kws-prev'); main.appendChild(prev); }
       page.build(list, prev, r);
@@ -2638,7 +3006,7 @@
       requestAnimationFrame(loop);
       if (!st.open) return;
       const kn = $('kws-knights'); if (kn) drawKnights(kn, o.time());
-      if (st.page === 'decorate') paintDecor(o.time()); else ghost.hidden = true;
+      if (decorOn()) paintDecor(o.time()); else ghost.hidden = true;
       fresh();
     }
     requestAnimationFrame(loop);
@@ -2648,13 +3016,14 @@
     // a change of the keep alone (moved false) is applied in place, and needs no reload; while an
     // item is pressed the page waits, and is built again as it is let go
     store.on(moved => { if (st.open) { if (moved !== false) changed = true; if (!dc.press) render(); } });
-    window.addEventListener('resize', () => { if (st.open && st.page === 'decorate' && !dc.press) render(); });
+    window.addEventListener('resize', () => { if (st.open && decorOn() && !dc.press) render(); });
 
     /* ---- Opening, closing, the idle close */
     let idleTimer = 0;
     const touch = () => { st.lastTouch = performance.now(); };
     function open(page) {
-      if (page && PAGES[page]) st.page = page;
+      // set=shop and set=economy open the Realm entry on that tab
+      if (page === 'shop' || page === 'economy') { st.page = 'decorate'; rl.tab = page; } else if (page && PAGES[page]) st.page = page;
       // the Decorate page opens on the scene shown, nothing in hand
       Object.assign(dc, { scene: null, pick: null, drag: null, press: null, page: 0, note: '' });
       st.notes = {}; st.open = true; changed = false; kws.hidden = false; hideCue(); touch(); render();
@@ -2680,7 +3049,7 @@
     kws.addEventListener('wheel', touch, { passive: true, capture: true });
     kws.addEventListener('scroll', touch, true);
     // Escape lets go of an item in hand on the Decorate page, and else closes the screen
-    document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !(st.page === 'decorate' && letGo())) close(); });
+    document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !(decorOn() && letGo())) close(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (st.open) render(); });
 
     /* ---- The hold
@@ -2735,7 +3104,9 @@
       note(text) { st.unsaved = text || ''; if (st.open) render(); },
       /* The cue as it looks part way through a hold (q from 0 to 1) at (x, y), held there, for
          the screenshots. */
-      cue(x, y, q) { showCue(x, y, q); }
+      cue(x, y, q) { showCue(x, y, q); },
+      /* A new state file: the realm's figures, and the answer to an order (the Shop). */
+      realm() { realmHeard(); }
     };
   }
   api.mount = mount;

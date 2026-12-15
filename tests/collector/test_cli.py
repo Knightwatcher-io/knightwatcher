@@ -161,7 +161,8 @@ class CliTest(unittest.TestCase):
         with open(os.path.join(self.out, "state.json"), encoding="utf-8") as fh:
             realm = json.load(fh)["realm"]
         self.assertEqual((realm["on"], realm["purse"], realm["owned"]), (True, 0, []))
-        self.assertIsNone(realm["wish"], "the packs shipped have no prices yet: nothing for sale")
+        # the shipped kw.medieval sells the first shop: the head of the list is the cheapest item
+        self.assertEqual(realm["wish"], {"item": "kw.medieval/tankard", "price": 40})
         self.assertNotIn("realm.json", os.listdir(self.var))
         self.assertNotIn("realm.json", os.listdir(self.out))
 

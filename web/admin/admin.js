@@ -1152,7 +1152,7 @@
       const again = document.getElementById('pw'); if (again && !again.disabled) again.focus();
     });
     c.appendChild(f);
-    c.appendChild(el('p', 'note', 'The admin password is the one in .env. The wall displays need none: their settings screens change only how the knight looks, and this page changes what the collector watches.'));
+    c.appendChild(el('p', 'note', 'The admin password is the one in .env. The wall displays need none: their settings screens change how the knight looks, and their Shop and Economy tabs set the realm\'s rates and the wish list and send orders to buy what the purse covers. This page changes what the collector watches.'));
     c.appendChild(sourceNote());
     g.appendChild(c); return g;
   }

@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 416 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 447 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -403,7 +403,7 @@ Against a reference from before the sky, the 65 `sky-` shots are missing.
 
 ### The decorations
 
-The eleven `decor-` shots, the last of the set, show the decorations placed by the address's `dc=`
+The eleven `decor-` shots show the decorations placed by the address's `dc=`
 ([world-loading.md](./world-loading.md#decorations)): the full set, which fills every decor place of
 the seven scenes, with every device place full. The script holds the two as `DECOR_FULL` and `FULL`
 (`dv=pi,camera,camera,camera,machine,vm,box`). The full set is the cask on the battlement; the horn
@@ -434,6 +434,34 @@ the first is the one read, and so do `settings-status` and `settings-status-worl
 medieval world's pack's version and whether it is signed. Nothing else differs, but `read-bar`'s
 clock when the two sets show different minutes (below).
 
+### The realm
+
+The twenty-two `realm-` and `settings-realm-` shots, the last of the set, show the realm of format 1.7
+([display.md](./display.md#the-realm)), each with the address's `rp=` so that the figures are fixed:
+
+- `realm-<scene>`: the counting corner in the seven scenes at noon, the purse 4,812, the cellar with
+  the disk full and the court with a shell open, 7 shots;
+- `realm-night-camp`, `realm-night-yard`, `realm-night-house` and `realm-night-cellar`: the corner by night, under the light pass, 4 shots;
+- `realm-figures-9999`, `realm-figures-48100` and `realm-figures-1400000`: the ledger at its
+  widest figures, `9,999`, `48.1k` and `1.4M`, 3 shots;
+- `realm-coin`: a coin caught mid-drop into the coffer (`rc=1`), and `realm-alert`: the same under
+  the disk full, where nothing moves and no coin shows, 2 shots;
+- `realm-knight`: the birdcage the knight placed in the camp, and the pennant it placed in the
+  yard, which the owner's own placement there (`dc=`) puts under the owner's, 1 shot;
+- `realm-off`: the camp with `rp=off`, the same picture as before the realm, 1 shot;
+- `settings-realm-shop` and `settings-realm-economy`, at 960 by 600 and at the tablet's 1480 by 924
+  (`-tablet`), the demo's realm on the Shop and the Economy tabs, 4 shots.
+
+Every other shot shows the realm as the demo gives it, so to check that the realm alters nothing
+else, take the set with it off and compare it with a reference from before it:
+
+```bash
+CHROME=/path/to/chrome-headless-shell HASH_EXTRA='&rp=off' tools/shots.sh take /tmp/kw-off
+tools/shots.sh compare /tmp/kw-ref /tmp/kw-off
+```
+
+The twenty differ, being new, and nothing else does but what the reference's version names.
+
 Headless Chromium paints few animation frames, and how many depends on how busy the machine is.
 Freeze time with `t=` for screenshots, and never make the first frame wait on elapsed time or fade
 in. With time frozen the events and the swat start before the first frame and nothing advances from
@@ -445,8 +473,13 @@ hundred pixels on the ground under the headline, so a difference there alone is 
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 is signed, and so is the medieval world's pack 0.12.0,
-so a deployed copy draws everything from them, words and overlay included.
+from code otherwise: today the base pack 1.6.0 is signed. The medieval world's pack 0.13.0 still
+carries 0.12.0's signature until its signing run, and a page of either kind refuses a pack whose
+signature fails, so until then the repository's page draws the medieval world from code, with no
+decorations and no counting corner. To shoot 0.13.0 before it is signed, copy `web/` outside the
+repository, take the signature off the copy's medieval pack with
+`node tools/sign-pack.js --unsign <copy>/packs/medieval.pack.json`, which writes its carrier
+again, and take the set with `PAGE=<copy>/index.html`.
 `shots.sh` shoots only from disk, so to look at a deployed copy and its downloaded packs, serve it
 on the loopback address and point the headless browser at `index.html?demo#<hash>` by hand: `?demo`
 starts the demo at once instead of waiting for a state file, and a served page fetches
@@ -467,7 +500,7 @@ CHROME=/path/to/chrome-headless-shell PAGE=/tmp/kw-code/index.html tools/shots.s
 ```
 
 The comparison prints `identical bytes` only when both sets show the same minute on the clock;
-otherwise `pixels equal outside the clock` is the same result. A set of 416 takes long enough that the two
+otherwise `pixels equal outside the clock` is the same result. A set of 447 takes long enough that the two
 sets seldom show the same minute, and `pixels equal outside the clock` is the usual result.
 `read-bar` is the exception: the review bar above the scene moves the clock below the corner the
 comparison leaves out, so the shot differs in the clock's digits whenever the two sets show

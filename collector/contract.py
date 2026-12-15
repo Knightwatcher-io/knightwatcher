@@ -491,7 +491,7 @@ def _realm(r: Any) -> list[str]:
         not isinstance(wish, dict)
         or set(wish) != {"item", "price"}
         or not _long(wish["item"])
-        or not _whole(wish["price"], 1, 1_000_000)
+        or not _whole(wish["price"], 1, 999_999)
     ):
         p.append("realm.wish is not null or an object of item and price")
     today = r["today"]

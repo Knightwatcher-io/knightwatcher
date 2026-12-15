@@ -951,6 +951,8 @@
     if (groundPart) sc.ground = groundPart;
     // the decor places (format 1.6), and what the layout in use places in them
     if (pack.format[1] >= 6 && has(v, 'decor')) decorate(sc, pack.id === MEDIEVAL ? id : pack.id + '/' + id, v.decor);
+    // the counting corner (format 1.7), where the ledger and the coffer stand
+    if (pack.format[1] >= 7 && has(v, 'realm')) corner(sc, pack.id === MEDIEVAL ? id : pack.id + '/' + id, v.realm);
     return sc;
   }
 
@@ -1408,8 +1410,9 @@
   function filled(parts, sets, limit) {
     try { return join(parts, sets, limit); } catch (e) { wordsFell(e); return null; }
   }
-  /* The word set id of the loaded pack, compiled: its name, watcher and labels as written, and its
-     templates for the quiet line's parts and for the captions, each null when the set gives none. */
+  /* The word set id of the loaded pack, compiled: its name, watcher and labels as written, its
+     templates for the quiet line's parts and for the captions, each null when the set gives none,
+     and its currency, { one, many }, or null. */
   function compileWords(pack, id) {
     const sec = pack.data.words, v = isObj(sec) && isObj(sec[id]) ? sec[id] : null, path = 'words.' + id;
     if (!v) throw new Error(path + ': the pack has no such word set');
@@ -1422,7 +1425,9 @@
       }
       return o;
     };
-    return freeze({ name: v.name, watcher: v.watcher, labels: isObj(v.labels) ? Object.assign({}, v.labels) : {}, quiet: sets('quiet'), captions: sets('captions') });
+    // the money's name (format 1.7), one of it and more than one, or null for the page's "gold"
+    const currency = isObj(v.currency) && typeof v.currency.one === 'string' && typeof v.currency.many === 'string' ? freeze({ one: v.currency.one, many: v.currency.many }) : null;
+    return freeze({ name: v.name, watcher: v.watcher, labels: isObj(v.labels) ? Object.assign({}, v.labels) : {}, quiet: sets('quiet'), captions: sets('captions'), currency });
   }
   /* The fonts the engine ships, by the id an overlay names, as the display's font-family. */
   const FONTS = { vt323: '"VT323", "DejaVu Sans Mono", monospace' };
@@ -1502,6 +1507,10 @@
     // a set that gives none, or cannot, leaves the base world's in place: a television is optional
     KW.tv = tv.tv || baseTv;
     if (api.tv) api.tv.set = tv.tv ? most : BASE;
+    // the counting corner's drawings, from the same set, or the base world's where it gives none
+    const art = cornerOf(most);
+    cornerArt = art.art || cornerOf(BASE).art;
+    publish();
     return st;
   }
   /* The television of the prop set name, as useKinds would put it in KW.tv: { tv, why }, tv null
@@ -1787,7 +1796,7 @@
     restore(); restoreKinds(); restoreCast(); medieval = null; others.clear(); built.clear(); otherWords.clear(); otherOverlays.clear(); wordKeys.clear();
     gen++; api.changes++; wordsKey = null;
     // nothing placed until useKeep() says what is, and every decoration drawn again
-    placedIn.clear(); fallen.clear(); layoutKey = ''; api.keep = null;
+    placedIn.clear(); fallen.clear(); layoutKey = ''; api.keep = null; cornerArt = null; cornerFallen = '';
     const status = api.status = { source: 'code', pack: null, refused: null, scenes: {}, faults: [], note: '' };
     const props = api.props = { source: 'code', set: null, kinds: {}, faults: [] };
     // the television: whether the base world's is the medieval prop set's or the code's, and why
@@ -1941,7 +1950,7 @@
           return throwLine(what, msg);
         } };
         try {
-          const sc = guard(compile(pack, id), part, ['paint', 'paintLayer', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']);
+          const sc = guard(compile(pack, id), part, ['paint', 'paintLayer', 'paintTop', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']);
           KW.scenes[id] = sc;
           Object.defineProperty(KW.scenes, long, { value: sc, enumerable: false, configurable: true, writable: false });
           LONG.push(long);
@@ -2006,7 +2015,7 @@
         if (remembered(long, what, tk)) continue;
         const part = { key: tk, gen, bad: false, code: () => null, fall: msg => { if (KW.scenes[long] === held) delete KW.scenes[long]; return gone(long, what, msg); } };
         let held = null;
-        try { held = guard(compile(p, id), part, ['paint', 'paintLayer', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']); } catch (e) { failed(long, what, e); continue; }
+        try { held = guard(compile(p, id), part, ['paint', 'paintLayer', 'paintTop', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']); } catch (e) { failed(long, what, e); continue; }
         hide(KW.scenes, long, held); OTHER.push(long); st.parts[long] = 'pack';
       }
       for (const id of Object.keys(isObj(d.cast) ? d.cast : {})) {
@@ -2186,18 +2195,27 @@
     return { world: BASE, pack: medieval, keep: isObj(w) && isObj(w.keep) ? w.keep : null };
   }
   /* Puts in use the layout of the world world ('medieval' or a preset's long name), from entry, that
-     world's entry of the shared keep, { placed, away }, or null. Each placement is taken only if its
-     scene draws decorations and has the place, a pack the page has loaded gives the decoration at
-     format 1.6 or later, the world owns it (its preset's keep.free), and it fits the place;
-     one left out goes into KW.world.keep.ignored with its reason. First the owner's, from placed,
-     each decoration once; then, for each place still empty, the world's default (its preset's
-     keep.layout), but a decoration placed already or named in away. With only true, as the address's
-     dc= asks, placed is the whole layout, with no default under it, and a decoration may be placed in
-     more than one place. Returns whether what is drawn changed: each scene's key says so to the
-     engine, which paints its backdrop again. */
-  function useKeep(world, entry, only) {
+     world's entry of the shared keep, { placed, away }, or null, and realm, the realm the collector
+     keeps ({ owned, open, knight }, state.json's realm section) or null for none. Each placement is
+     taken only if its scene draws decorations and has the place, a pack the page has loaded gives
+     the decoration at format 1.6 or later, the world owns it, and it fits the place; one left out
+     goes into KW.world.keep.ignored with its reason. The world owns its preset's keep.free and what
+     the realm owns, bought in any world (realm.owned, or while the realm is open every priced
+     decoration of the packs the page has loaded). First the owner's, from placed, each decoration
+     once; then the knight's, realm.knight[world], each skipped as 'under owner' where the owner
+     placed that decoration, put it away or took the place; then, for each place still empty, the
+     world's default (its preset's keep.layout), but a decoration placed already or named in away.
+     With only true, as the address's dc= asks, the owner's and the knight's are the whole layout,
+     with no default under them, and the owner may place a decoration in more than one place.
+     Returns whether what is drawn changed: each scene's key says so to the engine, which paints its
+     backdrop again. */
+  function useKeep(world, entry, only, realmNow) {
     const w = keepOf(world), all = only === true, given = w.world === (typeof world === 'string' ? world : BASE) && isObj(entry) ? entry : null;
     const free = w.keep && Array.isArray(w.keep.free) ? w.keep.free.map(d => w.pack.id + '/' + d) : [], owned = new Set(free);
+    // what the realm owns, oldest first: bought, or while it is open every priced decoration loaded
+    const r = isObj(realmNow) && realmNow.on !== false ? realmNow : null;
+    const bought = !r ? [] : r.open === true ? priced() : Array.isArray(r.owned) ? r.owned.filter((d, i, a) => typeof d === 'string' && a.indexOf(d) === i) : [];
+    for (const d of bought) owned.add(d);
     const placed = {}, ignored = [], used = new Set();
     const reason = (scene, place, d) => {
       if (typeof scene !== 'string' || !has(KW.scenes, scene) || scene.indexOf(MEDIEVAL + '/') === 0) return 'no such scene';
@@ -2218,9 +2236,24 @@
         if (why) ignored.push({ scene, place, decoration: d, reason: why }); else put(scene, place, d);
       }
     }
+    // the knight's, under the owner's
+    const away = new Set(given && Array.isArray(given.away) ? given.away : []), knight = [], owners = new Set(used), took = s => Object.assign({}, placed[s]);
+    const mineIn = {};
+    for (const sc of Object.keys(placed)) mineIn[sc] = took(sc);
+    const theirs = r && isObj(r.knight) && isObj(r.knight[w.world]) ? r.knight[w.world] : {};
+    for (const scene of Object.keys(theirs)) {
+      if (!isObj(theirs[scene])) continue;
+      for (const place of Object.keys(theirs[scene])) {
+        const d = theirs[scene][place];
+        // under the owner: an item the owner placed anywhere or put away, or a place the owner took
+        const why = reason(scene, place, d) || (owners.has(d) || away.has(d) || (has(mineIn, scene) && has(mineIn[scene], place)) ? 'under owner' : '')
+          || (used.has(d) ? 'it is placed already' : '');
+        if (why) ignored.push({ scene, place, decoration: d, reason: why, by: 'knight' }); else { put(scene, place, d); knight.push({ scene, place, decoration: d }); }
+      }
+    }
     // the world's default, in each place still empty
     if (!all && w.keep && isObj(w.keep.layout)) {
-      const away = new Set(given && Array.isArray(given.away) ? given.away : []), L = w.keep.layout;
+      const L = w.keep.layout;
       for (const s of Object.keys(L)) {
         const scene = w.pack.id === MEDIEVAL ? s : w.pack.id + '/' + s;
         for (const place of Object.keys(L[s])) {
@@ -2245,8 +2278,20 @@
     for (const [scene, list] of next) placedIn.set(scene, list);
     const key = Array.from(next.keys()).sort().map(s => s + '|' + next.get(s).map(p => p.place + '=' + p.long).join(',')).join(';'), changed = key !== layoutKey;
     layoutKey = key;
-    api.keep = { world: w.world, free, placed, stores: free.filter(d => !used.has(d)), ignored };
+    // the stores: what is bought, newest first, then what the world gives, in its order
+    const stores = bought.slice().reverse().filter(d => !free.includes(d) && decorationOf(d)).concat(free).filter(d => !used.has(d));
+    api.keep = { world: w.world, free, placed, knight, stores, ignored };
     return changed;
+  }
+  /* The long name of every decoration for sale (format 1.7) in the packs the page has loaded, the
+     base world's first, each pack's in its own order. */
+  function priced() {
+    const out = [];
+    for (const p of [medieval].concat(Array.from(others.values()))) {
+      if (!p || !isObj(p.decorations)) continue;
+      for (const d of Object.keys(p.decorations)) if (Number.isInteger(p.decorations[d].price) && Array.isArray(p.decorations[d].still)) out.push(p.id + '/' + d);
+    }
+    return out;
   }
   /* fn(), with nothing placed in any scene, and what it returns: for a picture of a scene as its
      own pack draws it. */
@@ -2256,7 +2301,169 @@
     try { return fn(); } finally { bare = was; }
   }
 
+  /* ---- The counting corner -------------------------------------------------------------------
+     A scene of format 1.7 may give its counting corner, realm { ledger, coffer }, the foot of each
+     on the grid (docs/scenes.md, The counting corner). There the engine stands the ledger, 128 by 60,
+     with the purse and its rate written on it, and the coffer, 54 by 40, which a coin drops into as
+     the purse grows. Their drawings are pack data, a prop set's ledger and coffer (docs/cast.md),
+     each drawn from its box's top left: the set the television comes from (useKinds), or the base
+     world's where that set gives none. The figures are the engine's, in D.font: the total at 4 times
+     and the rate under it at 3 times, each centred on the ledger, in its ink, the darkest colour its
+     drawing paints.
+
+     While the realm is on (useRealm), such a scene's key gains '|r:', the figures shown and the
+     drawings' origin; its paint paints the corner after everything else, and so does its paintTop,
+     which sky.js calls after the haze and without the grade so that the ink keeps its contrast by
+     day; its paintLayer never paints it. Its draw draws the falling coins after the scene's own, and
+     its cost takes in the coin's. With the realm off, or no realm section, it keys, paints and draws
+     exactly as before.
+
+     The figures follow the purse with a coin, at most once a minute, changing as the coin lands; a
+     fall in the purse changes them at once with no coin. While a warning or a critical condition
+     shows (lv 3 or more) nothing moves and the figures hold; when the last clears they change at
+     once and three coins drop, 250 ms apart. A frozen shot (t=) shows the figures at once, and with
+     rc=1 one coin caught mid-drop. */
+  const LEDGER = KW.pack.REALM.box.ledger, COFFER = KW.pack.REALM.box.coffer;
+  const FIG = Object.freeze({ k: 4, rateK: 3, top: 4, gap: 4 });
+  const COIN = Object.freeze({ ms: 400, glint: 180, every: 60000, fall: 24, mouth: 12, apart: 250, frozenMs: 200 });
+  let cornerArt = null, cornerFallen = '';
+  const realm = { on: false, purse: 0, total: '', rate: '', shown: null, latest: null, coins: [], last: -Infinity, pending: null, alert: false, t: -Infinity, coinHook: false };
+  /* The corner's drawings of the prop set name: { art, why }, art { ledger, coffer, ink, from } or
+     null with why saying why the set gives none. */
+  function cornerOf(name) {
+    const s = setOf(name);
+    if (!s) return { art: null, why: 'the prop set ' + name + ' is not loaded' };
+    const v = s.pack.data.props[s.set];
+    if (!isObj(v.ledger) || !isObj(v.coffer)) return { art: null, why: 'the prop set ' + name + ' gives no counting corner' };
+    const key = s.pack.id + '/' + s.set + '|corner';
+    if (!built.has(key)) {
+      try {
+        const env = placedEnv(s.pack, 'a prop'), path = 'props.' + s.set, out = { from: s.pack.id + '/' + s.set };
+        for (const k of ['ledger', 'coffer']) out[k] = freeze(v[k].shapes.map((t, i) => shape(t, idx(at(at(path, k), 'shapes'), i), env)));
+        // the ink: the darkest colour the ledger's drawing paints
+        let ink = null;
+        const look = (c, p) => { const f = fill(c, p, env); for (const x of Array.isArray(f) ? f.map(b => b[1]) : [f]) if (typeof x === 'string' && x[0] === '#' && (ink === null || lum(x) < lum(ink))) ink = x; };
+        v.ledger.shapes.forEach((t, i) => { for (const k of ['fill', 'c']) if (has(t, k)) look(t[k], at(idx(at(at(path, 'ledger'), 'shapes'), i), k)); });
+        out.ink = ink || D.C.K;
+        built.set(key, freeze(out));
+      } catch (e) { built.set(key, new Error(message(e))); }
+    }
+    const b = built.get(key);
+    return b instanceof Error ? { art: null, why: b.message } : { art: b, why: '' };
+  }
+  /* The figures as the ledger shows them now. */
+  const shownKey = () => (realm.on && realm.shown ? '|r:' + realm.shown.total + ':' + realm.shown.rate + (cornerArt ? ':' + cornerArt.from : '') : '');
+  /* Puts the realm r in use: null, or the realm off, for none; otherwise { purse, total, rate }, the
+     purse in whole crowns and the ledger's two figures as the collector writes them (state.json's
+     realm.ledger). Returns whether what the ledger shows changed. */
+  function useRealm(r) {
+    const was = shownKey();
+    if (!isObj(r) || r.on === false || !Number.isFinite(r.purse) || typeof r.total !== 'string' || typeof r.rate !== 'string') {
+      realm.on = false; realm.shown = realm.latest = realm.pending = null; realm.coins = [];
+    } else {
+      const next = freeze({ total: r.total, rate: r.rate }), first = !realm.on;
+      realm.coinHook = r.coin === true;
+      if (first || KW.hooks && KW.hooks.frozen) { realm.shown = next; realm.pending = null; }
+      else if (!realm.alert) {
+        // a rise waits for its coin; a fall, or the rate alone, shows at once
+        if (r.purse > realm.purse) realm.pending = next;
+        else { realm.shown = next; realm.pending = null; }
+      }
+      realm.on = true; realm.purse = r.purse; realm.latest = next;
+    }
+    publish();
+    return shownKey() !== was;
+  }
+  /* KW.world.realm: what the ledger shows now, { shown, set }, or null with the realm off. */
+  function publish() { api.realm = realm.on ? freeze({ shown: realm.shown, set: cornerArt ? cornerArt.from : null }) : null; }
+  /* Each frame of a scene with a corner, at the page's time t, in the state s: starts what is due. */
+  function realmTick(t, s) {
+    if (!realm.on || KW.hooks && KW.hooks.frozen || t < realm.t) return;
+    realm.t = t;
+    const alert = !!(s && s.w && s.w.lv >= 3);
+    if (alert) { realm.alert = true; return; }
+    const was = realm.shown;
+    if (realm.alert) {
+      // the last alert cleared: the figures at once, and three coins
+      realm.alert = false; realm.shown = realm.latest; realm.pending = null;
+      for (let i = 0; i < 3; i++) realm.coins.push({ t0: t + i * COIN.apart, dx: [-6, 4, -1][i], to: null });
+      realm.last = t;
+    } else if (realm.pending && t - realm.last >= COIN.every) {
+      realm.coins.push({ t0: t, dx: (Math.round(t / 997) % 9) - 4, to: realm.pending });
+      realm.pending = null; realm.last = t;
+    }
+    for (const c of realm.coins) if (c.to && t - c.t0 >= COIN.ms) { realm.shown = c.to; c.to = null; }
+    while (realm.coins.length && t - realm.coins[0].t0 > COIN.ms + COIN.glint) realm.coins.shift();
+    if (realm.shown !== was) publish();
+  }
+  /* A coin ms into its drop over the mouth at (cx, mouth): a 6 by 6 disc in gold falling 24 pixels,
+     then a glint as it lands. Draws nothing before its start or after its glint. */
+  function coinAt(cx, mouth, ms) {
+    if (ms < 0) return;
+    if (ms < COIN.ms) {
+      const q = ms / COIN.ms, y = Math.round(mouth - COIN.fall + COIN.fall * q * q) - 6;
+      D.ell(cx, y + 3, 3.5, 3.5, D.C.K);
+      D.ell(cx, y + 3, 2.5, 2.5, [[0.35, D.C.G0], [0.75, D.C.G1], [1, D.C.G2]]);
+      D.Rh(cx - 1, y + 1, 1, 1, D.C.W);
+    } else if (ms < COIN.ms + COIN.glint) {
+      const a = ms - COIN.ms < COIN.glint / 2 ? 2 : 1;
+      D.Rh(cx - a, mouth - 2, 2 * a + 1, 1, '#fff6cf'); D.Rh(cx, mouth - 2 - a, 1, 2 * a + 1, '#fff6cf'); D.Rh(cx, mouth - 2, 1, 1, D.C.W);
+    }
+  }
+  /* The corner's drawings and figures, the ledger's box at L and the coffer's at C (top lefts),
+     outside the scene's guard: a corner that throws is not drawn again until the world starts. */
+  function paintCorner(name, L, C) {
+    if (!realm.on || !realm.shown || cornerFallen) return;
+    const was = cur;
+    cur = null;
+    try {
+      const E = named(0, null), art = cornerArt, ink = art ? art.ink : D.C.K, F = D.font, f = realm.shown;
+      if (art) { for (const c of art.ledger) drawShape(c, E, L[0], L[1]); for (const c of art.coffer) drawShape(c, E, C[0], C[1]); }
+      F.text(f.total, L[0] + Math.round((LEDGER[0] - F.textW(f.total, FIG.k)) / 2), L[1] + FIG.top, FIG.k, ink);
+      F.text(f.rate, L[0] + Math.round((LEDGER[0] - F.textW(f.rate, FIG.rateK)) / 2), L[1] + FIG.top + F.h * FIG.k + FIG.gap, FIG.rateK, ink);
+    } catch (e) {
+      try { D.alpha(1); } catch (e2) { /* a context that refuses it keeps its own */ }
+      const msg = cutTo(message(e), 120), ln = 'knightwatcher: the counting corner is not drawn: it threw while drawing: ' + msg;
+      cornerFallen = msg; api.changes++;
+      if (api.status) { api.status.faults.push({ scene: name, reason: 'the counting corner threw while drawing: ' + msg, step: 'corner' }); api.status.note = ln; }
+      say('warn', ln);
+    } finally { cur = was; }
+  }
+  /* Draws the corner's drawing k ('ledger' or 'coffer') in use from its box's top left at (x, y), as
+     the settings screen's Shop shows the coffer. Returns false, drawing nothing, where there is none. */
+  function drawCornerPart(k, x, y) {
+    const art = cornerArt;
+    if (!art || !Array.isArray(art[k])) return false;
+    const E = named(0, null);
+    for (const c of art[k]) drawShape(c, E, x, y);
+    return true;
+  }
+  /* Gives the compiled scene sc, named name, its counting corner at, the pack's realm section. */
+  function corner(sc, name, at) {
+    const L = freeze([at.ledger.x - LEDGER[0] / 2, at.ledger.y - LEDGER[1]]), C = freeze([at.coffer.x - COFFER[0] / 2, at.coffer.y - COFFER[1]]);
+    const mouth = C[1] + COIN.mouth, cx = at.coffer.x;
+    sc.realm = freeze({ ledger: freeze([L[0], L[1], LEDGER[0], LEDGER[1]]), coffer: freeze([C[0], C[1], COFFER[0], COFFER[1]]) });
+    const key = sc.key, paint = sc.paint, draw = sc.draw;
+    // the backdrop's slices for the sky leave the corner to paintTop: a scene with no still layer
+    // of its own gets one that paints what it had
+    if (typeof sc.paintLayer !== 'function') { sc.stillLayers = 1; sc.paintLayer = s => { if (paint) paint(s); }; }
+    sc.key = s => key(s) + shownKey();
+    sc.paint = s => { if (paint) paint(s); paintCorner(name, L, C); };
+    sc.paintTop = () => paintCorner(name, L, C);
+    sc.draw = (t, s) => {
+      draw(t, s);
+      if (!realm.on || cornerFallen) return;
+      if (KW.hooks && KW.hooks.frozen) { if (realm.coinHook && !(s && s.w && s.w.lv >= 3)) coinAt(cx, mouth, COIN.frozenMs); return; }
+      realmTick(t, s);
+      for (const c of realm.coins) coinAt(cx + c.dx, mouth, t - c.t0);
+    };
+    if (Number.isFinite(sc.cost)) {
+      const d = Object.getOwnPropertyDescriptor(sc, 'cost'), base = d.get ? d.get : () => d.value;
+      Object.defineProperty(sc, 'cost', { get: () => base() + (realm.on ? KW.pack.REALM.reserve.frame.cost : 0), enumerable: true, configurable: true });
+    }
+  }
+
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, decorationOf, withoutDecor,
-    status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, changes: 0 };
+    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, decorationOf, withoutDecor, useRealm, cornerOf, coinAt, priced, drawCornerPart,
+    status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, realm: null, changes: 0 };
 })(window.KW);

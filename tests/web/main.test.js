@@ -404,6 +404,45 @@ test('the Decorate page\'s hooks: ds= its scene, dp= the item chosen, dg=<decora
   for (const dg of ['horn', 'horn:480', 'horn:a,b', ':480,690']) assert.equal(keepCalls('http://192.0.2.5:8080/#dg=' + dg, 'medieval').mounted.decorate.drag, null, dg);
 });
 
+// ---- The realm's hooks -----------------------------------------------------------------------------
+
+/* Runs main.js at href, and returns what it gave KW.world.useRealm and the realm it gave useKeep,
+   with the console's warnings and what it gave the settings screen. */
+function realmCalls(href) {
+  const figures = [], realms = [];
+  const rec = run(href, 'dev', { display: { clock: 24 }, store: { world: { id: 'medieval' } }, world: {
+    useRealm: r => { figures.push(JSON.parse(JSON.stringify(r))); return false; },
+    useKeep: (w, e, only, realm) => { realms.push(realm === undefined ? undefined : JSON.parse(JSON.stringify(realm))); return false; } } });
+  return { figures, realms, warned: rec.warned, mounted: rec.mounted };
+}
+
+test('rp= sets the purse and the ledger from it, ro= what is owned, rk= the knight\'s placements and rc=1 a coin mid-drop; rp=off turns the realm off', () => {
+  const got = realmCalls('http://192.0.2.5:8080/#t=0&rp=4812&ro=tankard,kw.example/urn&rk=camp:decor2:birdcage,battlement:decor1:kw.medieval/tankard&rc=1');
+  assert.deepEqual(got.figures.pop(), { purse: 4812, total: '4,812', rate: '+14/h', coin: true });
+  const r = got.realms.pop();
+  assert.deepEqual([r.on, r.purse, r.owned, r.knight], [true, 4812, ['kw.medieval/tankard', 'kw.example/urn'],
+    { medieval: { camp: { decor2: 'kw.medieval/birdcage' }, battlement: { decor1: 'kw.medieval/tankard' } } }]);
+  assert.deepEqual(got.warned, []);
+  // a purse past five figures is written short, as the collector writes it
+  assert.equal(realmCalls('http://192.0.2.5:8080/#rp=240000').figures.pop().total, '240k');
+  // off: no figures, and a realm the keep reads as off
+  const off = realmCalls('http://192.0.2.5:8080/#rp=off&ro=tankard');
+  assert.deepEqual([off.figures.pop(), off.realms.pop()], [null, { on: false }]);
+  // without a hook and with no state file yet, no realm at all
+  const none = realmCalls('http://192.0.2.5:8080/');
+  assert.deepEqual([none.figures.pop(), none.realms.pop()], [null, null]);
+});
+
+test('an rp= or rk= the page cannot read is ignored with a line; the settings screen is given the realm, whether it is served and the order', () => {
+  const got = realmCalls('http://192.0.2.5:8080/#rp=lots&rk=camp:decor2,yard:decor1:banner');
+  assert.deepEqual(got.warned, ['knightwatcher: rp=lots is ignored: it is not a whole number of crowns or off',
+    'knightwatcher: rk=camp:decor2 is ignored: it is not <scene>:<place>:<decoration>']);
+  assert.deepEqual(got.realms.pop().knight, { medieval: { yard: { decor1: 'kw.medieval/banner' } } });
+  assert.equal(typeof got.mounted.realm, 'function');
+  assert.equal(typeof got.mounted.buy, 'function');
+  assert.equal(got.mounted.realm().knight.medieval.yard.decor1, 'kw.medieval/banner');
+});
+
 test('without dc= the settings screen is given no keep hook; with it, the page changes what dc= placed on this display alone', () => {
   assert.equal(keepCalls('http://192.0.2.5:8080/', 'medieval').mounted.keep, null);
   const saved = { medieval: { placed: { camp: { decor2: 'kw.medieval/lantern' } } } };

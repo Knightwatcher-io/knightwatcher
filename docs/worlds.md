@@ -8,8 +8,9 @@ that carries a world as data, its sections, costs and limits, the words, the ove
 presets, and what happens when the settings mix parts of different worlds; format 1.2, which
 adds weapons and foes that fire; format 1.3, which adds a scene's quench and bellows; format 1.4,
 which adds the patrol and the television; format 1.5, which adds the sky, the weather, the
-light and the shadows; and format 1.6, which draws decorations in a scene's decor places and adds
-a preset's `keep`. Format 1.0, the checks and signing, which hold for every pack, are in
+light and the shadows; format 1.6, which draws decorations in a scene's decor places and adds
+a preset's `keep`; and format 1.7, which adds the realm's part: prices, the money's name and the
+counting corner. Format 1.0, the checks and signing, which hold for every pack, are in
 [packs.md](./packs.md).
 
 | Part | Section | Described in |
@@ -22,6 +23,7 @@ a preset's `keep`. Format 1.0, the checks and signing, which hold for every pack
 | one of each part, chosen as a whole | `worlds` | [below](#worlds-as-presets) |
 | the sky, the sun, the moon, the weather and the wind | `skies` | [below](#a-sky-set) |
 | the decorations a household places in the scenes, and those its world owns from the start | `decorations`, a scene's `decor`, a preset's `keep` | [below](#format-16), [packs.md](./packs.md#decorations) |
+| what the realm's shop sells, the money's name and the counting corner | a decoration's `price`, a word set's `currency`, a scene's `realm`, a prop set's `ledger` and `coffer` | [below](#format-17), [packs.md](./packs.md#the-realm-in-format-17) |
 | the watcher's body, outfit and colours | `builds`, `items`, `swatches` | [packs.md](./packs.md) |
 
 The page ships one world, the medieval world, in its own pack, `kw.medieval`, beside the base pack
@@ -33,7 +35,10 @@ three monarchs, the goblin, the fly and the mouser cat), the words, the overlay 
 quiet line and the events' captions from the parts the collector sends, in the world's words, and
 takes the colours and the font of the words over the scene from the world's overlay. Version
 0.12.0, which adds the eight decorations of the starter set, every scene's decor places and the
-preset's `keep` (format 1.6), was signed on 15 December. Signed, it is drawn
+preset's `keep` (format 1.6), was signed on 15 December. Version 0.13.0, of format 1.7, adds the
+realm's ten priced decorations, the currency, crowns, and the counting corner in every scene; its
+signature is that of 0.12.0 until its own signing run, so until then a deployed page and a `dev`
+page alike refuse it at `signature` and draw the medieval world from code. Signed, it is drawn
 from by a deployed page and a `dev` page alike; unsigned, by a `dev` page alone.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
@@ -453,10 +458,45 @@ most 64 shapes and 8 000 fills, and the 160 000 pixels of `pix` shapes the whole
 At run time a scene's `cost`, which the weather's fall is thinned by, adds the moving cost of each
 decoration placed in it.
 
+## Format 1.7
+
+Format 1.7 adds the realm's part of a world: what its shop sells, what its money is called, and the
+counting corner, where each scene shows the purse. As before, a field a pack of an older format
+does not have is refused there at `fields` by name (`pack.scenes.battlement.realm: is not a field
+here`), a pack of 1.1 to 1.6 reads exactly as before on a page of 1.7, and a page of 1.6 refuses a
+pack of 1.7 at the `format` step. What 1.7 adds:
+
+- **A decoration's `price`**, a whole number from 1 to 999,999, which puts it in the realm's shop
+  ([packs.md](./packs.md#the-realm-in-format-17)). A decoration its own pack's preset gives away in
+  `keep.free` has none. The shop sells the priced decorations of every pack the page loads, shipped
+  or downloaded, and the collector reads the same packs ([display.md](./display.md#the-realm)).
+- **A word set's `currency`**, `{ "one": "crown", "many": "crowns" }`, each 1 to 16 characters:
+  the money's name, which the Shop and the Economy tabs say. A world whose word set gives none says
+  "gold".
+- **A scene's `realm`**, where its counting corner stands: the foot of the ledger and of the coffer
+  ([scenes.md](./scenes.md#the-counting-corner)).
+- **A prop set's `ledger` and `coffer`**, the corner's two drawings, given together
+  ([cast.md](./cast.md#the-counting-corner)).
+- **A reserve** in the counts of each scene with a corner.
+
+Nothing in it runs: a price is a number, a currency two words, a corner two points and two lists of
+shapes. The figures on the ledger are the engine's, drawn in its own 5 by 7 font, never the pack's.
+`tests/web/format-1.7.test.js` checks every rule of the format.
+
+### The corner's reserve
+
+Each scene that gives a `realm` keeps room in its counts for the corner, whatever the prop set in
+use draws there: 192 shapes and 13 300 fills in its still layers, for the ledger (up to 32 shapes
+and 8 000 fills), the coffer (up to 32 and 3 000) and the figures written on the ledger, and 8
+shapes and 200 fills in each frame, for the coin that drops into the coffer. Like the decor places'
+reserve it is added before the caps are applied, and the loaded pack's `world.scenes` gives it as
+`realm: { still: { n, cost }, frame: { n, cost } }`. At run time a scene's `cost` adds 200 while the
+realm is on.
+
 ## Words and the overlay
 
-A word set is `{ name, watcher, labels, quiet, captions }`, `name` (1 to 48 characters) and
-`watcher` (1 to 32) required. `labels` names any of `watcher`, `patron`, `build`, `tabard`, `plume`,
+A word set is `{ name, watcher, labels, quiet, captions }`, and from format 1.7 `currency` too,
+`name` (1 to 48 characters) and `watcher` (1 to 32) required. `labels` names any of `watcher`, `patron`, `build`, `tabard`, `plume`,
 `helmet`, `foe`, `critter` and `pet`, each 1 to 32 characters. `quiet` gives templates for the parts of the
 quiet line, `captions` for the events, each 1 to 8 templates:
 
@@ -682,8 +722,8 @@ preset is complete.
 
 ## The medieval world's pack
 
-`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 6]`,
-version 0.12.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
+`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 7]`,
+version 0.13.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
 `tools/pack-carrier.js` like the base pack's ([library.md](./library.md#carriers)), and `index.html`
 loads it after the base pack's. It holds:
 
@@ -903,8 +943,10 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 420 833 bytes unsigned, against the 512 KiB a
-pack may; the cat's stamps are 106 KB of it, the lamps' 15 KB and the decorations' 26 KB. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
+court counts none of them. The whole file weighs 460 961 bytes unsigned, against the 512 KiB a
+pack may; the cat's stamps are 106 KB of it, the lamps' 15 KB and the starter set's decorations
+26 KB, and the realm's part of 0.13.0, the ten priced decorations and the counting corner, adds
+40 KB. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each
 frame and 1 for what falls, against a limit of 200 for each. The cat's poses cost from 621 fills
 (calico, resting) to 1 263 (ginger, the pounce), against a limit of 8 000 for each, and its stamps
@@ -934,6 +976,42 @@ are seven sprigs and two lavender spikes tied to a hook. The wall hanging is red
 lattice, a gold border and a fringe. Together they give every place of every scene something that
 fits.
 
+The ten priced decorations are the realm's first shop (format 1.7), drawn to the same rules. Each
+fits at least two places of the seven scenes.
+
+| Id | Name | Fits | Box | Shapes | Price | Moving part |
+|---|---|---|---|---|---|---|
+| `tankard` | Pewter tankard | surface, floor | 24 by 26 | 19 | 40 | none |
+| `horseshoe` | Horseshoe | hang | 30 by 34 | 20 | 80 | none |
+| `pennant` | Pennant | hang | 44 by 64 | 19 | 150 | none |
+| `birdcage` | Songbird cage | hang | 36 by 64 | 30 | 300 | 8 shapes, 48 fills: the bird hops on its perch, every 3.6 s |
+| `hourglass` | Hourglass | surface, floor | 26 by 44 | 26 | 600 | 6 shapes, 6 fills: the falling sand, every 0.6 s |
+| `antlers` | Stag antlers | hang | 64 by 52 | 37 | 1 200 | none |
+| `swords` | Crossed swords | hang | 60 by 72 | 27 | 2 500 | none |
+| `candelabrum` | Candelabrum | surface, floor | 44 by 48 | 44 | 5 000 | 12 shapes, 57 fills: three flames taking turns, their colour breathing, every 0.9 s |
+| `dragon` | Dragon's head | hang | 64 by 64 | 33 | 10 000 | 2 shapes, 6 fills: the eye's ember, `decor.eye`, breathing every 2.4 s |
+| `crown` | Royal crown | hang | 56 by 64 | 54 | 20 000 | 6 shapes, 6 fills: two glints on its jewels, every 3 s |
+
+The word set's currency is `{ "one": "crown", "many": "crowns" }`. The prop set `props.medieval`
+gives the corner's drawings: the ledger, a parchment in a dark wooden frame, 20 shapes and 372
+fills, its ink `@base.k`, the darkest colour it paints; and the coffer, a banded chest heaped with
+gold, 25 shapes and 254 fills. Each scene's corner stands on the front of the floor,
+clear of the decor places and of the ground places' devices, and where no shadow of the knight's
+falls on the figures, so they read at 4.5:1 or better by day and by night. In the yard and the
+cellar the lamp throws the knight's shadow to the right, so the corner stands left of the knight. In the
+house the fire throws it far to the left, so the ledger stands right of the knight, in front of
+the side table, with the coffer on its left:
+
+| Scene | Ledger's foot | Coffer's foot |
+|---|---|---|
+| battlement | 402, 598 | 527, 596 |
+| camp | 510, 598 | 635, 596 |
+| yard | 354, 598 | 479, 596 |
+| cellar | 420, 598 | 545, 596 |
+| smithy | 360, 598 | 485, 596 |
+| house | 732, 598 | 607, 596 |
+| court | 668, 598 | 793, 596 |
+
 The scenes' decor places, eleven in all:
 
 | Scene | Place | Kind | x, y | w by h | Where |
@@ -955,21 +1033,22 @@ battlement, the horn in the camp, the banner in the yard, the shield in the hous
 the smithy. The candlestick, the cask and the wall hanging start in the stores, and the cellar and
 the court start bare, since they show only during an alert.
 
-With its places' reserve ([The reserve](#the-reserve)) each scene comes to:
+With its places' reserve ([The reserve](#the-reserve)) and its corner's
+([The corner's reserve](#the-corners-reserve)) each scene comes to:
 
-| Scene | Places | Still layers, the weather's and the reserve | One frame, the weather's and the reserve | Left in a frame |
+| Scene | Places | Still layers, the weather's and the reserves | One frame, the weather's and the reserves | Left in a frame |
 |---|---|---|---|---|
-| battlement | 1 | 406 shapes, 18 821 fills | 22 shapes, 13 901 fills | 2 099 |
-| camp | 2 | 184 shapes, 58 291 fills | 39 shapes, 14 682 fills | 1 318 |
-| yard | 2 | 425 shapes, 30 301 fills | 76 shapes, 14 812 fills | 1 188 |
-| house | 1 | 422 shapes, 79 163 fills | 68 shapes, 4 020 fills | 11 980 |
-| smithy | 1 | 403 shapes, 23 300 fills | 70 shapes, 2 453 fills | 13 547 |
-| cellar | 2 | 568 shapes, 92 803 fills | 35 shapes, 920 fills | 15 080 |
-| court | 2 | 541 shapes, 66 743 fills | 51 shapes, 1 704 fills | 14 296 |
+| battlement | 1 | 598 shapes, 32 121 fills | 30 shapes, 14 101 fills | 1 899 |
+| camp | 2 | 376 shapes, 71 591 fills | 47 shapes, 14 882 fills | 1 118 |
+| yard | 2 | 617 shapes, 43 601 fills | 84 shapes, 15 012 fills | 988 |
+| house | 1 | 614 shapes, 92 463 fills | 76 shapes, 4 220 fills | 11 780 |
+| smithy | 1 | 595 shapes, 36 600 fills | 78 shapes, 2 653 fills | 13 347 |
+| cellar | 2 | 760 shapes, 106 103 fills | 43 shapes, 1 120 fills | 14 880 |
+| court | 2 | 733 shapes, 80 043 fills | 59 shapes, 1 904 fills | 14 096 |
 
 against the limits of 2 000 shapes and 200 000 fills for the still layers and 400 shapes and 16 000
 fills for a frame. The yard's frame is the closest: it has room for two more places, and with a
-fifth it would cost the 16 012 fills of the reason in [The reserve](#the-reserve).
+fifth it would cost 16 212 fills.
 
 The pack is signed with `kw1` by a signing run, as the base pack is
 ([development.md](./development.md#signing-the-packs)): version 0.1.0, which held the cellar alone,
@@ -991,8 +1070,13 @@ the bellows and gives the ground devices their rests; it is signed too. Version 
 lights the torch, the sconce, the candle and the keep's windows but by day, shows the camp's
 fireflies at dusk and at night in fair weather, and names `sky.medieval` in the preset; it was signed on 3 December.
 Version 0.12.0, of format `[1, 6]`, adds the eight decorations of the starter set, every scene's
-decor places, the palette set `decor` and the preset's `keep`; it was signed on 15 December. A
+decor places, the palette set `decor` and the preset's `keep`; it was signed on 15 December.
+Version 0.13.0, of format `[1, 7]`, adds the ten priced decorations, the palette entry `decor.eye`,
+the currency, every scene's counting corner and the prop set's ledger and coffer; it waits for its
+signing run, and until then carries 0.12.0's signature, which no longer matches. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s
-colours, while a `dev` page reads it all from the pack.
+colours, while a `dev` page reads it all from the pack once the signature is taken off
+(`node tools/sign-pack.js --unsign`), since a `dev` page refuses a signature that fails as a
+deployed page does and accepts only a pack with none.

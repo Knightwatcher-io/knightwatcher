@@ -447,7 +447,53 @@
                   or null when the file does not say (a collector from before them, or --once
                   run by hand with an older one)
        weather    facts.weather as weatherOf reads it, or null when there is none or it breaks the
-                  contract: the sky is then night, clear and calm (skyOf) */
+                  contract: the sky is then night, clear and calm (skyOf)
+       realm      the knight's purse and shop as realmOf reads it, or null when the file has no
+                  realm section (a collector from before the realm) */
+  /* The realm section of state.json (docs/collector.md, The realm): null when there is none or it
+     is not an object with on; { on: false } while the realm is off; { on: true, open, problem,
+     admin, purse: null } while the collector keeps a realm it cannot read; and otherwise { on, open,
+     purse, earned, rate, ledger: { total, rate }, renown: { score, days, fixes }, owned, knight,
+     wish, today: { crowns, wages }, orders, admin, problem }. A field of the wrong type is put right
+     as nothing: a ledger figure that is not 1 to 6 of the font's characters is '', and the corner
+     is then not drawn. */
+  const LEDGER_TEXT = /^[0-9,.kM+\/h]{1,6}$/, ORDER_ID = /^[0-9a-f]{32}$/;
+  const whole = v => (Number.isInteger(v) && v >= 0 ? v : 0);
+  function realmOf(r) {
+    if (!isObj(r) || typeof r.on !== 'boolean') return null;
+    if (!r.on) return { on: false };
+    const open = r.open === true, problem = typeof r.problem === 'string' ? r.problem : null;
+    const admin = isObj(r.admin) && typeof r.admin.id === 'string' && typeof r.admin.ok === 'boolean' ? { id: r.admin.id, ok: r.admin.ok, reason: str(r.admin.reason) } : null;
+    if (!Number.isInteger(r.purse)) return { on: true, open, problem, admin, purse: null };
+    const L = isObj(r.ledger) ? r.ledger : {}, rn = isObj(r.renown) ? r.renown : {}, td = isObj(r.today) ? r.today : {};
+    const knight = {};
+    if (isObj(r.knight)) for (const w of Object.keys(r.knight)) {
+      if (!isObj(r.knight[w])) continue;
+      knight[w] = {};
+      for (const sc of Object.keys(r.knight[w])) if (isObj(r.knight[w][sc])) {
+        knight[w][sc] = {};
+        for (const pl of Object.keys(r.knight[w][sc])) if (typeof r.knight[w][sc][pl] === 'string') knight[w][sc][pl] = r.knight[w][sc][pl];
+      }
+    }
+    return {
+      on: true, open, purse: whole(r.purse), earned: whole(r.earned), rate: whole(r.rate),
+      ledger: { total: typeof L.total === 'string' && LEDGER_TEXT.test(L.total) ? L.total : '', rate: typeof L.rate === 'string' && LEDGER_TEXT.test(L.rate) ? L.rate : '' },
+      renown: { score: whole(rn.score), days: whole(rn.days), fixes: whole(rn.fixes) },
+      owned: Array.isArray(r.owned) ? r.owned.filter(x => typeof x === 'string') : [],
+      knight,
+      wish: isObj(r.wish) && typeof r.wish.item === 'string' && Number.isInteger(r.wish.price) ? { item: r.wish.item, price: r.wish.price } : null,
+      today: { crowns: whole(td.crowns), wages: whole(td.wages) },
+      orders: Array.isArray(r.orders) ? r.orders.filter(o => isObj(o) && typeof o.id === 'string' && ORDER_ID.test(o.id) && typeof o.result === 'string').map(o => ({ id: o.id, result: o.result })) : [],
+      admin, problem
+    };
+  }
+  /* The ledger's figures as the collector writes them, for the page's own hooks and the demo: the
+     purse in at most five characters (collector/text.py short_count: 4,812, 11.3k, 240k, 1.4M, a
+     figure that rounds up to 100.0 taking the next form, so 99,950 is 100k), and the hourly rate
+     (collector/realm/shop.py ledger_rate: +14/h up to +999/h, then +1k/h). */
+  const tenths = (x, unit) => { const f = x.toFixed(1); return Number(f) < 100 ? f + unit : Math.max(Math.floor(x), 100) + unit; };
+  const shortCount = n => (n < 1e4 ? Math.floor(n).toLocaleString('en-GB') : n < 1e6 ? tenths(n / 1e3, 'k') : tenths(n / 1e6, 'M'));
+  const ledgerRate = n => (n < 1000 ? '+' + n + '/h' : '+' + Math.floor(n / 1000) + 'k/h');
   function map(file, nowMs) {
     if (!isObj(file)) return { ok: false, problem: 'malformed', generatedAt: null };
     const gen = typeof file.generated_at === 'string' ? Date.parse(file.generated_at) : NaN;
@@ -497,6 +543,7 @@
         return { name: k, ok: e.ok === true, at: Number.isFinite(at) ? at : null, error: str(e.error) };
       }) : [],
       analytics: isObj(file.analytics) && typeof file.analytics.on === 'boolean' ? file.analytics.on : null,
+      realm: realmOf(file.realm),
       weather: weatherOf(facts.weather),
       // a weather section given but refused for a breach of the contract: the status page says so,
       // rather than that the collector reads no weather
@@ -632,7 +679,7 @@
 
   const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
     SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput,
-    RAIN_KINDS, tempNow, temperature, readout, readingsHooks };
+    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, shortCount, ledgerRate };
   KW.state = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? (window.KW = window.KW || {}) : {});
