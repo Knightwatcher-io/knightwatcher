@@ -1729,9 +1729,10 @@ sleep_times = 0              # nothing earned at night
 ```
 
 `[realm]` holds the realm's two switches, set here or on the admin page, never on a wall.
-`enabled = false` turns the realm off: no coffer on the wall, no earning and no shop, and the
-collector leaves the realm file as it is, so turning it on again resumes from the same purse,
-with nothing paid for the time it was off. `open = true` makes every item free to place: the
+`enabled = false` turns the realm off: no coffer on the wall, no earning and no shop. The items
+bought stay where they hang, and the Decorate page still moves them. The collector leaves the realm
+file as it is, so turning it on again resumes from the same purse, with nothing paid for the time it
+was off. `open = true` makes every item free to place: the
 knight stops shopping and nothing is bought, while earning and renown go on, so turning it off
 again finds the purse as it would have been.
 

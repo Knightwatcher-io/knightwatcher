@@ -233,3 +233,24 @@ test('the knight\'s placements go under the owner\'s, over the world\'s default,
   assert.deepEqual(plain(m.W.keep.placed.court), { decor1: M('dragon') });
   assert.deepEqual(plain(m.W.priced()), Object.keys(PRICED).map(M));
 });
+
+test('with the realm off what was bought stays drawn where the knight or the owner put it, and the rest waits in the stores; an item that was only open does not', () => {
+  const m = load(), drawn = scene => m.KW.scenes[scene].key(quiet);
+  const owned = [M('tankard'), M('birdcage'), M('pennant')], knight = { medieval: { camp: { decor2: M('birdcage') } } };
+  // the pennant hung by the owner, and the dragon, put up while everything was open
+  const entry = { placed: { cellar: { decor1: M('pennant') }, court: { decor1: M('dragon') } }, away: [] };
+  const lay = realm => { m.W.useKeep('medieval', entry, false, realm); return plain(m.W.keep); };
+  const on = lay({ on: true, open: false, owned, knight }), keys = [drawn('camp'), drawn('cellar')];
+  const off = lay({ on: false, owned, knight });
+  assert.deepEqual(off, on);
+  assert.deepEqual([drawn('camp'), drawn('cellar')], keys);
+  assert.deepEqual([off.placed.camp.decor2, off.placed.cellar.decor1, off.stores[0]], [M('birdcage'), M('pennant'), M('tankard')]);
+  assert.deepEqual(off.knight, [{ scene: 'camp', place: 'decor2', decoration: M('birdcage') }]);
+  // open counts only while the realm is on
+  assert.equal(lay({ on: true, open: true, owned, knight }).placed.court.decor1, M('dragon'));
+  const shut = lay({ on: false, open: true, owned, knight });
+  assert.deepEqual(shut, off);
+  assert.deepEqual(shut.ignored, [{ scene: 'court', place: 'decor1', decoration: M('dragon'), reason: 'the world does not own it' }]);
+  // off with nothing said of what is owned, as a collector of 0.7.0 writes it: nothing bought
+  assert.deepEqual([lay({ on: false }).knight, plain(m.W.keep.placed.camp).decor2], [[], undefined]);
+});

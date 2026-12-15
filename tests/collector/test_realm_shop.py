@@ -13,6 +13,7 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 
 from collector import contract
 from collector.realm import catalogue, earn, shop
@@ -25,7 +26,18 @@ PRICES = CAT.prices
 T0 = dt.datetime(2026, 12, 23, 18, 0, 0, tzinfo=dt.UTC)
 TANKARD, HORSESHOE, PENNANT = "kw.medieval/tankard", "kw.medieval/horseshoe", "kw.medieval/pennant"
 BIRDCAGE, CROWN = "kw.medieval/birdcage", "kw.medieval/crown"
+IP_BANNED = {"seq": 1, "type": "ip_banned", "count": 1}
 UNWELL = {"id": "container_unhealthy", "level": "warning"}
+
+# A realm file's items and placements, and what the section shows of them with the realm off.
+HUNG = {
+    "owned": [
+        {"item": TANKARD, "at": "2026-12-20T20:51:14Z", "by": "knight"},
+        {"item": BIRDCAGE, "at": "2026-12-21T20:51:14Z", "by": "owner"},
+    ],
+    "knight": {"medieval": {"camp": {"decor2": TANKARD}}},
+}
+SHOWN = {"on": False, "owned": [TANKARD, BIRDCAGE], "knight": HUNG["knight"]}
 
 
 class WishListTest(unittest.TestCase):
@@ -250,13 +262,100 @@ class EarningTest(Harness):
         self.assertEqual(self.realm_on_disk(), before)
         self.assertFalse(os.path.exists(os.path.join(self.out, realm_file.FILE)))
 
-    def test_the_realm_off_reads_and_writes_nothing(self):
+    def test_the_realm_off_with_no_file_writes_nothing(self):
         self.config = self.make({"realm": {"enabled": False}})
         self.assertEqual(self.poll(), {"on": False})
         self.assertEqual(os.listdir(self.var), [])
         self.config = self.make({})
         self.assertEqual(self.poll()["purse"], 0)
         self.assertTrue(os.path.exists(os.path.join(self.var, realm_file.FILE)))
+
+    def off(self) -> None:
+        self.config = self.make({"realm": {"enabled": False}})
+
+    def stat(self) -> tuple:
+        """The realm file's bytes, inode and modification time, and every name beside it."""
+        path = os.path.join(self.var, realm_file.FILE)
+        with open(path, "rb") as fh:
+            data = fh.read()
+        st = os.stat(path)
+        return data, st.st_ino, st.st_mtime_ns, sorted(os.listdir(self.var))
+
+    def test_the_realm_off_gives_what_is_owned_and_leaves_the_file_as_it_is(self):
+        # out of range, so mended in memory: the file itself is not
+        self.seed(412, earned=-1, **HUNG)
+        self.off()
+        before = self.stat()
+        reads = []
+        read = realm_file.read
+        with unittest.mock.patch.object(
+            realm_file, "read", lambda *a: (reads.append(a), read(*a))[1]
+        ):
+            for _ in range(5):
+                self.assertEqual(self.poll(after_s=90, events=[IP_BANNED]), SHOWN)
+            self.keeper.close(self.at)
+            self.assertEqual(self.stat(), before)
+            self.assertEqual(os.listdir(self.out), [])
+            self.assertEqual(len(reads), 1, "read once while the file stands")
+            # replaced by hand: read again
+            self.seed(412)
+            self.assertEqual(self.poll(), {"on": False, "owned": [], "knight": {}})
+            self.poll()
+            self.assertEqual(len(reads), 2)
+        os.remove(os.path.join(self.var, realm_file.FILE))
+        self.assertEqual(self.poll(), {"on": False})
+
+    def test_the_realm_off_and_on_again_in_one_run(self):
+        self.settings(economy={"preset": "fast"})
+        self.seed(50)
+        self.poll()
+        s = self.poll()
+        self.assertEqual(s["owned"], [TANKARD], "the knight bought it")
+        self.assertTrue(s["knight"])
+        purse = s["purse"]
+        self.off()
+        # at once, on the first poll with it off
+        self.assertEqual(self.poll(), {"on": False, "owned": s["owned"], "knight": s["knight"]})
+        before = self.stat()
+        for _ in range(3):
+            self.poll(after_s=600, events=[IP_BANNED])
+        self.assertEqual(self.stat(), before)
+        self.config = self.make({})
+        again = self.poll(after_s=600)
+        self.assertEqual(
+            (again["purse"], again["owned"], again["knight"]), (purse, s["owned"], s["knight"])
+        )
+        for _ in range(10):
+            s = self.poll(after_s=30)
+        self.assertGreater(s["purse"], purse, "and earns again")
+
+    def test_the_realm_off_leaves_a_file_it_cannot_use_where_it_is(self):
+        self.off()
+        path = os.path.join(self.var, realm_file.FILE)
+        for data, how in ((b"{", "damaged"), (b'{"v": 2}', "newer")):
+            with open(path, "wb") as fh:
+                fh.write(data)
+            before = self.stat()
+            with self.assertLogs("collector", "WARNING") as said:
+                for _ in range(3):
+                    self.assertEqual(self.poll(), {"on": False})
+            self.assertEqual(len(said.output), 1)
+            self.assertIn(f"the realm file is {how}", said.output[0])
+            self.assertEqual(self.stat(), before)
+        # on again, the damaged file is set aside as at any start
+        with open(path, "wb") as fh:
+            fh.write(b"{")
+        self.poll()
+        self.config = self.make({})
+        self.assertEqual(self.poll()["problem"], realm_file.SET_ASIDE_EMPTY)
+
+    def test_once_with_the_realm_off_gives_what_is_owned(self):
+        self.seed(412, **HUNG)
+        self.off()
+        self.keeper = shop.Keeper(self.var, self.out, self.server, catalogue=CAT, once=True)
+        before = self.stat()
+        self.assertEqual(self.poll(), SHOWN)
+        self.assertEqual((self.stat(), os.listdir(self.out)), (before, []))
 
     def test_a_newer_file_earns_and_writes_nothing(self):
         self.seed(10, v=2)

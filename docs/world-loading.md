@@ -267,8 +267,10 @@ is the realm in use, as `KW.state.realmOf` gives it (state.json's `realm`, or th
 address's `rp=`, `ro=` and `rk=` over it), or `null`.
 
 What the world owns is its preset's `keep.free` and what the realm owns: `realm.owned`, bought in any
-world, or, while the realm is open, every priced decoration loaded (`priced()`). `useKeep` works out
-what each scene draws in three passes:
+world, or, while the realm is on and open, every priced decoration loaded (`priced()`). With the
+realm off (`on` false) `realm.owned` and `realm.knight` count as they do with it on, so what was
+bought stays drawn; `open` does not, so an item that was free to place and never bought goes.
+`useKeep` works out what each scene draws in three passes:
 
 1. **The owner's placements**, from `placed`, each decoration once.
 2. **The knight's placements**, from `realm.knight[world]`, each skipped as `under owner` where the
@@ -316,8 +318,8 @@ A scene of format 1.7 with a `realm` shows the counting corner while the realm i
 ([scenes.md](./scenes.md#how-a-scene-compiles)). Whenever `main.js` applies the settings, and on
 each new state file, it calls `KW.world.useRealm(r)` with the purse, the ledger's two figures as the
 collector wrote them (`realm.ledger.total` and `.rate`) and the address's `rc=`, or `null` when the
-realm is off, missing or has no purse; then `useKeep` with the realm, when what is owned or placed by
-the knight changed. The first figures show at once; after that a rise waits for its coin and a fall
+realm is off, missing or has no purse; then `useKeep` with the realm, on or off, when what is owned
+or placed by the knight changed. The first figures show at once; after that a rise waits for its coin and a fall
 shows at once, so `KW.world.realm.shown` is what the ledger shows now, which the settings screen's
 pictures are keyed by. The drawings are the prop set's that `useKinds` chose, or the base world's.
 

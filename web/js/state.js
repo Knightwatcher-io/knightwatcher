@@ -451,21 +451,18 @@
        realm      the knight's purse and shop as realmOf reads it, or null when the file has no
                   realm section (a collector from before the realm) */
   /* The realm section of state.json (docs/collector.md, The realm): null when there is none or it
-     is not an object with on; { on: false } while the realm is off; { on: true, open, problem,
-     admin, purse: null } while the collector keeps a realm it cannot read; and otherwise { on, open,
-     purse, earned, rate, ledger: { total, rate }, renown: { score, days, fixes }, owned, knight,
-     wish, today: { crowns, wages }, orders, admin, problem }. A field of the wrong type is put right
+     is not an object with on; { on: false, owned, knight } while the realm is off, since what is
+     owned stays where it hangs, each empty when the file does not give it; { on: true, open,
+     problem, admin, purse: null } while the collector keeps a realm it cannot read; and otherwise
+     { on, open, purse, earned, rate, ledger: { total, rate }, renown: { score, days, fixes }, owned,
+     knight, wish, today: { crowns, wages }, orders, admin, problem }. A field of the wrong type is put right
      as nothing: a ledger figure that is not 1 to 6 of the font's characters is '', and the corner
      is then not drawn. */
   const LEDGER_TEXT = /^[0-9,.kM+\/h]{1,6}$/, ORDER_ID = /^[0-9a-f]{32}$/;
   const whole = v => (Number.isInteger(v) && v >= 0 ? v : 0);
-  function realmOf(r) {
-    if (!isObj(r) || typeof r.on !== 'boolean') return null;
-    if (!r.on) return { on: false };
-    const open = r.open === true, problem = typeof r.problem === 'string' ? r.problem : null;
-    const admin = isObj(r.admin) && typeof r.admin.id === 'string' && typeof r.admin.ok === 'boolean' ? { id: r.admin.id, ok: r.admin.ok, reason: str(r.admin.reason) } : null;
-    if (!Number.isInteger(r.purse)) return { on: true, open, problem, admin, purse: null };
-    const L = isObj(r.ledger) ? r.ledger : {}, rn = isObj(r.renown) ? r.renown : {}, td = isObj(r.today) ? r.today : {};
+  /* What is owned, the long names in the order bought, and where the knight placed it, by world,
+     scene and place: the same with the realm on and off. */
+  function ownedOf(r) {
     const knight = {};
     if (isObj(r.knight)) for (const w of Object.keys(r.knight)) {
       if (!isObj(r.knight[w])) continue;
@@ -475,12 +472,21 @@
         for (const pl of Object.keys(r.knight[w][sc])) if (typeof r.knight[w][sc][pl] === 'string') knight[w][sc][pl] = r.knight[w][sc][pl];
       }
     }
+    return { owned: Array.isArray(r.owned) ? r.owned.filter(x => typeof x === 'string') : [], knight };
+  }
+  function realmOf(r) {
+    if (!isObj(r) || typeof r.on !== 'boolean') return null;
+    const own = ownedOf(r);
+    if (!r.on) return { on: false, owned: own.owned, knight: own.knight };
+    const open = r.open === true, problem = typeof r.problem === 'string' ? r.problem : null;
+    const admin = isObj(r.admin) && typeof r.admin.id === 'string' && typeof r.admin.ok === 'boolean' ? { id: r.admin.id, ok: r.admin.ok, reason: str(r.admin.reason) } : null;
+    if (!Number.isInteger(r.purse)) return { on: true, open, problem, admin, purse: null };
+    const L = isObj(r.ledger) ? r.ledger : {}, rn = isObj(r.renown) ? r.renown : {}, td = isObj(r.today) ? r.today : {};
     return {
       on: true, open, purse: whole(r.purse), earned: whole(r.earned), rate: whole(r.rate),
       ledger: { total: typeof L.total === 'string' && LEDGER_TEXT.test(L.total) ? L.total : '', rate: typeof L.rate === 'string' && LEDGER_TEXT.test(L.rate) ? L.rate : '' },
       renown: { score: whole(rn.score), days: whole(rn.days), fixes: whole(rn.fixes) },
-      owned: Array.isArray(r.owned) ? r.owned.filter(x => typeof x === 'string') : [],
-      knight,
+      owned: own.owned, knight: own.knight,
       wish: isObj(r.wish) && typeof r.wish.item === 'string' && Number.isInteger(r.wish.price) ? { item: r.wish.item, price: r.wish.price } : null,
       today: { crowns: whole(td.crowns), wages: whole(td.wages) },
       orders: Array.isArray(r.orders) ? r.orders.filter(o => isObj(o) && typeof o.id === 'string' && ORDER_ID.test(o.id) && typeof o.result === 'string').map(o => ({ id: o.id, result: o.result })) : [],

@@ -1171,18 +1171,24 @@ test('decorate writes what the owner sees: a change puts one item up or away, an
 });
 
 /* The page's scripts as index.html loads them, but the carriers and the files that drive the page,
-   with the medieval pack started: its KW, built once. */
-let pageKW = null;
-function withMedieval() {
-  if (pageKW) return pageKW;
+   with the medieval pack started, in the document doc, with globals what else the page finds about
+   it: its KW. */
+const quietCtx = () => new Proxy({}, { set() { return true; }, get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}) });
+function startMedieval(doc, globals) {
   const index = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
   const page = [...index.matchAll(/<script src="([^"?]+)"><\/script>/g)].map(m => m[1]).filter(f => !f.startsWith('packs/') && !['js/demo.js', 'js/main.js'].includes(f));
-  const quiet = new Proxy({}, { set() { return true; }, get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}) });
-  const box = vm.createContext({ window: {}, console: { info() {}, warn() {} }, document: { createElement: () => ({ width: 0, height: 0, getContext: () => quiet }) } });
+  const box = vm.createContext(Object.assign({ window: Object.assign({}, globals), console: { info() {}, warn() {} }, document: doc }, globals));
   for (const f of page) { if (box.window.KW) box.KW = box.window.KW; vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f }); }
-  pageKW = box.window.KW;
-  pageKW.knight.start([], false);
-  pageKW.world.start([SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'))], true);
+  const KW = box.window.KW;
+  KW.knight.start([], false);
+  KW.world.start([SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'))], true);
+  return KW;
+}
+/* The same in a document that makes canvases alone, built once. */
+let pageKW = null;
+function withMedieval() {
+  const quiet = quietCtx();
+  if (!pageKW) pageKW = startMedieval({ createElement: () => ({ width: 0, height: 0, getContext: () => quiet }) });
   return pageKW;
 }
 
@@ -1196,6 +1202,78 @@ test('the layout decorate works from is the one the page draws: KW.world.useKeep
     assert.deepEqual(SCREEN.decorLayout(e, w), plain(W.keep.placed), JSON.stringify(e));
     assert.deepEqual(SCREEN.decorStores(SCREEN.decorLayout(e, w), w), plain(W.keep.stores), JSON.stringify(e));
   }
+});
+
+/* ---- The screen mounted in a small document ------------------------------------------------------
+   Elements that keep their children, classes, attributes and listeners, 960 by 600 each, with the
+   selectors settings.js asks for: .class, tag, [data-focus="..."] and canvas[data-...], which the
+   page tested here never holds. */
+class El {
+  constructor(tag) { Object.assign(this, { tag, children: [], parent: null, dataset: {}, attrs: {}, listeners: {}, style: {}, className: '', own: '', hidden: false, width: 0, height: 0, ctx: quietCtx() }); }
+  set textContent(v) { this.children = []; this.own = String(v); }
+  get textContent() { return this.own + this.children.map(c => c.textContent).join(''); }
+  get classes() { return this.className.split(' ').filter(Boolean); }
+  get classList() { const at = (c, on) => { this.className = this.classes.filter(x => x !== c).concat(on ? [c] : []).join(' '); }; return { add: c => at(c, true), remove: c => at(c, false), toggle: at }; }
+  appendChild(c) { c.parent = this; this.children.push(c); return c; }
+  append(...cs) { for (const c of cs) this.appendChild(c); }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  removeAttribute(k) { delete this.attrs[k]; }
+  addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+  // Enter or Space on a button: a click no pointer made
+  click() { for (const f of this.listeners.click || []) f({ type: 'click', detail: 0 }); }
+  focus() {}
+  contains(e) { for (; e; e = e.parent) if (e === this) return true; return false; }
+  getContext() { return this.ctx; }
+  getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 600 }; }
+  all() { return this.children.flatMap(c => [c, ...c.all()]); }
+  querySelectorAll(sel) {
+    const f = /^\[data-focus="([^"]*)"\]$/.exec(sel);
+    return this.all().filter(e => (f ? e.dataset.focus === f[1] : sel[0] === '.' ? e.classes.includes(sel.slice(1)) : e.tag === sel));
+  }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+}
+/* The settings screen over the medieval world, with the realm given.now in use and the keep in a
+   store of its own, the scenes laid out again on each change of it, as main.js does. */
+function mounted(given) {
+  const ids = {}, at = id => (ids[id] = new El('div'));
+  const kws = at('kws'), cue = at('kws-cue'), main = at('kws-main'), part = (tag, cls) => Object.assign(new El(tag), { className: cls }), rail = part('nav', 'kws-rail');
+  cue.appendChild(part('span', 'kws-cue-bar'));
+  kws.append(part('div', 'kws-panel'), rail, main, at('kws-foot'), at('kws-scope'), at('kws-done'));
+  const doc = { createElement: t => new El(t), createTextNode: t => Object.assign(new El('#text'), { own: t }), getElementById: id => ids[id] || null, addEventListener() {}, activeElement: null };
+  const KW = startMedieval(doc, { addEventListener() {}, performance: { now: () => 0 }, requestAnimationFrame() {}, setInterval: () => 0, clearInterval() {} });
+  const store = KW.settings.create({ storage: storage().get, pack: () => KW.knight.basePack(), say() {} });
+  const lay = () => { KW.world.useKeep('medieval', store.now().keep.medieval || null, false, given.now); };
+  store.on(lay); lay();
+  const screen = KW.settings.mount({ store, surface: new El('div'), info: () => ({ version: 'dev', mode: 'live', view: null }), time: () => 0, realm: () => given.now, served: () => true });
+  const focus = f => main.querySelector('[data-focus="' + f + '"]');
+  return { W: KW.world, lay, screen, rail, main, focus, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
+}
+
+test('with the realm off the Decorate page stands alone, with no Shop and no Economy, and still lists and moves what was bought', () => {
+  const owned = [D('tankard'), D('birdcage'), D('pennant')], knight = { medieval: { camp: { decor2: D('birdcage') } } };
+  const given = { now: { on: true, open: false, purse: 412, owned, knight, orders: [], ledger: { total: '412', rate: '+14/h' }, today: { crowns: 0, wages: 0 } } };
+  const m = mounted(given), tabs = () => m.main.querySelectorAll('.krl-tab').map(b => b.textContent), entry = () => m.rail.children[1].textContent;
+  m.screen.open('decorate');
+  assert.deepEqual([entry(), tabs()], ['Realm', ['DECORATE', 'SHOP', 'ECONOMY']]);
+  given.now = { on: false, owned, knight };
+  m.lay();
+  // on the Shop's tab, as set=shop opens it
+  m.screen.open('shop');
+  assert.deepEqual([entry(), tabs(), m.main.querySelectorAll('.krl-purse').length], ['Decorate', [], 0]);
+  // the stores: what was bought and hangs nowhere, the newest first
+  const tiles = () => m.main.querySelectorAll('.kdc-tile').map(b => b.dataset.focus);
+  assert.deepEqual(tiles().slice(0, 2), ['dc|tile.' + D('pennant'), 'dc|tile.' + D('tankard')]);
+  // in the camp, the knight's birdcage put away: it goes to the stores and stays there
+  for (let i = 0; i < 7 && !m.main.querySelector('.kdc-name').textContent.startsWith('THE CAMP'); i++) m.press('dc|after');
+  assert.equal(m.focus('dc|place.decor2').attrs['aria-label'], 'The camp, place 2: the songbird cage.');
+  m.press('dc|place.decor2'); m.press('dc|away');
+  assert.deepEqual(m.keep(), { placed: {}, away: [D('birdcage')] });
+  assert.equal((plain(m.W.keep.placed).camp || {}).decor2, undefined);
+  assert.ok(tiles().includes('dc|tile.' + D('birdcage')));
+  // and the pennant from the stores put up in its place
+  m.press('dc|tile.' + D('pennant')); m.press('dc|place.decor2');
+  assert.deepEqual(m.keep(), { placed: { camp: { decor2: D('pennant') } }, away: [D('birdcage')] });
+  assert.equal(plain(m.W.keep.placed.camp).decor2, D('pennant'));
 });
 
 /* The settings screen at the three sizes the Decorate page is drawn for, as measured in a headless

@@ -2196,12 +2196,13 @@
   }
   /* Puts in use the layout of the world world ('medieval' or a preset's long name), from entry, that
      world's entry of the shared keep, { placed, away }, or null, and realm, the realm the collector
-     keeps ({ owned, open, knight }, state.json's realm section) or null for none. Each placement is
-     taken only if its scene draws decorations and has the place, a pack the page has loaded gives
-     the decoration at format 1.6 or later, the world owns it, and it fits the place; one left out
-     goes into KW.world.keep.ignored with its reason. The world owns its preset's keep.free and what
-     the realm owns, bought in any world (realm.owned, or while the realm is open every priced
-     decoration of the packs the page has loaded). First the owner's, from placed, each decoration
+     keeps ({ on, owned, open, knight }, state.json's realm section) or null for none. A realm that
+     is off still owns what it bought and keeps the knight's placements; open counts only while it is
+     on. Each placement is taken only if its scene draws decorations and has the place, a pack the
+     page has loaded gives the decoration at format 1.6 or later, the world owns it, and it fits the
+     place; one left out goes into KW.world.keep.ignored with its reason. The world owns its preset's
+     keep.free and what the realm owns, bought in any world (realm.owned, or while the realm is on
+     and open every priced decoration of the packs the page has loaded). First the owner's, from placed, each decoration
      once; then the knight's, realm.knight[world], each skipped as 'under owner' where the owner
      placed that decoration, put it away or took the place; then, for each place still empty, the
      world's default (its preset's keep.layout), but a decoration placed already or named in away.
@@ -2212,9 +2213,9 @@
   function useKeep(world, entry, only, realmNow) {
     const w = keepOf(world), all = only === true, given = w.world === (typeof world === 'string' ? world : BASE) && isObj(entry) ? entry : null;
     const free = w.keep && Array.isArray(w.keep.free) ? w.keep.free.map(d => w.pack.id + '/' + d) : [], owned = new Set(free);
-    // what the realm owns, oldest first: bought, or while it is open every priced decoration loaded
-    const r = isObj(realmNow) && realmNow.on !== false ? realmNow : null;
-    const bought = !r ? [] : r.open === true ? priced() : Array.isArray(r.owned) ? r.owned.filter((d, i, a) => typeof d === 'string' && a.indexOf(d) === i) : [];
+    // what the realm owns, oldest first: bought, or every priced decoration while it is on and open
+    const r = isObj(realmNow) ? realmNow : null;
+    const bought = !r ? [] : r.on !== false && r.open === true ? priced() : Array.isArray(r.owned) ? r.owned.filter((d, i, a) => typeof d === 'string' && a.indexOf(d) === i) : [];
     for (const d of bought) owned.add(d);
     const placed = {}, ignored = [], used = new Set();
     const reason = (scene, place, d) => {

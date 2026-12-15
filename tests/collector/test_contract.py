@@ -755,11 +755,33 @@ class RealmContractTest(unittest.TestCase):
         self.assertEqual(broken(lambda s: s.update(realm=alone)), [])
         self.assertEqual(
             broken(lambda s: s.update(realm={"on": False, "purse": 3})),
-            ["realm is off and has a key other than on and orders"],
+            ["realm is off and has a key other than on, orders, owned and knight"],
         )
         self.assertEqual(
             realm(lambda r: r.pop("wish")),
             ["realm is on and has neither every field nor on, open, problem and admin alone"],
+        )
+
+    def test_off_with_what_is_owned_and_the_knights_placements(self):
+        def off(**more) -> list[str]:
+            return broken(lambda s: s.update(realm={"on": False, **more}))
+
+        owned, knight = REALM["owned"], REALM["knight"]
+        self.assertEqual(off(owned=owned, knight=knight, orders=[]), [])
+        self.assertEqual(off(owned=[], knight={}), [])
+        one = "realm is off and gives one of owned and knight without the other"
+        self.assertEqual(off(owned=owned), [one])
+        self.assertEqual(off(knight=knight), [one])
+        # each checked as with the realm on
+        self.assertEqual(
+            off(owned=["a tankard"], knight={"medieval": {"camp": []}}),
+            [
+                "realm.owned is not a list of long names",
+                "realm.knight is not placements of long names by world, scene and place",
+            ],
+        )
+        self.assertEqual(
+            off(owned=[owned[0], owned[0]], knight=knight), ["realm.owned lists an item twice"]
         )
 
     def test_the_ledger_holds_five_characters_and_six(self):

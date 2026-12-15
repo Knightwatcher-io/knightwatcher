@@ -704,11 +704,16 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   realm file is damaged; the collector sets it aside when it runs." for a damaged file, since it
   writes no realm file.
 
-  With the realm off (`[realm] enabled = false`), `{ "on": false }`, and `orders` beside it while
-  an order made meanwhile is answered `off`.
+  With the realm off (`[realm] enabled = false`), `{ "on": false, "owned": [...], "knight": {...} }`,
+  `owned` and `knight` as above, since what is owned stays where it hangs. Either both are there or
+  neither is: `{ "on": false }` is a realm file that is missing, damaged or from a newer release.
+  `orders` is beside them while an order made meanwhile is answered `off`.
 
   A page from before the realm ignores `realm`: no coffer, no ledger, no shop, and the knight's
-  items do not show. A page from the realm reads a file without it as the realm off.
+  items do not show. A page from the realm reads a file without it as the realm off, with nothing
+  owned. `owned` and `knight` with the realm off came after 0.7.0, without a change of schema: a page
+  of 0.7.0 ignores them, and a collector of 0.7.0 does not write them, so with either one the items
+  bought are not drawn while the realm is off.
 
 ## Under strain across versions
 

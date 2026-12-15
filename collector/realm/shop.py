@@ -22,13 +22,14 @@ folder), over config.toml's [economy], over the schema's page defaults, so the c
 the rates the Economy tab shows. A value of settings.json that config.toml's own checks would refuse
 is dropped, key by key, as the page drops it. settings.json is read again only when it changes.
 
-With the realm off ([realm] enabled = false) nothing is read or written and nothing is earned; an
-order is answered `off`, in state.json alone. With everything open ([realm] open = true) earning
-goes on, the knight does not shop, and an order is answered `open`. The realm file is written at
-most once a minute while only wages accrue, and at once after a purchase, an order answered, a
-placement dropped and the local day's turn, which also writes the day's copy; and on a clean stop
-(close()).
-A crash loses at most a minute of wages.
+With the realm off ([realm] enabled = false) nothing is earned, bought or written, and an order is
+answered `off`, in state.json alone. What is owned and where the knight placed it stay in the
+section, from the realm file, which is read again only when it changes; a file that cannot be used
+is left where it is, and the section says nothing of either. With everything open ([realm] open =
+true) earning goes on, the knight does not shop, and an order is answered `open`. The realm file is
+written at most once a minute while only wages accrue, and at once after a purchase, an order
+answered, a placement dropped and the local day's turn, which also writes the day's copy; and on a
+clean stop (close()). A crash loses at most a minute of wages.
 
 Only the loop earns. With once (the command line's --once) the section is written from the file as
 it stands: nothing is earned, bought, answered or written.
@@ -220,8 +221,7 @@ def section(
         "rate": rate,
         "ledger": {"total": text.short_count(purse), "rate": ledger_rate(rate)},
         "renown": {"score": earn.renown(realm), "days": renown["days"], "fixes": renown["fixes"]},
-        "owned": owned_items(realm),
-        "knight": copy.deepcopy(realm.get("knight", {})),
+        **kept(realm),
         "wish": {"item": wishes[0], "price": prices[wishes[0]]} if wishes else None,
         "today": {"crowns": sum(crowns.values()), "wages": crowns.get("wage", 0)},
         "orders": [
@@ -231,6 +231,11 @@ def section(
         "admin": copy.deepcopy(admin),
         "problem": problem,
     }
+
+
+def kept(realm: Mapping[str, Any]) -> dict[str, Any]:
+    """What of a realm the walls draw, on or off: the items owned, and the knight's placements."""
+    return {"owned": owned_items(realm), "knight": copy.deepcopy(realm.get("knight", {}))}
 
 
 # The keeper ----------------------------------------------------------------------------------
@@ -287,6 +292,10 @@ class Keeper:
         # ids are kept for the run, so an order answered off is never bought once it is on again.
         self._off: list[dict[str, str]] = []
         self._off_ids: set[str] = set()
+        # What the realm file holds that the walls draw with the realm off, kept() of it, or {}
+        # for a file that cannot be used, read again only when the file changes.
+        self._kept: dict[str, Any] = {}
+        self._kept_seen: tuple | None = ("never",)
         self._inputs: str | None = None
         # The admin page's last action (realm-admin.json) and the answer to it, for realm.admin;
         # the ids refused, so that one is answered once and not tried at every poll.
@@ -467,6 +476,23 @@ class Keeper:
                 log.info("realm: order %s for %s answered off", order["id"], order["buy"])
         del self._off[realm_file.ANSWERED_MAX :]
 
+    def _read_kept(self, now: dt.datetime) -> dict[str, Any]:
+        """What is owned and where the knight placed it, for the section with the realm off. The
+        file is read and mended in memory alone: nothing is written or set aside."""
+        seen = _signature(self.path)
+        if seen != self._kept_seen:
+            self._kept_seen = seen
+            realm, how, said = realm_file.read(self.path, now)
+            self._kept = {} if realm is None else kept(realm)
+            if how not in ("ok", "missing"):
+                log.warning(
+                    "realm: off, and the realm file is %s (%s); left as it is, and the walls "
+                    "draw nothing bought",
+                    how,
+                    "; ".join(said),
+                )
+        return copy.deepcopy(self._kept)
+
     def _say_inputs(self, poll: earn.Poll) -> None:
         """A line in the log when what the wage and the bounties follow changes, for a replay of
         the day (tools/realm-sim.py --replay)."""
@@ -495,7 +521,7 @@ class Keeper:
                 self.realm, self.problem, self._frozen = None, None, None
             if not self.once:
                 self._answer_off(now)
-            out: dict[str, Any] = {"on": False}
+            out: dict[str, Any] = {"on": False, **self._read_kept(now)}
             if self._off:
                 out["orders"] = self._off[:ANSWERS_SHOWN]
             return out

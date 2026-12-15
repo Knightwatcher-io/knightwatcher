@@ -830,8 +830,14 @@ then by name. At each poll, after earning:
    court, the same fit as the page's (`collector/realm/place.py`). A place the owner has used, or
    that the world's own layout fills, is not free. With no place free the item goes to the stores.
 
-With the realm off nothing is read, earned or written, and an order from a wall is answered `off`
-in `state.json` alone and never applied, even once the realm is on again. With everything open
+With the realm off nothing is earned, bought or written, and an order from a wall is answered `off`
+in `state.json` alone and never applied, even once the realm is on again. What is owned stays where
+it hangs: the collector reads the realm file at the first poll with the realm off, and again only
+when the file changes, and gives its items and the knight's placements in `realm.owned` and
+`realm.knight`, so that the walls draw them still and the Decorate page moves them. A field out of
+its range is mended in memory, as at a start, and the file keeps it. A file that is missing, damaged
+or from a later version gives neither and is left where it is, set aside only once the realm is on
+again; `--once` does the same. With everything open
 (`[realm] open = true`) earning and renown go on, the knight does not shop, and an order is
 answered `open`.
 
@@ -866,7 +872,8 @@ realm: reset from the admin page applied (c03e5a71f9d24b6c8e0a2b4d6f8a1c3e); the
 `watching` is written each time the conditions, the devices on watch or the streams change, and
 `events` at each poll with an event that pays. A warning says when `settings.json` or `orders.json`
 cannot be read, an order in it is malformed, the realm file cannot be written, or an action in
-`realm-admin.json` cannot be read or is refused.
+`realm-admin.json` cannot be read or is refused, or, with the realm off, that the realm file is
+damaged or from a later version.
 
 ## The usage counts
 

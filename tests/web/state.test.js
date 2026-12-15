@@ -767,10 +767,14 @@ test('the realm section: as the example gives it, off, a collector with no purse
     knight: { medieval: { camp: { decor2: 'kw.medieval/tankard' }, court: { decor1: 'kw.medieval/pennant' } } },
     wish: { item: 'kw.medieval/hourglass', price: 600 }, today: { crowns: 131, wages: 118 },
     orders: [{ id: '6f1c0b9e2d4a47e88a3e1c5d7b9f0a12', result: 'bought' }], admin: null, problem: null });
-  // a collector from before the realm writes none; with the realm off, on and nothing more
+  // a collector from before the realm writes none; with the realm off, what is owned and the
+  // knight's placements alone, empty where the file gives none, and put right by the same rules
   assert.equal(ST.realmOf(undefined), null);
   assert.equal(ST.realmOf({ purse: 3 }), null);
-  assert.deepEqual(ST.realmOf({ on: false, purse: 3 }), { on: false });
+  assert.deepEqual(ST.realmOf({ on: false, purse: 3 }), { on: false, owned: [], knight: {} });
+  assert.deepEqual(ST.realmOf(Object.assign({}, EXAMPLE.realm, { on: false, open: true })), { on: false, owned: v.realm.owned, knight: v.realm.knight });
+  assert.deepEqual(ST.realmOf({ on: false, owned: ['kw.medieval/horn', 7], knight: { medieval: { camp: { decor2: 7, decor1: 'kw.medieval/horn' }, yard: 3 }, other: [] } }),
+    { on: false, owned: ['kw.medieval/horn'], knight: { medieval: { camp: { decor1: 'kw.medieval/horn' } } } });
   // on, with no purse: the realm file could not be read, and the problem says why
   assert.deepEqual(ST.realmOf({ on: true, purse: null, problem: 'the realm file is not valid JSON' }), { on: true, open: false, problem: 'the realm file is not valid JSON', admin: null, purse: null });
   // ledger text the font cannot draw, a knight's placement that is not a name, and an order id that
