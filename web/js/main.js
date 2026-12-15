@@ -146,10 +146,11 @@
     return { placed };
   }
   /* The realm's hooks, laid over the realm the state file or the demo gives: rp=<crowns> sets the
-     purse, and the ledger's total from it, turning the realm on (rp=off turns it off); ro=<long>,...
-     says what is owned, a decoration by its long name or its id in kw.medieval; rk=<scene>:<place>:
-     <decoration>,... what the knight has placed, in the world in use, the decoration named as in
-     ro=; and rc=1 shows a coin caught mid-drop into the coffer at the frozen time of t=. */
+     purse, and the ledger's total from it, turning the realm on; rp=off turns it off, with what
+     that realm owns still in place, and takes no ro= or rk=; ro=<long>,... says what is owned, a
+     decoration by its long name or its id in kw.medieval; rk=<scene>:<place>:<decoration>,... what
+     the knight has placed, in the world in use, the decoration named as in ro=; and rc=1 shows a
+     coin caught mid-drop into the coffer at the frozen time of t=. */
   const rpHook = rawHook('rp'), roHook = rawHook('ro'), rkHook = rawHook('rk'), rcHook = rawHook('rc') === '1';
   const longOf = d => (d.indexOf('/') > 0 ? d : 'kw.medieval/' + d);
   const rpN = rpHook !== undefined && /^\d{1,10}$/.test(rpHook) ? Number(rpHook) : null;
@@ -165,7 +166,7 @@
      the demo's in the demo, with the hooks over it. */
   function realmNow(world) {
     const base = mode === 'live' && lastGood ? lastGood.realm : mode === 'demo' && Demo.realm ? Demo.realm() : null;
-    if (rpHook === 'off') return { on: false };
+    if (rpHook === 'off') return { on: false, owned: (base && base.owned) || [], knight: (base && base.knight) || {} };
     if (rpN === null && roHook === undefined && rkHook === undefined) return base;
     const r = base && base.on && base.purse !== null ? JSON.parse(JSON.stringify(base))
       : { on: true, open: false, purse: 0, earned: 0, rate: 14, ledger: { total: '0', rate: '+14/h' }, renown: { score: 0, days: 0, fixes: 0 }, owned: [], knight: {}, wish: null, today: { crowns: 0, wages: 0 }, orders: [], admin: null, problem: null };
@@ -175,7 +176,8 @@
     return r;
   }
   /* Puts the realm in use into the world: the ledger's figures (KW.world.useRealm). Returns whether
-     what is owned or placed by the knight changed, which useKeep must hear. */
+     what is owned or placed by the knight changed, with the realm on or off, which useKeep must
+     hear. */
   let realmKey = '';
   function realmSync(world) {
     const r = realmNow(world);
@@ -183,7 +185,7 @@
       const fig = r && r.on && Number.isInteger(r.purse) && r.ledger && r.ledger.total && r.ledger.rate ? { purse: r.purse, total: r.ledger.total, rate: r.ledger.rate, coin: rcHook } : null;
       KW.world.useRealm(fig);
     }
-    const k = r && r.on ? JSON.stringify([r.open, r.owned, r.knight]) : '';
+    const k = r ? JSON.stringify([r.on && r.open, r.owned, r.knight]) : '';
     if (k === realmKey) return false;
     realmKey = k;
     return true;

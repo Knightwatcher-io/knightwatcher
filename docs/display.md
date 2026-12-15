@@ -736,8 +736,11 @@ AS THE WORLD SETS IT then puts the world's own layout there, unsaved.
 While the state file's `realm` is on, the rail's Decorate entry is Realm, and the page has three
 tabs over it: DECORATE, the page above, unchanged; SHOP; and ECONOMY. With the realm off, or from a
 collector before the realm, the entry is Decorate as before. A bought item is owned in every world
-for good, and the Decorate page's stores show it beside the world's own, the newest first. While the
-realm is open, every priced item of the packs loaded is in the stores, free to place. The money's
+for good, and the Decorate page's stores show it beside the world's own, the newest first. The realm
+off takes the coffer, the ledger and the two tabs away and leaves what was bought: each item stays
+where the knight or the owner put it, and the Decorate page still lists and moves it. While the
+realm is on and open, every priced item of the packs loaded is in the stores, free to place; one
+that was never bought comes down once the realm is off or no longer open. The money's
 name is the word set's `currency`, crowns in the medieval world, or gold where the words give none
 ([worlds.md](./worlds.md#format-17)). The shop sells the priced items of the packs shipped with the
 page and of the downloaded packs in `data/packs/` its index names, as a wall loads them; the
@@ -1031,7 +1034,7 @@ down is used.
 | `dp=` | chooses an item on the Decorate page as a tap would, by its long name or its id in the pack of the world in use: an item in the stores, or one placed in the scene shown, such as `ds=camp&dp=horn`; another is ignored |
 | `dg=` | holds an item on the Decorate page mid-drag, for screenshots, `<decoration>:<x>,<y>`, the item named as for `dp=` and the point on the scene's grid of 960 by 600: `dg=horn:820,430`. An item placed in the scene shown is lifted from its place, any other from the tray; a point off the grid is off the scene, over the tray: `dg=horn:480,690` |
 | `dc=` | the decorations placed, in place of the keep and the world's own layout: `none` places nothing, and `<scene>.<place>:<decoration>`, separated by commas, places exactly those, a decoration by its long name or its id in the pack of the world in use, such as `dc=camp.decor1:horn,yard.decor2:hanging` ([world-loading.md](./world-loading.md#decorations)). The Decorate page then changes what it placed, on this display alone and unsaved |
-| `rp=` | the realm's purse, a whole number of crowns, with the ledger's total worked out from it as the collector would, laid over the state file's realm or the demo's and turning the realm on: `rp=48100` shows `48.1k`. `rp=off` turns the realm off, as from a collector before it. Another value is ignored, with the line `knightwatcher: rp=lots is ignored: it is not a whole number of crowns or off` ([The realm](#the-realm)) |
+| `rp=` | the realm's purse, a whole number of crowns, with the ledger's total worked out from it as the collector would, laid over the state file's realm or the demo's and turning the realm on: `rp=48100` shows `48.1k`. `rp=off` turns that realm off, with what it owns still in place, and takes no `ro=` or `rk=`. Another value is ignored, with the line `knightwatcher: rp=lots is ignored: it is not a whole number of crowns or off` ([The realm](#the-realm)) |
 | `ro=` | what the realm owns, in place of the state file's, separated by commas, each decoration by its long name or its id in `kw.medieval`: `ro=birdcage,pennant`. With `rp=` or alone it turns the realm on as `rp=` does |
 | `rk=` | what the knight has placed, in place of the state file's, in the world in use: `<scene>:<place>:<decoration>`, separated by commas, the decoration named as for `ro=`: `rk=camp:decor2:birdcage`. An item without the three is left out, with the line `knightwatcher: rk=camp:birdcage is ignored: it is not <scene>:<place>:<decoration>` |
 | `rc=` | `rc=1` shows a coin caught mid-drop into the coffer, at the frozen time of `t=`, for screenshots |

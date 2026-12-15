@@ -2156,7 +2156,8 @@
        decorate). free is what the world owns, what the realm bought first, newest first; own is the
        layout its pack gives, each scene as KW.scenes names it and each item by its long name;
        layout is own, or none with dc=, which places exactly what it names; knight is where the
-       knight has put what it bought in this world. */
+       knight has put what it bought in this world. With the realm off, what was bought is owned
+       and placed all the same. */
     function decorWorld() {
       const W = KW.world, k = W.keep, wd = store.catalogue().worlds[k.world] || {}, pack = typeof wd.pack === 'string' ? wd.pack : 'kw.medieval';
       const pre = isObj(wd.preset) && isObj(wd.preset.keep) && isObj(wd.preset.keep.layout) ? wd.preset.keep.layout : {}, own = {};
@@ -2165,9 +2166,9 @@
         for (const p of Object.keys(isObj(pre[s]) ? pre[s] : {})) (own[scene] = own[scene] || {})[p] = pack + '/' + pre[s][p];
       }
       const fits = (d, s, p) => { const pl = W.decorPlaces(s); return !!(pl && has(pl, p) && KW.pack.fitsPlace(decOf(d), pl[p])); };
-      const R = typeof o.realm === 'function' ? o.realm() : null, on = !!(R && R.on);
-      const bought = !on ? [] : (R.open === true ? W.priced() : (R.owned || []).slice().reverse()).filter(d => !k.free.includes(d) && decOf(d));
-      const knight = on && isObj(R.knight) && isObj(R.knight[k.world]) ? R.knight[k.world] : {};
+      const R = typeof o.realm === 'function' ? o.realm() : null;
+      const bought = !R ? [] : (R.on && R.open === true ? W.priced() : (R.owned || []).slice().reverse()).filter(d => !k.free.includes(d) && decOf(d));
+      const knight = R && isObj(R.knight) && isObj(R.knight[k.world]) ? R.knight[k.world] : {};
       return { world: k.world, pack, free: bought.concat(k.free), layout: keepHook ? {} : own, knight, own, fits };
     }
     const entryOf = world => (keepHook ? keepHook.entry(world) : store.now().keep[world] || null);

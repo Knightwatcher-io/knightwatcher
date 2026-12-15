@@ -423,15 +423,45 @@ def _realm_admin(admin: Any) -> list[str]:
     return [] if ok else ["realm.admin is not null or an admin action's id and answer"]
 
 
+def _realm_owned(owned: Any) -> list[str]:
+    if not isinstance(owned, list) or not all(_long(d) for d in owned):
+        return ["realm.owned is not a list of long names"]
+    if len(set(owned)) != len(owned):
+        return ["realm.owned lists an item twice"]
+    return []
+
+
+def _realm_knight(knight: Any) -> list[str]:
+    ok = isinstance(knight, dict) and all(
+        _REALM_KEY.fullmatch(world)
+        and isinstance(scenes, dict)
+        and all(
+            _REALM_KEY.fullmatch(scene)
+            and isinstance(places, dict)
+            and all(_REALM_KEY.fullmatch(pl) and _long(d) for pl, d in places.items())
+            for scene, places in scenes.items()
+        )
+        for world, scenes in knight.items()
+    )
+    return [] if ok else ["realm.knight is not placements of long names by world, scene and place"]
+
+
 def _realm(r: Any) -> list[str]:
-    """Check `realm`, the knight's purse and shop: off, on with every field, or on with the file
-    left alone (on, open, problem and admin alone)."""
+    """Check `realm`, the knight's purse and shop: off, with what is owned and the knight's
+    placements where the realm file gives them; on with every field; or on with the file left
+    alone (on, open, problem and admin alone)."""
     if not isinstance(r, dict) or not isinstance(r.get("on"), bool):
         return ["realm is not an object with on, true or false"]
     p: list[str] = []
     if not r["on"]:
-        if set(r) - {"on", "orders"}:
-            p.append("realm is off and has a key other than on and orders")
+        if set(r) - {"on", "orders", "owned", "knight"}:
+            p.append("realm is off and has a key other than on, orders, owned and knight")
+        if ("owned" in r) != ("knight" in r):
+            p.append("realm is off and gives one of owned and knight without the other")
+        if "owned" in r:
+            p += _realm_owned(r["owned"])
+        if "knight" in r:
+            p += _realm_knight(r["knight"])
         if "orders" in r:
             p += _realm_orders(r["orders"])
         return p
@@ -468,24 +498,8 @@ def _realm(r: Any) -> list[str]:
         or not all(_whole(renown[k], 0, 10**15) for k in renown)
     ):
         p.append("realm.renown is not an object of score, days and fixes, whole numbers")
-    owned = r["owned"]
-    if not isinstance(owned, list) or not all(_long(d) for d in owned):
-        p.append("realm.owned is not a list of long names")
-    elif len(set(owned)) != len(owned):
-        p.append("realm.owned lists an item twice")
-    knight = r["knight"]
-    if not isinstance(knight, dict) or not all(
-        _REALM_KEY.fullmatch(world)
-        and isinstance(scenes, dict)
-        and all(
-            _REALM_KEY.fullmatch(scene)
-            and isinstance(places, dict)
-            and all(_REALM_KEY.fullmatch(pl) and _long(d) for pl, d in places.items())
-            for scene, places in scenes.items()
-        )
-        for world, scenes in knight.items()
-    ):
-        p.append("realm.knight is not placements of long names by world, scene and place")
+    p += _realm_owned(r["owned"])
+    p += _realm_knight(r["knight"])
     wish = r["wish"]
     if wish is not None and (
         not isinstance(wish, dict)

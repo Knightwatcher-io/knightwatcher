@@ -460,8 +460,9 @@ CHROME=/path/to/chrome-headless-shell HASH_EXTRA='&rp=off' tools/shots.sh take /
 tools/shots.sh compare /tmp/kw-ref /tmp/kw-off
 ```
 
-The twenty-two realm shots are missing from the reference, being new, and nothing else differs but
-what the reference's version names.
+The twenty-two realm shots are missing from the reference, being new. The nine `settings-decorate`
+shots differ, since the demo's bought items stay in the stores with the realm off, and nothing else
+does but what the reference's version names.
 
 Headless Chromium paints few animation frames, and how many depends on how busy the machine is.
 Freeze time with `t=` for screenshots, and never make the first frame wait on elapsed time or fade

@@ -106,7 +106,8 @@ class AnswerTest(Harness):
         self.config = self.make({"realm": {"enabled": False}})
         self.order(order(A, BIRDCAGE))
         s = self.poll()
-        self.assertEqual(s, {"on": False, "orders": [{"id": A, "result": "off"}]})
+        off = {"on": False, "owned": [], "knight": {}, "orders": [{"id": A, "result": "off"}]}
+        self.assertEqual(s, off)
         self.config = self.make({})
         s = self.poll()
         self.assertEqual((s["purse"], s["owned"]), (400, []))

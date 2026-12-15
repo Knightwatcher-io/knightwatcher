@@ -425,12 +425,46 @@ test('rp= sets the purse and the ledger from it, ro= what is owned, rk= the knig
   assert.deepEqual(got.warned, []);
   // a purse past five figures is written short, as the collector writes it
   assert.equal(realmCalls('http://192.0.2.5:8080/#rp=240000').figures.pop().total, '240k');
-  // off: no figures, and a realm the keep reads as off
+  // off: no figures, and a realm the keep reads as off, which owns nothing with no realm under it,
+  // whatever ro= says
   const off = realmCalls('http://192.0.2.5:8080/#rp=off&ro=tankard');
-  assert.deepEqual([off.figures.pop(), off.realms.pop()], [null, { on: false }]);
+  assert.deepEqual([off.figures.pop(), off.realms.pop()], [null, { on: false, owned: [], knight: {} }]);
   // without a hook and with no state file yet, no realm at all
   const none = realmCalls('http://192.0.2.5:8080/');
   assert.deepEqual([none.figures.pop(), none.realms.pop()], [null, null]);
+});
+
+test('with the realm off in a live state file the keep hears what is owned and placed, at once as it goes off and on each change, and no figures; rp=off does the same to a realm that is on', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5), state = liveState(wall, [], PARTS), figures = [], realms = [];
+  const world = Object.assign(WORLD([]), { useRealm: r => { figures.push(r === null ? null : r.total); return false; },
+    useKeep: (w, e, only, realm) => { realms.push(realm ? JSON.parse(JSON.stringify(realm)) : realm); return false; } });
+  const o = { now: wall, state, els: readEls(), world, display: { clock: 24 }, store: { world: { id: 'medieval' } } };
+  const rec = run('http://192.0.2.5:8080/', 'dev', o);
+  // the state file as it stands, read again
+  const poll = async () => { for (const [f] of rec.timers.splice(0)) { try { f(); } catch (e) { /* a stand-in may refuse */ } } await settled(); return [figures.at(-1), realms.at(-1)]; };
+  await settled();
+  const { owned, knight } = state.realm;
+  assert.ok(owned.length && Object.keys(knight).length);
+  assert.deepEqual([figures.at(-1), realms.at(-1).on, realms.at(-1).owned], ['412', true, owned]);
+  state.realm = { on: false, owned, knight };
+  realms.push('before');
+  const off = await poll();
+  // the same items in the same places: the keep is not told again, and the corner goes
+  assert.deepEqual(off, [null, 'before']);
+  assert.deepEqual(JSON.parse(JSON.stringify(rec.mounted.realm())), { on: false, owned, knight });
+  state.realm = { on: false, owned: owned.slice(0, 1), knight: {} };
+  assert.deepEqual(await poll(), [null, { on: false, owned: owned.slice(0, 1), knight: {} }]);
+  // a collector that says nothing of what is owned: nothing bought is drawn
+  state.realm = { on: false };
+  assert.deepEqual(await poll(), [null, { on: false, owned: [], knight: {} }]);
+  // a page opened with the realm off already
+  state.realm = { on: false, owned, knight };
+  run('http://192.0.2.5:8080/', 'dev', o); await settled();
+  assert.deepEqual([figures.at(-1), realms.at(-1)], [null, { on: false, owned, knight }]);
+  // rp=off over a realm that is on
+  state.realm = liveState(wall, [], PARTS).realm;
+  run('http://192.0.2.5:8080/#rp=off', 'dev', o); await settled();
+  assert.deepEqual([figures.at(-1), realms.at(-1)], [null, { on: false, owned, knight }]);
 });
 
 test('an rp= or rk= the page cannot read is ignored with a line; the settings screen is given the realm, whether it is served and the order', () => {
