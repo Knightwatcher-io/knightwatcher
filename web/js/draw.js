@@ -175,7 +175,52 @@
   const hsh = (a, b) => hash(Math.round(a) * 7919 + b * 104729 + 13);
   function dith(x, y, w, h, c) { ctx.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let j = 0; j < h; j += 2) for (let i = (j / 2 % 2) * 2; i < w; i += 4) ctx.fillRect(x + i, y + j, 2, 2); }
 
+  /* The ledger's figures (docs/scenes.md, The counting corner): a 5 by 7 font of the seventeen
+     glyphs the purse and its rate need, digits, comma, point, k, M, plus, slash and h, each a row of
+     five bits a line, the zero slashed so that it is never read as a letter. A glyph is drawn as its
+     runs, [row, first column, length], one fillRect a run, at k times its size with a gap of one
+     pixel (k at that size) between glyphs; a character the font lacks is a space. */
+  const FONT = Object.freeze({
+    '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+    '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+    '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+    '3': ['11111', '00010', '00100', '00010', '00001', '10001', '01110'],
+    '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+    '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+    '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+    '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+    '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+    '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+    ',': ['00000', '00000', '00000', '00000', '00110', '00010', '00100'],
+    '.': ['00000', '00000', '00000', '00000', '00000', '00110', '00110'],
+    'k': ['10000', '10000', '10010', '10100', '11000', '10100', '10010'],
+    'M': ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
+    '+': ['00000', '00100', '00100', '11111', '00100', '00100', '00000'],
+    '/': ['00000', '00001', '00010', '00100', '01000', '10000', '00000'],
+    'h': ['10000', '10000', '10110', '11001', '10001', '10001', '10001']
+  });
+  const RUNS = {};
+  for (const ch of Object.keys(FONT)) {
+    const out = [];
+    FONT[ch].forEach((r, j) => { for (let i = 0; i < 5;) { if (r[i] !== '1') { i++; continue; } let n = 1; while (i + n < 5 && r[i + n] === '1') n++; out.push(Object.freeze([j, i, n])); i += n; } });
+    RUNS[ch] = Object.freeze(out);
+  }
+  Object.freeze(RUNS);
+  /* The width of s drawn at k times: six pixels a glyph, the last one's gap left off. */
+  const textW = (s, k) => (s.length ? s.length * 6 * k - k : 0);
+  /* Draws s at k times from (x, y), its top left, in the colour c, and returns how many fillRects
+     it took. */
+  function text(s, x, y, k, c) {
+    let cx = Math.round(x), n = 0;
+    for (const ch of String(s)) {
+      for (const [j, i, w] of RUNS[ch] || []) { Rh(cx + i * k, y + j * k, w * k, k, c); n++; }
+      cx += 6 * k;
+    }
+    return n;
+  }
+  const font = Object.freeze({ FONT, RUNS, textW, text, h: 7 });
+
   KW.draw = { C, STEEL, STEEL2, STEEL3, GOLD, LEATHER, setCtx, getCtx,
-    alpha, glow, glowScale, glowProfile, stats, hash, lerp, clamp01, ease, Rh, Rv, hrow, hcol, ell, rrect, poly, strip, pix, hsh, dith };
+    alpha, glow, glowScale, glowProfile, stats, hash, lerp, clamp01, ease, Rh, Rv, hrow, hcol, ell, rrect, poly, strip, pix, hsh, dith, font };
   KW.scenes = KW.scenes || {};
 })(window.KW = window.KW || {});

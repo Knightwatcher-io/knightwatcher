@@ -3,8 +3,9 @@ the head only, waiting during a fault, one a poll, knight_shops off, everything 
 when nothing fits, the household's rates and wish list from settings.json, the realm file's
 writes, and the section state.json carries.
 
-The shop is the priced fixture pack of tests/collector/fixtures/realm/, at the first shop's prices:
-the packs shipped today have none, and sell nothing. Every figure, name and time is invented.
+The shop is the priced fixture pack of tests/collector/fixtures/realm/, at the first shop's prices,
+which the shipped kw.medieval gives too; a downloaded pack sells as well, read from the packs folder
+by the page's rules. Every figure, name and time is invented.
 """
 
 import datetime as dt
@@ -374,6 +375,136 @@ class AdminTest(Harness):
 
 def text_iso(t):
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def extra_pack(pid="kw.extra", version="1.0.0", price=75, **more) -> dict:
+    """A downloaded pack of format 1.7 that sells one lantern, in the file's form."""
+    lantern = {"name": "Lantern", "fits": ["surface"], "box": [12, 16], "price": price}
+    return {
+        "pack": {
+            "id": pid,
+            "version": version,
+            "format": [1, 7],
+            "decorations": {"lantern": lantern},
+            **more,
+        }
+    }
+
+
+class DownloadedPacksTest(unittest.TestCase):
+    """The downloaded packs the walls load sell too: those the index of the packs folder names, by
+    the page's rules, read once as the keeper starts."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.packs = os.path.join(self.tmp.name, "packs")
+        os.mkdir(self.packs)
+
+    def put(self, name: str, body) -> None:
+        with open(os.path.join(self.packs, name), "w", encoding="utf-8") as fh:
+            fh.write(body if isinstance(body, str) else json.dumps(body))
+
+    def index(self, *names) -> None:
+        self.put("index.json", {"packs": list(names)})
+
+    def read(self):
+        return catalogue.read(downloaded=self.packs)
+
+    def test_the_keeper_sells_what_the_index_of_its_packs_folder_names_beside_the_shipped_packs(
+        self,
+    ):
+        out = os.path.join(self.tmp.name, "o")
+        os.mkdir(out)
+        os.rename(self.packs, os.path.join(out, "packs"))
+        self.packs = os.path.join(out, "packs")
+        self.put("extra.pack.json", extra_pack())
+        self.index("extra.pack.json")
+        keeper = shop.Keeper(os.path.join(self.tmp.name, "v"), out, None)
+        self.assertEqual(keeper.catalogue.prices["kw.extra/lantern"], 75)
+        self.assertEqual(keeper.catalogue.prices[CROWN], 20000, "the shipped packs still sell")
+
+    def test_no_index_is_no_downloaded_packs_and_says_nothing(self):
+        self.put("extra.pack.json", extra_pack())
+        cat, said = self.read()
+        self.assertNotIn("kw.extra/lantern", cat.prices)
+        self.assertEqual(cat.prices, PRICES)
+        self.assertEqual(said, [])
+
+    def test_only_the_names_the_page_would_fetch_are_read(self):
+        for n in ("a.pack.json", "b.pack.json", "Up.pack.json", "c..pack.json"):
+            self.put(n, extra_pack(pid="kw." + n[0].lower()))
+        self.put(
+            "index.json",
+            {
+                "packs": [
+                    "a.pack.json",
+                    "a.pack.json",
+                    "Up.pack.json",
+                    "c..pack.json",
+                    "../a.pack.json",
+                    3,
+                    "x" * 60 + ".pack.json",
+                ]
+            },
+        )
+        cat, said = self.read()
+        self.assertIn("kw.a/lantern", cat.prices)
+        self.assertNotIn("kw.b/lantern", cat.prices, "a file the index does not name")
+        self.assertNotIn("kw.u/lantern", cat.prices)
+        self.assertNotIn("kw.c/lantern", cat.prices)
+        self.assertEqual(sum("left out" in line for line in said), 6, said)
+
+    def test_an_index_too_long_or_too_large_and_a_file_too_large_or_through_a_link_are_left_out(
+        self,
+    ):
+        self.put("extra.pack.json", extra_pack())
+        self.index(*[f"p{i}.pack.json" for i in range(33)])
+        cat, said = self.read()
+        self.assertEqual(cat.prices, PRICES)
+        self.assertIn("at most 32 are read", said[0])
+        self.put("index.json", json.dumps({"packs": ["extra.pack.json"], "pad": "x" * 16 * 1024}))
+        self.assertEqual(self.read()[0].prices, PRICES)
+        big = extra_pack(pad="x" * 512 * 1024)
+        self.put("big.pack.json", big)
+        os.symlink(
+            os.path.join(self.packs, "extra.pack.json"), os.path.join(self.packs, "link.pack.json")
+        )
+        self.index("big.pack.json", "link.pack.json")
+        cat, said = self.read()
+        self.assertEqual(cat.prices, PRICES)
+        self.assertEqual(len(said), 2, said)
+
+    def test_a_higher_version_takes_the_shipped_packs_place_and_an_equal_one_does_not(self):
+        shipped, _ = catalogue.read()
+        with open(os.path.join(catalogue.PACKS, "medieval.pack.json"), encoding="utf-8") as fh:
+            ver = catalogue._version(json.load(fh)["pack"])
+        newer = extra_pack(pid="kw.medieval", version=f"{ver[0]}.{ver[1] + 1}.0")
+        self.put("medieval.pack.json", newer)
+        self.index("medieval.pack.json")
+        cat, _ = self.read()
+        self.assertEqual(
+            cat.prices,
+            {"kw.medieval/lantern": 75},
+            "the newer copy is read in place of the shipped one",
+        )
+        same = extra_pack(pid="kw.medieval", version=".".join(map(str, ver)))
+        self.put("medieval.pack.json", same)
+        self.assertEqual(
+            self.read()[0].prices, shipped.prices, "the shipped copy where the versions are equal"
+        )
+
+    def test_a_downloaded_pack_before_1_7_or_free_in_its_own_world_sells_nothing(self):
+        old = extra_pack()
+        old["pack"]["format"] = [1, 6]
+        self.put("old.pack.json", old)
+        free = extra_pack(pid="kw.free", worlds={"world.free": {"keep": {"free": ["lantern"]}}})
+        self.put("free.pack.json", free)
+        self.index("old.pack.json", "free.pack.json")
+        cat, said = self.read()
+        self.assertEqual(cat.prices, PRICES)
+        self.assertIn("kw.extra/lantern", cat.decorations)
+        self.assertTrue(any("priced and free" in line for line in said), said)
 
 
 if __name__ == "__main__":

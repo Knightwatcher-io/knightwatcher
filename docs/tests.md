@@ -22,6 +22,7 @@ shorter commands below leave the wrapper out.
 | `tests/web/foe-fires.test.js` | a foe that fires: its pose `aim` compiled and played in place of the taunt, its shot at 1 350 missing over the head group or stopped at the shield, the foe on the right, and the flinch |
 | `tests/web/format-1.1.test.js` | the world sections of format 1.1: one refused copy of the world fixture for each rule |
 | `tests/web/format-1.5.test.js` | format 1.5: the sky sets, a preset's sky, a scene's sky, light and ground, the sky mark and the predicates, refused by name before 1.5; one refused copy of its fixture for each rule, each count at its edge, and the weather's costs ([The pack library's tests](#the-pack-librarys-tests)) |
+| `tests/web/format-1.7.test.js` | format 1.7: the shipped pack's realm part read clean; a price's range and never on an item its own world gives away; the currency's words; the counting corner on the grid and clear; the ledger and the coffer together within their boxes and caps; older packs and pages; the figures' font; a scene with the realm off and on; the figures, the coin, the alert and the frozen shot; and the knight's placements under the owner's ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.6.test.js` | format 1.6: the decor places anchored, of an even width, on the grid and apart; a decoration held to its box with its moving part last and its colours its own; a preset's `keep` at each step; each place's reserve in its scene's counts; a 1.5 pack's decor and decorations read and unused; and `drawDecoration` and `decorOrigin` against a recording context ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/knight.test.js` | the knight call by call against the stored record, the arm and blade checks, the gear at rest, the training pose bloated under strain short of memory |
 | `tests/web/knight-free-classic.test.js`, `knight-free-broad.test.js`, `knight-free-slim.test.js` | the free items' checks of `knight.test.js`, one build each in a process of its own |
@@ -60,7 +61,7 @@ shorter commands below leave the wrapper out.
 | `tests/site/docs.test.mjs` | the website's docs and Supported Feeds: the docs' index from `docs/README.md` and the build stopping on an index it cannot read, a page for every doc, a file of `docs/` the list leaves out under More, every link between the site's pages and every anchor landing, every link to the repository naming a file that is there, and the services read from the provider files |
 | `tests/site/markdown.test.mjs` | the markdown renderer of the docs and the legal pages: escaping, links, GitHub's heading ids, nested and numbered lists, tables and their escaped pipes, fenced code, comments left out, and everything outside its subset refused |
 | `tests/site/worker.test.mjs` | the website's Worker, the redirect from `www` and the headers it sets, and `wrangler.jsonc` |
-| `tests/collector/test_cli.py` | `--check-config`, its warnings of old settings read in today's terms, `--once` and `--health`; `--once` writing the realm's section from its file and no realm file, and the realm off |
+| `tests/collector/test_cli.py` | `--check-config`, its warnings of old settings read in today's terms, `--once` and `--health`; `--once` writing the realm's section from its file and no realm file, with the shipped pack's wish list, and the realm off |
 | `tests/collector/test_conditions.py` | the conditions the collector judges: holding and clearing; Under strain on the host's CPU and memory, each pair raised at its threshold, held by the band and cleared after `clear_after_s`, a failed read absent with its words standing, a change taken up keeping each pair, the device's place, and every row of the words' table (`MEM`, the cut name, both resources, several machines); and the rest |
 | `tests/collector/test_config.py` | reading `config.toml`: defaults, paces, ranges, removed and unknown settings, an address with a space, a login or a scheme but `http` and `https` refused in words that quote nothing; `band` below the thresholds and the host's `name`; `[conditions.memory_tight]`, `memory_tight` in the priority list and in a check's `as`, each read as Under strain with a warning, from `config.toml` and from admin.json, and admin.json's old paths written in today's terms; the committed example as it stands (the general sources alone) and with every commented table taken in, a check that shows a reading and a reading alone among them; `display.temperature` taken and refused; `[economy]`'s rates and `[realm]`'s switches taken and refused |
 | `tests/collector/test_contract.py` | the contract check against [state.md](./state.md): devices, `device_down`, Under strain's `machines`, `facts.weather` with its temperature and rain on the way, defaults with `economy` and the parts in their order, `realm` in its three forms with each field, the admin answer and the ledger's five and six characters, rain on the way and the readings among them and the rain part agreeing with the weather, and its examples, a check's `as`, a machine under strain and the weather among them |
@@ -86,7 +87,7 @@ shorter commands below leave the wrapper out.
 | `tests/collector/test_realm_earn.py` | the realm's earning rules: the wage by the first condition's level and each device on watch, at most three intervals a poll, none for a clock gone back, the preset; each bounty by its event or change, flies paid by the hundred, each daily cap with the count going on, nothing leaving the list at the first poll after a start; gold during an alert; the day on watch, its bonus at the midnight after a full day, a gap, a gap across midnight, a clock gone back over midnight, the realm turned on again; whole crowns and the carry; renown |
 | `tests/collector/test_realm_file.py` | the realm file: written and read back, keys it does not know kept, a field out of range mended alone, a file that is not JSON, of the wrong types or over 1 MiB damaged, set aside and the day's copy used or a new realm started, and a newer version left exactly as it is; an admin id out of form mended; `realm-admin.json`'s restore and reset read back, and what cannot be used refused |
 | `tests/collector/test_realm_place.py` | where the knight places what it buys: the same fit as the page's `fitsPlace` on the medieval pack's places (`fixtures/places.json`, written from `web/js/pack.js`), the quiet scenes first in their turns, a place the owner or the world's layout holds not free, one freed by an item put away or moved, and the knight's placements the owner took over |
-| `tests/collector/test_realm_shop.py` | the realm at each poll, against the priced pack of `fixtures/realm/`: the wish list's order, the household's rates and wish list from `settings.json` with what the checks refuse dropped, the knight buying the head alone, once a poll, never during a fault, with `knight_shops` off or everything open, placing it or putting it in the stores; earning at the household's rates, the realm file written once a minute, at once after a change, at the day's turn with its copy and at a clean stop; `--once` earning and writing nothing, the realm off, a newer and a damaged file, and the section against the contract; the admin page's reset and restore applied once with the file before kept in `realm.previous.json`, a restored file with a problem refused once with its reason, an action replacing a newer file and waiting while the realm is off, and `--once` applying none |
+| `tests/collector/test_realm_shop.py` | the realm at each poll, against the priced pack of `fixtures/realm/`: the wish list's order, the household's rates and wish list from `settings.json` with what the checks refuse dropped, the knight buying the head alone, once a poll, never during a fault, with `knight_shops` off or everything open, placing it or putting it in the stores; earning at the household's rates, the realm file written once a minute, at once after a change, at the day's turn with its copy and at a clean stop; `--once` earning and writing nothing, the realm off, a newer and a damaged file, and the section against the contract; the downloaded packs in `out/packs/` selling their priced items by the page's rules (its index, its caps, a name the page would not fetch left out, a file through a link left out, a higher version replacing a shipped pack of the same id and an equal one not, a pack before 1.7 selling nothing); the admin page's reset and restore applied once with the file before kept in `realm.previous.json`, a restored file with a problem refused once with its reason, an action replacing a newer file and waiting while the realm is off, and `--once` applying none |
 | `tests/collector/test_orders.py` | the owner's orders: `orders.json` read oldest first with a bad order left out, every answer (`bought`, `short`, `owned`, `unknown`, `open`, `off`), each applied once across polls and a restart, an order made while the realm is off never applied, a damaged file, and the answers kept capped |
 | `tests/collector/test_realm_sim.py` | `tools/realm-sim.py` loaded by path: a seeded run repeatable, the presets on the same days, `--check` naming each missed target, `--replay` of a recorded day agreeing to the crown and a day that disagrees failing |
 | `tests/collector/test_text.py` | clipping, joining and formatting the collector's words, `short_count` taking the next form at 100 and holding five characters |
@@ -996,8 +997,8 @@ exact reason it expects; accepts each limit at its edge; checks the costs the co
 against figures worked by hand; signs a 1.1 pack with a key made for the run and checks that the
 signature holds over a pretty-printed, minified or reordered copy and breaks at a changed value in
 any new section; checks that a `[1, 0]` pack still refuses every new section, that its world
-fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 6]` and that
-`[1, 7]` and `[1, 8]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
+fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 7]` and that
+`[1, 8]` and `[1, 9]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
 the reader mangled copies and values of the wrong type, none of which may throw. It checks too that
 the world's pack changes no look: `resolve()` gives the same with it loaded as without.
 
@@ -1006,7 +1007,7 @@ the world's pack changes no look: `resolve()` gives the same with it loaded as w
 code's `sky.medieval`; a preset that names it and takes every other part from another pack; an
 outdoor scene with a sky, a light and a ground, the sky mark and the phase's predicates; a scene
 that sees its sky through a window; and a cellar with a light alone. The test reads it clean, with
-the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 6]` and refuses `[1, 7]` at the
+the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 7]` and refuses `[1, 8]` at the
 format, and a pack of 1.1 to 1.4 as before; refuses the new fields, the sky mark and the new
 predicates by name in 1.1 to 1.4; checks the closed lists against the sky library's; reads a scene
 with a sky or a light by its own costs alone where the sky library cannot be had; refuses one copy
@@ -1033,8 +1034,27 @@ list and a `pix` key, and buffers reused from one frame to the next. Last, it pa
 decorations the rules keep at twelve moments and holds every pixel to its box, and checks
 `decorOrigin` on each kind of place.
 
+`tests/web/format-1.7.test.js` checks format 1.7 ([worlds.md](./worlds.md#format-17)) on the shipped
+medieval pack, unsigned in memory. It reads the pack's realm part clean: ten priced decorations, the
+currency, a corner in every scene and the prop set's two drawings. It refuses a price of 0, below 0,
+of a fraction, of a string and of `true` at `fields`, and one of 1 000 000 at `json`, which takes no
+number of a million or more, and reads 999 999; it refuses a price on an item its own preset gives in `keep.free`,
+and a price, a currency, a corner or a drawing in a pack of 1.6 by name at `fields`; a currency word
+empty or over 16 characters; a corner off the grid, its coffer over its ledger and either over a
+decor place; one drawing without the other, a shape painting outside its box, and a drawing over
+its caps. It reads a pack of 1.6 as before, with none of it, and holds a library of 1.6 to refusing
+a pack of 1.7 at the format. It checks the font's glyphs and that a figure is one rectangle a run.
+In a compiled scene it checks that with the realm off the key, the calls of `paint`, `draw` and
+`paintLayer` and the cost are what they were, and with it on that the key names the figures and
+`paint` and `paintTop` add the corner while `paintLayer` does not. Against a stepped clock it checks
+the figures: the first shown at once, a rise waiting for its coin, at most one a minute, a fall at
+once, nothing moving during an alert, and three coins when it clears; a frozen shot showing the
+figures at once and `rc=1`'s coin. Last, it checks `useKeep`'s knight step: the knight's placements
+under the owner's, skipped as `under owner` where the owner placed or put the item away or took the
+place, the world's default after both, and what the realm owns placeable as the world's own.
+
 `tests/web/fire.test.js` checks format 1.2. On the library: the test world's copy of 1.2 is its
-generator's and reads on `dev` terms; formats 1.0 to 1.6 read and 1.7 is refused at the format;
+generator's and reads on `dev` terms; formats 1.0 to 1.7 read and 1.8 is refused at the format;
 each field 1.2 adds on a `main` item, and a foe's `fires` and `aim`, is refused at `fields` in a
 pack of 1.0 or 1.1; each rule of `use` (what a weapon that fires or is both must give, what a swung
 one may not, the muzzle on the barrel), each field's range and kind, a stowed view's anchors, a foe

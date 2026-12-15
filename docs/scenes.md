@@ -122,6 +122,7 @@ loaded`).
 | `quench`, `bellows` | optional, format 1.3 and later: the parts of the smith's quiet act and of the CPU running hot ([worlds.md](./worlds.md#format-13)) |
 | `tv` | optional, format 1.4 and later: where the television stands while something streams, `{ x, stand, watch }` (below) |
 | `sky`, `light`, `ground` | optional, format 1.5: where the scene's sky shows, what lights it and casts shadows, and where weather lands ([The sky, the light and the ground](#the-sky-the-light-and-the-ground)) |
+| `realm` | optional, format 1.7: where the counting corner stands, `{ ledger: { x, y }, coffer: { x, y } }` ([The counting corner](#the-counting-corner)) |
 | `foe` | optional: where a foe may stand |
 | `crate` | optional: the stretch of floor an import's crate may land on |
 | `pole` | optional: 1 to 16 shapes |
@@ -202,6 +203,19 @@ other's `[x - w/2, y - h]` to `[x + w/2, y]`. The three rules are checked at `ru
 grid` and `pack.scenes.camp.decor.decor2: overlaps decor1`. A scene of a pack before 1.6 has its
 `decor` read as before and not used: it was not written to these rules, and its counts keep no room
 for its places.
+
+### The counting corner
+
+In a pack of format 1.7 a scene may give `realm`, where its counting corner stands while the realm
+is on: the ledger, which shows the purse and its rate, and the coffer, which a coin drops into as the
+purse grows. Each is `{ x, y }`, the box's foot, its bottom middle, `x` from 0 to 960 and `y` from 0
+to 600, as a `floor` place's. The boxes are the engine's, fixed: the ledger 128 by 60 and the coffer
+54 by 40, so the ledger's box on the grid is `[x - 64, y - 60]` to `[x + 64, y]` and the coffer's
+`[x - 27, y - 40]` to `[x + 27, y]`. At `rules` both lie on the grid, the coffer clear of the ledger,
+and each clear of every decor place: `pack.scenes.camp.realm: lies outside the grid`,
+`pack.scenes.camp.realm.coffer: overlaps the ledger`, `pack.scenes.camp.realm.ledger: overlaps
+decor2`. Their drawings come from the prop set in use ([cast.md](./cast.md#the-counting-corner));
+the figures are the engine's. The scene's counts keep room for both ([worlds.md](./worlds.md#the-corners-reserve)).
 
 **The act parts.** `bed` is `{ head, blanket, zeds }`, `blanket` a group of a layer; `screen`
 `{ group, glow: [x, y, r] }`; `seat` `{ x, y, bubble, turn, mouth }`, `turn` and `mouth` in ms;
@@ -454,6 +468,8 @@ What a compiled scene gives, from the pack's fields ([page.md](./page.md#the-sce
 | `paintLayer(s, i)`, `stillLayers` | each still layer alone and how many there are, in a pack of format 1.5, for the sky's backdrop, which paints them a layer at a time |
 | `cost` | the scene's own frame cost from the counts step, in a pack of format 1.5, which the weather's fall is thinned to leave room for; in a pack of format 1.6 a getter, which adds the moving cost of each decoration placed in the scene |
 | `decor` | `decor`, each place frozen as `{ kind, x, y, w, h }`, in a pack of format 1.6 with any decor places |
+| `realm` | the corner's two boxes on the grid, each frozen as `[x, y, w, h]` from its top left, `{ ledger, coffer }`, in a pack of format 1.7 with a `realm` |
+| `paintTop(s)` | in a scene with a `realm`: the counting corner alone, which the sky's backdrop paints after the haze and without the grade, so its ink keeps its contrast by day |
 
 `name` and `quiet` are not read by the engine: the settings take the quiet scenes in turn from the
 world's preset. `hosts` is given as it is, and the engine plays an event only in a scene that hosts
@@ -479,6 +495,23 @@ decoration that throws is not drawn again until the world starts again, while it
 being drawn from the pack ([world-loading.md](./world-loading.md#when-a-part-throws)). The code
 scenes draw no decorations: decorations are pack data only
 ([world-loading.md](./world-loading.md#two-copies-held-equal)).
+
+**The counting corner.** In a scene of format 1.7 with a `realm`, while the realm is on
+(`KW.world.useRealm`, [world-loading.md](./world-loading.md#the-counting-corner)), the compiled
+scene draws the ledger and the coffer from the prop set in use, each from its box's top left, and
+writes the figures on the ledger in the engine's 5 by 7 font: the total at 4 times, the rate under
+it at 3 times, each centred, in the ledger's ink, the darkest colour its drawing paints. It paints
+them last in `paint(s)`, and in `paintTop(s)`, which the sky's backdrop calls after the haze and
+before the light pass, without the grade; `paintLayer(s, i)` never paints them. A scene with no
+still layers of its own gains a `paintLayer` that paints what it had. The key gains `'|r:'`, the
+figures shown and the drawings' prop set, so a new figure paints the backdrop again. `draw(t, s)`
+draws the falling coin after the scene's own layers, at most one a minute while the purse grows, the
+figures changing as it lands; a fall in the purse changes them at once. While a warning or a
+critical condition shows nothing moves and the figures hold; when it clears they change and three
+coins drop, 250 ms apart. The `cost` getter adds the coin's 200 fills. With the realm off, or no
+realm section, the scene keys, paints, draws and costs exactly as before. A corner that throws while
+drawing is not drawn again until the world starts again, and says so in the status. The code
+scenes draw no corner: it is pack data only, like the decorations.
 
 **Terms.** A scalar is a number, or a term object whose keys are added up in the order they are
 written: `c`, the named values `L`, `R`, `T` and `W` (the canvas's edges and width on the grid,

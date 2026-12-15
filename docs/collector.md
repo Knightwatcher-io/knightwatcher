@@ -808,7 +808,12 @@ the rates and the wish list, and the collector does the arithmetic.
 
 **The shop** is every decoration of a pack in `web/packs/` at format 1.7 or later that has a
 price and is not free in its world (`collector/realm/catalogue.py`); a pack of an older format
-sells nothing. The wish list is the shop less what is owned and what is struck (`wishes.off` of
+sells nothing. The downloaded packs that `out/packs/index.json` names sell too, read by the
+page's rules for the index and its files. The collector cannot check a signature, so it reads
+their prices unchecked; a wall refuses a pack whose signature fails, and an item bought from it
+stays in the stores, owned but not drawn, until a pack that gives it loads. Both kinds are read
+once, as the collector starts, so a new image or a pack added to or taken from `out/packs/`
+takes effect at the collector's next start. The wish list is the shop less what is owned and what is struck (`wishes.off` of
 the shared settings): first the items of `wishes.order`, in that order, then the rest by price and
 then by name. At each poll, after earning:
 

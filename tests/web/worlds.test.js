@@ -290,7 +290,7 @@ test('choosing a world saves it and clears every part chosen on the display, in 
   let told = 0; s.on(() => told++);
   assert.deepEqual(s.chooseWorld(NEON), ['look.tabard', 'look.monarch', 'look.devices', 'quiet.scenes', 'scenes.cpu_hot']);
   assert.equal(told, 1);
-  assert.deepEqual(JSON.parse(m.get(SET.KEY)), { v: 1, look: { world: NEON }, display: { clock: 12 }, quiet: { minutes: 5 }, scenes: {}, keep: {} });
+  assert.deepEqual(JSON.parse(m.get(SET.KEY)), { v: 1, look: { world: NEON }, display: { clock: 12 }, quiet: { minutes: 5 }, scenes: {}, economy: {}, keep: {}, wishes: {} });
   const r = s.now();
   assert.deepEqual([r.world.id, r.world.from, r.values.look.tabard, r.values.display.clock, r.values.quiet.minutes], [NEON, 'saved', 'forest', 12, 5]);
   // the same again clears nothing; a world the page has not loaded is refused
@@ -309,7 +309,7 @@ test('with the shared settings, choosing a world sends the look, the quiet scene
   s.sending(secs => sent.push(secs));
   assert.deepEqual(s.chooseWorld('medieval'), ['look.skin', 'quiet.scenes']);
   assert.deepEqual(sent, [['look', 'quiet', 'scenes']]);
-  assert.deepEqual(plain(s.sections()), { look: { world: 'medieval' }, display: {}, quiet: {}, scenes: {}, keep: {} });
+  assert.deepEqual(plain(s.sections()), { look: { world: 'medieval' }, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {} });
 });
 
 /* ---- The engine's scene for a condition ------------------------------------------------------- */
@@ -469,7 +469,8 @@ test('the pages take the world\'s labels; World is first in the rail, and the sc
   assert.equal(SCR.partLabel('look', 'critter', MED.words['words.medieval'].labels), 'Pest');
   assert.equal(SCR.partLabel('look', 'devices.machine', null), 'Devices by kind, Host');
   // the rail's order, and the labels from the words in use
-  const pages = /const PAGES = \{\s*world: \{ label: 'World', build: buildWorld \},\n {6}\/\/ [^\n]*\n {6}decorate: \{ label: 'Decorate', whole: true,[^\n]*\},\n {6}knight: \{ label: \(\) => pageLabel\('knight'\)/.test(SETTINGS_JS);
+  // the Decorate entry second, named Realm while the collector keeps a realm
+  const pages = /const PAGES = \{\s*world: \{ label: 'World', build: buildWorld \},\n( {6}\/\/ [^\n]*\n)+ {6}decorate: \{ label: \(\) => \(realmOn\(\) \? 'Realm' : 'Decorate'\), whole: [^\n]*\n {8}scope: [^\n]*\},\n {6}knight: \{ label: \(\) => pageLabel\('knight'\)/.test(SETTINGS_JS);
   assert.ok(pages, 'World first, the knight\'s label from the words');
   assert.match(SETTINGS_JS, /const st = \{ open: false, page: 'knight',/);
   assert.match(SETTINGS_JS, /hold\.done = true; swallow = true; open\('knight'\);/);

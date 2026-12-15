@@ -823,6 +823,13 @@ class RealmContractTest(unittest.TestCase):
         ):
             self.assertEqual(realm(change), [problem])
         self.assertEqual(realm(lambda r: r.update(wish=None)), [])
+        # the wish's price keeps to the pack's rule for a price, 1 to 999,999
+        top = {"item": "kw.medieval/crown", "price": 999_999}
+        self.assertEqual(realm(lambda r: r.update(wish=top)), [])
+        self.assertEqual(
+            realm(lambda r: r.update(wish=dict(top, price=1_000_000))),
+            ["realm.wish is not null or an object of item and price"],
+        )
         oid = "c03e5a71f9d24b6c8e0a2b4d6f8a1c3e"
         for answer in ({"id": oid, "ok": True}, {"id": oid, "ok": False, "reason": "v is not 1"}):
             self.assertEqual(realm(lambda r, a=answer: r.update(admin=a)), [], answer)

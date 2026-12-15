@@ -37,7 +37,11 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `useWords(name)`, `useOverlay(name)` | put in use the word set or the overlay the settings choose: `'medieval'` for the base world's, or another pack's by its long name ([Other worlds](./worlds.md#other-worlds)) |
 | `useSky(name)`, `sky` | put in use the sky set of the world the settings choose, `'medieval'` or a preset's long name, and say which: `{ source, set }`, `pack` with the set's long name, or `code` with `null` ([The sky set](#the-sky-set)) |
 | `skyFell(name, e)` | what `sky.js` calls when the sky of the scene `name` throws while drawing ([When a part throws](#when-a-part-throws)) |
-| `useKeep(world, entry, only)`, `keep` | put in use the decorations' layout of the world the settings choose, `'medieval'` or a preset's long name, from that world's entry of the shared keep or `null`, and say what it is: `{ world, free, placed, stores, ignored }`, or `null` before the first call; `useKeep` returns whether the layout changed ([Decorations](#decorations)) |
+| `useKeep(world, entry, only, realm)`, `keep` | put in use the decorations' layout of the world the settings choose, `'medieval'` or a preset's long name, from that world's entry of the shared keep or `null` and the realm in use or `null`, and say what it is: `{ world, free, placed, knight, stores, ignored }`, or `null` before the first call; `useKeep` returns whether the layout changed ([Decorations](#decorations)) |
+| `useRealm(r)`, `realm` | put in use the realm's figures, `{ purse, total, rate, coin }` or `null` for the realm off, and say what the ledger shows: `{ shown: { total, rate }, set }`, or `null` with the realm off; `useRealm` returns whether the figures shown changed ([The counting corner](#the-counting-corner)) |
+| `priced()` | the long name of every priced decoration (format 1.7) of the packs the last `start` loaded, the base world's first: what the realm's shop sells |
+| `cornerOf(set)`, `drawCornerPart(k, x, y)` | one prop set's counting corner compiled, `{ art, why }`; and the corner's drawing `k`, `ledger` or `coffer`, of the set in use drawn from `(x, y)`, as the Shop shows the coffer |
+| `coinAt(cx, mouth, ms)` | the falling coin `ms` into its drop over the coffer's mouth at `(cx, mouth)` |
 | `decorPlaces(scene)` | the decor places of a scene as `KW.scenes` names it, from its compiled scene, or `null` where it draws no decorations: a code scene, a scene of a pack before 1.6 or one with no places |
 | `decorationOf(long)` | the compiled decoration a long name names, `"<pack>/<decoration>"`, as the packs the last `start` loaded give it, or `null` for a name no loaded pack of format 1.6 gives, or a short name; the settings screen's Decorate page draws and names an item by it |
 | `withoutDecor(fn)` | runs `fn` with nothing placed in any scene, and returns what it returns, for a picture of a scene as its own pack draws it |
@@ -258,12 +262,18 @@ only)` beside `useSky()`, with the world they resolve to (`'medieval'` or a pres
 that world's entry of the shared keep, `{ placed, away }`, where the store holds one, or `null`.
 `placed` gives the owner's placements as `{ <scene>: { <place>: <pack>/<decoration> } }`, a scene
 named as `KW.scenes` holds it (`camp`, or `<pack>/<scene>` for another pack's), and `away` the
-default placements the owner has put away.
+placements the owner has put away, the world's default's and the knight's alike. The fourth argument
+is the realm in use, as `KW.state.realmOf` gives it (state.json's `realm`, or the demo's, with the
+address's `rp=`, `ro=` and `rk=` over it), or `null`.
 
-`useKeep` works out what each scene draws in two passes:
+What the world owns is its preset's `keep.free` and what the realm owns: `realm.owned`, bought in any
+world, or, while the realm is open, every priced decoration loaded (`priced()`). `useKeep` works out
+what each scene draws in three passes:
 
 1. **The owner's placements**, from `placed`, each decoration once.
-2. **The world's default**, its preset's `keep.layout` ([Format 1.6](./worlds.md#format-16)), in
+2. **The knight's placements**, from `realm.knight[world]`, each skipped as `under owner` where the
+   owner placed that decoration anywhere, put it away, or took the place.
+3. **The world's default**, its preset's `keep.layout` ([Format 1.6](./worlds.md#format-16)), in
    each place still empty, leaving out a decoration placed already or named in `away`.
 
 A placement is taken only if it passes each of these checks, in this order. One that fails goes into
@@ -275,14 +285,18 @@ that comes back brings it back:
 | `no such scene` | the scene is not in `KW.scenes`, or is a scene of `kw.medieval` named by its long name |
 | `the scene has no such place` | the scene draws no decorations, or has no place of that name |
 | `no pack the page has loaded gives it` | the decoration's pack is not loaded, is of a format before 1.6, or has no such decoration |
-| `the world does not own it` | it is not in the world's `keep.free` |
+| `the world does not own it` | it is not in the world's `keep.free`, and the realm does not own it |
 | `it does not fit the place` | its kinds or its box do not fit the place (`fitsPlace`) |
-| `it is placed already` | an owner's second placement of one decoration |
+| `it is placed already` | an owner's second placement of one decoration, or a knight's of one the knight placed already |
+| `under owner` | a knight's placement of a decoration the owner placed or put away, or in a place the owner took |
+
+A knight's placement left out carries `by: 'knight'` as well.
 
 A world whose preset no loaded pack gives is the base world, as for the sky set, and then the entry
 given for the other world is not used. `KW.world.keep` holds the result: `world`, `free` (the long
-names the world owns), `placed`, `stores` (the owned names placed nowhere, in `free`'s order) and
-`ignored`. `useKeep` returns whether what is drawn changed. The engine needs no word of it, since
+names the world's preset gives), `placed`, `knight` (the knight's placements taken, each `{ scene,
+place, decoration }`), `stores` (the owned names placed nowhere: what the realm bought, newest first,
+then `free`'s in its order) and `ignored`. `useKeep` returns whether what is drawn changed. The engine needs no word of it, since
 each scene's key holds its placements and a new key paints the backdrop again.
 
 `only` true takes `placed` as the whole layout, with no default under it, and lets a decoration be
@@ -295,6 +309,23 @@ decoration is left out, with the line `knightwatcher: dc=camp:horn is ignored: i
 
 Decorations have no code copy. A scene drawn from code, because the pack was refused or the scene
 threw, shows none ([Two copies, held equal](#two-copies-held-equal)).
+
+## The counting corner
+
+A scene of format 1.7 with a `realm` shows the counting corner while the realm is on
+([scenes.md](./scenes.md#how-a-scene-compiles)). Whenever `main.js` applies the settings, and on
+each new state file, it calls `KW.world.useRealm(r)` with the purse, the ledger's two figures as the
+collector wrote them (`realm.ledger.total` and `.rate`) and the address's `rc=`, or `null` when the
+realm is off, missing or has no purse; then `useKeep` with the realm, when what is owned or placed by
+the knight changed. The first figures show at once; after that a rise waits for its coin and a fall
+shows at once, so `KW.world.realm.shown` is what the ledger shows now, which the settings screen's
+pictures are keyed by. The drawings are the prop set's that `useKinds` chose, or the base world's.
+
+The corner has no code copy, as decorations have none: a scene drawn from code shows none, and a
+prop set that gives no `ledger` and `coffer` leaves the ledger's figures written on the bare floor.
+A corner that throws while drawing is not drawn again until the world starts again; the status gains
+a fault with the step `corner`, and the line `knightwatcher: the counting corner is not drawn: it
+threw while drawing: ...` is written once.
 
 ## Downloaded world packs
 
@@ -398,9 +429,12 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
 - The same test checks that the compiled scene gives the code scene's interface: the same spot,
   places, rests, rounds, `can`, weapon and helmet, `outdoors`, `foeZone`, `crate`, the `target` a
   shot aims at, and the `sky`, `light` and `ground` of format 1.5, and the same parts drawn,
-  `wallAt` and `struck` among them. A compiled scene of format 1.6 also gives its `decor`, which a
-  code scene has none of. Its recorded states include the sky's phases other than night
+  `wallAt` and `struck` among them. A compiled scene of format 1.6 also gives its `decor`, and one
+  of format 1.7 its `realm` and `paintTop`, which a code scene has none of. Its recorded states include the sky's phases other than night
   in every scene with a sky, and the camp at night in weather that is not fair.
+- The counting corner is pack data only too, and with the realm off a compiled scene keys, paints,
+  draws and costs exactly as it did, so the records hold; `tests/web/format-1.7.test.js` holds a
+  scene to its calls with the realm off and on.
 - Decorations are pack data only, with no code copy: the code scenes in `js/scenes/` draw none. A
   compiled scene with nothing placed gives the same calls, key and cost as before, and nothing is
   placed until `useKeep()` is called, so the records above hold as they are.

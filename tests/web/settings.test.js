@@ -65,7 +65,9 @@ test('with nothing set, every value is the page\'s own and the knight\'s look is
       monarch: 'a', monarch_skin: 'warm', monarch_hair: null, monarch_robe: null, pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} },
     display: { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true },
     quiet: { scenes: ['battlement', 'camp', 'house', 'yard', 'smithy'], minutes: 10 },
-    scenes: { attack: 'battlement', disk_full: 'cellar', backup_overdue: 'house', pi_silent: 'house', cpu_hot: 'yard' } });
+    scenes: { attack: 'battlement', disk_full: 'cellar', backup_overdue: 'house', pi_silent: 'house', cpu_hot: 'yard' },
+    economy: { preset: 'normal', wage: 12, work_times: 2, sleep_times: 0.5, device_wage: 1, goblin_bounty: 2, crate_bounty: 5, flies_bounty: 5, backup_bounty: 20,
+      update_bounty: 10, stream_bounty: 5, fix_reward: 15, day_bonus: 50, knight_shops: true } });
   for (const sec of Object.keys(r.from)) for (const k of Object.keys(r.from[sec])) if (!SET.TABLES[k]) assert.equal(r.from[sec][k], 'built-in', sec + '.' + k);
   assert.deepEqual([r.from.look.items, r.from.look.devices], [{}, {}]);
   assert.deepEqual(plain(r.world), { id: 'medieval', from: 'built-in', homes: HOMES });
@@ -219,11 +221,37 @@ test('a choice is saved under one key as version 1 with the contract\'s names, a
   assert.equal(a.s.choose('display', 'clock', 12), true);
   assert.equal(a.s.choose('quiet', 'scenes', ['house', 'battlement']), true);
   assert.equal(told, 3);
-  assert.deepEqual(JSON.parse(st.m.get('knightwatcher.settings')), { v: 1, look: { skin: 'deep' }, display: { clock: 12 }, quiet: { scenes: ['house', 'battlement'] }, scenes: {}, keep: {} });
+  assert.deepEqual(JSON.parse(st.m.get('knightwatcher.settings')), { v: 1, look: { skin: 'deep' }, display: { clock: 12 }, quiet: { scenes: ['house', 'battlement'] }, scenes: {}, economy: {}, keep: {}, wishes: {} });
   const b = store({ storage: st });
   assert.deepEqual([b.s.now().values.look.skin, b.s.now().from.look.skin], ['deep', 'saved']);
   assert.equal(b.s.now().values.display.clock, 12);
   assert.ok(b.s.own('look') && b.s.own('display') && b.s.own('quiet'));
+});
+
+test('the economy: each rate a number within the schema\'s range, the speed and the knight\'s shopping one of their values, saved, cleared key by key', () => {
+  const st = storage(), { s } = store({ storage: st });
+  const E = () => s.now().values.economy;
+  assert.deepEqual([E().preset, E().wage, E().work_times, E().knight_shops], ['normal', 12, 2, true]);
+  for (const [k, v] of [['preset', 'fast'], ['wage', 30], ['sleep_times', 0.25], ['knight_shops', false]]) assert.equal(s.choose('economy', k, v), true, k);
+  for (const [k, v] of [['preset', 'ludicrous'], ['wage', 1001], ['work_times', 0.5], ['day_bonus', -1], ['knight_shops', 'no'], ['tax', 3]]) assert.equal(s.choose('economy', k, v), false, k);
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)).economy, { preset: 'fast', wage: 30, sleep_times: 0.25, knight_shops: false });
+  s.clear('economy', 'wage');
+  assert.deepEqual([E().wage, s.now().from.economy.wage, E().preset], [12, 'built-in', 'fast']);
+});
+
+test('the wish list: at most 64 items in its order and 128 struck off, each a long name of at most 80 characters, once; a bad list is refused whole', () => {
+  const st = storage(), { s } = store({ storage: st });
+  const T = d => 'kw.medieval/' + d;
+  assert.equal(s.setWishes({ order: [T('crown'), T('tankard')], off: [T('dragon')] }), true);
+  assert.deepEqual(plain(s.now().wishes), { order: [T('crown'), T('tankard')], off: [T('dragon')] });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)).wishes, { order: [T('crown'), T('tankard')], off: [T('dragon')] });
+  for (const bad of [{ order: [T('crown'), T('crown')] }, { order: ['crown'] }, { off: 'x' }, { order: ['kw.medieval/' + 'x'.repeat(70)] }, { rank: [] },
+    { order: Array.from({ length: 65 }, (_, i) => T('item' + i)) }]) assert.equal(s.setWishes(bad), false, JSON.stringify(bad).slice(0, 60));
+  assert.deepEqual(plain(s.now().wishes), { order: [T('crown'), T('tankard')], off: [T('dragon')] }, 'nothing refused is saved');
+  assert.equal(s.setWishes({ order: Array.from({ length: 64 }, (_, i) => T('item' + i)), off: Array.from({ length: 128 }, (_, i) => T('gone' + i)) }), true);
+  // a saved list from elsewhere is read as far as it is good
+  const b = store({ storage: storage(saved({ wishes: { order: [T('crown'), 'nope', T('crown')], off: [T('dragon')] } })) });
+  assert.deepEqual(plain(b.s.now().wishes), { order: [T('crown')], off: [T('dragon')] });
 });
 
 test('a value the page does not know is refused by choose, and nothing is saved', () => {
@@ -275,9 +303,9 @@ test('the reset of a section clears only that section\'s saved choices, which th
   assert.equal(r.values.quiet.minutes, 60);
   assert.equal(told, 1);
   assert.equal(s.own('look'), false);
-  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: { clock: 12 }, quiet: { minutes: 60 }, scenes: {}, keep: {} });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: { clock: 12 }, quiet: { minutes: 60 }, scenes: {}, economy: {}, keep: {}, wishes: {} });
   s.reset('display'); s.reset('quiet');
-  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: {}, keep: {} });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {} });
   assert.equal(told, 3);
 });
 
@@ -501,7 +529,7 @@ test('a choice of scene is saved under scenes, read back, and reset; a text save
   const st = storage(), a = store({ storage: st });
   assert.equal(a.s.choose('scenes', 'cpu_hot', 'camp'), true);
   assert.equal(a.s.choose('scenes', 'pi_silent', 'battlement'), true);
-  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: { cpu_hot: 'camp', pi_silent: 'battlement' }, keep: {} });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: { cpu_hot: 'camp', pi_silent: 'battlement' }, economy: {}, keep: {}, wishes: {} });
   const b = store({ storage: st });
   assert.deepEqual([b.s.now().values.scenes.cpu_hot, b.s.now().from.scenes.cpu_hot], ['camp', 'saved']);
   assert.ok(b.s.own('scenes'));
@@ -516,7 +544,7 @@ test('a choice of scene is saved under scenes, read back, and reset; a text save
   assert.ok(Object.values(r.from.scenes).every(f => f === 'built-in'));
   assert.deepEqual(old.lines, []);
   assert.equal(old.s.choose('scenes', 'attack', 'yard'), true);
-  assert.deepEqual(JSON.parse(old.st.m.get(SET.KEY)), { v: 1, look: { skin: 'deep', monarch: 'c' }, display: { clock: 12 }, quiet: { minutes: 30 }, scenes: { attack: 'yard' }, keep: {} });
+  assert.deepEqual(JSON.parse(old.st.m.get(SET.KEY)), { v: 1, look: { skin: 'deep', monarch: 'c' }, display: { clock: 12 }, quiet: { minutes: 30 }, scenes: { attack: 'yard' }, economy: {}, keep: {}, wishes: {} });
 });
 
 /* ---- The engine, the court and the knight in a sandbox ------------------------------------------ */
@@ -1058,8 +1086,8 @@ test('the keep is cleaned by the server\'s rules, entry by entry, each thing lef
   assert.equal(Object.keys(clean({ medieval: { placed: { camp: many(17, i => ['p' + i, D('d' + i)]) } } }).medieval.placed.camp).length, 16);
   assert.equal(clean({ medieval: { away: Array.from({ length: 129 }, (_, i) => D('d' + i)) } }).medieval.away.length, 128);
   assert.deepEqual(SET.KEEP, { worlds: 16, scenes: 32, places: 16, away: 128 });
-  assert.deepEqual(SET.SECTIONS, ['look', 'display', 'quiet', 'scenes', 'keep']);
-  assert.deepEqual(SET.LEVEL_SECTIONS, ['look', 'display', 'quiet', 'scenes']);
+  assert.deepEqual(SET.SECTIONS, ['look', 'display', 'quiet', 'scenes', 'economy', 'keep', 'wishes']);
+  assert.deepEqual(SET.LEVEL_SECTIONS, ['look', 'display', 'quiet', 'scenes', 'economy']);
 });
 
 test('the store gives the saved keep, cleaned, beside what the display shows; a change of the keep alone tells the listeners with false', () => {

@@ -278,9 +278,10 @@ lacks.
 
 ## The devices
 
-A prop set is `{ name, kinds, tv }`, `name` 1 to 48 characters, `kinds` giving one or more of `pi`,
-`camera`, `machine`, `vm` and `box`, and, in format 1.4, an optional `tv`, its television
-([The television](#the-television)). A kind has `name` (1 to 48 characters), `mark` (1 to 184) and
+A prop set is `{ name, kinds, tv, ledger, coffer }`, `name` 1 to 48 characters, `kinds` giving one
+or more of `pi`, `camera`, `machine`, `vm` and `box`, in format 1.4 an optional `tv`, its television
+([The television](#the-television)), and in format 1.7 an optional `ledger` and `coffer`, given
+together, the counting corner's drawings ([The counting corner](#the-counting-corner)). A kind has `name` (1 to 48 characters), `mark` (1 to 184) and
 the two states `up` and `gone`, each `{ still, moving, lamp }` with `still` required and each of
 `still` and `moving` 1 to 128 shapes. A state with no `lamp` shows no light, as every medieval
 kind does when down. A lamp is a pair, where the engine draws its own
@@ -423,3 +424,26 @@ and a crate of slats 104 by 30 with its shadow. Its picture is the effect `pictu
 ([scenes.md](./scenes.md#the-effects)), the house's six colours changing every 400 ms and a figure
 crossing it every 700 ms. The house draws its own set on its table, as its `screen`, and stands
 none.
+
+## The counting corner
+
+A prop set of format 1.7 may give `ledger` and `coffer`, the two drawings of the counting corner,
+where each scene shows the realm's purse ([scenes.md](./scenes.md#the-counting-corner)). Each is
+`{ shapes }`, 1 to 32 shapes drawn from the top left of the engine's fixed box: the ledger's 128 by
+60, the coffer's 54 by 40. Given one without the other the set is refused at `fields`:
+`pack.props["props.medieval"].ledger: is given without the coffer: a prop set gives the counting
+corner's two drawings together`. At `rules` every pixel a shape paints lies inside its box
+(`pack.props["props.medieval"].ledger.shapes[20]: paints 120 50 140 70, outside the ledger's box, 0
+0 128 60, from its top left`), and at `counts` the ledger costs at most 8 000 fills and the coffer
+3 000. The loaded pack's `world.props[set]` gives each as `{ n, cost }`.
+
+The drawings are pack data only: no code copy exists, and when no loaded prop set gives them a scene
+with a corner writes only the figures there. The engine writes the figures over the ledger in its own font,
+in the ledger's ink, the darkest colour its shapes paint, so a ledger is drawn as a light page in a
+darker frame. `KW.world.useKinds()` takes the corner's drawings from the prop set most of the kinds
+are chosen from, as the television, or the base world's where that set gives none, and
+`KW.world.cornerOf(set)` gives them compiled, `{ art: { ledger, coffer, ink, from }, why }`.
+
+The medieval world's ledger is a parchment, `#f7edcc` fading to `#d9c48e`, with a turned corner, in
+a dark wooden frame with metal corners, 20 shapes and 372 fills, its ink `@base.k`; its coffer a
+banded chest heaped with gold, 25 shapes and 254 fills.
