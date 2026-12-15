@@ -908,7 +908,12 @@ that breaks it is not sent, and the collector says why. Its parts:
   as `usage:<provider>`, `usage:json` for the generic source and `usage:custom` for a file of the
   user's own, never by its name or its machines'; and the devices are left out;
 - the displays: the ids in the bundled server's `displays.json` seen in the last six hours
-  (`collector/displays.py`, read from the server's folder, the one `--admin` names).
+  (`collector/displays.py`, read from the server's folder, the one `--admin` names);
+- the realm: `"on"` or `"off"` from `[realm] enabled`, and the `economy.preset` the collector earns
+  at (`slow`, `normal` or `fast`), found as the realm's keeper finds its rates: the shared
+  settings' `economy` over `[economy]` over the page's default, so a wall's or the admin page's
+  choice counts. The preset is `null` when the realm is off. Nothing about the purse or what was
+  bought is sent.
 
 **Sending.** The loop calls the heartbeat between polls; it never waits on the network. The first
 send is due at once, after the notice; each attempt makes the next due six hours later, or one

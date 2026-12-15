@@ -260,6 +260,13 @@ class PayloadTest(Case):
             "a source with a capital": {**good, "sources": ["Host"]},
             "a look of a long name": {**good, "look": {"skin": "acme/fur"}},
             "a look of 33": {**good, "look": {f"k{i}": "v" for i in range(33)}},
+            "a realm missing": {k: v for k, v in good.items() if k != "realm"},
+            "a preset missing": {k: v for k, v in good.items() if k != "preset"},
+            "a realm of true": {**good, "realm": True},
+            "a realm of null": {**good, "realm": None},
+            "a realm in capitals": {**good, "realm": "On"},
+            "a preset of medium": {**good, "preset": "medium"},
+            "a preset of a number": {**good, "preset": 1},
         }
         for what, body in breaches.items():
             self.assertNotEqual(heartbeat.check(body), [], what)
@@ -347,6 +354,44 @@ class PayloadTest(Case):
         for word in ("63.4", "10.3", "63,", "robins", "example.com", "open-meteo", "8443", "1234"):
             self.assertNotIn(word, sent)
         self.assertNotIn(env["KW_ROBINS_WEATHER_API_KEY"], sent)
+
+    def settings(self, **body):
+        with open(os.path.join(self.srv, "settings.json"), "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, **body}, fh)
+
+    def test_the_realm_on_sends_each_preset_the_collector_earns_at(self):
+        for preset in ("slow", "normal", "fast"):
+            raw = {"realm": {"enabled": True}, "economy": {"preset": preset}}
+            body = self.built(make_config(raw))
+            self.assertEqual((body["realm"], body["preset"]), ("on", preset))
+            self.assertEqual(heartbeat.check(body), [])
+        # none set anywhere: the page's own default, normal
+        body = self.built(make_config({}))
+        self.assertEqual((body["realm"], body["preset"]), ("on", "normal"))
+
+    def test_the_realm_off_sends_off_and_no_preset(self):
+        body = self.built(make_config({"realm": {"enabled": False}, "economy": {"preset": "fast"}}))
+        self.assertEqual((body["realm"], body["preset"]), ("off", None))
+        self.assertEqual(heartbeat.check(body), [])
+
+    def test_a_walls_saved_preset_wins_over_the_configs(self):
+        config = make_config({"economy": {"preset": "slow"}})
+        self.assertEqual(self.built(config)["preset"], "slow")
+        self.settings(economy={"preset": "fast"})
+        self.assertEqual(self.built(config)["preset"], "fast")
+        # a saved value the config's checks refuse is left out, so the config's holds
+        self.settings(economy={"preset": "turbo"})
+        self.assertEqual(self.built(config)["preset"], "slow")
+        # with the realm off the saved preset is still not sent
+        off = make_config({"realm": {"enabled": False}})
+        self.settings(economy={"preset": "fast"})
+        self.assertEqual(self.built(off)["preset"], None)
+
+    def test_the_realm_sends_nothing_of_the_purse(self):
+        self.settings(economy={"preset": "fast", "wage": 3}, wishes={"order": ["kw.base/x"]})
+        sent = heartbeat.encode(self.built(make_config({}))).decode()
+        for word in ("wage", "crowns", "purse", "wishes", "kw.base/x"):
+            self.assertNotIn(word, sent)
 
     def test_the_household_look_is_the_displays_choice_over_the_config(self):
         config = make_config(

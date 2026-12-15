@@ -73,6 +73,8 @@ describe("a valid heartbeat", () => {
       imports: 1,
       checks: 2,
       displays: 1,
+      realm: "on",
+      preset: "normal",
     });
   });
 
@@ -111,6 +113,29 @@ describe("the upsert", () => {
     assert.equal(rows[0]!.world, null);
     assert.equal(rows[0]!.country, "FR");
     assert.equal(rows[0]!.received_at, NOON + 6 * 3600_000);
+  });
+
+  it("stores NULL for both fields from an older collector, and again when a later heartbeat of the day lacks them", async () => {
+    const old = valid();
+    delete old.realm;
+    delete old.preset;
+    await send(post(old), NOON);
+    assert.equal(f.db.rows()[0]!.realm, null);
+    assert.equal(f.db.rows()[0]!.preset, null);
+    await send(post({ ...valid(), realm: "on", preset: "fast" }), NOON + 1000);
+    assert.equal(f.db.rows()[0]!.realm, "on");
+    assert.equal(f.db.rows()[0]!.preset, "fast");
+    await send(post(old), NOON + 2000);
+    const rows = f.db.rows();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.realm, null);
+    assert.equal(rows[0]!.preset, null);
+  });
+
+  it("stores the realm off with no preset", async () => {
+    await send(post({ ...valid(), realm: "off", preset: null }), NOON);
+    assert.equal(f.db.rows()[0]!.realm, "off");
+    assert.equal(f.db.rows()[0]!.preset, null);
   });
 
   it("starts a new row at midnight UTC", async () => {
@@ -403,6 +428,12 @@ describe("a refused heartbeat", () => {
 
   it("names a malformed field", async () => {
     assert.deepEqual(await refusal({ ...valid(), items: ["b", "a"] }), { error: "invalid", field: "items" });
+  });
+
+  it("names a malformed realm or preset, and leaves an absent one alone", async () => {
+    assert.deepEqual(await refusal({ ...valid(), realm: null }), { error: "invalid", field: "realm" });
+    assert.deepEqual(await refusal({ ...valid(), realm: "maybe" }), { error: "invalid", field: "realm" });
+    assert.deepEqual(await refusal({ ...valid(), preset: "medium" }), { error: "invalid", field: "preset" });
   });
 
   it("names the first bad field alone", async () => {

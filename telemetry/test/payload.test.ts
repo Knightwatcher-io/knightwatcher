@@ -9,6 +9,7 @@ import {
   dayOf,
   FIELDS,
   KEEP_MONTHS,
+  OPTIONAL,
   parseHeartbeat,
   type Heartbeat,
 } from "../src/payload.ts";
@@ -67,7 +68,7 @@ describe("a body that is not an object", () => {
 });
 
 describe("a missing field", () => {
-  for (const field of FIELDS) {
+  for (const field of FIELDS.filter((f) => !OPTIONAL.includes(f))) {
     it(`refuses a heartbeat without ${field}, naming it`, () => {
       const body = valid();
       delete body[field];
@@ -164,6 +165,55 @@ for (const field of ["world", "build"]) {
     }
   });
 }
+
+describe("realm", () => {
+  for (const good of ["on", "off"]) {
+    it(`accepts ${JSON.stringify(good)}`, () => assertAccepted("realm", good));
+  }
+  for (const bad of [null, "", "On", "true", "yes", 1, true, false, [], {}]) {
+    it(`refuses ${JSON.stringify(bad)}`, () => assertRefused("realm", bad));
+  }
+});
+
+describe("preset", () => {
+  for (const good of [null, "slow", "normal", "fast"]) {
+    it(`accepts ${JSON.stringify(good)}`, () => assertAccepted("preset", good));
+  }
+  for (const bad of ["", "Normal", "medium", "off", 1, true, [], {}]) {
+    it(`refuses ${JSON.stringify(bad)}`, () => assertRefused("preset", bad));
+  }
+});
+
+describe("the optional fields, from an older collector", () => {
+  it("are stored as null when both are absent", () => {
+    const body = valid();
+    delete body.realm;
+    delete body.preset;
+    const result = parseHeartbeat(body);
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.heartbeat.realm, null);
+      assert.equal(result.heartbeat.preset, null);
+      const row = buildRow(result.heartbeat, NOON, null);
+      assert.equal(row.realm, null);
+      assert.equal(row.preset, null);
+    }
+  });
+
+  it("are each optional alone", () => {
+    for (const field of OPTIONAL) {
+      const body = valid();
+      delete body[field];
+      assert.equal(parseHeartbeat(body).ok, true, field);
+    }
+  });
+
+  it("still refuse a malformed one when the other is absent", () => {
+    const body: Record<string, unknown> = { ...valid(), realm: "maybe" };
+    delete body.preset;
+    assert.deepEqual(parseHeartbeat(body), { ok: false, problem: "invalid", field: "realm" });
+  });
+});
 
 describe("items", () => {
   for (const good of [[], ["custom"], ["a", "b", "custom"], ["a-b", "a_b"], ids(32), ["x".repeat(40)]]) {

@@ -32,7 +32,15 @@ export const FIELDS = [
   "imports",
   "checks",
   "displays",
+  "realm",
+  "preset",
 ] as const;
+
+/**
+ * The fields an older collector does not send. Absent, each is stored as null; present, each is
+ * checked like any other. Every other field is required.
+ */
+export const OPTIONAL: readonly Field[] = ["realm", "preset"];
 
 export type Field = (typeof FIELDS)[number];
 
@@ -50,6 +58,10 @@ export interface Heartbeat {
   imports: number;
   checks: number;
   displays: number;
+  /** `on` or `off`; null when the collector did not send it. */
+  realm: string | null;
+  /** `slow`, `normal` or `fast`; null when the realm is off or the collector did not send it. */
+  preset: string | null;
 }
 
 export type Problem = "missing" | "invalid";
@@ -103,6 +115,8 @@ function isLook(value: unknown): value is Record<string, string> {
   );
 }
 
+const PRESETS = ["slow", "normal", "fast"];
+
 const CHECKS: Record<Field, (value: unknown) => boolean> = {
   schema: (v) => v === SCHEMA,
   install_id: (v) => typeof v === "string" && INSTALL_ID.test(v),
@@ -117,11 +131,14 @@ const CHECKS: Record<Field, (value: unknown) => boolean> = {
   imports: (v) => isCount(v, 16),
   checks: (v) => isCount(v, 64),
   displays: (v) => isCount(v, 1000),
+  realm: (v) => v === "on" || v === "off",
+  preset: (v) => v === null || (typeof v === "string" && PRESETS.includes(v)),
 };
 
 /**
- * Checks a decoded body against the contract. A documented field that is missing or malformed
- * refuses the whole heartbeat, naming the first such field. A field the contract does not name
+ * Checks a decoded body against the contract. A required field that is missing, or any documented
+ * field that is present and malformed, refuses the whole heartbeat, naming the first such field.
+ * An optional field (OPTIONAL) that is absent is stored as null. A field the contract does not name
  * is dropped here and never reaches the row, so a newer collector is not refused by an older
  * Worker and an unknown field can never be stored.
  */
@@ -131,6 +148,9 @@ export function parseHeartbeat(body: unknown): ParseResult {
   }
   for (const field of FIELDS) {
     if (!Object.hasOwn(body, field)) {
+      if (OPTIONAL.includes(field)) {
+        continue;
+      }
       return { ok: false, problem: "missing", field };
     }
     if (!CHECKS[field](body[field])) {
@@ -156,6 +176,8 @@ export function parseHeartbeat(body: unknown): ParseResult {
       imports: b.imports,
       checks: b.checks,
       displays: b.displays,
+      realm: b.realm ?? null,
+      preset: b.preset ?? null,
     },
   };
 }
@@ -178,6 +200,8 @@ export const COLUMNS = [
   "imports",
   "checks",
   "displays",
+  "realm",
+  "preset",
 ] as const;
 
 export type Column = (typeof COLUMNS)[number];
@@ -245,6 +269,8 @@ export function buildRow(heartbeat: Heartbeat, receivedAt: number, country: stri
     imports: heartbeat.imports,
     checks: heartbeat.checks,
     displays: heartbeat.displays,
+    realm: heartbeat.realm,
+    preset: heartbeat.preset,
   };
 }
 

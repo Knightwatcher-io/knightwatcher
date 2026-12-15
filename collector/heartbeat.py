@@ -2,7 +2,8 @@
 
 At start, and every six hours after, the collector posts one JSON object to RECEIVER: a random
 install id, the version, how long it has run, the world and the built-in parts in use, which
-sources are on, how many imports and checks there are, and how many displays it has seen lately.
+sources are on, how many imports and checks there are, how many displays it has seen lately, and
+whether the realm is on and at which speed.
 Anything a user made (a world, an item, a provider file of their own) is sent as "custom" or as a
 count, never by its name, and nothing from the config is sent as written: no name, title, address,
 URL or credential. The fields are fixed by the receiver's contract, schema 1, and check() holds
@@ -38,6 +39,7 @@ from typing import Any
 from collector import config as config_mod
 from collector import displays, kinds, net, text
 from collector import providers as providers_mod
+from collector.realm import earn, shop
 from collector.store import atomic_write, read_small
 
 # The receiver's address. ENDPOINT is what a send uses: the tests point it at a local fake
@@ -82,7 +84,11 @@ FIELDS = (
     "imports",
     "checks",
     "displays",
+    "realm",
+    "preset",
 )
+REALM_VALUES = ("on", "off")
+PRESETS = tuple(earn.PRESETS)
 _RANGES = {
     "install_age_days": 100000,
     "uptime_hours": 1000000,
@@ -179,6 +185,28 @@ def _shipped(web: str = WEB) -> dict[str, set[str]]:
     return out
 
 
+def _shared_settings(server_dir: str | None) -> Any:
+    """The bundled server's settings.json as parsed, or None when it is missing or unreadable."""
+    if not server_dir:
+        return None
+    try:
+        return json.loads(read_small(os.path.join(server_dir, SETTINGS_FILE), SETTINGS_MAX))
+    except (OSError, ValueError, RecursionError):
+        return None
+
+
+def household_realm(config: Any, server_dir: str | None) -> tuple[str, str | None]:
+    """("on" or "off", the preset or None): whether the realm is on in the settings in use, and
+    the economy preset the collector earns at, found as the realm's keeper finds it
+    (collector/realm/shop.py rates()): the shared settings' over config.toml's [economy] over the
+    page's default. None when the realm is off. Nothing about the purse or what it holds."""
+    if not config.realm.get("enabled"):
+        return "off", None
+    shared = shop.household(_shared_settings(server_dir)).economy
+    preset = shop.rates(config.defaults.get("economy", {}), shared).get("preset")
+    return "on", preset if preset in PRESETS else None
+
+
 def household_look(config: Any, server_dir: str | None) -> dict[str, Any]:
     """The household's look: what the displays chose for every display, in the bundled server's
     settings.json, over the [look] of the settings in use. A world chosen there sets every part
@@ -186,15 +214,11 @@ def household_look(config: Any, server_dir: str | None) -> dict[str, Any]:
     checks refuse is left out."""
     base = dict(config.defaults.get("look", {}))
     saved: dict[str, Any] = {}
-    if server_dir:
-        try:
-            raw = json.loads(read_small(os.path.join(server_dir, SETTINGS_FILE), SETTINGS_MAX))
-            if isinstance(raw, dict) and raw.get("v") == 1 and isinstance(raw.get("look"), dict):
-                for key, value in raw["look"].items():
-                    if not config_mod.check_defaults({"look": {key: value}}):
-                        saved[key] = value
-        except (OSError, ValueError, RecursionError):
-            pass
+    raw = _shared_settings(server_dir)
+    if isinstance(raw, dict) and raw.get("v") == 1 and isinstance(raw.get("look"), dict):
+        for key, value in raw["look"].items():
+            if not config_mod.check_defaults({"look": {key: value}}):
+                saved[key] = value
     if "world" in saved:
         return saved
     look = {**base, **saved}
@@ -289,6 +313,7 @@ def payload(
     displays_seen: int,
     stamp: str,
     shipped: dict[str, set[str]],
+    realm: tuple[str, str | None] = ("off", None),
 ) -> dict[str, Any]:
     """The heartbeat, as the receiver's contract has it."""
     choices = config_mod.LOOK_CHOICES
@@ -318,6 +343,8 @@ def payload(
         "imports": imports,
         "checks": checks,
         "displays": min(max(0, displays_seen), _RANGES["displays"]),
+        "realm": realm[0],
+        "preset": realm[1],
     }
 
 
@@ -361,6 +388,10 @@ def check(body: Any) -> list[str]:
         )
     ):
         p.append("look is not an object of up to 32 ids")
+    if body.get("realm") not in REALM_VALUES:
+        p.append('realm is not "on" or "off"')
+    if body.get("preset") is not None and body.get("preset") not in PRESETS:
+        p.append("preset is not null, slow, normal or fast")
     if len(encode(body)) > MAX_BODY:
         p.append(f"the body is larger than {MAX_BODY} bytes")
     return p
@@ -386,7 +417,8 @@ def notice(endpoint: str) -> str:
     return (
         f"usage counts: at start and every six hours this collector sends {endpoint} a random "
         "install id, the version, its uptime, the world and the built-in parts in use, which "
-        "sources are on, and how many imports, checks and displays there are; never a name, "
+        "sources are on, how many imports, checks and displays there are, and whether the realm is "
+        "on and its speed; never a name, "
         f"a title, an address or a credential. They are on because KW_ANALYTICS=on in .env; "
         f"KW_ANALYTICS=off stops them. See {DOCS}"
     )
@@ -453,6 +485,7 @@ class Heartbeat:
             displays_seen=seen,
             stamp=self.stamp,
             shipped=self.shipped,
+            realm=household_realm(config, self.server_dir),
         )
 
     def _run(self, url: str, body: dict[str, Any]) -> None:
