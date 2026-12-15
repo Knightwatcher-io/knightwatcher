@@ -15,7 +15,7 @@ repository's markdown, and the legal pages. Static files built from this folder,
 | `pages/404.html` | the page for an address with nothing at it |
 | `parts/` | the nav, the footer and the GitHub mark, which every page shares |
 | `css/site.css`, `js/site.js` | the stylesheet, and the script that draws the night sky and drives the demo's frame |
-| `img/` | the pictures of Home and Features: screenshots of the real page written by `tools/shots.sh site` ([shots.md](../docs/shots.md)), all 640 by 400 but `settings.png` at 1280 by 800, under CC BY-SA 4.0 with the rest of the art ([ART-LICENCE.md](../legal/ART-LICENCE.md)) |
+| `img/` | the pictures of Home and Features: screenshots of the real page written by `tools/shots.sh site` ([shots.md](../docs/shots.md)), all 640 by 400 but `settings.png` and `decorate.png` at 1280 by 800, under CC BY-SA 4.0 with the rest of the art ([ART-LICENCE.md](../legal/ART-LICENCE.md)) |
 | `site.json` | the Cloudflare Web Analytics token, a public value |
 | `build.mjs` | the build, which writes `dist/` |
 | `markdown.mjs` | the markdown renderer of the docs and the legal pages |
@@ -68,7 +68,7 @@ GitHub button.
 - **Home** (`/`): the hero, the live demo and four highlights (a ban, an import, a stream and a
   machine under strain), each a link to its card in Features.
 - **Features** (`/features/`): everything the display shows, each card with an id (`#ev-goblin`,
-  `#ev-strain` and so on), the weather and the time of day, and the knight and the world.
+  `#ev-strain` and so on), the weather and the time of day (with the temperature and rain on the way under the clock), the decorations and the Decorate page, and the knight and the world.
 - **Supported Feeds** (`/feeds/`): the services, built from `collector/providers/builtin/*.toml`
   (below), what the collector reads itself, and the requirements and supported systems.
 - **Install** (`/install/`): the quick start, and what leaves your network.

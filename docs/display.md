@@ -14,7 +14,7 @@ invented data ([Modes](#modes)), with a bar of controls for every scene and stat
 Press and hold anywhere on the display for two seconds to open the settings screen
 ([The settings screen](#the-settings-screen)). It sets the world, the knight's build, weapon,
 colours, armour and cloak, the monarch, the cat's coat, the headline size, the clock, the helmet
-indoors, which quiet scenes take turns, and the scene some conditions play in: a machine under
+indoors, the decorations in the scenes, which quiet scenes take turns, and the scene some conditions play in: a machine under
 strain at the camp instead of the training yard, say. Served by Knightwatcher's own server, what is
 chosen there is saved for every display. Opened from disk, it is kept in that browser. The defaults
 under it are set in `config.toml`

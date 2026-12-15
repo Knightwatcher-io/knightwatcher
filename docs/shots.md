@@ -10,7 +10,7 @@ two sets:
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
-| `site` | writes the website's pictures, `site/img/`, from the 21 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
+| `site` | writes the website's pictures, `site/img/`, from the 24 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
 
 `take`, `worlds` and `site` need `CHROME`, the path of a headless Chromium, and `PAGE` names another
 copy of the page for `take` to shoot, such as one kept outside the repository. `HASH_EXTRA`, when
@@ -494,13 +494,13 @@ machine can leave some frames behind the page, so every frame of a frozen scene 
 same pixels: with `t=` the shadow pass blits no figure, and the engine draws each itself in every frame
 ([page.md](./page.md#the-draw-order), step 7). So the same tree gives the same bytes on every run, the clock included, and a run
 after a change that does not alter how the page looks leaves `git status` clean. Only once every
-shot is written does the step touch `site/img/`: it writes the 21 pictures there and removes any
+shot is written does the step touch `site/img/`: it writes the 24 pictures there and removes any
 other PNG, so a picture dropped from `SITE_SHOTS` goes from the folder too.
 `tests/tools/shot-scale.test.js` checks that `site/img/` holds exactly the pictures of
 `SITE_SHOTS`, each at its size.
 
-The pictures are 640 by 400 but `settings`, at 1280 by 800, the sizes the website gives
-them. Each has a set of devices of its own, so the pictures show more than one setup, and the
+The pictures are 640 by 400 but `settings` and `decorate`, at 1280 by 800, the sizes the website
+gives them. Each has a set of devices of its own, so the pictures show more than one setup, and the
 raspberry pie stands only where it is the point: in `ev-pie`, and in the settings screen's picture
 of the house in `settings`, which draws it whatever the devices.
 
@@ -527,6 +527,9 @@ of the house in `settings`, which draws it whatever the devices.
 | `look-c` | Slim with the crossbow at the camp: the kettle hat with a gold feather, a cloak and a forest tabard | `t=2300&is=camp&bd=c&arm=crossbow&hm=kettle&ps=feather&bk=cloak&tb=forest&pm=gold` | a VM and a camera |
 | `look-mon` | the knight at court before the queen | `t=3450&on=ssh&mon=b` | a NAS and a camera |
 | `settings` | the settings screen open on the knight's page over the battlement, at 1280 by 800 | `t=2300&is=battlement&set=knight` | the demo's own |
+| `decorate` | the Decorate page open on the camp, at 1280 by 800: the horn hung on the left-hand tree, the other place marked empty, and the candlestick, the cask and the wall hanging in the stores | `t=2300&is=camp&set=decorate&ds=camp` | the demo's own |
+| `decor-yard` | the yard with two decorations of the starter set placed by the address: the banner over the weapon rack and the wall hanging right of the dummy | `t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging` | a camera and a router |
+| `readings` | the camp at night with the temperature, `7°`, under the clock and `RAIN 18:00` in the quiet line | `t=2300&is=camp&tc=7&rn=rain:18:00` | a camera and a VM |
 
 Every address also has `bar=0`, and the devices are given by `dv=` (`camera`, `machine` for a NAS,
 `vm`, `box` for a router; [The address](./display.md#the-address)). `ev-stream` shows the second
