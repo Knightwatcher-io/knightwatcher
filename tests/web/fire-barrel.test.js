@@ -12,11 +12,13 @@
 // both ways, aimed high, level and low; two volleys of the swat, each turning across the body three
 // times, every 10 ms; and the attack every 100 ms. The weapons: the test world's blaster
 // (one-handed, with and without its deflector) and prod (two-handed, both swung and fired), from its
-// copy of format 1.2, the trial crossbow (fixtures/crossbow.js), two-handed, its front hand 38
-// along the frame and its barrel from 54, and the base pack's own crossbow, which ships with the same
-// stations and barrel. Each on the base pack's three builds in its three sleeves
-// (plate arms and gauntlets, mail sleeves and mittens, padded sleeves and leather gloves), and on
-// the test world's unit in its own panels.
+// copy of format 1.2, and the base pack's own crossbow, two-handed, its front hand 38 along the frame
+// and its barrel from 54. Each on the base pack's three builds in its three sleeves (plate arms and
+// gauntlets, mail sleeves and mittens, padded sleeves and leather gloves), and on the test world's
+// unit in its own panels. The trial crossbow (fixtures/crossbow.js), which was made before the base
+// pack had one and has the same stations and barrel, is held to the check's own test and to its
+// stations alone: with the same stations it is posed in every frame as the base pack's crossbow is,
+// and the base pack's is the one that ships.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -59,6 +61,8 @@ function rig() {
   lib.draw = (list, A, V, P, face) => {
     const n = st.names[st.i++];
     st.cur = n === 'main' ? MAIN : n === 'off' ? OFF : /^(arm|gaunt)/.test(n) ? COVER : 0;
+    // a list the check does not read is not drawn: pack.js's draw has no effect but its fills
+    if (!st.cur) return undefined;
     if (n === 'main') st.fr = [A[2 * lib.ANCHOR.main], A[2 * lib.ANCHOR.main + 1], A[lib.FRAME_SX], A[lib.FRAME_SY]];
     try { return draw0(list, A, V, P, face); } finally { st.cur = 0; }
   };
@@ -93,7 +97,7 @@ function rig() {
   return { KW, K, lib, st, covered };
 }
 const B = 'kw.base/', T = 'test.orbit/';
-const WEAPONS = [['the base pack\'s crossbow', B + 'main.crossbow', null], ['the trial crossbow', 'test.trial/main.crossbow', null], ['the prod', T + 'main.prod', null], ['the blaster', T + 'main.blaster', null], ['the blaster and the deflector', T + 'main.blaster', T + 'off.deflector']];
+const WEAPONS = [['the base pack\'s crossbow', B + 'main.crossbow', null], ['the prod', T + 'main.prod', null], ['the blaster', T + 'main.blaster', null], ['the blaster and the deflector', T + 'main.blaster', T + 'off.deflector']];
 const SLEEVES = [['plate', {}], ['mail', { arms: B + 'arms.mail', gauntlets: B + 'gauntlets.mail' }], ['padded and leather', { arms: B + 'arms.padded', gauntlets: B + 'gauntlets.leather' }]];
 const BODIES = [];
 for (const [b, name] of [['build.a', 'Classic'], ['build.b', 'Broad'], ['build.c', 'Slim']]) for (const [sl, items] of SLEEVES) BODIES.push([name + ' in ' + sl, Object.assign({ build: B + b }, { items })]);
@@ -164,4 +168,10 @@ test('the trial crossbow is read, fits every build and is held at its stations',
   // aimed right the right hand is the front one, 38 along, and the left the rear, at the origin
   assert.deepEqual(plain(r.anchors.handR).map(Math.round), [Math.round(g[0] + 38), Math.round(g[1])]);
   assert.deepEqual(plain(r.anchors.handL).map(Math.round), [Math.round(g[0]), Math.round(g[1])]);
+  // the base pack's crossbow has the same grip, stations and barrel, so it is posed as this one is in
+  // every frame of the barrel check, which draws it in place of this one
+  const trial = { grip: r.grip, anchors: plain(r.anchors), barrel: plain(M.K.fired().barrel) };
+  M.K.look({ items: { main: B + 'main.crossbow' } });
+  const rb = M.K.rig(M.K.aim.pose(Object.assign(M.K.pose('idle', 0), { x: X, floor: FLOOR, bob: 0 }), 1, L));
+  assert.deepEqual({ grip: rb.grip, anchors: plain(rb.anchors), barrel: plain(M.K.fired().barrel) }, trial);
 });

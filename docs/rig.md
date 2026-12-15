@@ -323,9 +323,10 @@ range both ways, of `fire()` at every 0.01 of q both ways, aimed high, level and
 of the swat every 10 ms, which turn across the body six times between them, and of the attack every 100 ms,
 and checks that no arm or gauntlet is drawn over a pixel of the weapon from its barrel's `from`, nor
 over the shield's face, in any of them. It does so for the base pack's crossbow, the test world's
-blaster with and without its deflector, its prod and a trial crossbow made in memory (each crossbow
-with its front hand 38 along the frame and its barrel from 54), on the base pack's three builds in
-plate, mail and padded sleeves and on the test world's unit: 50 sets of 1 089 frames. With its front hand at 40 the crossbow's gauntlet covers up
+blaster with and without its deflector and its prod (each crossbow with its front hand 38 along the
+frame and its barrel from 54), on the base pack's three builds in plate, mail and padded sleeves and
+on the test world's unit: 40 sets of 1 089 frames. A trial crossbow made in memory is not swept: its
+grip, its aim anchors and its barrel are held equal to the base crossbow's instead. With its front hand at 40 the crossbow's gauntlet covers up
 to 8 pixels of a barrel from 54 in a frame.
 
 ### A foe's shot

@@ -16,6 +16,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { once } = require('./fixtures/once.js');
 const SIGN = require('../../tools/sign-pack.js');
 
 const WEB = path.join(__dirname, '../../web');
@@ -48,7 +49,8 @@ function load(dev, look) {
     if (box.window.KW) box.KW = box.window.KW;
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   }
-  const KW = box.window.KW, code = { house: KW.scenes.house, smithy: KW.scenes.smithy };
+  // each pack is read once in the process, for every sandbox (fixtures/once.js)
+  const KW = once(box.window.KW, SCRIPTS), code = { house: KW.scenes.house, smithy: KW.scenes.smithy };
   KW.devices = { draw() { log.push('devices'); } };
   const st = KW.knight.start(dev ? KW.packText : [UNSIGNED], dev === true, look ? { look } : undefined);
   assert.equal(st.source, dev ? 'pack' : 'code', st.note);

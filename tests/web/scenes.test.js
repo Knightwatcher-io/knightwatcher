@@ -38,6 +38,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
+const { once } = require('./fixtures/once.js');
 
 const REPO = path.join(__dirname, '../..');
 const WEB = process.env.SCENES_WEB ? path.resolve(process.env.SCENES_WEB) : path.join(REPO, 'web');
@@ -128,7 +129,9 @@ function fit(V, [lw, lh]) {
 function load(src, size, from) {
   const box = vm.createContext({ window: {}, document: { createElement: () => canvas() }, console: { info() {}, warn() {}, log() {} } });
   for (const s of from === 'pack' ? src.packScripts : src.scripts) { if (box.window.KW) box.KW = box.window.KW; s.runInContext(box); }
-  const KW = box.window.KW, K = KW.knight, log = [];
+  // kw.medieval is checked once in the process for each source of files, and each sandbox compiles
+  // its scenes from what that gave (fixtures/once.js)
+  const KW = once(box.window.KW, src), K = KW.knight, log = [];
   K.start([], false);
   assert.equal(K.source, 'code');
   if (from === 'pack') {
@@ -152,7 +155,8 @@ function load(src, size, from) {
    own when left out), kx the knight's x on the grid (the scene's spot when left out), devices the
    address's dv= list (the Pi alone, gone while pi_silent is up, when left out), mon, skin, hair and
    robe the monarch's, phase the sky's (night when left out), fair whether the weather is (true when
-   left out), and times the moments drawn.
+   left out), times the moments drawn, and sizes the sizes of screen it is drawn at (every size when
+   left out).
 
    The times cover what moves: the flames, the stars and the fireflies at every moment; the smithy's
    hammer strikes at 0 and not at the others, and falls at 1250; the monarch talks from 3200 to 6400, mouth
@@ -228,18 +232,18 @@ function statesOf(KW, pack, name) {
   // the yard's dummy struck
   if (name === 'yard') add('dummy struck', { times: STRUCK });
   for (const [label, dv] of Object.entries(DEVICES)) add(label, { devices: dv });
-  // the court's monarchs: each in its own colours and in each of the six skins, then a sample of
-  // hair and robe (see the comment at the end of this function)
+  // the court's monarchs: each in its own colours at every size, and in each of the six skins, then
+  // a sample of hair and robe (see the comment at the end of this function), at the grid's size alone
   if (name === 'court') {
-    const S = swatches(pack), few = [0, 3450];
+    const S = swatches(pack), few = [0, 3450], grid = ['960x600'];
     for (const [i, mon] of ['a', 'b', 'c'].entries()) {
       if (mon !== 'a') add(`monarch ${mon}`, { mon, times: few });
-      for (const sk of S.skins) add(`monarch ${mon}, ${sk} skin`, { mon, skin: S.skin(sk), times: few });
-      add(`monarch ${mon}, ${S.hairs[2 * i]} hair`, { mon, hair: S.hair(S.hairs[2 * i]), times: few });
-      add(`monarch ${mon}, ${S.robes[2 * i + 1]} robe`, { mon, robe: S.robe(S.robes[2 * i + 1]), times: few });
+      for (const sk of S.skins) add(`monarch ${mon}, ${sk} skin`, { mon, skin: S.skin(sk), times: few, sizes: grid });
+      add(`monarch ${mon}, ${S.hairs[2 * i]} hair`, { mon, hair: S.hair(S.hairs[2 * i]), times: few, sizes: grid });
+      add(`monarch ${mon}, ${S.robes[2 * i + 1]} robe`, { mon, robe: S.robe(S.robes[2 * i + 1]), times: few, sizes: grid });
       for (const [j, hr] of S.hairs.entries()) {
         const sk = S.skins[(j + i) % 6], rb = S.robes[(j + 2 * i + 1) % 6];
-        add(`monarch ${mon}, ${sk} skin, ${hr} hair, ${rb} robe`, { mon, skin: S.skin(sk), hair: S.hair(hr), robe: S.robe(rb), times: few });
+        add(`monarch ${mon}, ${sk} skin, ${hr} hair, ${rb} robe`, { mon, skin: S.skin(sk), hair: S.hair(hr), robe: S.robe(rb), times: few, sizes: grid });
       }
     }
     /* The sample: each monarch in each hair colour, each with a robe and a skin turned so that every
@@ -247,7 +251,9 @@ function statesOf(KW, pack, name) {
        the brows change colour (hairOf in court.js); and each with a hair alone and a robe alone, on
        the court's own skin. The hair and the robe are laid over the monarch independently of each
        other, and only the brows read the skin, so every hair, robe and skin drawn on every monarch
-       stands for the whole product of them on it, which settings.test.js draws. */
+       stands for the whole product of them on it, which settings.test.js draws. The patron stands
+       on the grid, so its colours are the same at every size; the sizes are drawn with the court's
+       other states, the monarchs b and c in their own colours among them. */
   }
   return out;
 }
@@ -312,7 +318,7 @@ function records(src, name, label, st, size, from) {
    same ones. */
 function sceneRecords(src, name, from) {
   const { KW } = load(src), out = [];
-  for (const size of Object.keys(SIZES)) for (const [label, st] of statesOf(KW, src.pack, name)) out.push(...records(src, name, label, st, size, from));
+  for (const size of Object.keys(SIZES)) for (const [label, st] of statesOf(KW, src.pack, name)) if (!st.sizes || st.sizes.includes(size)) out.push(...records(src, name, label, st, size, from));
   return out;
 }
 

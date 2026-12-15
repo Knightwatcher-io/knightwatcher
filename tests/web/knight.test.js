@@ -35,6 +35,7 @@ const BLOCK = 128;
 const MODE = process.env.KNIGHT_LOG || '';
 const PK = require('../../web/js/pack.js');
 const SIGN = require('../../tools/sign-pack.js');
+const { once } = require('./fixtures/once.js');
 
 /* The base pack as it ships, whether it carries a signature, and an unsigned copy of it. A deployed
    page draws from the shipped base pack when it carries a signature that verifies against KEYS,
@@ -88,7 +89,9 @@ function load(dev, texts, kw1) {
     }
     vm.runInContext(src, box, { filename: f });
   }
-  const KW = box.window.KW;
+  // each pack is read once in the process, however many sandboxes read it, but in a sandbox whose
+  // kw1 is swapped, where every read is made (fixtures/once.js)
+  const KW = once(box.window.KW, kw1 ? undefined : SCRIPTS);
   // the engine draws the devices where a scene's draw asks for them; here that is one line
   KW.devices = { draw() { log.push('devices'); } };
   const status = KW.knight.start(texts || KW.packText, dev === true);
@@ -821,9 +824,15 @@ if (MODE === 'write') {
      neither an arm nor a gauntlet drawn after the weapon may fill a pixel of its blade or guard, which are the
      weapon's pixels at least 17 along the frame from the grip's middle, where both swords' guards
      begin; and neither may one drawn after the shield fill a pixel of the shield. Returns the
-     breaches, as text. */
+     breaches, as text.
+     Only the weapon, the shield, the arms and the gauntlets are drawn, since no other list fills a
+     pixel the rule reads (pack.js's draw has no effect but its fills). Their pixels are kept on a
+     grid of GW by GW from x -GX and y -GY: for the weapon and the shield the frame that last filled
+     each pixel, and for each arm and gauntlet the pixels it filled, each once; a fill off the grid
+     throws, so nothing drawn goes uncounted. */
   const ENGINE_STEPS = ['crates', 'face', 'drumstick', 'hammer', 'effects'];
   const FROM = 17;
+  const GW = 2048, GX = 512, GY = 768, COVERS = ['armL', 'armR', 'gauntL', 'gauntR'];
   /* The engine's foe player, from engine.js run in the sandbox of b beside the knight it drives. A
      document that hands out empty canvases is all the engine needs to load. */
   const foeOf = b => {
@@ -833,27 +842,45 @@ if (MODE === 'write') {
   };
   function breaches(look) {
     const b = withLook(look), { KW, K } = b, F = foeOf(b), lib = KW.pack, seq0 = lib.sequence, draw0 = lib.draw;
-    let names = [], i = 0, cur = null, seq = null;
-    const px = {};
+    let names = [], i = 0, cur = null, seq = null, frame = 0, stamp = 0;
+    const mainAt = new Int32Array(GW * GW), offAt = new Int32Array(GW * GW), seenAt = new Int32Array(GW * GW), px = {};
     KW.draw.setCtx(new Proxy({}, {
       set() { return true; },
       get(_, k) {
-        if (k === 'fillRect') return (x, y, w, h) => { if (!cur) return; const set = px[cur] || (px[cur] = new Set()); for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) set.add(yy * 4096 + xx); };
+        if (k === 'fillRect') {
+          return (x, y, w, h) => {
+            if (!cur || w <= 0 || h <= 0) return;
+            if (x < -GX || y < -GY || x + w > GW - GX || y + h > GW - GY) throw new Error(`${cur} fills ${x}, ${y}, ${w}, ${h}, off the check's grid`);
+            const at = cur === 'main' ? mainAt : cur === 'off' ? offAt : null, list = px[cur];
+            for (let yy = y; yy < y + h; yy++) {
+              for (let xx = x, p = (yy + GY) * GW + xx + GX; xx < x + w; xx++, p++) {
+                if (at) at[p] = frame;
+                else if (seenAt[p] !== stamp) { seenAt[p] = stamp; list.push(p); }
+              }
+            }
+          };
+        }
         return () => {};
       },
     }));
     lib.sequence = (mode, helmet) => { seq = seq0(mode, helmet); names = seq.filter(n => !ENGINE_STEPS.includes(n)); i = 0; return seq; };
-    lib.draw = (list, A, V, P, face) => { cur = names[i++]; try { return draw0(list, A, V, P, face); } finally { cur = null; } };
+    lib.draw = (list, A, V, P, face) => {
+      const n = names[i++], c = COVERS.indexOf(n);
+      if (n !== 'main' && n !== 'off' && c < 0) return undefined;
+      cur = n; stamp = frame * 8 + c + 1;
+      try { return draw0(list, A, V, P, face); } finally { cur = null; }
+    };
     const blade = K.rest.reach(), found = [];
     const check = (label, o) => {
-      for (const k of Object.keys(px)) delete px[k];
+      frame++;
+      for (const n of COVERS) px[n] = [];
       K.draw(o);
       const m = K.rig(o).anchors.main, sx = Math.sin(m[2]), sy = -Math.cos(m[2]);
       const after = n => (seq.includes(n) ? seq.slice(seq.indexOf(n) + 1) : []);
-      const hit = (a, b, keep) => { let n = 0; if (a && b) for (const p of a) if (b.has(p) && (!keep || keep(p))) n++; return n; };
-      const steel = p => { const x = (p % 4096) + 0.5, y = Math.floor(p / 4096) + 0.5; return (x - m[0]) * sx + (y - m[1]) * sy >= FROM; };
-      for (const n of after('main')) if (n.startsWith('arm') || n.startsWith('gaunt')) { const c = hit(px[n], px.main, steel); if (c) found.push(`${label}: ${n} over the blade or guard, ${c} pixels`); }
-      for (const n of after('off')) if (n.startsWith('arm') || n.startsWith('gaunt')) { const c = hit(px[n], px.off); if (c) found.push(`${label}: ${n} over the shield, ${c} pixels`); }
+      const hit = (a, at, keep) => { let n = 0; for (const p of a) if (at[p] === frame && (!keep || keep(p))) n++; return n; };
+      const steel = p => { const x = (p % GW) - GX + 0.5, y = Math.floor(p / GW) - GY + 0.5; return (x - m[0]) * sx + (y - m[1]) * sy >= FROM; };
+      for (const n of after('main')) if (n.startsWith('arm') || n.startsWith('gaunt')) { const c = hit(px[n], mainAt, steel); if (c) found.push(`${label}: ${n} over the blade or guard, ${c} pixels`); }
+      for (const n of after('off')) if (n.startsWith('arm') || n.startsWith('gaunt')) { const c = hit(px[n], offAt); if (c) found.push(`${label}: ${n} over the shield, ${c} pixels`); }
     };
     assert.ok(blade && blade.from === 34, 'both swords\' blades start at 34');
     for (const dir of [1, -1]) for (let k = 0; k <= 100; k++) { const o = at(K, 'idle', 2300); K.swing(o, k / 100, dir); check(`swing ${dir} q${k / 100}`, o); }
@@ -1155,16 +1182,18 @@ if (MODE === 'write') {
     const KB = id => 'kw.base/' + id, FB = BUILD_NAMES[FREE_BUILD], LIB = [PK.read(UNSIGNED, { allowUnsigned: true })];
     const look = items => ({ build: KB(FREE_BUILD), items });
     const MAIL = { arms: KB('arms.mail'), gauntlets: KB('gauntlets.mail') }, PADDED = { arms: KB('arms.padded'), gauntlets: KB('gauntlets.leather') };
-    /* Every new weapon with every shield it may carry, in plate; and each new kind of sleeve and
-       glove with a two-handed and a one-handed weapon, since the gauntlets are drawn after the
-       weapon in every grip and the sword arm after the shield. */
+    /* Every new weapon, and every new shield, in plate; and each new kind of sleeve and glove with a
+       two-handed and a one-handed weapon, since the gauntlets are drawn after the weapon in every
+       grip and the sword arm after the shield. The arming sword with the round or the kite shield is
+       not drawn again: the mace is held where the arming sword is in every frame (the test after
+       next), so with either shield it draws the same arms, gauntlets and shield in the same order as
+       the mace does, and the same arms, gauntlets and blade as with the heater shield, which the
+       checks above draw on every build. */
     const KITS = {
       'the longsword': { main: KB('main.longsword') },
       'the mace alone': { main: KB('main.mace') },
       'the mace and the round shield': { main: KB('main.mace'), off: KB('off.round') },
       'the mace and the kite shield': { main: KB('main.mace'), off: KB('off.kite') },
-      'the arming sword and the round shield': { main: KB('main.arming'), off: KB('off.round') },
-      'the arming sword and the kite shield': { main: KB('main.arming'), off: KB('off.kite') },
       'the greatsword in mail sleeves and mittens': Object.assign({ main: KB('main.greatsword') }, MAIL),
       'the longsword in padded sleeves and leather gloves': Object.assign({ main: KB('main.longsword') }, PADDED),
       'the arming sword and the heater shield in padded sleeves and leather gloves': Object.assign({ main: KB('main.arming'), off: KB('off.heater') }, PADDED),
@@ -1188,26 +1217,36 @@ if (MODE === 'write') {
       for (const [i, id] of Object.keys(FREE).entries()) {
         const slot = FREE[id].slot, kits = slot === 'main' ? [{}] : slot === 'off' ? [{ main: KB('main.mace') }] : [i % 2 ? { main: KB('main.mace'), off: KB('off.kite') } : {}];
         for (const kit of kits) {
-          const L0 = look(Object.assign({}, kit, { [slot]: KB(id) })), b = withLook(L0), lib = b.KW.pack, draw0 = lib.draw, log = b.log;
+          const L0 = look(Object.assign({}, kit, { [slot]: KB(id) })), b = withLook(L0), lib = b.KW.pack, draw0 = lib.draw;
           const what = `${FB}, ${id}${kit.main ? ' with ' + kit.main.slice(8) : ''}`;
           assert.equal(b.status.source, 'pack', what);
           assert.deepEqual(plain(b.status.fallbacks).map(f => f.reason).filter(r => r !== 'not set'), [], what);
           const L = PK.resolve(LIB, L0);
           assert.ok(L.shapes <= PK.LIMITS.lookShapes && L.cost <= PK.LIMITS.lookCost, `${what}: ${L.shapes} shapes, cost ${L.cost}`);
-          let fills = 0, inList = false;
+          let fills = 0, inList = false, broken = null;
           lib.draw = (...a) => { inList = true; try { return draw0(...a); } finally { inList = false; } };
+          // a context that counts the fills inside the pack's lists and keeps the first value that
+          // load()'s record would write with NaN or undefined in it, without writing the record: a
+          // value set, each of a fill's four numbers, and each argument of any other call but null
+          // and undefined, which a line of the record leaves empty
+          const bad = v => { if (!broken && /NaN|undefined/.test(String(v))) broken = String(v); };
+          b.KW.draw.setCtx(new Proxy({}, {
+            set(_, k, v) { bad(v); return true; },
+            get(_, k) {
+              if (k === 'fillRect') return (x, y, w, h) => { if (inList) fills++; bad(x); bad(y); bad(w); bad(h); };
+              return (...a) => { for (const v of a) if (v !== null && v !== undefined) bad(v); };
+            },
+          }));
           const frames = POSES(b.K, b.KW.scenes).filter(([name]) => slot === 'main' || slot === 'off' || !/painted/.test(name));
           for (const dir of [1, -1]) for (let k = 0; k <= 20; k++) frames.push([`swing ${dir} q${k / 20}`, () => { const o = at(b.K, 'idle', 2300); b.K.swing(o, k / 20, dir); b.K.draw(o); }]);
           for (let t = 0; t < 1000; t += 100) frames.push([`attack t${t}`, () => b.K.draw(at(b.K, 'attack', t))]);
           for (const [name, fn] of frames) {
-            log.length = 0; fills = 0;
-            const fr = log.push; log.push = (...ls) => { if (inList) for (const l of ls) if (l.startsWith('r ')) fills++; return fr.apply(log, ls); };
+            fills = 0; broken = null;
             fn();
-            log.push = fr;
             assert.equal(b.K.source, 'pack', `${what} ${name}: nothing threw`);
             assert.deepEqual(plain(b.K.status.refused), [], `${what} ${name}`);
             assert.ok(fills <= L.cost, `${what} ${name}: ${fills} fills, more than the cost of ${L.cost}`);
-            assert.ok(!log.some(l => /NaN|undefined/.test(l)), `${what} ${name}: no broken number or colour`);
+            assert.equal(broken, null, `${what} ${name}: no broken number or colour`);
           }
           n++;
         }

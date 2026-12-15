@@ -4,8 +4,13 @@
 // world in every phase, weather state and wind, from code and from kw.medieval, drawn by the
 // engine and measured as the mock-up's meter measured it, under 16 000 fills, 24 glows and 256 blits
 // in a frame (docs/worlds.md, Costs and limits). Run with: node --test 'tests/web/**/*.test.js'
+//
+// The frame budget runs in a process of its own, tests/web/sky-budget.test.js, which sets
+// SKY_PART=budget; this file on its own runs every other test here.
 'use strict';
-const test = require('node:test');
+const PART = process.env.SKY_PART || '';
+const test = PART ? () => {} : require('node:test');
+const budgetTest = PART === 'budget' ? require('node:test') : () => {};
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -199,7 +204,7 @@ test('with no weather, every scene is drawn at night, clear and calm, the moon i
 const SCENES = ['battlement', 'camp', 'yard', 'house', 'cellar', 'smithy', 'court'];
 /* The states that draw the most: what a fade between two of them draws is the worst a fade draws. */
 const HEAVY = ['heavy_rain', 'thunder', 'sleet', 'snow'];
-test('the frame budget: every scene of the medieval world, in every phase, weather state and wind, and through the fades between the heaviest states and between the phases, from code and from kw.medieval, within 16 000 fills, 24 glows and 256 blits', () => {
+budgetTest('the frame budget: every scene of the medieval world, in every phase, weather state and wind, and through the fades between the heaviest states and between the phases, from code and from kw.medieval, within 16 000 fills, 24 glows and 256 blits', () => {
   const worst = {};
   for (const from of ['code', 'pack']) {
     const { KW } = page(from), SK = KW.sky, D = KW.draw;
@@ -208,8 +213,9 @@ test('the frame budget: every scene of the medieval world, in every phase, weath
       setScene(KW, name);
       const indoor = !KW.scenes[name].sky;
       const measure = (sky, t, label) => {
+        // with time frozen the still layers are painted at once, into canvases of their own, in the
+        // frame that is measured, so the frame needs no frame before it
         KW.engine.input.sky = sky; SK.reset();
-        KW.engine.draw(t); // the still layers painted at once, with time frozen
         SK.meter.on = true; SK.meter.fills = 0; SK.meter.blits = 0; const g0 = D.stats.glows;
         KW.engine.draw(t);
         SK.meter.on = false;

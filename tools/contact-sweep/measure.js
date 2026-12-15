@@ -1,7 +1,7 @@
 // One plan of the goblin's event measured against the contact standard (docs/tests.md, The contact
 // standard): the swung weapon's drawn pixels against the goblin's drawn pixels through the whole
 // strike, and the gap between them at the hit. Shared by sweep.js and the contact checks of
-// tests/web/foe.test.js and tests/web/world-scenes.test.js.
+// tests/web/foe.test.js.
 'use strict';
 const L = require('./lib.js');
 

@@ -677,20 +677,33 @@ function drawAll(m) {
   return m.calls.join('\n');
 }
 
-test('every combination renders: weapon by skin by hair by hair style, the build, the tabard and the plume cycled, from the base pack, within the caps', () => {
+/* Every combination of weapon, skin, hair colour and hair style resolves from the base pack with
+   nothing missing and within the caps, the build, the tabard and the plume turning with them; the
+   knight is drawn from a sample of them in which every build, weapon, skin, hair colour and hair
+   style meets each of the others at least once, which the test counts. Each choice draws from lists
+   of its own (the weapon's, the skin's ramp, the hair's bands on its style's shapes), so a fault
+   between two of them shows in a pair, and the caps, which add them all up, are held for every
+   combination. */
+test('every combination resolves within the caps, and a sample meeting every pair of choices renders: weapon, skin, hair, hair style and build, the tabard and the plume cycled, from the base pack', () => {
   const m = load(), lib = [PK.read(SIGN.withoutSig(PACK_TEXT), { allowUnsigned: true })];
-  const O = SET.ONE_OF.look;
-  let n = 0, most = 0;
+  const O = SET.ONE_OF.look, D = ['build', 'weapon', 'skin', 'hair', 'hair_style'];
+  let n = 0, drawnN = 0, most = 0;
   const seen = new Set();
-  for (const weapon of O.weapon) for (const skin of O.skin) for (const hair of O.hair) for (const hair_style of O.hair_style) {
-    // the build turns once with each hair style and starts one further on for each hair, so every
-    // build is drawn with every weapon, skin, hair colour and hair style (base-pack.test.js resolves
-    // the full product of them)
-    const build = O.build[(n + Math.floor(n / 3)) % 3], tabard = O.tabard[n % 6], plume = O.plume[(n * 5 + 1) % 6];
-    for (const [k, v] of Object.entries({ weapon, skin, hair, hair_style })) seen.add(build + ' ' + k + ' ' + v);
+  for (const [wi, weapon] of O.weapon.entries()) for (const [si, skin] of O.skin.entries()) for (const [hi, hair] of O.hair.entries()) for (const [yi, hair_style] of O.hair_style.entries()) {
+    const build = O.build[(si + hi + yi + wi) % 3], tabard = O.tabard[n % 6], plume = O.plume[(n * 5 + 1) % 6];
     const { s } = store();
     for (const [k, v] of Object.entries({ build, weapon, skin, hair, hair_style, tabard, plume })) assert.equal(s.choose('look', k, v), true);
     const look = SET.knightLook(s.now()), what = JSON.stringify(look);
+    const L = PK.resolve(lib, look);
+    assert.deepEqual(L.fallbacks.filter(f => f.reason !== 'not set'), [], what);
+    assert.ok(L.shapes <= PK.LIMITS.lookShapes && L.cost <= PK.LIMITS.lookCost, what + ' within the caps');
+    most = Math.max(most, L.cost);
+    n++;
+    // drawn: the weapon that turns with the skin, the hair and the style, so that each weapon meets
+    // every skin, hair and style, and the build with them
+    if (wi !== (si + hi + yi) % O.weapon.length) continue;
+    const pick = { build, weapon, skin, hair, hair_style };
+    for (let i = 0; i < D.length; i++) for (let j = i + 1; j < D.length; j++) seen.add(`${D[i]} ${pick[D[i]]} ${D[j]} ${pick[D[j]]}`);
     const st = m.K.look(look);
     assert.equal(st.source, 'pack', what);
     // the knight is rigged on the build chosen: its right shoulder where the build's measurements put it
@@ -704,13 +717,14 @@ test('every combination renders: weapon by skin by hair by hair style, the build
       const e = PACK.swatches[set][id].entries, c = set === 'skin' ? e.face[1][1] : e['1'];
       assert.ok(drawn.includes(c), what + ' draws its ' + set + ' ' + c);
     }
-    const L = PK.resolve(lib, look);
-    assert.ok(L.shapes <= PK.LIMITS.lookShapes && L.cost <= PK.LIMITS.lookCost, what + ' within the caps');
-    most = Math.max(most, L.cost);
-    n++;
+    drawnN++;
   }
   assert.equal(n, 5 * 6 * 6 * 6);
-  assert.equal(seen.size, 3 * (5 + 6 + 6 + 6), 'every build with every weapon, skin, hair colour and hair style');
+  assert.equal(drawnN, 6 * 6 * 6);
+  // every pair of choices drawn: of the five, each value with each value of every other
+  let pairs = 0;
+  for (let i = 0; i < D.length; i++) for (let j = i + 1; j < D.length; j++) pairs += O[D[i]].length * O[D[j]].length;
+  assert.equal(seen.size, pairs, 'every build, weapon, skin, hair colour and hair style drawn with each of the others');
   assert.ok(most <= PK.LIMITS.lookCost);
 });
 

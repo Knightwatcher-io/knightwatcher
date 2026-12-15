@@ -7,7 +7,7 @@
 //
 // That each scene from the pack draws what the code draws, call for call, and keys its backdrop
 // alike, is tests/web/scenes.test.js's; that its hosts and quiet agree with the engine's lists, and
-// that the foe's and the places' checks hold on it, tests/web/world-scenes.test.js's. The page's scripts run under Node in a sandbox, as in
+// that the foe's plan and the places' checks hold on it, tests/web/world-scenes.test.js's. The page's scripts run under Node in a sandbox, as in
 // tests/web/loading.test.js; a signed pack is signed with a key generated in memory for the run.
 'use strict';
 const test = require('node:test');
@@ -16,6 +16,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+// each pack is read once in the process, for every sandbox of the page's scripts (fixtures/once.js)
+const { once } = require('./fixtures/once.js');
 const PK = require('../../web/js/pack.js');
 const SIGN = require('../../tools/sign-pack.js');
 
@@ -50,7 +52,7 @@ function sandbox() {
     if (box.window.KW) box.KW = box.window.KW;
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   }
-  const KW = box.window.KW;
+  const KW = once(box.window.KW, SCRIPTS);
   KW.devices = { draw() { log.push('devices'); } };
   KW.draw.setCtx(ctx);
   return { box, KW, W: KW.world, log, lines, code: Object.assign({}, KW.scenes) };
