@@ -22,6 +22,8 @@ collector/           the collector: Python, standard library only (overlay.py re
                      page's admin.json and lays it over config.toml, reload.py takes up a change
                      between polls, heartbeat.py sends the usage counts, displays.py reads and
                      counts the server's displays.json)
+  realm/             the realm: earn.py, its earning rules, pure, whose numbers tools/realm-sim.py
+                     tunes
   sources/           one module per source, and KindSource for the sections read through a kind
   kinds/             one module per kind: the shape of a sort of reading, its facts and events;
                      check.py compiles each [[sources.json]] entry into a provider of its own
@@ -97,6 +99,9 @@ tools/
   clean-start.sh     the README's quick start in a scratch copy, both containers on a network
                      with no route out, checked and removed
   check-private.sh   the check that no private detail is tracked
+  realm-sim.py       the realm's simulator: collector/realm/earn.py's earning rules over three
+                     invented households for 100 days, the pace they give, a check of the pace's
+                     targets (--check) and one recorded day earned again (--replay)
   private-patterns.example.txt  the template of the patterns check-private.sh reads
 docs/                this documentation, indexed in docs/README.md; install.md is the full install
 legal/               the privacy notice, the art licence (ART-LICENCE.md, the full text in
