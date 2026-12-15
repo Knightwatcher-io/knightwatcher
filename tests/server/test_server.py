@@ -19,7 +19,7 @@ import threading
 import tomllib
 import unittest
 
-from collector import config
+from collector import config, orders
 from server import app, stamp
 from server.store import FILE
 
@@ -251,7 +251,7 @@ class SettingsApiTest(ServerCase):
         self.assertEqual(status, 200)
         return r, json.loads(body)
 
-    def test_an_empty_store_gives_six_empty_sections(self):
+    def test_an_empty_store_gives_seven_empty_sections(self):
         r, body = self.get()
         self.assertEqual(
             body,
@@ -263,6 +263,7 @@ class SettingsApiTest(ServerCase):
                 "scenes": {},
                 "economy": {},
                 "keep": {},
+                "wishes": {},
             },
         )
         self.assertEqual(r.getheader("Content-Type"), "application/json; charset=utf-8")
@@ -284,6 +285,7 @@ class SettingsApiTest(ServerCase):
             "scenes": {},
             "economy": {},
             "keep": {},
+            "wishes": {},
         }
         self.assertEqual(body, want)
         self.assertEqual(self.get()[1], want)
@@ -379,8 +381,11 @@ class SettingsApiTest(ServerCase):
 
     def test_a_write_that_names_no_section_or_an_unknown_one_is_refused(self):
         cases = [
-            ({}, ["name one or more of look, display, quiet, scenes, economy or keep"]),
-            ({"v": 1}, ["name one or more of look, display, quiet, scenes, economy or keep"]),
+            ({}, ["name one or more of look, display, quiet, scenes, economy, keep or wishes"]),
+            (
+                {"v": 1},
+                ["name one or more of look, display, quiet, scenes, economy, keep or wishes"],
+            ),
             ({"v": 2, "look": {}}, ["v: must be 1"]),
             ({"v": True, "look": {}}, ["v: must be 1"]),
             ({"sources": {"host": {}}}, ["sources: unknown table"]),
@@ -482,6 +487,44 @@ class SettingsApiTest(ServerCase):
         self.assertEqual(self.get()[1]["look"], {}, "nothing refused was saved")
         self.assertEqual(self.get()[1]["keep"], {})
 
+    def test_the_wish_list_is_saved_and_kept_and_its_every_form_refused(self):
+        wishes = {"order": ["kw.medieval/hourglass", "kw.medieval/chest"], "off": ["kw.x/cage"]}
+        status, _, body = self.s.put({"v": 1, "wishes": wishes})
+        self.assertEqual((status, body["wishes"]), (200, wishes))
+        self.s.stop()
+        self.s.start()
+        self.assertEqual(self.get()[1]["wishes"], wishes)
+        self.assertEqual(self.s.put({"look": {"tabard": "teal"}})[2]["wishes"], wishes)
+        chest = "kw.medieval/chest"
+        cases = [
+            ([], ["wishes: must be a table of order and off"]),
+            ({"first": []}, ['wishes: names an unknown key "first"']),
+            (
+                {"order": [f"kw.medieval/d{i}" for i in range(65)]},
+                ["wishes: order: must be a list of at most 64 long names"],
+            ),
+            (
+                {"off": "kw.medieval/chest"},
+                ["wishes: off: must be a list of at most 128 long names"],
+            ),
+            (
+                {"order": [chest, chest, "chest", "kw.medieval/" + "d" * 75]},
+                [
+                    'wishes: order: "kw.medieval/chest" is listed twice',
+                    'wishes: order: "chest": must be a long name, "<pack>/<item>", of at most 80 '
+                    "characters",
+                    'wishes: order: "kw.medieval/' + "d" * 75 + '": must be a long name, '
+                    '"<pack>/<item>", of at most 80 characters',
+                ],
+            ),
+        ]
+        for given, want in cases:
+            with self.subTest(wishes=given):
+                status, _, got = self.s.put({"v": 1, "wishes": given})
+                self.assertEqual((status, got["problems"]), (400, want))
+        self.assertEqual(self.get()[1]["wishes"], wishes, "nothing refused was saved")
+        self.assertEqual(self.s.put({"wishes": {}})[2]["wishes"], {})
+
     def test_a_body_that_is_not_json_is_refused(self):
         for raw in (b"{", b"look=teal", b'{"look": {"x": NaN}}', b"\xff\xfe"):
             status, _, got = self.s.put(raw)
@@ -577,6 +620,86 @@ class SettingsApiTest(ServerCase):
         self.assertEqual(status, 500)
         self.assertTrue(got["error"].startswith("the server cannot write its settings file"))
         self.assertEqual(self.get()[1]["look"], {"tabard": "teal"})
+
+
+class BuyTest(ServerCase):
+    """POST /api/realm/buy: a wall's order, kept in orders.json for the collector."""
+
+    ID = "6f1c0b9e2d4a47e88a3e1c5d7b9f0a12"
+
+    def post(self, payload, headers=None, raw=None):
+        body = raw if raw is not None else json.dumps(payload).encode()
+        h = {"Content-Type": "application/json", **(headers or {})}
+        status, r, data = self.s.request("POST", "/api/realm/buy", body, h)
+        return status, r, json.loads(data) if data else None
+
+    def waiting(self):
+        path = os.path.join(self.s.data, "orders.json")
+        if not os.path.exists(path):
+            return None
+        with open(path, "rb") as fh:
+            return orders.parse(fh.read())[0]
+
+    def test_an_order_is_written_for_the_collector_and_answered_202(self):
+        status, r, body = self.post({"id": self.ID, "buy": "kw.medieval/birdcage"})
+        self.assertEqual((status, body, r.getheader("Cache-Control")), (202, None, "no-store"))
+        [order] = self.waiting()
+        self.assertEqual((order["id"], order["buy"]), (self.ID, "kw.medieval/birdcage"))
+        mode = os.stat(os.path.join(self.s.data, "orders.json")).st_mode & 0o777
+        self.assertEqual(mode, 0o640)
+        # the same order sent again is kept once
+        self.assertEqual(self.post({"id": self.ID, "buy": "kw.medieval/birdcage"})[0], 202)
+        self.assertEqual(len(self.waiting()), 1)
+
+    def test_only_an_order_of_its_form_from_this_address_is_taken(self):
+        bad = [
+            ({"id": self.ID}, 'send {"id": ..., "buy": ...}'),
+            ({"id": self.ID, "buy": "kw.medieval/cage", "price": 0}, 'send {"id": ..., "buy"'),
+            ([self.ID], 'send {"id": ..., "buy": ...}'),
+            ({"id": self.ID.upper(), "buy": "kw.medieval/cage"}, "id is not 32 lowercase"),
+            ({"id": self.ID, "buy": "birdcage"}, 'buy is not a long name, "<pack>/<id>"'),
+            ({"id": self.ID, "buy": 12}, "buy is not a long name"),
+        ]
+        with self.assertNoLogs("server", "INFO"):
+            for payload, want in bad:
+                status, _, body = self.post(payload)
+                self.assertEqual(status, 400, payload)
+                self.assertIn(want, body["error"])
+            status, _, body = self.post(None, raw=b'{"id": "' + b"a" * 300 + b'"}')
+            self.assertEqual((status, body["error"]), (413, "orders are larger than 256 bytes"))
+            status, _, _ = self.s.request(
+                "POST", "/api/realm/buy", b"{}", {"Content-Type": "text/plain"}
+            )
+            self.assertEqual(status, 415)
+            for h in ({"Origin": "http://evil.example.com"}, {"Sec-Fetch-Site": "cross-site"}):
+                status, _, _ = self.post({"id": self.ID, "buy": "kw.medieval/cage"}, h)
+                self.assertEqual(status, 403, h)
+        self.assertIsNone(self.waiting())
+        status, _, _ = self.post(
+            {"id": self.ID, "buy": "kw.medieval/cage"},
+            {"Origin": f"http://127.0.0.1:{self.s.port}"},
+        )
+        self.assertEqual(status, 202)
+
+    def test_sixteen_waiting_refuse_one_more_with_503(self):
+        for i in range(16):
+            self.assertEqual(self.post({"id": f"{i:032x}", "buy": "kw.medieval/cage"})[0], 202)
+        status, r, body = self.post({"id": "f" * 32, "buy": "kw.medieval/cage"})
+        self.assertEqual((status, body["error"]), (503, "Too many orders waiting"))
+        self.assertEqual(r.getheader("Retry-After"), "60")
+        self.assertEqual(len(self.waiting()), 16)
+
+    def test_the_address_takes_post_alone_and_the_orders_are_never_served(self):
+        self.post({"id": self.ID, "buy": "kw.medieval/cage"})
+        for method in ("GET", "HEAD", "PUT", "DELETE"):
+            status, r, _ = self.s.request(
+                method, "/api/realm/buy", b"{}" if method == "PUT" else None
+            )
+            self.assertEqual((status, r.getheader("Allow")), (405, "POST"), method)
+        for target in ("/data/orders.json", "/orders.json", "/api/realm/orders.json"):
+            status, _, data = self.s.request("GET", target)
+            self.assertEqual(status, 404, target)
+            self.assertNotIn(self.ID.encode(), data)
 
 
 class HostTest(ServerCase):
@@ -691,6 +814,7 @@ class StartTest(unittest.TestCase):
                 "scenes": {},
                 "economy": {},
                 "keep": {},
+                "wishes": {},
             },
         )
         self.assertTrue(any('look.skin: unknown value "pale"' in line for line in logs.output))

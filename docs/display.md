@@ -1045,7 +1045,7 @@ it in blue, and the line of a part that cannot be used where it is chosen in amb
 another pack is sent in `look.items` for its slot, and the key's own choice takes it out, in one
 change.
 
-The layout is a side rail of nine sections with a count of
+The layout is a side rail of ten sections with a count of
 what is set there or failing, the collector's pulse, Download config.toml and Sign out in the
 header; below 720 pixels one column, with the sections in a sheet. The foot of the rail, the
 sheet, and the card shown while signed out or while the page is off each link to the source, as
@@ -1058,11 +1058,30 @@ and a Reset. A change applies on the click, or on Enter or leaving a field: the 
 shows it kept when the server keeps it ("Checked by the collector's rules", then "In use by the
 collector since" once `state.json` says so), or refused, with the field as typed outlined in red
 and the server's words after "Not saved: ". A new device is filled in first and sent whole
-by Add to the list. A change to the look, display, quiet scenes or scenes is sent to
-`api/settings`, as a wall's screen sends it. Put everything back, at the foot of the `.env`
+by Add to the list. A change to the look, display, quiet scenes, scenes or the realm's rates is
+sent to `api/settings`, as a wall's screen sends it. Put everything back, at the foot of the `.env`
 section, asks first and says what it clears. It clears the look, display, quiet scenes, scenes and
-the realm's rates and leaves the keep, the household's decorations, which are not settings of `config.toml`; the
-admin page shows nothing of the keep, and Download config.toml has no table for it.
+the realm's rates and leaves the keep, the household's decorations, and the wish list, which are
+not settings of `config.toml`, and the realm file; the admin page shows nothing of the keep or the
+wish list, and Download config.toml has no table for either.
+
+The Realm section, after Scenes, holds the realm from the collector's side. A card shows what the
+state file's `realm` section says: the purse, every crown earned, the wage now and today's crowns,
+renown with its days on watch and faults fixed, and the items owned, or why there is nothing to
+show (a collector from before the realm, the realm off) and the realm's problem when it has one,
+which also marks the section in the rail. Then the two switches of `[realm]`, the realm and every
+item free to place, set here as the collector's settings are, and the rates of `[economy]`, the
+speed first, each from the schema, saved to the shared settings for the household and used by the
+collector from its next poll. The last card is the realm file: Download the realm saves the
+collector's copy, `knightwatcher-realm-<date>.json`, and waits until the collector has written one;
+Restore the realm takes a file chosen on this device and asks once, saying the collector keeps the
+realm it replaces as `realm.previous.json`; Reset the realm asks twice, first "Reset the realm? The
+purse, renown and every item bought are cleared. Download the realm first to keep them.", then,
+naming what is lost from the card, "Clear 9,020 crowns, renown 312 and 14 items for good?" with
+Reset for good in the danger style and Cancel focused. A restore the server refuses shows its
+problems after "Not saved: ", the collector's own words; one it takes shows "Waiting for the
+collector" until the state file's `realm.admin` answers it, then the answer
+([server.md](./server.md#the-realm-file)).
 
 The Household display section holds the rows of a wall's Display page, from the headline size to
 the lightning flash, the temperature's unit (Celsius or Fahrenheit) among them. The entries of

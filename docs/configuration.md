@@ -111,7 +111,8 @@ entries of `[[sources.imports]]`, `[[sources.usage]]` and `[[sources.json]]`, wh
 The admin page's Download config.toml writes every setting as the collector uses it into one
 `config.toml`, comments included and credentials left out, to keep what was set there in the file.
 Put everything back, at the foot of its `.env` section, clears everything set there and on the
-displays' screens, so that `config.toml` and the defaults rule again.
+displays' screens, so that `config.toml` and the defaults rule again. The decorations placed, the
+wish list and the realm file stay.
 
 ### .env: the mounts, the server's address and credentials
 

@@ -19,7 +19,10 @@ MIN_PASSWORD characters, the page is off and says why; the walls are not affecte
     reads it, mounted read-only into the server, with the store laid over it and the change on
     top, built by the collector's own code, with the provider files of the providers folder beside
     it, mounted read-only too. The server has no credential, so it checks them by the names the
-    collector reports in credentials.json, giving the same words.
+    collector reports in credentials.json, giving the same words. It also hands the realm file
+    over: the download is the collector's copy in its output folder, and a restore or a reset is
+    written to realm-admin.json in the server's folder for the collector to apply
+    (collector/realm/file.py holds the file's form, which both sides use).
 
 docs/server.md describes the endpoints and docs/security.md the posture.
 """
@@ -46,6 +49,7 @@ from typing import Any
 from collector import config as config_mod
 from collector import overlay, providers, schema
 from collector.config import ConfigError
+from collector.realm import file as realm_file
 from collector.store import atomic_write
 
 PASSWORD_VARIABLE = "KW_ADMIN_PASSWORD"
@@ -352,7 +356,7 @@ def read_credentials(out: str) -> dict[str, bool] | None:
 
 def read_status(out: str) -> dict | None:
     """What the page shows of the collector's last state file: when it was written, how often,
-    each source's health, each device's state, and the settings it says it uses."""
+    each source's health, each device's state, the settings it says it uses, and the realm."""
     data = _read_small(os.path.join(out, "state.json"))
     try:
         state = json.loads(data) if data is not None else None
@@ -368,6 +372,7 @@ def read_status(out: str) -> dict | None:
         "sources": state.get("sources") if isinstance(state.get("sources"), dict) else {},
         "devices": devices.get("list") if isinstance(devices.get("list"), list) else [],
         "config": state.get("config") if isinstance(state.get("config"), dict) else None,
+        "realm": state.get("realm") if isinstance(state.get("realm"), dict) else None,
     }
 
 
@@ -535,9 +540,10 @@ class Admin:
 
     @staticmethod
     def shared_sections() -> tuple[str, ...]:
-        # The shared sections the reset clears: config.toml's tables. The keep, the household's
-        # decorations in each world, is no setting of config.toml but its own arrangement, so the
-        # reset leaves it, and the export has no table for it.
+        # The shared sections the reset clears: config.toml's tables, the realm's rates (economy)
+        # among them. The keep, the household's decorations in each world, and the wish list are
+        # no settings of config.toml but the household's own arrangement, so the reset leaves
+        # them, and the export has no table for them.
         return config_mod.DEFAULT_TABLES
 
     def _write(self, given: dict[str, Any]) -> None:
@@ -547,6 +553,54 @@ class Admin:
         atomic_write(self.path, data, mode=0o640)
         self._set, self._version = given, overlay.version_of(data)
         self._seen = overlay.signature(self.path)
+
+    # The realm file ----------------------------------------------------------------------------
+
+    def realm_download(self, today: dt.date | None = None) -> tuple[bytes, str] | None:
+        """GET /api/admin/realm: the collector's copy of the realm file in its output folder, and
+        the name to save it under, or None while there is none."""
+        data = _read_small(os.path.join(self.out, realm_file.FILE))
+        if data is None:
+            return None
+        day = today or dt.datetime.now().astimezone().date()
+        return data, f"knightwatcher-realm-{day.isoformat()}.json"
+
+    def realm_restore(self, body: Any) -> dict:
+        """POST /api/admin/realm/restore: a realm file for the collector to put in place of its
+        own, taken only when the collector would take it as it is. Raises Refused with every
+        problem otherwise."""
+        problems = realm_file.check(body)
+        if problems:
+            raise Refused(problems)
+        # As the collector writes it, the file must still be one it reads back.
+        if len(realm_file.dump(body)) > realm_file.MAX_FILE:
+            raise Refused([self._too_large()])
+        return self._realm_action("restore", body)
+
+    @staticmethod
+    def _too_large() -> str:
+        return f"the realm file is larger than the collector reads, {realm_file.MAX_FILE} bytes"
+
+    def realm_reset(self, body: Any) -> dict:
+        """POST /api/admin/realm/reset: an empty realm for the collector, sent as {"really": true}
+        and nothing else, so that a script's one call is a deliberate one."""
+        if not isinstance(body, dict) or set(body) != {"really"} or body["really"] is not True:
+            raise Refused(['send {"really": true} to reset the realm'])
+        return self._realm_action("reset")
+
+    def _realm_action(self, do: str, realm: dict | None = None) -> dict:
+        """Writes realm-admin.json with a new id, which the collector applies once at its next
+        poll and answers in state.json's realm.admin. A later action replaces one not yet
+        applied."""
+        oid = secrets.token_hex(16)
+        data = realm_file.admin_dump(oid, do, realm)
+        if len(data) > realm_file.ADMIN_MAX:
+            raise Refused([self._too_large()])
+        with self._lock:
+            # Group-readable, as the other files of the folder are; the collector reads it.
+            atomic_write(os.path.join(self.folder, realm_file.ADMIN_FILE), data, mode=0o640)
+        log.info("realm %s from the admin page sent to the collector (%s)", do, oid)
+        return {"id": oid, "do": do}
 
     # The export --------------------------------------------------------------------------------
 
