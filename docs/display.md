@@ -591,7 +591,8 @@ for no menu, no selection and no scrolling on a long press (`touch-action: none`
 
 **Layout.** A side rail of nine pages, World, Decorate, the knight, the monarch, the cast, display,
 quiet scenes, scenes and status, with DONE at the top right. The screen opens on the knight's page;
-World is first in the rail and Decorate second, both being about the world in use. The rail's
+World is first in the rail and Decorate second, both being about the world in use; while the realm
+is on, the second entry is Realm ([The realm](#the-realm)). The rail's
 entries are 56 pixels tall and 6 apart, so that all nine fit at 1280 by 800. The knight's and the monarch's pages take their names from the labels of the
 world's words in use, `watcher` and `patron` ("The knight" and "The monarch" in `words.medieval`),
 and keep "The knight" and "The monarch" where there are none. A role's label is the words' own while

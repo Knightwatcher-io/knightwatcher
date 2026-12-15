@@ -36,10 +36,9 @@ quiet line and the events' captions from the parts the collector sends, in the w
 takes the colours and the font of the words over the scene from the world's overlay. Version
 0.12.0, which adds the eight decorations of the starter set, every scene's decor places and the
 preset's `keep` (format 1.6), was signed on 15 December. Version 0.13.0, of format 1.7, adds the
-realm's ten priced decorations, the currency, crowns, and the counting corner in every scene; its
-signature is that of 0.12.0 until its own signing run, so until then a deployed page and a `dev`
-page alike refuse it at `signature` and draw the medieval world from code. Signed, it is drawn
-from by a deployed page and a `dev` page alike; unsigned, by a `dev` page alone.
+realm's ten priced decorations, the currency, crowns, and the counting corner in every scene; it
+was signed on 15 December. Signed, it is drawn from by a deployed page and a `dev` page alike;
+unsigned, by a `dev` page alone.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
 the wall through the settings: its scenes, cast, words, overlay, body, swatches and items, under
@@ -1072,8 +1071,8 @@ fireflies at dusk and at night in fair weather, and names `sky.medieval` in the 
 Version 0.12.0, of format `[1, 6]`, adds the eight decorations of the starter set, every scene's
 decor places, the palette set `decor` and the preset's `keep`; it was signed on 15 December.
 Version 0.13.0, of format `[1, 7]`, adds the ten priced decorations, the palette entry `decor.eye`,
-the currency, every scene's counting corner and the prop set's ledger and coffer; it waits for its
-signing run, and until then carries 0.12.0's signature, which no longer matches. A
+the currency, every scene's counting corner and the prop set's ledger and coffer; it was signed on
+15 December. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s

@@ -67,7 +67,7 @@ A pack file is UTF-8 JSON holding an envelope:
 | `id` | string | `^[a-z][a-z0-9-]{1,31}(\.[a-z0-9-]{1,31}){0,3}$`, such as `kw.base` |
 | `name` | string | 1 to 48 characters, one line |
 | `version` | string | `major.minor.patch`, each 0 to 999, no leading zeros |
-| `format` | `[1, minor]` | the minor no higher than the engine's, which is 6: `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]` or `[1, 6]` |
+| `format` | `[1, minor]` | the minor no higher than the engine's, which is 7: `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]` or `[1, 7]` |
 | `licence` | string | 1 to 200 characters, one line |
 | `provides` | array | each of `builds`, `items`, `palettes`, `swatches`, `decorations` (and in 1.1 `scenes`, `cast`, `props`, `words`, `overlays`, `worlds`, `sounds`, `stamps`, and in 1.5 `skies`) at most once: exactly the sections that are present and not empty |
 | `palettes` | object | the pack's own colour sets |
