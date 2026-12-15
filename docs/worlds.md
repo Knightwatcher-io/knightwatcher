@@ -33,7 +33,7 @@ three monarchs, the goblin, the fly and the mouser cat), the words, the overlay 
 quiet line and the events' captions from the parts the collector sends, in the world's words, and
 takes the colours and the font of the words over the scene from the world's overlay. Version
 0.12.0, which adds the eight decorations of the starter set, every scene's decor places and the
-preset's `keep` (format 1.6), is unsigned on its branch until its signing run. Signed, it is drawn
+preset's `keep` (format 1.6), was signed on 15 December. Signed, it is drawn
 from by a deployed page and a `dev` page alike; unsigned, by a `dev` page alone.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
@@ -991,8 +991,7 @@ the bellows and gives the ground devices their rests; it is signed too. Version 
 lights the torch, the sconce, the candle and the keep's windows but by day, shows the camp's
 fireflies at dusk and at night in fair weather, and names `sky.medieval` in the preset; it was signed on 3 December.
 Version 0.12.0, of format `[1, 6]`, adds the eight decorations of the starter set, every scene's
-decor places, the palette set `decor` and the preset's `keep`; it is unsigned on its branch until
-its signing run. A
+decor places, the palette set `decor` and the preset's `keep`; it was signed on 15 December. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s

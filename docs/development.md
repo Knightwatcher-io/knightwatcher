@@ -450,8 +450,8 @@ were signed on 25 November. Version 0.10.0 of the medieval world's pack, which m
 was signed on 25 November as well; the base pack is unchanged. Version 0.11.0 of the medieval
 world's pack, which moves it to format `[1, 5]` for the sky, the weather, the light and the
 shadows, was signed on 3 December; the base pack is unchanged. Version 0.12.0 of the medieval
-world's pack, which moves it to format `[1, 6]` for the decorations, is unsigned on its branch
-until its signing run, which is started from the branch's commit before it merges. A signed version is drawn from by a deployed
+world's pack, which moves it to format `[1, 6]` for the decorations, was signed on
+15 December, from its branch's commit before it merged. A signed version is drawn from by a deployed
 page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
 overlay; a version changed after signing ships unsigned until its next run, and meanwhile a deployed
 page draws every scene from code and shows the collector's own words ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The page's tests hold in either state, so carrying a signature
