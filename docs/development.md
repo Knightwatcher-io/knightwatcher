@@ -473,11 +473,11 @@ description. It refuses a tag that does not match `pyproject.toml`. A manual run
 with the tag chosen under "Use workflow from") builds that tag again; run on a branch, it stops.
 
 **What guards a release.** The image reaches every install with the host's network and every
-credential in its environment, so publishing it needs more than a token:
+credential in its environment, so a release is held to the code that was tagged:
 
-- The build job runs in the `release` environment, which a maintainer must approve in the run's
-  page (Review deployments) before it starts, and which runs for `v*` tags alone. A stolen token
-  that can push a tag still cannot publish an image.
+- The build job runs in the `release` environment, which runs for `v*` tags alone, so a branch or
+  another tag cannot publish an image. It asks for no approval: pushing a `v*` tag publishes the
+  image, so the right to push a tag to the repository is the right to publish one.
 - A tag ruleset, `tags: no deletion, no force-push, no update`, keeps a `v*` tag where it was
   made, so a released version cannot be pointed at other code and built again. Immutable releases
   are on, so a published release's tag and assets cannot change either.
