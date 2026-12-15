@@ -251,10 +251,19 @@ class SettingsApiTest(ServerCase):
         self.assertEqual(status, 200)
         return r, json.loads(body)
 
-    def test_an_empty_store_gives_five_empty_sections(self):
+    def test_an_empty_store_gives_six_empty_sections(self):
         r, body = self.get()
         self.assertEqual(
-            body, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "keep": {}}
+            body,
+            {
+                "v": 1,
+                "look": {},
+                "display": {},
+                "quiet": {},
+                "scenes": {},
+                "economy": {},
+                "keep": {},
+            },
         )
         self.assertEqual(r.getheader("Content-Type"), "application/json; charset=utf-8")
         self.assertEqual(r.getheader("Cache-Control"), "no-cache")
@@ -273,6 +282,7 @@ class SettingsApiTest(ServerCase):
             "display": {"clock": 12},
             "quiet": {},
             "scenes": {},
+            "economy": {},
             "keep": {},
         }
         self.assertEqual(body, want)
@@ -369,8 +379,8 @@ class SettingsApiTest(ServerCase):
 
     def test_a_write_that_names_no_section_or_an_unknown_one_is_refused(self):
         cases = [
-            ({}, ["name one or more of look, display, quiet, scenes or keep"]),
-            ({"v": 1}, ["name one or more of look, display, quiet, scenes or keep"]),
+            ({}, ["name one or more of look, display, quiet, scenes, economy or keep"]),
+            ({"v": 1}, ["name one or more of look, display, quiet, scenes, economy or keep"]),
             ({"v": 2, "look": {}}, ["v: must be 1"]),
             ({"v": True, "look": {}}, ["v: must be 1"]),
             ({"sources": {"host": {}}}, ["sources: unknown table"]),
@@ -679,6 +689,7 @@ class StartTest(unittest.TestCase):
                 "display": {},
                 "quiet": {},
                 "scenes": {},
+                "economy": {},
                 "keep": {},
             },
         )

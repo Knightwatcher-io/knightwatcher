@@ -154,6 +154,24 @@ class CliTest(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.var, "memory.json")))
         self.assertEqual(self.run_cli("--health")[0], 0)
 
+    def test_once_writes_the_realm_from_its_file_and_earns_nothing(self):
+        admin = os.path.join(self.tmp.name, "server", "admin.json")
+        code, _, _ = self.run_cli("--once", "--admin", admin)
+        self.assertEqual(code, 0)
+        with open(os.path.join(self.out, "state.json"), encoding="utf-8") as fh:
+            realm = json.load(fh)["realm"]
+        self.assertEqual((realm["on"], realm["purse"], realm["owned"]), (True, 0, []))
+        self.assertIsNone(realm["wish"], "the packs shipped have no prices yet: nothing for sale")
+        self.assertNotIn("realm.json", os.listdir(self.var))
+        self.assertNotIn("realm.json", os.listdir(self.out))
+
+    def test_once_with_the_realm_off(self):
+        self.write_config("[realm]\nenabled = false\n")
+        admin = os.path.join(self.tmp.name, "server", "admin.json")
+        self.assertEqual(self.run_cli("--once", "--admin", admin)[0], 0)
+        with open(os.path.join(self.out, "state.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["realm"], {"on": False})
+
     def age_state(self, seconds):
         old = time.time() - seconds
         os.utime(os.path.join(self.out, "state.json"), (old, old))

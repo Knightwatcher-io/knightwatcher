@@ -237,9 +237,11 @@
   let devSet = null, devsEl = null;
   let ads = 4812;
   /* A count of adverts as the collector writes it, whole (text.count()) and short (short_count()):
-     4,812, then 11.3k, 240k, 1.4M. */
+     4,812, then 11.3k, 240k, 1.4M, 240M. A figure that rounds up to 100.0 takes the next form, so
+     99,950 is 100k, never 100.0k. */
   const count = n => n.toLocaleString('en-GB');
-  const shortCount = n => (n < 1e4 ? count(n) : n < 1e5 ? (n / 1e3).toFixed(1) + 'k' : n < 1e6 ? Math.floor(n / 1e3) + 'k' : (n / 1e6).toFixed(1) + 'M');
+  const tenths = (x, unit) => { const f = x.toFixed(1); return Number(f) < 100 ? f + unit : Math.max(Math.floor(x), 100) + unit; };
+  const shortCount = n => (n < 1e4 ? count(n) : n < 1e6 ? tenths(n / 1e3, 'k') : tenths(n / 1e6, 'M'));
   /* The readings the demo shows, or null for none, as a wall with no weather source and no show:
      { temp, rain, texts }, temp the temperature in degrees Celsius or null, rain rain on the way as
      the quiet line's part ({ k, at }) or null, and texts the household's readings. The address's

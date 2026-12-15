@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from collector import SCHEMA, text
-from collector.config import CONDITION_IDS, DEFAULT_TABLES, check_defaults
+from collector.config import CONDITION_IDS, DEFAULT_TABLES, LONG_NAME, check_defaults
 from collector.kinds.streams import NAME_MAX, SESSION_KEYS, SESSIONS_MAX
 
 LEVELS = {"critical", "warning", "work", "quiet", "sleep"}
@@ -61,6 +61,23 @@ BORROWS = [cid for cid in CONDITION_IDS if cid != "device_down"]
 # memory or both.
 MAX_MACHINES = 33
 STRAIN_RESOURCES = ("cpu", "memory")
+
+
+# The realm section: an order's answers, how many are shown, the figures of the ledger, and the
+# most characters a long name the realm writes may have (collector/realm/shop.py).
+REALM_KEYS = {
+    "on", "open", "purse", "earned", "rate", "ledger", "renown", "owned", "knight", "wish",
+    "today", "orders", "admin", "problem",
+}  # fmt: skip
+REALM_RESULTS = ("bought", "short", "owned", "unknown", "off", "open")
+REALM_ORDERS_MAX = 8
+REALM_LONG_MAX = 80
+# The ledger's total, as text.short_count writes it, at most five characters: 412, 9,999, 48.1k,
+# 240k, 1.4M, 240M; and its rate, at most six: +14/h to +999/h, then +1k/h to +99k/h.
+_LEDGER_TOTAL = re.compile(r"\d{1,3}|\d,\d{3}|\d{1,2}\.\d[kM]|\d{3}k|\d{3,4}M")
+_LEDGER_RATE = re.compile(r"\+(?:\d{1,3}|\d{1,2}k)/h")
+_ORDER_ID = re.compile(r"[0-9a-f]{32}")
+_REALM_KEY = re.compile(r"[a-z][a-z0-9._/-]{0,79}")
 
 
 def _ts(value: Any) -> bool:
@@ -367,6 +384,131 @@ def _event_parts(e: dict, w: str) -> list[str]:
     return []
 
 
+def _long(value: Any) -> bool:
+    return (
+        isinstance(value, str) and len(value) <= REALM_LONG_MAX and bool(LONG_NAME.fullmatch(value))
+    )
+
+
+def _realm_orders(orders: Any) -> list[str]:
+    if not isinstance(orders, list) or len(orders) > REALM_ORDERS_MAX:
+        return [f"realm.orders is not a list of at most {REALM_ORDERS_MAX}"]
+    p = []
+    for i, o in enumerate(orders):
+        if (
+            not isinstance(o, dict)
+            or set(o) != {"id", "result"}
+            or not isinstance(o["id"], str)
+            or not _ORDER_ID.fullmatch(o["id"])
+            or o["result"] not in REALM_RESULTS
+        ):
+            p.append(f"realm.orders[{i}] is not an order's id and a known result")
+    return p
+
+
+def _realm_admin(admin: Any) -> list[str]:
+    if admin is None:
+        return []
+    ok = (
+        isinstance(admin, dict)
+        and isinstance(admin.get("id"), str)
+        and bool(_ORDER_ID.fullmatch(admin["id"]))
+        and isinstance(admin.get("ok"), bool)
+        and (
+            set(admin) == {"id", "ok"}
+            if admin["ok"]
+            else set(admin) == {"id", "ok", "reason"} and _text(admin["reason"], 200)
+        )
+    )
+    return [] if ok else ["realm.admin is not null or an admin action's id and answer"]
+
+
+def _realm(r: Any) -> list[str]:
+    """Check `realm`, the knight's purse and shop: off, on with every field, or on with the file
+    left alone (on, open, problem and admin alone)."""
+    if not isinstance(r, dict) or not isinstance(r.get("on"), bool):
+        return ["realm is not an object with on, true or false"]
+    p: list[str] = []
+    if not r["on"]:
+        if set(r) - {"on", "orders"}:
+            p.append("realm is off and has a key other than on and orders")
+        if "orders" in r:
+            p += _realm_orders(r["orders"])
+        return p
+    if set(r) != REALM_KEYS:
+        if set(r) != {"on", "open", "problem", "admin"}:
+            return ["realm is on and has neither every field nor on, open, problem and admin alone"]
+        if not isinstance(r["open"], bool):
+            p.append("realm.open is not true or false")
+        if not _text(r["problem"], 200):
+            p.append("realm.problem is not text of 1 to 200")
+        return p + _realm_admin(r["admin"])
+    if not isinstance(r["open"], bool):
+        p.append("realm.open is not true or false")
+    for key in ("purse", "earned", "rate"):
+        if not _whole(r[key], 0, 10**15):
+            p.append(f"realm.{key} is not a whole number from 0")
+    ledger = r["ledger"]
+    if (
+        not isinstance(ledger, dict)
+        or set(ledger) != {"total", "rate"}
+        or not isinstance(ledger["total"], str)
+        or not isinstance(ledger["rate"], str)
+    ):
+        p.append("realm.ledger is not an object of total and rate")
+    else:
+        if not _LEDGER_TOTAL.fullmatch(ledger["total"]) or len(ledger["total"]) > 5:
+            p.append("realm.ledger.total is not a total of at most 5 characters")
+        if not _LEDGER_RATE.fullmatch(ledger["rate"]):
+            p.append("realm.ledger.rate is not a rate of at most 6 characters")
+    renown = r["renown"]
+    if (
+        not isinstance(renown, dict)
+        or set(renown) != {"score", "days", "fixes"}
+        or not all(_whole(renown[k], 0, 10**15) for k in renown)
+    ):
+        p.append("realm.renown is not an object of score, days and fixes, whole numbers")
+    owned = r["owned"]
+    if not isinstance(owned, list) or not all(_long(d) for d in owned):
+        p.append("realm.owned is not a list of long names")
+    elif len(set(owned)) != len(owned):
+        p.append("realm.owned lists an item twice")
+    knight = r["knight"]
+    if not isinstance(knight, dict) or not all(
+        _REALM_KEY.fullmatch(world)
+        and isinstance(scenes, dict)
+        and all(
+            _REALM_KEY.fullmatch(scene)
+            and isinstance(places, dict)
+            and all(_REALM_KEY.fullmatch(pl) and _long(d) for pl, d in places.items())
+            for scene, places in scenes.items()
+        )
+        for world, scenes in knight.items()
+    ):
+        p.append("realm.knight is not placements of long names by world, scene and place")
+    wish = r["wish"]
+    if wish is not None and (
+        not isinstance(wish, dict)
+        or set(wish) != {"item", "price"}
+        or not _long(wish["item"])
+        or not _whole(wish["price"], 1, 1_000_000)
+    ):
+        p.append("realm.wish is not null or an object of item and price")
+    today = r["today"]
+    if (
+        not isinstance(today, dict)
+        or set(today) != {"crowns", "wages"}
+        or not all(_whole(today[k], 0, 10**15) for k in today)
+        or today["wages"] > today["crowns"]
+    ):
+        p.append("realm.today is not an object of crowns and the wages among them")
+    p += _realm_orders(r["orders"])
+    p += _realm_admin(r["admin"])
+    if r["problem"] is not None and not _text(r["problem"], 200):
+        p.append("realm.problem is not null or text of 1 to 200")
+    return p
+
+
 def validate(state: Any) -> list[str]:
     """Return every way the document breaks the contract; an empty list means it keeps it."""
     p: list[str] = []
@@ -477,9 +619,9 @@ def validate(state: Any) -> list[str]:
 
     defaults = state.get("defaults")
     if not isinstance(defaults, dict) or set(defaults) != set(DEFAULT_TABLES):
-        p.append("defaults is not an object with look, display, quiet and scenes")
+        p.append("defaults is not an object with look, display, quiet, scenes and economy")
     elif not all(isinstance(defaults[t], dict) for t in DEFAULT_TABLES):
-        p.append("defaults.look, .display, .quiet and .scenes are not all objects")
+        p.append("defaults.look, .display, .quiet, .scenes and .economy are not all objects")
     else:
         # The same rules as the config tables they come from.
         p += [f"defaults.{problem}" for problem in check_defaults(defaults)]
@@ -494,6 +636,8 @@ def validate(state: Any) -> list[str]:
             or not isinstance(analytics["on"], bool)
         ):
             p.append("analytics is not an object with on, true or false, alone")
+    if "realm" in state:
+        p += _realm(state["realm"])
 
     sources = state.get("sources")
     if not isinstance(sources, dict):

@@ -1060,8 +1060,8 @@ collector since" once `state.json` says so), or refused, with the field as typed
 and the server's words after "Not saved: ". A new device is filled in first and sent whole
 by Add to the list. A change to the look, display, quiet scenes or scenes is sent to
 `api/settings`, as a wall's screen sends it. Put everything back, at the foot of the `.env`
-section, asks first and says what it clears. It clears the look, display, quiet scenes and scenes
-and leaves the keep, the household's decorations, which are not settings of `config.toml`; the
+section, asks first and says what it clears. It clears the look, display, quiet scenes, scenes and
+the realm's rates and leaves the keep, the household's decorations, which are not settings of `config.toml`; the
 admin page shows nothing of the keep, and Download config.toml has no table for it.
 
 The Household display section holds the rows of a wall's Display page, from the headline size to

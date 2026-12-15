@@ -1,13 +1,14 @@
 """The shared settings: what the settings screen saves for the whole deployment.
 
-One file, settings.json, in the server's data folder, holding the five sections the displays
-choose, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "keep": {}}, with only the
-keys that have been saved. Every value of the first four is checked by the collector's own checks
-for the [look], [display], [quiet] and [scenes] tables of config.toml, so a value config.toml would
-refuse is refused here, in the same words. The fifth, the keep, is the household's decorations in
-each world, which config.toml has no table for: its form is checked here (check_keep), and the
-packs that give the decorations are the page's to know. A write replaces whole sections and goes to
-a temporary file first, then is renamed into place. docs/server.md describes the store and the API.
+One file, settings.json, in the server's data folder, holding the six sections the displays choose,
+{"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}, "keep": {}}, with only
+the keys that have been saved. Every value of the first five is checked by the collector's own
+checks for the [look], [display], [quiet], [scenes] and [economy] tables of config.toml, so a value
+config.toml would refuse is refused here, in the same words. The sixth, the keep, is the household's
+decorations in each world, which config.toml has no table for: its form is checked here
+(check_keep), and the packs that give the decorations are the page's to know. A write replaces whole
+sections and goes to a temporary file first, then is renamed into place. docs/server.md describes
+the store and the API.
 """
 
 from __future__ import annotations

@@ -1,4 +1,5 @@
-"""The contract check against docs/state.md: facts.devices, device_down, defaults and the parts."""
+"""The contract check against docs/state.md: facts.devices, device_down, defaults, the parts and the
+realm."""
 
 import copy
 import json
@@ -67,7 +68,7 @@ def state(devices=DEVICES, conditions=(DEVICE_DOWN,)) -> dict:
         "events": [],
         "facts": {"pi": {"up": True}, "devices": copy.deepcopy(devices)},
         "sources": {"device:NAS": {"ok": True, "at": "2026-01-15T21:42:01Z", "error": ""}},
-        "defaults": {"look": {}, "display": {}, "quiet": {}, "scenes": {}},
+        "defaults": {"look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}},
     }
 
 
@@ -186,6 +187,7 @@ class DevicesContractTest(unittest.TestCase):
         self.assertTrue(any("as" in c for d in documents for c in d["conditions"]))
         self.assertTrue(any(any(d["defaults"].values()) for d in documents))
         self.assertTrue(any("quiet_parts" in d for d in documents))
+        self.assertTrue(any(d.get("realm", {}).get("owned") for d in documents))
         typed = {e["type"] for d in documents for e in d["events"] if "parts" in e}
         self.assertEqual(typed, set(contract.EVENT_PARTS))
 
@@ -281,17 +283,18 @@ class StrainContractTest(unittest.TestCase):
 
 class DefaultsContractTest(unittest.TestCase):
     def test_the_section(self):
-        whole = "defaults is not an object with look, display, quiet and scenes"
+        whole = "defaults is not an object with look, display, quiet, scenes and economy"
         self.assertEqual(broken(lambda s: s.pop("defaults")), [whole])
         self.assertEqual(broken(lambda s: s.update(defaults=None)), [whole])
         self.assertEqual(broken(lambda s: s["defaults"].pop("quiet")), [whole])
         # scenes is written always, holding only what the config set
         self.assertEqual(broken(lambda s: s["defaults"].pop("scenes")), [whole])
         self.assertEqual(broken(lambda s: s["defaults"].update(extra={})), [whole])
-        for table in ("look", "scenes"):
+        self.assertEqual(broken(lambda s: s["defaults"].pop("economy")), [whole])
+        for table in ("look", "scenes", "economy"):
             self.assertEqual(
                 broken(lambda s, t=table: s["defaults"].update({t: []})),
-                ["defaults.look, .display, .quiet and .scenes are not all objects"],
+                ["defaults.look, .display, .quiet, .scenes and .economy are not all objects"],
             )
 
     def test_the_values_follow_the_config_rules(self):
@@ -713,3 +716,113 @@ class WeatherContractTest(unittest.TestCase):
             "facts.weather is neither an object nor null",
             broken(lambda s: s["facts"].update(weather=[])),
         )
+
+
+REALM = {
+    "on": True,
+    "open": False,
+    "purse": 412,
+    "earned": 1532,
+    "rate": 14,
+    "ledger": {"total": "412", "rate": "+14/h"},
+    "renown": {"score": 32, "days": 3, "fixes": 2},
+    "owned": ["kw.medieval/tankard", "kw.medieval/birdcage"],
+    "knight": {"medieval": {"camp": {"decor2": "kw.medieval/tankard"}}},
+    "wish": {"item": "kw.medieval/pennant", "price": 150},
+    "today": {"crowns": 202, "wages": 196},
+    "orders": [{"id": "6f1c0b9e2d4a47e88a3e1c5d7b9f0a12", "result": "bought"}],
+    "admin": None,
+    "problem": None,
+}
+
+
+def realm(change) -> list[str]:
+    return broken(lambda s: (s.update(realm=copy.deepcopy(REALM)), change(s["realm"])))
+
+
+class RealmContractTest(unittest.TestCase):
+    def test_the_section_and_its_short_forms(self):
+        self.assertEqual(realm(lambda r: None), [])
+        self.assertEqual(broken(lambda s: s.update(realm={"on": False})), [])
+        off = {"on": False, "orders": [{"id": "0" * 32, "result": "off"}]}
+        self.assertEqual(broken(lambda s: s.update(realm=off)), [])
+        alone = {
+            "on": True,
+            "open": False,
+            "problem": "The realm file is from a newer Knightwatcher.",
+            "admin": None,
+        }
+        self.assertEqual(broken(lambda s: s.update(realm=alone)), [])
+        self.assertEqual(
+            broken(lambda s: s.update(realm={"on": False, "purse": 3})),
+            ["realm is off and has a key other than on and orders"],
+        )
+        self.assertEqual(
+            realm(lambda r: r.pop("wish")),
+            ["realm is on and has neither every field nor on, open, problem and admin alone"],
+        )
+
+    def test_the_ledger_holds_five_characters_and_six(self):
+        for total in ("0", "9,999", "48.1k", "100k", "999k", "1.4M", "100M", "9999M"):
+            self.assertEqual(realm(lambda r, t=total: r["ledger"].update(total=t)), [], total)
+        for total in ("100.0k", "10000", "99.95k", "12,345", "1.4m", ""):
+            self.assertEqual(
+                realm(lambda r, t=total: r["ledger"].update(total=t)),
+                ["realm.ledger.total is not a total of at most 5 characters"],
+                total,
+            )
+        for rate in ("+0/h", "+999/h", "+1k/h", "+99k/h"):
+            self.assertEqual(realm(lambda r, t=rate: r["ledger"].update(rate=t)), [], rate)
+        for rate in ("+1000/h", "+100k/h", "14/h", "+1.5k/h"):
+            self.assertEqual(
+                realm(lambda r, t=rate: r["ledger"].update(rate=t)),
+                ["realm.ledger.rate is not a rate of at most 6 characters"],
+                rate,
+            )
+
+    def test_each_field(self):
+        for change, problem in (
+            (lambda r: r.update(purse=-1), "realm.purse is not a whole number from 0"),
+            (lambda r: r.update(earned=1.5), "realm.earned is not a whole number from 0"),
+            (lambda r: r["owned"].append("a tankard"), "realm.owned is not a list of long names"),
+            (lambda r: r["owned"].append(r["owned"][0]), "realm.owned lists an item twice"),
+            (
+                lambda r: r["knight"]["medieval"]["camp"].update(decor1="tankard"),
+                "realm.knight is not placements of long names by world, scene and place",
+            ),
+            (
+                lambda r: r.update(wish={"item": "kw.medieval/crown", "price": 0}),
+                "realm.wish is not null or an object of item and price",
+            ),
+            (
+                lambda r: r.update(today={"crowns": 5, "wages": 6}),
+                "realm.today is not an object of crowns and the wages among them",
+            ),
+            (
+                lambda r: r["orders"].append({"id": "x", "result": "bought"}),
+                "realm.orders[1] is not an order's id and a known result",
+            ),
+            (
+                lambda r: r["orders"].extend([r["orders"][0]] * 8),
+                "realm.orders is not a list of at most 8",
+            ),
+            (
+                lambda r: r["renown"].update(score=-3),
+                "realm.renown is not an object of score, days and fixes, whole numbers",
+            ),
+            (
+                lambda r: r.update(admin={"id": "c03e5a71f9d24b6c8e0a2b4d6f8a1c3e", "ok": False}),
+                "realm.admin is not null or an admin action's id and answer",
+            ),
+            (
+                lambda r: r.update(admin={"id": "x", "ok": True}),
+                "realm.admin is not null or an admin action's id and answer",
+            ),
+            (lambda r: r.update(open=None), "realm.open is not true or false"),
+            (lambda r: r.update(problem=""), "realm.problem is not null or text of 1 to 200"),
+        ):
+            self.assertEqual(realm(change), [problem])
+        self.assertEqual(realm(lambda r: r.update(wish=None)), [])
+        oid = "c03e5a71f9d24b6c8e0a2b4d6f8a1c3e"
+        for answer in ({"id": oid, "ok": True}, {"id": oid, "ok": False, "reason": "v is not 1"}):
+            self.assertEqual(realm(lambda r, a=answer: r.update(admin=a)), [], answer)

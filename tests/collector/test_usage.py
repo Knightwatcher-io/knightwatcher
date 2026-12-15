@@ -600,7 +600,7 @@ def _state() -> dict:
         "events": [],
         "facts": {},
         "sources": {},
-        "defaults": {"look": {}, "display": {}, "quiet": {}, "scenes": {}},
+        "defaults": {"look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}},
     }
 
 

@@ -411,7 +411,7 @@ The sources, thresholds and devices are set on the admin page, which the bundled
 serves at `/admin` behind a password kept in `.env`, from a laptop or a phone; `config.toml` is the
 level under it, and still the way to set them by hand. A change there is checked by the
 collector's own rules before it is kept, and the collector takes it up at its next poll with no
-restart. The admin page also writes the look, display, quiet scenes and scenes through the same
+restart. The admin page also writes the look, display, quiet scenes, scenes and the realm's rates through the same
 store as the walls' screens, so the two never disagree. Credentials stay in `.env`: the page says
 which are there, by name, and never shows or takes one. It is described in
 [display.md](./display.md#the-admin-page) and [server.md](./server.md#the-admin-page).

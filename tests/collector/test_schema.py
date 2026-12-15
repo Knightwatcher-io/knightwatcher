@@ -13,6 +13,7 @@ import tomllib
 import unittest
 
 from collector import config, kinds, providers, schema
+from collector.realm import earn
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 S = schema.SCHEMA
@@ -52,7 +53,7 @@ def example_keys() -> dict[str, set[str]]:
     # example's tables are loaded uncommented (test_config).
     setting = re.compile(
         r"^# (?:or: )?(\[\[device\]\]|\[\[sources\.(?:imports|usage|json)\]\]|\[sources\.[a-z]+\]"
-        r"|\[(?:look|look\.items|look\.devices|display|quiet|scenes)\]|[a-z_]+ = .+)$"
+        r"|\[(?:look|look\.items|look\.devices|display|quiet|scenes|economy|realm)\]|[a-z_]+ = .+)$"
     )
     lines = [m.group(1) if (m := setting.match(line)) else line for line in text.splitlines()]
     raw = tomllib.loads("\n".join(lines) + "\n")
@@ -235,7 +236,8 @@ class CollectorAgreesTest(unittest.TestCase):
         self.assertEqual(
             set(config.CONDITION_DEFAULTS), {"priority", "clear_after_s", *config.CONDITION_IDS}
         )
-        self.assertEqual(config.DEFAULT_TABLES, ("look", "display", "quiet", "scenes"))
+        self.assertEqual(config.DEFAULT_TABLES, ("look", "display", "quiet", "scenes", "economy"))
+        self.assertEqual(config.REALM_DEFAULTS, {"enabled": True, "open": False})
         for key, values in config.LOOK_CHOICES.items():
             self.assertEqual(list(values), schema.setting("look", key)["values"])
         c = config.build({})
@@ -244,8 +246,22 @@ class CollectorAgreesTest(unittest.TestCase):
         # Every table the schema describes is one build accepts, and no other.
         known = {t["table"].split(".")[0] for t in S["tables"]}
         self.assertEqual(
-            known, {"collector", "conditions", "sources", "device", *config.DEFAULT_TABLES}
+            known, {"collector", "conditions", "sources", "device", "realm", *config.DEFAULT_TABLES}
         )
+
+    def test_the_realm_earns_at_the_schemas_defaults(self):
+        # The [economy] table's page defaults are the realm's rates at the normal preset, read
+        # once by collector/realm/earn.py; knight_shops is a switch, not a rate.
+        page = {s["key"]: s["page_default"] for s in schema.settings("economy")}
+        self.assertIs(page.pop("knight_shops"), True)
+        self.assertEqual(page, earn.DEFAULTS)
+        self.assertEqual(earn.DEFAULTS["wage"], 12)
+        self.assertEqual(set(earn.PRESETS), set(schema.setting("economy", "preset")["values"]))
+        for key in earn.DEFAULTS:
+            spec = schema.setting("economy", key)
+            if spec["type"] == "number":
+                self.assertLessEqual(spec["min"], earn.DEFAULTS[key], key)
+                self.assertLessEqual(earn.DEFAULTS[key], spec["max"], key)
 
     def test_the_providers_listed_are_the_built_in_files(self):
         built = providers.builtin()

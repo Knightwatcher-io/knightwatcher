@@ -18,6 +18,7 @@ import urllib.parse
 from collector import heartbeat, kinds, overlay, reload, text
 from collector.config import ConfigError, credential_names, load, read_env_file
 from collector.net import AuthError, SourceError
+from collector.realm.shop import Keeper
 from collector.runner import STATE_FILE, Runner, utcnow
 from collector.store import MEMORY_FILE, Memory, atomic_write
 
@@ -370,6 +371,15 @@ def main(argv: list[str] | None = None) -> int:
     runner.config_note = reload.note(said, utcnow())
     # Whether the usage counts are on, for the status page; only the loop below sends them.
     runner.analytics = {"on": heartbeat.enabled(env)}
+    # The realm, from its file in the state folder, with the bundled server's folder (the one
+    # admin.json is in) for the shared settings and the orders. Only the loop earns: --once
+    # writes the section from the file as it stands, and writes no realm file.
+    runner.realm = Keeper(
+        config.collector["state_dir"],
+        config.collector["output_dir"],
+        os.path.dirname(os.path.abspath(args.admin)),
+        once=args.once,
+    )
     try:
         names = json.dumps(credential_names(env), indent=1).encode("utf-8")
         atomic_write(os.path.join(config.collector["output_dir"], CREDENTIALS_FILE), names, 0o640)
@@ -410,5 +420,6 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             log.exception("poll failed")
         stop.wait(max(0.0, runner.config.interval_s - (time.monotonic() - started)))
+    runner.realm.close(utcnow())
     runner.close()
     return 0

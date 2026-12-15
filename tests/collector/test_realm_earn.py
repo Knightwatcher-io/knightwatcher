@@ -6,6 +6,7 @@ import copy
 import datetime as dt
 import unittest
 
+from collector import text
 from collector.realm import earn
 
 T0 = dt.datetime(2026, 12, 23, 18, 0, 0, tzinfo=dt.UTC)
@@ -145,6 +146,20 @@ class WageTest(unittest.TestCase):
         self.assertEqual((poll.devices, poll.streams, poll.interval_s), (3, 2, 10))
         none = earn.poll_from_state({"interval_s": 10, "facts": {"devices": None}}, T0, "x")
         self.assertEqual((none.devices, none.streams, none.conditions), (0, None, ()))
+
+    def test_an_event_is_the_polls_only_at_the_poll_that_raised_it(self):
+        # state.json lists the last 20 events; one raised at an earlier poll pays nothing again.
+        earlier = text.iso(T0 - dt.timedelta(seconds=10))
+        state = {
+            "interval_s": 10,
+            "events": [
+                {"seq": 7, "type": "ip_banned", "at": earlier, "count": 3, "text": ""},
+                {"seq": 8, "type": "ip_banned", "at": text.iso(T0), "count": 1, "text": ""},
+            ],
+            "facts": {},
+        }
+        poll = earn.poll_from_state(state, T0, "2026-12-23")
+        self.assertEqual([e["seq"] for e in poll.events], [8])
 
 
 class BountyTest(unittest.TestCase):

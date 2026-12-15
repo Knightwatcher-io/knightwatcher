@@ -719,7 +719,16 @@ class SettingsTest(AdminCase):
             self.assertEqual(json.load(fh)["look"], {})
         status, _, shared = self.s.json_call("GET", "/api/settings")
         self.assertEqual(
-            shared, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "keep": {}}
+            shared,
+            {
+                "v": 1,
+                "look": {},
+                "display": {},
+                "quiet": {},
+                "scenes": {},
+                "economy": {},
+                "keep": {},
+            },
         )
 
     def test_reset_and_export_leave_the_keep(self):

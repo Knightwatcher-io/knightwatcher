@@ -77,16 +77,16 @@ ETag: "4f1c2a9e0b7d3c6a5e81"
  "keep":{"medieval":{"placed":{"cellar":{"decor2":"kw.medieval/candle"}},"away":["kw.medieval/horn"]}}}
 ```
 
-The five sections are always there, holding only the keys that have been saved. In the first four,
-keys and values are the contract's, those of the `[look]`, `[display]`, `[quiet]` and `[scenes]` tables of
+The six sections are always there, holding only the keys that have been saved. In the first five,
+keys and values are the contract's, those of the `[look]`, `[display]`, `[quiet]`, `[scenes]` and `[economy]` tables of
 `config.toml` ([configuration.md](./configuration.md#the-settings-screens-defaults)): the world and
 the part keys among them, the `items` and `devices` tables as objects inside `look`, and a long name,
-`"<pack>/<id>"`, wherever the table takes one, checked for its form alone. The fifth, `keep`, is
+`"<pack>/<id>"`, wherever the table takes one, checked for its form alone. The sixth, `keep`, is
 the household's decorations, which the displays' Decorate page sets and `config.toml` has no table
 for: an entry for each world decorated, `medieval` or a preset's long name, holding `placed`, the
 long name of the decoration in each place of each scene the owner has filled, and `away`, the
 world's default items the owner has put in the stores
-([display.md](./display.md#the-settings-screen)). A store with nothing saved gives five empty
+([display.md](./display.md#the-settings-screen)). A store with nothing saved gives six empty
 sections. A display that chooses a world sends `look`, `quiet` and
 `scenes` in one write, the world alone in `look` and the parts it cleared left out
 ([display.md](./display.md#worlds)).
@@ -304,7 +304,7 @@ list of devices: set here, each replaces `config.toml`'s whole. A path into a so
 `config.toml` does not set up creates its table. Only the collector's settings that the schema
 marks editable can be set; the folders, `proc_root`, the backup log, each source's `secret`, the
 `url`, `from` and `verify_tls` of every source that sends a credential, the backup's `pattern`
-and the lock `holders`, every key of `[sources.weather]`, and every setting of `[[sources.imports]]` and `[[sources.json]]` are fixed (`sources.imports.url: not set on the admin page`), and the look, display, quiet scenes and scenes are set through `PUT /api/settings`, as the
+and the lock `holders`, every key of `[sources.weather]`, and every setting of `[[sources.imports]]` and `[[sources.json]]` are fixed (`sources.imports.url: not set on the admin page`), and the look, display, quiet scenes, scenes and the realm's rates (`economy`) are set through `PUT /api/settings`, as the
 walls set them.
 
 ### The check before a change is kept
@@ -414,6 +414,7 @@ indented:
   "display": {},
   "quiet": {},
   "scenes": {},
+  "economy": {},
   "keep": {}
 }
 ```

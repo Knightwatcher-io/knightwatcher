@@ -62,6 +62,22 @@
       scenes: { values: ['battlement', 'camp', 'house', 'yard', 'smithy'], long: true, page: ['battlement', 'camp', 'house', 'yard', 'smithy'] },
       minutes: { min: 1, max: 240, page: 10 }
     },
+    economy: {
+      preset: { values: ['slow', 'normal', 'fast'], page: 'normal' },
+      wage: { min: 0, max: 1000, page: 12 },
+      work_times: { min: 1, max: 10, page: 2 },
+      sleep_times: { min: 0, max: 1, page: 0.5 },
+      device_wage: { min: 0, max: 100, page: 1 },
+      goblin_bounty: { min: 0, max: 1000, page: 2 },
+      crate_bounty: { min: 0, max: 1000, page: 5 },
+      flies_bounty: { min: 0, max: 1000, page: 5 },
+      backup_bounty: { min: 0, max: 1000, page: 20 },
+      update_bounty: { min: 0, max: 1000, page: 10 },
+      stream_bounty: { min: 0, max: 1000, page: 5 },
+      fix_reward: { min: 0, max: 1000, page: 15 },
+      day_bonus: { min: 0, max: 10000, page: 50 },
+      knight_shops: { values: [true, false], page: true }
+    },
     scenes: ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court']
   };
   // settings-schema:end
