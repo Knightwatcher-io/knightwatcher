@@ -1,6 +1,6 @@
 """The bundled server: the page, the collector's output and the shared settings, over plain HTTP.
 
-It serves five things and nothing else:
+It serves six things and nothing else:
 
   - the page, the files of web/ as the image holds them (stamped with their version by
     server/stamp.py), read into memory once at start, so that an address is looked up by name and
@@ -12,17 +12,19 @@ It serves five things and nothing else:
   - the admin page's API under api/admin/, behind the admin password (see server/admin.py); the
     admin page itself is one of the page's files, at admin/;
   - api/displays, where each page posts its random id now and then, so that the collector can
-    count the displays seen lately (see server/displays.py); the ids are never served.
+    count the displays seen lately (see server/displays.py); the ids are never served;
+  - api/realm/buy, where a wall's Shop tab posts the owner's order for an item, kept for the
+    collector to answer in the state file (see server/orders.py).
 
 Every request is first held to its Host header: an IP address, localhost, or a name listed in
 KW_SERVER_HOSTS, and anything else is answered 421 with nothing served. A page on another site
 whose name is made to point at this server (DNS rebinding) names its own site in Host, so it can
 neither read nor write here.
 
-No directory is ever listed. GET and HEAD are answered everywhere but api/displays, PUT at
-api/settings alone, POST at api/displays and POST and PATCH at the admin addresses that take them,
-and every other method is refused. A write must
-be JSON, of a bounded size, and, when the browser says where it came from, come from a page of
+No directory is ever listed. GET and HEAD are answered everywhere but api/displays and
+api/realm/buy, PUT at api/settings alone, POST at api/displays, api/realm/buy and the admin
+addresses that take it, PATCH at the admin settings, and every other method is refused. A write
+must be JSON, of a bounded size, and, when the browser says where it came from, come from a page of
 this server's own address. docs/server.md describes the server, its API and how to run it behind a
 reverse proxy.
 """
@@ -48,9 +50,12 @@ import urllib.request
 
 from collector import displays as displays_mod
 from collector import schema
+from collector.realm import file as realm_file
 from server import admin as admin_mod
+from server import orders as orders_mod
 from server.displays import MAX_BODY as MAX_DISPLAY_BODY
 from server.displays import Displays
+from server.orders import Orders
 from server.stamp import stamp_index
 from server.store import Refused, Store
 
@@ -65,10 +70,14 @@ API = "/api/settings"
 MAX_BODY = 16 * 1024
 # Where a page posts its display id: POST alone.
 DISPLAYS = "/api/displays"
+# Where a wall's Shop tab posts the owner's order: POST alone.
+BUY = "/api/realm/buy"
 # The admin page, its API, and what a request to each may be.
 ADMIN_PAGE = "/admin"
 ADMIN_API = "/api/admin/"
 MAX_ADMIN_BODY = 64 * 1024
+# A realm file sent to be restored has a cap of its own: the collector reads no larger one.
+MAX_REALM_BODY = realm_file.MAX_FILE
 _ADMIN_METHODS = {
     "/api/admin/state": "GET, HEAD",
     "/api/admin/sign-in": "POST",
@@ -77,6 +86,9 @@ _ADMIN_METHODS = {
     "/api/admin/reset": "POST",
     "/api/admin/export": "GET, HEAD",
     "/api/admin/schema": "GET, HEAD",
+    "/api/admin/realm": "GET, HEAD",
+    "/api/admin/realm/restore": "POST",
+    "/api/admin/realm/reset": "POST",
 }
 # The most the server reads of one file of the collector's output.
 MAX_DATA = 4 * 1024 * 1024
@@ -383,7 +395,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         address = _address(self.path)
         if address is None:
             self._not_found()
-        elif address == DISPLAYS:
+        elif address in (DISPLAYS, BUY):
             self._not_allowed(address)
         elif address == ADMIN_PAGE and "/admin/" in self.server.web:
             # The page's own addresses are relative, so it is served from /admin/.
@@ -403,6 +415,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._not_found()
             else:
                 self._file(found[0], found[1], "no-cache")
+                if address == "/data/state.json":
+                    self.server.orders.seen_state(found[0])
         elif address in self.server.web:
             data, ctype, _ = self.server.web[address]
             query = urllib.parse.urlsplit(self.path).query
@@ -558,11 +572,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if method == "GET":
             self._admin_read(address, renew)
             return
-        body = self._body(MAX_ADMIN_BODY)
+        if address == "/api/admin/realm/restore":
+            body = self._body(MAX_REALM_BODY, "realm files")
+        else:
+            body = self._body(MAX_ADMIN_BODY)
         if body is _NO_BODY:
             return
+        status = 200
         try:
-            answer = admin.reset_all() if address == "/api/admin/reset" else admin.change(body)
+            if address == "/api/admin/reset":
+                answer = admin.reset_all()
+            elif address == "/api/admin/realm/restore":
+                answer, status = admin.realm_restore(body), 202
+            elif address == "/api/admin/realm/reset":
+                answer, status = admin.realm_reset(body), 202
+            else:
+                answer = admin.change(body)
         except admin_mod.Refused as exc:
             self._refuse(400, exc.problems, renew)
             return
@@ -570,7 +595,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             log.error("admin settings: cannot write %s: %s", admin.folder, exc.strerror)
             self._refuse(500, [f"the server cannot write its settings file ({exc.strerror})"])
             return
-        self._json(200, answer, renew)
+        self._json(status, answer, renew)
 
     def _admin_read(self, address: str, headers: dict) -> None:
         admin = self.server.admin
@@ -583,6 +608,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 data,
                 "application/json; charset=utf-8",
                 {"Cache-Control": "no-store", **headers},
+            )
+        elif address == "/api/admin/realm":
+            found = admin.realm_download()
+            if found is None:
+                self._json(404, {"error": "No realm file yet"}, headers)
+                return
+            data, name = found
+            self._send(
+                200,
+                data,
+                TYPES[".json"],
+                {
+                    "Cache-Control": "no-store",
+                    "Content-Disposition": f'attachment; filename="{name}"',
+                    **headers,
+                },
             )
         else:
             data = admin.export().encode("utf-8")
@@ -610,7 +651,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _not_allowed(self, address: str | None = None) -> None:
         if address is None:
             address = _address(self.path)
-        allow = {API: "GET, HEAD, PUT", DISPLAYS: "POST"}.get(address, "GET, HEAD")
+        allow = {API: "GET, HEAD, PUT", DISPLAYS: "POST", BUY: "POST"}.get(address, "GET, HEAD")
         self.close_connection = True
         self._send(
             405,
@@ -623,6 +664,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         address = _address(self.path)
         if address == DISPLAYS:
             self._display()
+        elif address == BUY:
+            self._buy()
         elif address is not None and address.startswith(ADMIN_API):
             self._admin(address)
         else:
@@ -649,6 +692,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         self.server.displays.seen(body["id"])
         self._send(204, b"", TYPES[".txt"], {"Cache-Control": "no-store"})
+
+    # ---- Orders ------------------------------------------------------------------------------
+
+    def _buy(self) -> None:
+        """A wall's order: {"id": "<32 hex>", "buy": "<pack>/<id>"}, kept for the collector and
+        answered 202, or 503 while too many wait. Anyone on the LAN can post, as anyone can change
+        the look, so a refusal is not logged; the collector decides whether the purse covers it."""
+        self.refused_as = None
+        body = self._body(orders_mod.MAX_BODY, "orders")
+        if body is _NO_BODY:
+            return
+        why = orders_mod.problem(body)
+        if why:
+            self._refuse(400, [why])
+            return
+        try:
+            taken = self.server.orders.add(body["id"], body["buy"])
+        except OSError as exc:
+            log.error("orders: cannot write %s: %s", self.server.orders.path, exc.strerror)
+            self._refuse(500, [f"the server cannot write its orders file ({exc.strerror})"])
+            return
+        if not taken:
+            self._refuse(503, [orders_mod.TOO_MANY], {"Retry-After": "60"})
+            return
+        self._send(202, b"", TYPES[".txt"], {"Cache-Control": "no-store"})
 
     def do_DELETE(self) -> None:
         address = _address(self.path)
@@ -680,11 +748,13 @@ class Server(http.server.ThreadingHTTPServer):
         admin: admin_mod.Admin | None = None,
         displays: Displays | None = None,
         hosts: frozenset[str] = frozenset(),
+        orders: Orders | None = None,
     ):
         if ":" in address[0]:
             self.address_family = socket.AF_INET6
         self.web, self.out, self.store, self.admin = web, out, store, admin
         self.displays = displays if displays is not None else Displays(store.folder)
+        self.orders = orders if orders is not None else Orders(store.folder, out)
         self.hosts = hosts
         self._refused_lock = threading.Lock()
         self._refused: set[str] = set()

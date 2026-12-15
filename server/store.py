@@ -1,14 +1,15 @@
 """The shared settings: what the settings screen saves for the whole deployment.
 
-One file, settings.json, in the server's data folder, holding the six sections the displays choose,
-{"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}, "keep": {}}, with only
-the keys that have been saved. Every value of the first five is checked by the collector's own
-checks for the [look], [display], [quiet], [scenes] and [economy] tables of config.toml, so a value
-config.toml would refuse is refused here, in the same words. The sixth, the keep, is the household's
-decorations in each world, which config.toml has no table for: its form is checked here
-(check_keep), and the packs that give the decorations are the page's to know. A write replaces whole
-sections and goes to a temporary file first, then is renamed into place. docs/server.md describes
-the store and the API.
+One file, settings.json, in the server's data folder, holding the seven sections the displays
+choose, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}, "keep": {},
+"wishes": {}}, with only the keys that have been saved. Every value of the first five is checked by
+the collector's own checks for the [look], [display], [quiet], [scenes] and [economy] tables of
+config.toml, so a value config.toml would refuse is refused here, in the same words. The sixth, the
+keep, is the household's decorations in each world, and the seventh, the wish list, the items the
+knight buys first and those he never buys; config.toml has no table for either, so their forms are
+checked here (check_keep, check_wishes), and the packs that give the items are the page's and the
+collector's to know. A write replaces whole sections and goes to a temporary file first, then is
+renamed into place. docs/server.md describes the store and the API.
 """
 
 from __future__ import annotations
@@ -23,13 +24,17 @@ import threading
 from typing import Any
 
 from collector import config
+from collector.realm import file as realm_file
+from collector.realm import shop
 from collector.store import atomic_write
 
 FILE = "settings.json"
 VERSION = 1
-# The sections, in the order the file and the API give them: those of config.toml's defaults, and
-# the keep.
-SECTIONS: tuple[str, ...] = (*config.DEFAULT_TABLES, "keep")
+# The sections, in the order the file and the API give them: those of config.toml's defaults, the
+# keep and the wish list.
+SECTIONS: tuple[str, ...] = (*config.DEFAULT_TABLES, "keep", "wishes")
+# The sections config.toml has no table for, each checked for its form here.
+OWN_SECTIONS = ("keep", "wishes")
 # The keep's limits, which web/js/settings.js holds as KEEP. The 16 KiB cap on a body bounds the
 # rest.
 KEEP_WORLDS = 16
@@ -39,6 +44,9 @@ KEEP_AWAY = 128
 # An id within a pack, as web/js/pack.js takes it: a scene's or a decor place's.
 LOCAL_ID = re.compile(r"[a-z][a-z0-9.-]{0,47}")
 BASE_WORLD = "medieval"
+# The wish list's limits, the collector's own (collector/realm/shop.py): at most so many names
+# moved up, in order, and so many struck.
+WISHES = {"order": shop.ORDER_MAX, "off": shop.OFF_MAX}
 
 log = logging.getLogger("server")
 
@@ -134,9 +142,42 @@ def check_keep(section: Any) -> list[str]:
     return problems
 
 
+def check_wishes(section: Any) -> list[str]:
+    """Every problem with the wish list's form, one a line, each starting "wishes:".
+
+    The wish list is {"order": [<long name>], "off": [<long name>]}, both optional: the items the
+    knight buys first, in order, at most WISHES["order"], and those he never buys, at most
+    WISHES["off"], each named once in its list and of at most the collector's length. Whether a
+    pack sells what a name names is the collector's to say: a name no pack sells is kept and
+    skipped."""
+    if not isinstance(section, dict):
+        return ["wishes: must be a table of order and off"]
+    problems: list[str] = []
+    for key in section:
+        if key not in WISHES:
+            problems.append(f"wishes: names an unknown key {_shown(key)}")
+    for key, most in WISHES.items():
+        names = section.get(key, [])
+        if not isinstance(names, list) or len(names) > most:
+            problems.append(f"wishes: {key}: must be a list of at most {most} long names")
+            continue
+        listed: set[str] = set()
+        for name in names:
+            if not realm_file.is_long(name):
+                problems.append(
+                    f'wishes: {key}: {_shown(name)}: must be a long name, "<pack>/<item>", '
+                    f"of at most {realm_file.LONG_MAX} characters"
+                )
+            elif name in listed:
+                problems.append(f"wishes: {key}: {_shown(name)} is listed twice")
+            else:
+                listed.add(name)
+    return problems
+
+
 def check(body: Any) -> dict[str, dict[str, Any]]:
-    """The sections a write names, each checked as config.toml's table of that name is, and the
-    keep by check_keep.
+    """The sections a write names, each checked as config.toml's table of that name is, the keep by
+    check_keep and the wish list by check_wishes.
 
     body is the parsed JSON of a PUT: an object naming one or more sections, and optionally
     "v": 1. A section given as {} clears it. Raises Refused with every problem, in the words a bad
@@ -154,9 +195,11 @@ def check(body: Any) -> dict[str, dict[str, Any]]:
     given = {k: v for k, v in body.items() if k in SECTIONS}
     if not given and not problems:
         problems.append(f"name one or more of {_say_or(SECTIONS)}")
-    problems += config.check_defaults({k: v for k, v in given.items() if k != "keep"})
+    problems += config.check_defaults({k: v for k, v in given.items() if k not in OWN_SECTIONS})
     if "keep" in given:
         problems += check_keep(given["keep"])
+    if "wishes" in given:
+        problems += check_wishes(given["wishes"])
     if problems:
         raise Refused(problems)
     return copy.deepcopy(given)
@@ -186,6 +229,19 @@ def _load_keep(given: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _load_wishes(given: dict[str, Any]) -> dict[str, Any]:
+    """The wish list as the file holds it, list by list: a list check_wishes refuses, or a key it
+    does not know, is left out with a line in the log naming its first problem."""
+    out: dict[str, Any] = {}
+    for key, names in given.items():
+        problems = check_wishes({key: names})
+        if problems:
+            log.warning("settings: %s, so it is left out", problems[0])
+        else:
+            out[key] = list(names)
+    return out
+
+
 class Store:
     """The shared settings in a folder: read once at start, kept in memory, written on each change.
 
@@ -202,8 +258,9 @@ class Store:
     def _load(self) -> dict[str, dict[str, Any]]:
         """The settings in the file, each key checked; a key the checks refuse is left out with a
         line in the log, and a file that cannot be read at all counts as none saved. The keep is
-        read world by world, a world check_keep refuses left out with a line and the rest kept.
-        The file is left as it is until the next write."""
+        read world by world, a world check_keep refuses left out with a line and the rest kept,
+        and the wish list list by list in the same way. The file is left as it is until the next
+        write."""
         out = _empty()
         try:
             with open(self.path, encoding="utf-8") as fh:
@@ -227,6 +284,9 @@ class Store:
                 continue
             if section == "keep":
                 out["keep"] = _load_keep(given)
+                continue
+            if section == "wishes":
+                out["wishes"] = _load_wishes(given)
                 continue
             for key, value in given.items():
                 problems = config.check_defaults({section: {key: value}})

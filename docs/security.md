@@ -37,9 +37,14 @@ tools/check-private.sh --history
 
 ## The collector's privileges
 
-The collector reads and never writes, except for its output folder (`state.json` and
-`credentials.json`) and its memory folder (`memory.json`, its lock, and `install.json`, the usage
-counts' install id, made only when they are on). The packs in the output folder's `packs/` are put
+The collector reads and never writes, except for its output folder (`state.json`,
+`credentials.json` and `realm.json`, a copy of the realm file for the admin page's download) and
+its memory folder (`memory.json`, its lock, `install.json`, the usage counts' install id, made only
+when they are on, and the realm file, `realm.json`, with `realm.yesterday.json`, the day's copy,
+`realm.previous.json`, the file as it stood before the admin page's last restore or reset, and a
+damaged file set aside as `realm.damaged-<time>.json`). The realm file holds crowns, counts, item
+names and when each was bought, and nothing private, so its copy in the output folder may be
+served by a web server of the owner's own; the bundled server does not serve it. The packs in the output folder's `packs/` are put
 there by the operator: the collector leaves them alone.
 
 - It has no Docker socket. Container state comes from a Docker API proxy that allows read calls
@@ -49,10 +54,14 @@ there by the operator: the collector leaves them alone.
 - It mounts host paths read-only, and only the ones a source needs, apart from the output folder
   and the memory folder. It also mounts the bundled server's folder read-only, to take up what is
   set on the admin page, and the providers folder read-only, for provider files of the user's
-  own. The server's files (`admin.json`, `settings.json`, `displays.json`) come from the container
-  a network reaches, so the collector reads each as untrusted: never through a link, never a pipe
-  or anything but a regular file, never more than a cap (1 MiB for `admin.json`), and JSON nested
-  too deeply to parse sets nothing rather than stopping it. What `admin.json` sets is held to the
+  own. The server's files (`admin.json`, `settings.json`, `displays.json`, and for the realm
+  `orders.json` and `realm-admin.json`) come from the container a network reaches, so the
+  collector reads each as untrusted: never through a link, never a pipe or anything but a regular
+  file, never more than a cap (1 MiB for `admin.json`, 8 KiB for `orders.json`, a realm file and
+  4 KiB more for `realm-admin.json`), and JSON nested too deeply to parse sets nothing rather than
+  stopping it. An order is held to its form and decided by the collector, which checks the price
+  against the purse itself; a restored realm file is mended or refused by the collector's own
+  checks, and the file it replaces is kept first. What `admin.json` sets is held to the
   paths the admin page may set by the collector's own check, whatever the server wrote.
 - It runs on the host's network, so it reaches services bound to the host's loopback, which a
   bad image could reach too. `compose.override.yaml` can put it on the project's own Docker
@@ -214,7 +223,7 @@ process alone. The list is set in `config.toml` alone.
 ## The server's privileges
 
 The bundled server ([server.md](./server.md)) serves the page and `state.json`, keeps the
-settings saved on the displays, and serves the admin page. It is the one part with a listening
+settings saved on the displays, takes the walls' orders for the realm, and serves the admin page. It is the one part with a listening
 port, so it gets less than the collector:
 
 - No credential. From `.env`, `compose.yaml` passes it the admin page's password and the names it
@@ -242,9 +251,25 @@ port, so it gets less than the collector:
   at most 1,000 ids, is written at most once a minute, is never served, and no post is logged.
   The collector sends the count alone, never an id.
 - A write to the shared settings is JSON of at most 16 KiB, checked by the collector's own rules,
-  the decorations' layout, which config.toml has no table for, by the server's own; and it is
-  refused when a browser says it comes from a page at another address. It can change only how the
-  displays look.
+  the decorations' layout and the realm's wish list, which config.toml has no table for, by the
+  server's own; and it is refused when a browser says it comes from a page at another address. It
+  can change how the displays look, and also the realm's rates and its wish list, which set what
+  the knight earns and what he buys. It cannot change a source, a threshold, a device or a
+  credential.
+- Spending the realm's crowns from a wall needs no password, as changing the look needs none: an
+  order to `api/realm/buy` is an id of 32 hex characters and an item's long name, in a body of at
+  most 256 bytes, under the same origin check, and anyone who reaches the server can send one, as
+  anyone can change the rates. The realm holds no real money, and its two switches, the realm on
+  and everything open, are set in `config.toml` or on the admin page, never from a wall. The
+  server checks an order's form alone and appends it to `orders.json` in its folder; at most 16
+  wait, each dropped once the state file answers it or after ten minutes, and a refused order is
+  not logged.
+- The server writes two files the collector reads for the realm: `orders.json`, the walls' orders,
+  and `realm-admin.json`, a restore or a reset sent from the admin page, signed in. A restore is
+  taken only when the collector's own check of the realm file finds no problem; a reset only as
+  `{"really": true}`. The server never reads or writes the realm file itself: it reads the
+  collector's copy in the output folder for the admin page's download, and the collector applies
+  the action, keeping the file it replaces.
 - The admin page changes what the collector watches, so it is behind a password of at least 12
   characters, and off without one. The password is compared in constant time, each wrong one is
   answered after a second, and five wrong in a row from one address pause signing in from that
@@ -292,7 +317,8 @@ internet without a login. [server.md](./server.md#security) says how. Knightwatc
 password covers the admin page alone, not the walls or `state.json`.
 
 The admin page fetches from its own server and nothing else: the schema, its settings, the shared
-settings, and the export. It never receives a credential, and sends the admin password only to
+settings, the export and the realm file's download, and sends a realm file the owner chose on the
+device only to its own server, to be restored. It never receives a credential, and sends the admin password only to
 sign in.
 
 ## The website

@@ -23,6 +23,7 @@ from unittest import mock
 from test_server import Running
 
 from collector import config, overlay
+from collector.realm import file as realm_file
 from server import admin, app, stamp
 from server.store import FILE as SHARED_FILE
 from server.store import Store
@@ -63,6 +64,19 @@ STATE = {
     "sources": {"containers": {"ok": True, "at": "2026-01-15T21:00:00Z", "error": ""}},
     "facts": {"devices": {"list": [{"name": "NAS", "kind": "machine", "state": "up"}]}},
     "config": {"admin": None, "at": "2026-01-15T20:00:00Z", "problems": []},
+}
+
+# A realm file as the collector writes it, every figure invented.
+REALM = {
+    "v": 1,
+    "created": "2026-12-20T18:00:04Z",
+    "purse": {"crowns": 9020, "carry": 377315},
+    "earned": 11532,
+    "renown": {"days": 30, "fixes": 12},
+    "owned": [{"item": "kw.medieval/tankard", "at": "2026-12-20T20:51:14Z", "by": "knight"}],
+    "knight": {"medieval": {"camp": {"decor2": "kw.medieval/tankard"}}},
+    "answered": [],
+    "admin": None,
 }
 
 CREDENTIALS = {
@@ -328,6 +342,9 @@ class SignInTest(AdminCase):
             ("GET", "/api/admin/schema"),
             ("PATCH", "/api/admin/settings"),
             ("POST", "/api/admin/reset"),
+            ("GET", "/api/admin/realm"),
+            ("POST", "/api/admin/realm/restore"),
+            ("POST", "/api/admin/realm/reset"),
         ):
             payload = {"v": 1} if method != "GET" else None
             status, _, answer = self.s.json_call(method, target, payload, cookie="kw_admin=forged")
@@ -341,11 +358,14 @@ class SignInTest(AdminCase):
             ("POST", "/api/admin/sign-in", {"password": self.s.password}),
             ("PATCH", "/api/admin/settings", {"set": {"collector.interval_s": 15}}),
             ("POST", "/api/admin/reset", {"v": 1}),
+            ("POST", "/api/admin/realm/reset", {"really": True}),
+            ("POST", "/api/admin/realm/restore", REALM),
             ("POST", "/api/admin/sign-out", None),
         ):
             status, _, _ = self.s.json_call(method, target, payload, cookie, other)
             self.assertEqual(status, 403, target)
         self.assertEqual(self.s.admin.answer()["set"], {})
+        self.assertFalse(os.path.exists(os.path.join(self.s.data, "realm-admin.json")))
         cross = {"Sec-Fetch-Site": "cross-site"}
         status, _, _ = self.s.json_call(
             "PATCH", "/api/admin/settings", {"set": {"collector.interval_s": 15}}, cookie, cross
@@ -728,28 +748,35 @@ class SettingsTest(AdminCase):
                 "scenes": {},
                 "economy": {},
                 "keep": {},
+                "wishes": {},
             },
         )
 
-    def test_reset_and_export_leave_the_keep(self):
-        # The keep is the household's arrangement of its decorations, no setting of config.toml:
-        # the reset puts the settings back to config.toml and leaves it, and the export, a
-        # config.toml, has no table for it.
+    def test_reset_clears_the_rates_and_with_the_export_leaves_the_keep_and_the_wish_list(self):
+        # The keep and the wish list are the household's arrangement, no setting of config.toml:
+        # the reset puts the settings back to config.toml and leaves them, and the export, a
+        # config.toml, has no table for them. The realm's rates are [economy], so they go.
         keep = {
             "medieval": {
                 "placed": {"camp": {"decor1": "kw.medieval/hanging"}},
                 "away": ["kw.medieval/horn"],
             }
         }
-        self.assertEqual(self.s.put({"v": 1, "look": {"tabard": "teal"}, "keep": keep})[0], 200)
+        wishes = {"order": ["kw.medieval/hourglass"], "off": ["kw.medieval/birdcage"]}
+        given = {"v": 1, "look": {"tabard": "teal"}, "economy": {"preset": "fast", "wage": 14}}
+        self.assertEqual(self.s.put({**given, "keep": keep, "wishes": wishes})[0], 200)
         text = self.s.json_call("GET", "/api/admin/export", cookie=self.cookie)[2].decode("utf-8")
         self.assertNotIn("[keep", text)
+        self.assertNotIn("[wishes", text)
         self.assertNotIn("kw.medieval/hanging", text)
+        self.assertNotIn("kw.medieval/hourglass", text)
+        self.assertIn('preset = "fast"', text)
         status, _, _ = self.s.json_call("POST", "/api/admin/reset", {"v": 1}, self.cookie)
         self.assertEqual(status, 200)
         status, _, shared = self.s.json_call("GET", "/api/settings")
-        self.assertEqual(shared["look"], {})
+        self.assertEqual((shared["look"], shared["economy"]), ({}, {}))
         self.assertEqual(shared["keep"], keep)
+        self.assertEqual(shared["wishes"], wishes)
 
     def test_reset_is_refused_while_config_toml_alone_would_be(self):
         self.patch({"set": {"collector.interval_s": 15}})
@@ -879,6 +906,100 @@ title = "$.title"
 [[fill.sessions.title]]
 try = ["{title}"]
 """
+
+
+class RealmTest(AdminCase):
+    """The realm file from the admin page: the download, the restore and the reset, which reach
+    the collector through realm-admin.json in the server's folder."""
+
+    def setUp(self):
+        super().setUp()
+        self.cookie = self.s.sign_in()
+
+    def action(self):
+        path = os.path.join(self.s.data, realm_file.ADMIN_FILE)
+        if not os.path.exists(path):
+            return None
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o640)
+        with open(path, "rb") as fh:
+            return realm_file.admin_parse(fh.read())
+
+    def test_the_download_is_the_collectors_copy_or_404_before_there_is_one(self):
+        status, r, body = self.s.json_call("GET", "/api/admin/realm", cookie=self.cookie)
+        self.assertEqual((status, body), (404, {"error": "No realm file yet"}))
+        data = realm_file.dump(REALM)
+        with open(os.path.join(self.s.out, realm_file.FILE), "wb") as fh:
+            fh.write(data)
+        status, r, body = self.s.request("GET", "/api/admin/realm", headers={"Cookie": self.cookie})
+        self.assertEqual((status, body), (200, data))
+        self.assertEqual(r.getheader("Cache-Control"), "no-store")
+        self.assertEqual(r.getheader("Content-Type"), "application/json")
+        self.assertRegex(
+            r.getheader("Content-Disposition"),
+            r'^attachment; filename="knightwatcher-realm-\d{4}-\d{2}-\d{2}\.json"$',
+        )
+        self.assertEqual(self.s.admin.realm_download(dt.date(2026, 12, 23))[1],
+                         "knightwatcher-realm-2026-12-23.json")  # fmt: skip
+
+    def test_a_restore_takes_only_a_file_the_collector_would_take_as_it_is(self):
+        bad = {**REALM, "purse": {"crowns": -5, "carry": 0}, "owned": [{"item": "cage"}]}
+        status, _, body = self.s.json_call("POST", "/api/admin/realm/restore", bad, self.cookie)
+        self.assertEqual(status, 400)
+        self.assertEqual(
+            body["problems"],
+            [
+                "purse.crowns is not a whole number from 0",
+                "owned[0] is not an item, when and by whom",
+                "knight.medieval.camp.decor2 is kw.medieval/tankard, which is not owned",
+            ],
+        )
+        for given, want in (([], ["not an object"]), ({**REALM, "v": 2}, ["v is not 1"])):
+            status, _, body = self.s.json_call(
+                "POST", "/api/admin/realm/restore", given, self.cookie
+            )
+            self.assertEqual((status, body["problems"]), (400, want))
+        self.assertIsNone(self.action())
+        status, _, body = self.s.json_call("POST", "/api/admin/realm/restore", REALM, self.cookie)
+        self.assertEqual((status, body["do"]), (202, "restore"))
+        action, why = self.action()
+        self.assertIsNone(why)
+        self.assertEqual(action, {"id": body["id"], "do": "restore", "realm": REALM})
+        self.assertIn(f"realm restore from the admin page sent to the collector ({body['id']})",
+                      self.s.log.getvalue())  # fmt: skip
+        # a file under the cap that the collector, writing it indented, could not read back
+        with self.assertRaises(admin.Refused) as refused:
+            self.s.admin.realm_restore({**REALM, "kept": [0] * 300_000})
+        self.assertIn("larger than the collector reads", refused.exception.problems[0])
+        # a body over the cap is refused from its length, unread, and the connection closed
+        h = {"Content-Type": "application/json", "Cookie": self.cookie}
+        h["Content-Length"] = str(1024 * 1024 + 1)
+        status, _, data = self.s.request("POST", "/api/admin/realm/restore", b"{}", h)
+        self.assertEqual(status, 413)
+        self.assertIn("realm files are larger than 1048576 bytes", data.decode())
+
+    def test_a_reset_is_sent_with_really_true_and_nothing_else(self):
+        for given in ({}, {"really": 1}, {"really": True, "now": True}, [True], {"v": 1}):
+            status, _, body = self.s.json_call("POST", "/api/admin/realm/reset", given, self.cookie)
+            self.assertEqual(
+                (status, body["error"]), (400, 'send {"really": true} to reset the realm')
+            )
+        self.assertIsNone(self.action())
+        status, _, body = self.s.json_call(
+            "POST", "/api/admin/realm/reset", {"really": True}, self.cookie
+        )
+        self.assertEqual((status, body["do"]), (202, "reset"))
+        self.assertEqual(self.action(), ({"id": body["id"], "do": "reset"}, None))
+        # a second action replaces one the collector has not applied
+        again = self.s.json_call("POST", "/api/admin/realm/reset", {"really": True}, self.cookie)[2]
+        self.assertNotEqual(again["id"], body["id"])
+        self.assertEqual(self.action()[0]["id"], again["id"])
+
+    def test_the_page_is_given_the_realm_section_of_the_state_file(self):
+        section = {"on": True, "purse": 412, "admin": {"id": "c" * 32, "ok": True}}
+        with open(os.path.join(self.s.out, "state.json"), "w", encoding="utf-8") as fh:
+            json.dump({**STATE, "realm": section}, fh)
+        answer = self.s.json_call("GET", "/api/admin/settings", cookie=self.cookie)[2]
+        self.assertEqual(answer["status"]["realm"], section)
 
 
 class OwnProvidersTest(AdminCase):

@@ -11,8 +11,11 @@
    - api/admin/settings gives what is set here, config.toml as parsed, the collector's last report,
      which credential variables it holds, by name, and the provider files of the user's own; a
      change is sent there and checked by the collector's own code before it is kept;
-   - api/settings is the walls' shared look, display, quiet scenes and scenes, which this page
-     reads and writes too, so that the two never disagree.
+   - api/settings is the walls' shared look, display, quiet scenes and scenes, and the realm's
+     rates, which this page reads and writes too, so that the two never disagree;
+   - api/admin/realm downloads the realm file, and api/admin/realm/restore and .../reset send the
+     collector a realm file to put in place, or an empty one; the collector answers in the state
+     file's realm.admin, which api/admin/settings passes on with the rest of its report.
 
    The page has no checks of its own: a change is applied when the server keeps it, and refused
    with the server's words when it does not. docs/server.md describes the API and docs/display.md the
@@ -46,9 +49,10 @@
   function sourceNote() { const p = el('p', 'note src-note'); p.appendChild(sourceLink()); return p; }
 
   /* ---- Talking to the server ------------------------------------------------------------------- */
-  async function call(method, path, body) {
+  /* raw sends body as it is: text the user chose, such as a realm file, which the server checks. */
+  async function call(method, path, body, raw) {
     const init = { method, credentials: 'same-origin', cache: 'no-store', headers: {} };
-    if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
+    if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = raw ? body : JSON.stringify(body); }
     let r;
     try { r = await fetch(API + path, init); } catch (e) { return { status: 0, json: { error: 'the server did not answer' } }; }
     const type = r.headers.get('Content-Type') || '';
@@ -60,9 +64,11 @@
   /* ---- The page's state ------------------------------------------------------------------------- */
   let S = null, A = null, W = null;
   const auth = { mode: 'loading', error: '', pausedUntil: 0, wrong: false };
-  const SECTIONS = ['collector', 'conditions', 'sources', 'devices', 'look', 'display', 'quiet', 'scenes', 'env'];
+  const SECTIONS = ['collector', 'conditions', 'sources', 'devices', 'look', 'display', 'quiet', 'scenes', 'realm', 'env'];
+  /* realmAsk is the realm's dialog open: { kind: 'restore', name, text } or { kind: 'reset', step: 1 or 2 };
+     realmWait the restore or reset sent, { id, do }, until the collector answers it. */
   const st = { sec: SECTIONS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'collector', refused: null, toast: null, open: {}, edit: null, mode: {},
-    draft: null, confirm: null, menu: false, exp: null, resetAsk: false, scrollTo: null, reveal: false, dirty: false };
+    draft: null, confirm: null, menu: false, exp: null, resetAsk: false, realmAsk: null, realmWait: null, scrollTo: null, reveal: false, dirty: false };
 
   /* ---- The schema ------------------------------------------------------------------------------- */
   let TABLES, SPEC, COND, SCENE, SOURCES, LISTS, CREDS, PROVIDERS, PRIORITY;
@@ -80,7 +86,9 @@
     PRIORITY = SPEC['conditions.priority'].default;
   }
   const WALL = ['look', 'display', 'quiet', 'scenes'];
-  const isWall = path => WALL.includes(path.split('.')[0]);
+  /* The shared settings' sections set here: the walls' four, and the realm's rates. */
+  const SHARED = WALL.concat(['economy']);
+  const isWall = path => SHARED.includes(path.split('.')[0]);
   /* The admin section's place, "Conditions: under attack": the page, and the group within it. */
   const groupOf = section => { const i = section.indexOf(': '); return i < 0 ? section : cap(section.slice(i + 2)); };
   const varOf = (secret, field) => 'KW_' + secret.toUpperCase() + '_' + field.toUpperCase();
@@ -151,7 +159,7 @@
       st.toast = null; st.reveal = true; render(); return false;
     }
     st.refused = null;
-    st.toast = { say: o.say, wall, before, phase: 'saved', version: wall ? null : A.version };
+    st.toast = { say: o.say, wall, rates: wall && paths.every(p => p.startsWith('economy.')), before, phase: 'saved', version: wall ? null : A.version };
     clearTimeout(toastTimer);
     if (wall) toastTimer = setTimeout(() => { if (st.toast && st.toast.wall) { st.toast.phase = 'used'; render(); } }, 2500);
     else soon();
@@ -347,7 +355,7 @@
   }
 
   /* ---- The sections ------------------------------------------------------------------------------ */
-  const setCount = pre => (WALL.includes(pre) ? Object.keys(W[pre] || {}).length : Object.keys(A.set).filter(p => p === pre || p.startsWith(pre + '.')).length);
+  const setCount = pre => (SHARED.includes(pre) ? Object.keys(W[pre] || {}).length : Object.keys(A.set).filter(p => p === pre || p.startsWith(pre + '.')).length);
   const failing = () => SOURCES.concat(listSources()).filter(n => (SOURCES.includes(n) ? srcOn(n) : true) && status() && status().sources[n] && !status().sources[n].ok);
   const PAGES = [
     { id: 'collector', name: 'Collector', count: () => setCount('collector') },
@@ -358,12 +366,13 @@
     { id: 'display', name: 'Household display', count: () => setCount('display') },
     { id: 'quiet', name: 'Quiet scenes', count: () => setCount('quiet') },
     { id: 'scenes', name: 'Scenes', count: () => setCount('scenes') },
+    { id: 'realm', name: 'Realm', count: () => setCount('realm') + setCount('economy'), bad: () => (realmNow() && realmNow().problem ? 1 : 0) },
     { id: 'env', name: '.env', count: () => 0, bad: () => missingNeeded().length }
   ];
   const missingNeeded = () => credList().filter(e => readersOf(e.provider).some(n => srcOn(n) && credState(varOf(val('sources.' + n + '.secret') || e.secret, e.field)) === false));
   function countWords(p) {
     const n = p.count(), b = p.bad ? p.bad() : 0;
-    if (b) return [p.id === 'env' ? b + ' missing' : b + ' failing', true];
+    if (b) return [p.id === 'env' ? b + ' missing' : p.id === 'realm' ? 'a problem' : b + ' failing', true];
     return n ? [n + ' set here', false] : ['', false];
   }
 
@@ -376,6 +385,7 @@
     display: 'How every display shows the words. The same settings as each wall\'s settings screen.',
     quiet: 'The scenes that take turns while all is quiet, for every display. The same settings as each wall\'s settings screen.',
     scenes: 'Where the knight acts out the conditions that more than one scene can play. The same settings as each wall\'s settings screen.',
+    realm: 'The knight\'s purse and shop. He earns crowns while he keeps watch and buys from the wish list; the owner buys from a wall. The two switches are the collector\'s, set in config.toml or here and never on a wall. The rates are shared settings, saved for the whole household as the household look is, and the collector earns at them from its next poll.',
     env: 'What .env holds, by name. Its values never reach this page: the credentials go to the collector alone, and the admin page is told only whether each is there. Change .env beside compose.yaml, then run docker compose up -d.'
   };
 
@@ -880,6 +890,112 @@
     m.appendChild(c);
   }
 
+  /* ---- The realm ------------------------------------------------------------------------------- */
+  /* The state file's realm section, as the server passes it on, or null: a collector from before
+     the realm, or none that has run. */
+  const realmNow = () => (status() && status().realm && typeof status().realm === 'object' ? status().realm : null);
+  const num = n => (typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-GB') : '?');
+  const plural = (n, one, many) => num(n) + ' ' + (n === 1 ? one : many);
+  /* The answer to the restore or reset sent: null while the collector has not given it. */
+  function realmAnswer() {
+    const r = realmNow(), a = r && r.admin;
+    return st.realmWait && a && a.id === st.realmWait.id ? a : null;
+  }
+  function figure(label, value, note) {
+    const f = el('div', 'fig'); f.appendChild(el('span', 'k', label)); f.appendChild(el('b', '', value));
+    if (note) f.appendChild(el('small', '', note));
+    return f;
+  }
+  function purseCard() {
+    const c = card('The purse', null, 'What the collector last wrote in the state file: the purse, every crown earned, renown and the items owned.'), r = realmNow();
+    if (!r) { c.appendChild(rich('p', 'ghelp', 'The collector has not written a realm yet: it has not run since it was updated, or it is from before the realm.')); return c; }
+    if (r.on === false) { c.appendChild(rich('p', 'ghelp', 'The realm is off: nothing is earned or bought. What is owned stays where it hangs, and the walls show no coffer or ledger.')); return c; }
+    if (r.problem) { const m = el('div', 'msg trouble inset'); m.setAttribute('role', 'status'); m.appendChild(el('div', '', r.problem)); c.appendChild(m); }
+    if (typeof r.purse !== 'number') return c;
+    const g = el('div', 'figs');
+    g.appendChild(figure('Purse', plural(r.purse, 'crown', 'crowns'), r.open ? 'Everything is open, so nothing is bought' : null));
+    g.appendChild(figure('Earned', plural(r.earned, 'crown', 'crowns'), 'Since the realm began'));
+    if (typeof r.rate === 'number') g.appendChild(figure('Wage now', plural(r.rate, 'crown', 'crowns') + ' an hour', r.today ? 'Today ' + plural(r.today.crowns, 'crown', 'crowns') + ', ' + num(r.today.wages) + ' of them wages' : null));
+    if (r.renown) g.appendChild(figure('Renown', num(r.renown.score), plural(r.renown.days, 'day', 'days') + ' on watch, ' + plural(r.renown.fixes, 'fault', 'faults') + ' fixed'));
+    g.appendChild(figure('Items owned', num(Array.isArray(r.owned) ? r.owned.length : 0), r.wish ? 'Saving for ' + r.wish.item + ', ' + plural(r.wish.price, 'crown', 'crowns') : null));
+    c.appendChild(g);
+    return c;
+  }
+  function fileCard() {
+    const c = card('The realm file', 'realm.json', 'The purse, renown and the items owned are kept by the collector in realm.json in its state folder, with a copy in its output folder for the download. Before a restore or a reset it keeps the file it replaces as realm.previous.json in its state folder: to undo one, restore that file here.');
+    const r = realmNow(), there = !!(r && r.on !== false && typeof r.purse === 'number'), acts = el('div', 'backrow acts-row');
+    if (refusedHere('realm')) acts.appendChild(msgBox());
+    const dl = el('a', 'btn line', 'Download the realm'); dl.setAttribute('download', '');
+    if (there) dl.href = API + 'admin/realm'; else { dl.setAttribute('aria-disabled', 'true'); dl.classList.add('off'); }
+    acts.appendChild(dl);
+    const pick = el('input'); pick.type = 'file'; pick.accept = '.json,application/json'; pick.hidden = true;
+    pick.addEventListener('change', async () => {
+      const f = pick.files && pick.files[0];
+      if (!f) return;
+      st.realmAsk = { kind: 'restore', name: f.name, text: await f.text() }; st.refused = null; render();
+    });
+    acts.appendChild(pick);
+    acts.appendChild(btn('btn', 'Restore the realm...', () => pick.click()));
+    acts.appendChild(btn('btn danger', 'Reset the realm...', () => { st.realmAsk = { kind: 'reset', step: 1 }; st.refused = null; render(); }));
+    c.appendChild(acts);
+    if (!there) c.appendChild(rich('p', 'help pad', 'The download comes once the collector has written the realm.'));
+    if (st.realmWait) {
+      const a = realmAnswer(), done = st.realmWait.do === 'reset' ? 'Reset: the realm starts afresh.' : 'Restored: the collector uses the file sent.';
+      const m = el('div', 'msg ' + (a && !a.ok ? 'trouble' : 'info') + ' inset'); m.setAttribute('role', 'status');
+      m.appendChild(el('div', '', !a ? 'Waiting for the collector: it applies the ' + st.realmWait.do + ' at its next poll.' : a.ok ? done : 'The collector did not apply it: ' + (a.reason || 'no reason given')));
+      c.appendChild(m);
+    }
+    return c;
+  }
+  function pageRealm(m) {
+    m.appendChild(purseCard());
+    const sw2 = card('The realm', '[realm]', TABLES.realm.help);
+    for (const s of TABLES.realm.settings) sw2.appendChild(row('realm.' + s.key));
+    m.appendChild(sw2);
+    const ec = card('Economy', '[economy]', TABLES.economy.help);
+    for (const s of TABLES.economy.settings) ec.appendChild(row('economy.' + s.key));
+    m.appendChild(ec);
+    m.appendChild(fileCard());
+  }
+  /* The realm's dialogs: a restore asks once; a reset asks twice, the second naming what is lost. */
+  async function realmSend(path, body, raw, what) {
+    st.realmAsk = null; render();
+    const r = await call('POST', path, body, raw);
+    if (r.status === 401) { signedOut(); return; }
+    if (r.status !== 202) { st.refused = { ctx: 'realm', problems: Array.isArray(r.json.problems) && r.json.problems.length ? r.json.problems : [r.json.error || 'the server refused it (' + r.status + ')'] }; st.reveal = true; render(); return; }
+    st.realmWait = { id: r.json.id, do: what };
+    soon(); render();
+  }
+  function realmDialog() {
+    const a = st.realmAsk, v = el('div', 'veil'), d = el('div', 'dlg small'), dh = el('div', 'dh'), df = el('div', 'df'), r = realmNow();
+    d.setAttribute('role', 'dialog');
+    const cancel = btn('btn', 'Cancel', () => { st.realmAsk = null; render(); });
+    if (a.kind === 'restore') {
+      d.setAttribute('aria-label', 'Restore the realm');
+      dh.appendChild(el('h2', '', 'Restore the realm?')); d.appendChild(dh);
+      d.appendChild(el('p', '', 'The realm in ' + a.name + ' takes the place of the purse, renown and items held now, from the collector\'s next poll. The collector keeps the realm it replaces as realm.previous.json in its state folder.'));
+      df.appendChild(cancel);
+      df.appendChild(btn('btn gold', 'Restore', () => realmSend('admin/realm/restore', a.text, true, 'restore')));
+    } else if (a.step === 1) {
+      d.setAttribute('aria-label', 'Reset the realm');
+      dh.appendChild(el('h2', '', 'Reset the realm?')); d.appendChild(dh);
+      d.appendChild(el('p', '', 'The purse, renown and every item bought are cleared. Download the realm first to keep them.'));
+      df.appendChild(btn('btn danger', 'Reset the realm...', () => { st.realmAsk = { kind: 'reset', step: 2 }; render(); }));
+      df.appendChild(cancel);
+    } else {
+      d.setAttribute('aria-label', 'Reset the realm for good');
+      dh.appendChild(el('h2', '', 'Reset for good?')); d.appendChild(dh);
+      const known = r && typeof r.purse === 'number';
+      d.appendChild(el('p', '', known ? 'Clear ' + plural(r.purse, 'crown', 'crowns') + ', renown ' + num(r.renown ? r.renown.score : 0) + ' and ' + plural(Array.isArray(r.owned) ? r.owned.length : 0, 'item', 'items') + ' for good?' : 'Clear the purse, renown and every item bought for good?'));
+      d.appendChild(el('p', '', 'The decorations placed and the wish list are the household\'s and stay. An item placed that is no longer owned leaves the walls.'));
+      df.appendChild(btn('btn danger', 'Reset for good', () => realmSend('admin/realm/reset', { really: true }, false, 'reset')));
+      df.appendChild(cancel);
+      setTimeout(() => cancel.focus(), 0);
+    }
+    d.appendChild(df);
+    v.appendChild(d); return v;
+  }
+
   function pageEnv(m) {
     const pw = S.env.find(e => e.name === 'KW_ADMIN_PASSWORD');
     const a = card('Admin password', null, 'The password for this page. It is set in .env and nowhere else, and this page cannot change it.');
@@ -914,14 +1030,14 @@
       }
       m.appendChild(c);
     }
-    const back = card('Put everything back', null, 'Clears everything set on this page, and the household look, display, quiet scenes and scenes chosen here or on any wall\'s settings screen, so that config.toml and the defaults rule again. Download config.toml first to keep them.');
+    const back = card('Put everything back', null, 'Clears everything set on this page, and the household look, display, quiet scenes, scenes and the realm\'s rates chosen here or on any wall\'s settings screen, so that config.toml and the defaults rule again. The decorations placed and the wish list stay, and so does the realm file. Download config.toml first to keep them.');
     const bx = el('div', 'backrow');
     if (refusedHere('reset')) bx.appendChild(msgBox());
     bx.appendChild(btn('btn danger', 'Put everything back to config.toml', () => { st.resetAsk = true; render(); }));
     back.appendChild(bx);
     m.appendChild(back);
   }
-  const RENDER = { collector: pageCollector, conditions: pageConditions, sources: pageSources, devices: pageDevices, look: pageLook, display: pageDisplay, quiet: pageQuiet, scenes: pageScenes, env: pageEnv };
+  const RENDER = { collector: pageCollector, conditions: pageConditions, sources: pageSources, devices: pageDevices, look: pageLook, display: pageDisplay, quiet: pageQuiet, scenes: pageScenes, realm: pageRealm, env: pageEnv };
 
   /* ---- Drawing, with the page's own code ------------------------------------------------------- */
   const K = KW.knight, D = KW.draw, V = KW.view, P = KW.props, U = V.U;
@@ -1104,8 +1220,8 @@
     app.appendChild(tp);
     const body = el('div', 'body'), rail = el('nav', 'rail');
     rail.setAttribute('aria-label', 'Sections');
-    PAGES.forEach((p, i) => {
-      if (i === 4 || i === 8) rail.appendChild(el('hr'));
+    PAGES.forEach(p => {
+      if (p.id === 'look' || p.id === 'env') rail.appendChild(el('hr'));
       const b = btn('', p.name, () => { go(p.id); render(true); });
       if (st.sec === p.id) b.setAttribute('aria-current', 'page');
       const [w, bad] = countWords(p); if (w) b.appendChild(el('span', 'n' + (bad ? ' bad' : ''), w));
@@ -1126,6 +1242,7 @@
     if (st.menu) app.appendChild(sheet());
     if (st.exp !== null) app.appendChild(exportDialog());
     if (st.resetAsk) app.appendChild(resetDialog());
+    if (st.realmAsk) app.appendChild(realmDialog());
     root.appendChild(app);
     main.scrollTop = keep;
     paintStill();
@@ -1141,7 +1258,8 @@
     const t = el('div', 'toast'), tx = el('div'); tx.setAttribute('role', 'status');
     const x = status(), c = x && x.config, T = st.toast;
     let sub, cls = 'sub';
-    if (T.wall) sub = T.phase === 'saved' ? 'Sent to every display.' : 'Every display shows it from its next poll, within about five seconds.';
+    if (T.rates) sub = 'Saved for the household. The collector earns at it from its next poll.';
+    else if (T.wall) sub = T.phase === 'saved' ? 'Sent to every display.' : 'Every display shows it from its next poll, within about five seconds.';
     else if (c && c.admin === T.version) { sub = 'In use by the collector since ' + clockOf(c.at) + '.'; if (c.problems.length) { sub += ' With a problem: ' + c.problems[0]; cls += ' bad'; } }
     else if (c && has(c, 'refused') && c.refused === T.version) { sub = 'The collector did not take it up: ' + (c.problems[0] || 'no reason given'); cls += ' bad'; t.classList.add('bad'); }
     else { sub = 'Checked by the collector\'s rules. It takes it up at its next poll, within ' + ((x && x.interval_s) || val('collector.interval_s')) + ' seconds.'; cls += ' wait'; }
@@ -1189,8 +1307,8 @@
   function resetDialog() {
     const v = el('div', 'veil'), d = el('div', 'dlg small'); d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Put everything back to config.toml');
     const dh = el('div', 'dh'); dh.appendChild(el('h2', '', 'Put everything back?')); d.appendChild(dh);
-    const n = Object.keys(A.set).length, walls = WALL.reduce((a, s) => a + Object.keys(W[s] || {}).length, 0);
-    d.appendChild(el('p', '', 'This clears ' + n + ' setting' + (n === 1 ? '' : 's') + ' set on this page for the collector' + (has(A.set, 'device') ? ', the devices\' list among them,' : '') + ' and ' + walls + ' choice' + (walls === 1 ? '' : 's') + ' of the household look, display, quiet scenes and scenes, made here or on any wall\'s settings screen.'));
+    const n = Object.keys(A.set).length, walls = SHARED.reduce((a, s) => a + Object.keys(W[s] || {}).length, 0);
+    d.appendChild(el('p', '', 'This clears ' + n + ' setting' + (n === 1 ? '' : 's') + ' set on this page for the collector' + (has(A.set, 'device') ? ', the devices\' list among them,' : '') + ' and ' + walls + ' choice' + (walls === 1 ? '' : 's') + ' of the household look, display, quiet scenes, scenes and the realm\'s rates, made here or on any wall\'s settings screen. The decorations placed and the wish list stay.'));
     d.appendChild(el('p', '', 'The collector then runs on config.toml and its defaults alone, from its next poll, and every wall goes back to config.toml\'s look. It cannot be undone here: download config.toml first to keep what is set.'));
     const df = el('div', 'df');
     df.appendChild(btn('btn', 'Keep them', () => { st.resetAsk = false; render(); }));
@@ -1219,7 +1337,7 @@
     A = r.json;
     const seen = JSON.stringify([Object.assign({}, A, { now: null }), W]);
     const news = seen !== lastSeen; lastSeen = seen;
-    if (editing() || st.menu || st.exp !== null || st.resetAsk) { st.dirty = st.dirty || news; refreshPulse(); return; }
+    if (editing() || st.menu || st.exp !== null || st.resetAsk || st.realmAsk) { st.dirty = st.dirty || news; refreshPulse(); return; }
     if (news) render(); else refreshPulse();
   }
   function refreshPulse() {
@@ -1250,7 +1368,7 @@
       PACK = K.basePack(); OWN = KW.settings.builtIn(PACK, KW.settings.pageWorld()); lookKey = ''; if (LOOK) LOOK.check();
       // a field being typed in is not drawn again under the cursor: the previews are, and the rest
       // waits until it is left, as news from the server does
-      if (editing() || st.menu || st.exp !== null || st.resetAsk) { st.dirty = true; paintStill(); } else render(true);
+      if (editing() || st.menu || st.exp !== null || st.resetAsk || st.realmAsk) { st.dirty = true; paintStill(); } else render(true);
     }, () => {});
   }
   async function start() {
@@ -1272,6 +1390,6 @@
     requestAnimationFrame(loop);
   }
   window.addEventListener('resize', () => paintStill());
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (st.menu || st.exp !== null || st.resetAsk)) { st.menu = false; st.exp = null; st.resetAsk = false; render(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (st.menu || st.exp !== null || st.resetAsk || st.realmAsk)) { st.menu = false; st.exp = null; st.resetAsk = false; st.realmAsk = null; render(); } });
   start();
 })();

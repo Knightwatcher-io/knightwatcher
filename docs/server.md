@@ -4,8 +4,9 @@ Knightwatcher comes with a small web server of its own, run beside the collector
 `docker compose up`. It serves the page, the collector's `state.json` and the packs in
 `data/packs/`, keeps the settings chosen on the displays' settings screens for the whole deployment,
 so that every display shows the same knight, serves the admin page, where the household's
-sources, thresholds and devices are set behind a password, and counts the displays that show the
-page, for the collector's usage counts. It is written in Python with the
+sources, thresholds and devices are set behind a password, counts the displays that show the
+page, for the collector's usage counts, and takes the owner's orders from a wall's shop for the
+collector to answer. It is written in Python with the
 standard library alone, in `server/`, and runs from the same image as the collector.
 
 The server is optional. The page still works from any web server of your own (see
@@ -23,6 +24,7 @@ page.
 | `/data/packs/<name>.json` | the packs in the `packs` folder of the collector's output folder, `index.json` among them, each by a plain name | `no-cache` |
 | `/api/settings` | the shared settings: `GET` and `PUT` | `no-cache` |
 | `/api/displays` | where each page posts its display id: `POST` alone | never kept (`no-store`) |
+| `/api/realm/buy` | where a wall's Shop tab posts the owner's order: `POST` alone | never kept (`no-store`) |
 | `/admin` | sends the browser on to `admin/`, the admin page | `no-cache` |
 | `/admin/` | the admin page, stamped with the page's version | `no-cache` |
 | `/api/admin/...` | the admin page's API, below | never kept (`no-store`) |
@@ -57,9 +59,10 @@ content security policy that lets the page load only from its own address. The a
 site can frame them and lay its own controls over them; the walls may still be framed, by a
 dashboard for one.
 
-**Methods.** `GET` and `HEAD` everywhere but `/api/displays`, `PUT` at `/api/settings` alone,
-`POST` at `/api/displays`, and `POST` and `PATCH` at the admin addresses that take them (below). Any other method is `405 Method not allowed`, with
-an `Allow` header naming what is.
+**Methods.** `GET` and `HEAD` everywhere but `/api/displays` and `/api/realm/buy`, `PUT` at
+`/api/settings` alone, `POST` at `/api/displays`, `/api/realm/buy` and the admin addresses that
+take it, and `PATCH` at `/api/admin/settings` (below). Any other method is
+`405 Method not allowed`, with an `Allow` header naming what is.
 
 ## The settings API
 
@@ -74,10 +77,12 @@ Cache-Control: no-cache
 ETag: "4f1c2a9e0b7d3c6a5e81"
 
 {"v":1,"look":{"tabard":"teal","plume":"gold"},"display":{"clock":12},"quiet":{},"scenes":{"cpu_hot":"camp"},
- "keep":{"medieval":{"placed":{"cellar":{"decor2":"kw.medieval/candle"}},"away":["kw.medieval/horn"]}}}
+ "economy":{"preset":"fast"},
+ "keep":{"medieval":{"placed":{"cellar":{"decor2":"kw.medieval/candle"}},"away":["kw.medieval/horn"]}},
+ "wishes":{"order":["kw.medieval/hourglass"],"off":["kw.medieval/birdcage"]}}
 ```
 
-The six sections are always there, holding only the keys that have been saved. In the first five,
+The seven sections are always there, holding only the keys that have been saved. In the first five,
 keys and values are the contract's, those of the `[look]`, `[display]`, `[quiet]`, `[scenes]` and `[economy]` tables of
 `config.toml` ([configuration.md](./configuration.md#the-settings-screens-defaults)): the world and
 the part keys among them, the `items` and `devices` tables as objects inside `look`, and a long name,
@@ -86,8 +91,12 @@ the household's decorations, which the displays' Decorate page sets and `config.
 for: an entry for each world decorated, `medieval` or a preset's long name, holding `placed`, the
 long name of the decoration in each place of each scene the owner has filled, and `away`, the
 world's default items the owner has put in the stores
-([display.md](./display.md#the-settings-screen)). A store with nothing saved gives six empty
-sections. A display that chooses a world sends `look`, `quiet` and
+([display.md](./display.md#the-settings-screen)). The seventh, `wishes`, is the realm's wish list,
+which `config.toml` has no table for either: `order`, the items the owner has moved up, which the
+knight buys first and in that order, and `off`, those he never buys, which the owner can still buy
+from a wall ([collector.md](./collector.md)). The collector reads `economy` and `wishes` from the
+server's folder, so the rates and the wish list saved here are the ones it earns and shops by. A
+store with nothing saved gives seven empty sections. A display that chooses a world sends `look`, `quiet` and
 `scenes` in one write, the world alone in `look` and the parts it cleared left out
 ([display.md](./display.md#worlds)).
 
@@ -136,6 +145,18 @@ whether a pack gives what a name names. Each problem starts `keep:`:
 
 The 16 KiB cap on a body bounds the rest; a household's whole keep for the medieval world is under
 600 bytes. A server from before the keep refuses a write that names it, `keep: unknown table`.
+
+The wish list is checked for its form alone, against the collector's own limits; a name no pack
+sells is kept, and the collector skips it. Each problem starts `wishes:`:
+
+| Rule | Problem |
+|---|---|
+| a table of `order` and `off`, both optional | `wishes: must be a table of order and off`, `wishes: names an unknown key "first"` |
+| `order` a list of at most 64 long names, `off` of at most 128 | `wishes: order: must be a list of at most 64 long names`, `wishes: off: must be a list of at most 128 long names` |
+| each a long name of at most 80 characters, once in its list | `wishes: order: "chest": must be a long name, "<pack>/<item>", of at most 80 characters`, `wishes: order: "kw.medieval/chest" is listed twice` |
+
+A `PUT` replaces the whole list, and the last write wins, as for the keep. A server from before the
+realm refuses a write that names it, `wishes: unknown table`.
 
 The other refusals:
 
@@ -204,6 +225,55 @@ six hours and, when the usage counts are on, sends the count alone in its heartb
 form, and both read it with the same code. To forget every display, stop the server and delete the
 file.
 
+## Orders
+
+### POST /api/realm/buy
+
+A wall's Shop tab posts the owner's order for an item here, with an id it draws for the order:
+
+```http
+POST /api/realm/buy HTTP/1.1
+Content-Type: application/json
+Content-Length: 72
+
+{"id":"6f1c0b9e2d4a47e88a3e1c5d7b9f0a12","buy":"kw.medieval/birdcage"}
+
+HTTP/1.1 202 Accepted
+Cache-Control: no-store
+```
+
+The id is 32 lowercase hexadecimal characters and `buy` the item's long name, `"<pack>/<id>"`, of
+at most 80 characters; the body holds the two alone and is at most 256 bytes. The server checks
+that form and nothing else: not the price, not the purse, not whether any pack sells the item. The
+collector decides, at its next poll, and answers in the state file's `realm.orders`
+([state.md](./state.md#fields)): `bought`, `short`, `owned`, `unknown`, `off` or `open`. The same
+order posted again while it waits is kept once.
+
+Anyone on the LAN can post, as anyone can change the look, so the answers are short and nothing
+refused is logged: another form is `400` with the reason (`id is not 32 lowercase hexadecimal
+characters`, `buy is not a long name, "<pack>/<id>", of at most 80 characters`), a larger body
+`413`, and the rest as a write to `/api/settings` is refused (`403` from another site, `411`,
+`415`). While 16 orders wait, one more is `503` with `Too many orders waiting` and `Retry-After:
+60`. Any other method is `405`, with `Allow: POST`. An order taken is logged, `order taken: <id>
+for <item>`.
+
+### The orders file
+
+The server keeps the orders waiting in `orders.json` in its own folder, and in memory, each with
+the time it took it:
+
+```json
+{"v": 1, "orders": [{"id": "6f1c0b9e2d4a47e88a3e1c5d7b9f0a12", "buy": "kw.medieval/birdcage", "at": "2026-12-21T09:12:31Z"}]}
+```
+
+It is written whole, to a temporary name, renamed into place, mode 640, with each order taken. An
+order goes once the state file's `realm.orders` holds its id, or once it is ten minutes old; the
+server looks at both with each new order and each time it serves `data/state.json` while an order
+waits, so the file holds a few orders at most. The server reads it at start, and never serves it.
+The collector, which mounts the folder read-only, reads it when it changes and applies each order
+once, oldest first ([collector.md](./collector.md)); `collector/orders.py` holds the file's form,
+and both sides read and write it with the same code.
+
 ## The admin page
 
 The admin page, at `/admin/` on the server, is where the household's settings are changed from any
@@ -261,9 +331,12 @@ answers `401 {"error": "sign in first"}` without one. While the page is off, eve
 | `POST /api/admin/sign-out` | ends this browser's session | `204`, with the cookie cleared |
 | `GET /api/admin/settings` | everything the page shows | below |
 | `PATCH /api/admin/settings` | `{"v": 1, "set": {"collector.interval_s": 15}, "reset": ["conditions.cpu_hot.pct"]}` | `200` with what `GET` then gives; `400 {"error": first, "problems": [...]}`, keeping nothing |
-| `POST /api/admin/reset` | puts everything back to `config.toml`: clears what is set on the page and the shared settings, all but the keep, which is the household's own arrangement and not a setting of `config.toml` | `200` with what `GET` then gives; `400` while `config.toml` alone would be refused |
+| `POST /api/admin/reset` | puts everything back to `config.toml`: clears what is set on the page and the shared settings, the realm's rates (`economy`) among them, all but the keep and the wish list, which are the household's own arrangement and not settings of `config.toml`; the realm file is not touched | `200` with what `GET` then gives; `400` while `config.toml` alone would be refused |
 | `GET /api/admin/export` | the complete `config.toml` the collector now uses | `text/plain; charset=utf-8`, with `Content-Disposition: attachment; filename="config.toml"` |
 | `GET /api/admin/schema` | `collector/settings-schema.json`, from which the page takes every label, help line, default and range | the schema |
+| `GET /api/admin/realm` | the realm file, the collector's copy in its output folder | `application/json`, with `Content-Disposition: attachment; filename="knightwatcher-realm-2026-12-23.json"` (the server's date); `404 {"error": "No realm file yet"}` before the collector has written one |
+| `POST /api/admin/realm/restore` | a realm file as the body, at most 1 MiB | `202 {"id": ..., "do": "restore"}`; `400 {"error": first, "problems": [...]}` unless the collector would take the file as it is, writing nothing |
+| `POST /api/admin/realm/reset` | `{"really": true}`, and nothing else | `202 {"id": ..., "do": "reset"}`; `400 {"error": "send {\"really\": true} to reset the realm"}` |
 
 `GET /api/admin/settings` answers:
 
@@ -281,6 +354,10 @@ answers `401 {"error": "sign in first"}` without one. While the page is off, eve
   "now": "2026-01-15T21:42:14Z"
 }
 ```
+
+`status` also carries `realm`, the state file's `realm` section as the collector wrote it, or
+`null`, from which the page shows the purse, renown and the items owned and the answer to a
+restore or a reset.
 
 `set` is what is set on the page, by path, and `version` the version of the store that holds it
 (below). `file` is `config.toml` as parsed, or `null` with `file_problem` saying why it could not
@@ -306,6 +383,37 @@ marks editable can be set; the folders, `proc_root`, the backup log, each source
 `url`, `from` and `verify_tls` of every source that sends a credential, the backup's `pattern`
 and the lock `holders`, every key of `[sources.weather]`, and every setting of `[[sources.imports]]` and `[[sources.json]]` are fixed (`sources.imports.url: not set on the admin page`), and the look, display, quiet scenes, scenes and the realm's rates (`economy`) are set through `PUT /api/settings`, as the
 walls set them.
+
+### The realm file
+
+The realm file, `realm.json`, is the collector's: the purse, renown, the items owned and the
+knight's placements, in its state folder, which the server does not mount
+([collector.md](./collector.md)). The collector writes a copy to its output folder each time it
+writes the file, and `GET /api/admin/realm` answers that copy, read afresh, as a download.
+
+A restore or a reset reaches the collector through `realm-admin.json` in the server's folder,
+written whole, to a temporary name, renamed into place, mode 640, with a new id each time:
+
+```json
+{"v": 1, "id": "c03e5a71f9d24b6c8e0a2b4d6f8a1c3e", "do": "restore", "realm": {"v": 1, "purse": {"crowns": 9020, "carry": 0}}}
+{"v": 1, "id": "c03e5a71f9d24b6c8e0a2b4d6f8a1c3e", "do": "reset"}
+```
+
+A restore is taken only when the collector would take the file as it is: its own
+`collector.realm.file.check` finds no problem, so a field the collector would mend (`purse.crowns
+is not a whole number from 0`), a version it would leave alone (`v is not 1`) or a placement of an
+item not owned is refused with every problem, and nothing is written; so is a file that, written
+out as the collector writes it, would be larger than the 1 MiB it reads back. A reset is
+`{"really": true}`, so that a script's one call is a deliberate one; the page asks twice before it
+sends it ([display.md](./display.md#the-admin-page)). At its next poll the collector sees an id it
+has not applied, copies its file as it stands to `realm.previous.json` in its state folder, puts
+the restored realm or an empty one in place, and answers in the state file's `realm.admin`,
+`{"id": ..., "ok": true}`, or `ok: false` with the reason ([state.md](./state.md#fields)). A second
+action sent before the collector applied the first replaces it. A reset clears the purse, every
+crown earned, renown, the items owned and the knight's placements; the keep and the wish list are
+shared settings and stay. To undo a restore or a reset, restore `realm.previous.json`, copied out
+of the collector's state folder. `collector/realm/file.py` holds both files' forms, and the server
+and the collector read and write them with the same code.
 
 ### The check before a change is kept
 
@@ -415,7 +523,8 @@ indented:
   "quiet": {},
   "scenes": {},
   "economy": {},
-  "keep": {}
+  "keep": {},
+  "wishes": {}
 }
 ```
 
@@ -424,7 +533,8 @@ file to a temporary name in the same folder and renames it into place, so a read
 a file, and the file is mode 640. At start, a key whose value the checks refuse (a value a newer
 or older version does not know) is left out with a line in the log; the keep is read world by
 world, and a world the checks refuse is left out whole, with the line `settings: keep: medieval:
-left out: placed: camp: decor1: must be a long name, "<pack>/<decoration>"`, the other worlds kept.
+left out: placed: camp: decor1: must be a long name, "<pack>/<decoration>"`, the other worlds kept,
+and the wish list list by list in the same way.
 A file that is not JSON or not version 1 counts as nothing saved; the file itself is left as it is until the next write. The
 store is never `config.toml`: the file seeds the defaults, and the store holds what the displays
 chose on top of them.
@@ -456,7 +566,8 @@ same name. The README's quick start does it from nothing. The server's part of `
   providers folder (`KW_PROVIDERS`) read-only at `/etc/knightwatcher/providers`, for the admin
   page's checks, and the server's own folder (`KW_SERVER_VAR`, the volume `knightwatcher_server`
   unless set) at `/var/lib/knightwatcher-server`, the one place it writes (`settings.json`,
-  `admin.json`, the admin page's `sessions.json` and `displays.json`);
+  `admin.json`, the admin page's `sessions.json`, `displays.json`, and for the realm `orders.json`
+  and `realm-admin.json`, which the collector reads);
 - `KW_ADMIN_PASSWORD` from `.env`, which it reads once at start and takes out of its own
   environment, and `KW_SERVER_HOSTS`, the names it answers to beside the machine's addresses
   (`--hosts` when it runs by hand);
@@ -472,10 +583,11 @@ without a folder it can write in, and says so.
 
 **Logs.** The server logs its start, each save (`settings saved: look`, `admin settings saved:
 collector.interval_s`), each refused write with its reason, `admin sign-in refused` for each wrong
-password, `admin sign-in paused for 1 minute`, `admin signed in` and `admin signed out`, and its
-errors. It never logs the admin password or what was typed. It does not log ordinary requests,
-since every display asks every five seconds, nor a display's post, and it logs no client
-address.
+password, `admin sign-in paused for 1 minute`, `admin signed in` and `admin signed out`, each order
+taken (`order taken: <id> for <item>`) and each restore or reset of the realm sent to the collector,
+and its errors. It never logs the admin password or what was typed. It does not log ordinary
+requests, since every display asks every five seconds, nor a display's post or a refused order,
+and it logs no client address.
 
 **Outside Docker**, for development, from the repository's root:
 
@@ -529,15 +641,22 @@ environment.
 
 **What a write can do.** A `PUT` to `/api/settings`, open to anyone who reaches the server,
 changes how the knight looks, the words' size and clock, the quiet scenes and where some conditions
-play, for every display. It cannot change a source, a threshold, a device or a credential. A `POST` to
-`/api/displays`, open in the same way, records an id as seen and nothing else: at most it can add
-to the count of displays the collector sends, up to the 1,000 the store keeps.
+play, for every display, and also the realm's rates and its wish list: what the knight earns and
+what he buys. A `POST` to `/api/realm/buy`, open in the same way, spends the realm's crowns on an
+item, if the collector finds the purse covers it. Neither needs a password, as the look needs none:
+the realm holds no real money, and its two switches, on and everything open, are set in
+`config.toml` or behind the admin password, never from a wall. Neither can change a source, a
+threshold, a device or a credential. A `POST` to `/api/displays`, open in the same way, records an
+id as seen and nothing else: at most it can add to the count of displays the collector sends, up
+to the 1,000 the store keeps.
 A signed-in write on the admin page can: it reaches the thresholds, the whole watch list and the
 address of every source that sends no credential, so the collector can be pointed at any address on
 the LAN that the host reaches. It cannot change a credential or where one is sent (the address,
 provider and certificate check of a source that sends one are `config.toml`'s alone, and the
 collector refuses them in `admin.json` whatever the server wrote), a folder or what the collector
-mounts, and every change is one the collector's own checks accept. What it can still do is probe:
+mounts, and every change is one the collector's own checks accept. It can also download the realm
+file, which holds crowns, counts and item names and nothing private, and restore or reset it, which
+the collector applies after keeping the file it replaces. What it can still do is probe:
 a device's host and ports, `[sources.pi]`, `[sources.dns]`'s server, `[sources.containers]`'s url
 and `[sources.wan]`'s urls, which take any path and query, are all set there, so a session can
 have the collector try any address and port the host reaches and see on the wall whether each
@@ -600,8 +719,15 @@ list of attempts to reach outside the served files (`/../`, encoded dots and sla
 collector's memory, the settings file itself), every refusal of a write above, that a refused
 value gets the same words `config.toml` gets, the world, its parts and long names taken, the
 keep's every form refused with each of its problems, a keep saved, read back and kept through a
-restart, a world of the keep the checks refuse left out at start with its line, the atomic write
-and the store read again at start.
+restart, a world of the keep the checks refuse left out at start with its line, the wish list
+saved, kept through a restart and its every form refused, the atomic write and the store read
+again at start; and `/api/realm/buy`: an order written for the collector and answered `202`, the
+same order kept once, every other form refused with nothing kept or logged, the size, type and
+origin checks, `503` while 16 wait, `POST` alone and the orders never served.
+`tests/server/test_orders.py` checks the orders file: an order answered in the state file dropped
+at the next order and when the state file is served, one ten minutes old dropped and its place
+freed, the file read again at start, a broken file counted as none, and a folder it cannot write
+keeping nothing.
 `tests/server/test_admin.py` checks the admin page's side with a password made for the run: the
 page off without a password and with one of 11 characters, the cookie's flags, the wait after a
 wrong password and the pause after five, doubling to fifteen minutes, the constant-time compare,
@@ -610,8 +736,12 @@ across a restart, ended by a new password, never stored as a usable token, the s
 address needs,
 cross-origin writes refused, a change kept and written, a refused one with the collector's words
 and nothing kept, a credential refused by its variable's name, the devices replaced whole,
-the reset, which leaves the keep, the export read back and built by the collector (the world and
-the `items` and `devices` tables among it, written as inline tables, and no table for the keep), `credentials.json` never served, the
+the reset, which clears the realm's rates and leaves the keep and the wish list, the export read
+back and built by the collector (the world and the `items` and `devices` tables among it, written
+as inline tables, and no table for the keep or the wish list), the realm file's download (`404`
+before there is one), a restore refused with every problem the collector's check finds and one
+taken into `realm-admin.json`, a reset sent only as `{"really": true}`, the state file's `realm`
+passed to the page, `credentials.json` never served, the
 admin page stamped and served at `/admin/`, and that the password never reaches a log, an answer
 or the environment once read.
 `tests/server/test_displays.py` checks `/api/displays`: a post recorded and answered `204`, every
