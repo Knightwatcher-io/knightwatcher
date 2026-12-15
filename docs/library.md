@@ -168,7 +168,7 @@ before. The lists are the same for either: no list holds the stowed view yet.
 `animate(decoration, t)` takes a `t` that is not a finite number, or is negative, as 0, and returns
 finite values and well-formed colours for every `t`.
 
-Constants: `FORMAT` (`[1, 6]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
+Constants: `FORMAT` (`[1, 7]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
 `ANCHORS`, `ANCHOR`, `FRAME_SX`, `FRAME_SY`, `FRAME_FL`, `VALUES`, `VALUE`, `MEASURES`, `TORSO`, `BASE`, `KEYS`,
 `ORDERS`, for format 1.1 `WORLD_LIMITS`, `WORLD_LISTS` (the closed lists: conditions, round acts,
 hosts, predicates, marks, triggers, effects, roles, exits, foe poses, fonts, device kinds and their
@@ -430,8 +430,7 @@ shadows, was signed on 3 December. Version 0.12.0, which moves it to format `[1,
 decorations, adds the eight decorations of the starter set, every scene's decor places and the
 preset's `keep`; it was signed on 15 December. Version 0.13.0, which moves it to format `[1, 7]`
 for the realm, adds the shop's ten priced decorations (40 to 20,000 crowns), the currency, every
-scene's counting corner and the prop set's ledger and coffer; it waits for its signing run, and
-until then carries 0.12.0's signature, which every page refuses. It holds every scene as data, its sky, light and ground
+scene's counting corner and the prop set's ledger and coffer; it was signed on 15 December. It holds every scene as data, its sky, light and ground
 among it, the sky set `sky.medieval`, the three
 monarchs, the goblin, the fly and the mouser cat as its cast, the devices and the television as the
 prop set `props.medieval`, the word set `words.medieval`, the overlay `overlay.phosphor`, the preset

@@ -21,9 +21,10 @@ web/                 the page: static files, no build step (index.html, css/, fo
 collector/           the collector: Python, standard library only (overlay.py reads the admin
                      page's admin.json and lays it over config.toml, reload.py takes up a change
                      between polls, heartbeat.py sends the usage counts, displays.py reads and
-                     counts the server's displays.json)
-  realm/             the realm: earn.py, its earning rules, pure, whose numbers tools/realm-sim.py
-                     tunes
+                     counts the server's displays.json, orders.py answers the walls' orders)
+  realm/             the realm: file.py the realm file, earn.py the earning rules, pure, whose
+                     numbers tools/realm-sim.py tunes, catalogue.py and shop.py the shop and its
+                     rates, place.py where the knight hangs what it buys
   sources/           one module per source, and KindSource for the sections read through a kind
   kinds/             one module per kind: the shape of a sort of reading, its facts and events;
                      check.py compiles each [[sources.json]] entry into a provider of its own
@@ -34,7 +35,8 @@ collector/           the collector: Python, standard library only (overlay.py re
 server/              the bundled server: Python, standard library only, reusing the collector's
                      checks (app.py the HTTP side, store.py the shared settings, admin.py the
                      admin page's password, sessions, store, checks and export, displays.py the
-                     displays seen, stamp.py the page's version stamp at build time)
+                     displays seen, orders.py the walls' orders for the realm, stamp.py the page's
+                     version stamp at build time)
 telemetry/           the Cloudflare Worker that receives the usage heartbeat; see telemetry/README.md
 site/                the website at knightwatcher.io: its pages and pictures, build.mjs, which writes
                      dist/ with the docs from docs/README.md's index, Supported Feeds from the provider
@@ -461,7 +463,9 @@ was signed on 25 November as well; the base pack is unchanged. Version 0.11.0 of
 world's pack, which moves it to format `[1, 5]` for the sky, the weather, the light and the
 shadows, was signed on 3 December; the base pack is unchanged. Version 0.12.0 of the medieval
 world's pack, which moves it to format `[1, 6]` for the decorations, was signed on
-15 December, from its branch's commit before it merged. A signed version is drawn from by a deployed
+15 December, from its branch's commit before it merged. Version 0.13.0 of the medieval
+world's pack, which moves it to format `[1, 7]` for the realm, was signed on 15 December as well;
+the base pack is unchanged. A signed version is drawn from by a deployed
 page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
 overlay; a version changed after signing ships unsigned until its next run, and meanwhile a deployed
 page draws every scene from code and shows the collector's own words ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The page's tests hold in either state, so carrying a signature

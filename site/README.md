@@ -15,7 +15,7 @@ repository's markdown, and the legal pages. Static files built from this folder,
 | `pages/404.html` | the page for an address with nothing at it |
 | `parts/` | the nav, the footer and the GitHub mark, which every page shares |
 | `css/site.css`, `js/site.js` | the stylesheet, and the script that draws the night sky and drives the demo's frame |
-| `img/` | the pictures of Home and Features: screenshots of the real page written by `tools/shots.sh site` ([shots.md](../docs/shots.md)), all 640 by 400 but `settings.png` and `decorate.png` at 1280 by 800, under CC BY-SA 4.0 with the rest of the art ([ART-LICENCE.md](../legal/ART-LICENCE.md)) |
+| `img/` | the pictures of Home and Features: screenshots of the real page written by `tools/shots.sh site` ([shots.md](../docs/shots.md)), all 640 by 400 but `settings.png`, `decorate.png`, `realm-shop.png` and `realm-economy.png` at 1280 by 800, under CC BY-SA 4.0 with the rest of the art ([ART-LICENCE.md](../legal/ART-LICENCE.md)) |
 | `site.json` | the Cloudflare Web Analytics token, a public value |
 | `build.mjs` | the build, which writes `dist/` |
 | `markdown.mjs` | the markdown renderer of the docs and the legal pages |
