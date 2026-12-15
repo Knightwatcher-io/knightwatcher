@@ -1,8 +1,8 @@
 # The published image: the collector and the bundled server, built from the Dockerfile for amd64
 # and arm64 and pushed to ghcr.io/knightwatcher-io/knightwatcher when a release tag vX.Y.Z is
 # pushed, tagged X.Y.Z, X.Y and, for the highest release, latest. The job runs in the release
-# environment, which waits for a maintainer's approval, so a token that can push a tag cannot
-# publish an image by itself. The pushed digest gets a signed build provenance attestation, which
+# environment, which runs it for a v* tag alone and asks for no approval: whoever can push a v*
+# tag can publish an image. The pushed digest gets a signed build provenance attestation, which
 # `gh attestation verify` checks, and the image carries an SBOM. A second job then makes the tag's
 # GitHub Release, unless the tag has one already, so the job that builds never holds the right to
 # write to the repository. A manual run builds the tag it is run on, chosen under "Use workflow
@@ -25,7 +25,7 @@ jobs:
   image:
     name: Build and push
     runs-on: ubuntu-latest
-    # Waits for a reviewer's approval, and runs for a v* tag alone (the environment's rules).
+    # Runs for a v* tag alone (the environment's rule), with no approval.
     environment: release
     # packages: write pushes the image, and id-token and attestations: write sign its provenance;
     # the release is the next job's.
