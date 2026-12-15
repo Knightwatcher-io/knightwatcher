@@ -251,9 +251,11 @@ class SettingsApiTest(ServerCase):
         self.assertEqual(status, 200)
         return r, json.loads(body)
 
-    def test_an_empty_store_gives_four_empty_sections(self):
+    def test_an_empty_store_gives_five_empty_sections(self):
         r, body = self.get()
-        self.assertEqual(body, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}})
+        self.assertEqual(
+            body, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "keep": {}}
+        )
         self.assertEqual(r.getheader("Content-Type"), "application/json; charset=utf-8")
         self.assertEqual(r.getheader("Cache-Control"), "no-cache")
 
@@ -271,6 +273,7 @@ class SettingsApiTest(ServerCase):
             "display": {"clock": 12},
             "quiet": {},
             "scenes": {},
+            "keep": {},
         }
         self.assertEqual(body, want)
         self.assertEqual(self.get()[1], want)
@@ -366,8 +369,8 @@ class SettingsApiTest(ServerCase):
 
     def test_a_write_that_names_no_section_or_an_unknown_one_is_refused(self):
         cases = [
-            ({}, ["name one or more of look, display, quiet or scenes"]),
-            ({"v": 1}, ["name one or more of look, display, quiet or scenes"]),
+            ({}, ["name one or more of look, display, quiet, scenes or keep"]),
+            ({"v": 1}, ["name one or more of look, display, quiet, scenes or keep"]),
             ({"v": 2, "look": {}}, ["v: must be 1"]),
             ({"v": True, "look": {}}, ["v: must be 1"]),
             ({"sources": {"host": {}}}, ["sources: unknown table"]),
@@ -377,6 +380,97 @@ class SettingsApiTest(ServerCase):
             with self.subTest(body=body):
                 status, _, got = self.s.put(body)
                 self.assertEqual((status, got["problems"]), (400, want))
+
+    def test_the_keep_is_saved_read_back_and_kept_through_a_restart(self):
+        keep = {
+            "medieval": {
+                "placed": {
+                    "camp": {"decor1": "kw.medieval/hanging", "decor2": "kw.medieval/shield"},
+                    "kw.example/lodge": {"decor1": "kw.example/urn"},
+                },
+                "away": ["kw.medieval/horn"],
+            },
+            "kw.example/world.winter": {"placed": {}, "away": []},
+            "kw.example/world.spring": {},
+        }
+        status, _, body = self.s.put({"v": 1, "keep": keep})
+        self.assertEqual(status, 200)
+        self.assertEqual(body["keep"], keep)
+        self.assertEqual(body["look"], {}, "the other sections are left as they were")
+        self.assertEqual(self.get()[1]["keep"], keep)
+        with open(os.path.join(self.s.data, FILE)) as fh:
+            self.assertEqual(json.load(fh)["keep"], keep)
+        self.s.stop()
+        self.s.start()
+        self.assertEqual(self.get()[1]["keep"], keep)
+        # a write of the look leaves the keep; {} clears it
+        self.assertEqual(self.s.put({"look": {"tabard": "teal"}})[2]["keep"], keep)
+        self.assertEqual(self.s.put({"keep": {}})[2]["keep"], {})
+
+    def test_a_keep_out_of_form_is_refused_with_every_problem(self):
+        horn, shield = "kw.medieval/horn", "kw.medieval/shield"
+        many = {f"kw.example/world.w{i}": {} for i in range(17)}
+        cases = [
+            ([], ["keep: must be a table of at most 16 worlds"]),
+            (many, ["keep: must be a table of at most 16 worlds"]),
+            (
+                {"World X": {}},
+                ['keep: "World X": not a world: medieval or "<pack>/<world>"'],
+            ),
+            ({"medieval": []}, ["keep: medieval: must be a table of placed and away"]),
+            ({"medieval": {"layout": {}}}, ['keep: medieval: names an unknown key "layout"']),
+            (
+                {"medieval": {"placed": {f"s{i}": {} for i in range(33)}}},
+                ["keep: medieval: placed: too many scenes, at most 32"],
+            ),
+            (
+                {"medieval": {"placed": {"camp": {f"p{i}": horn for i in range(17)}}}},
+                ["keep: medieval: placed: camp: too many places, at most 16"],
+            ),
+            (
+                {"medieval": {"placed": {"camp": {"decor1": "horn"}}}},
+                [
+                    "keep: medieval: placed: camp: decor1: must be a long name, "
+                    '"<pack>/<decoration>"'
+                ],
+            ),
+            (
+                {"medieval": {"placed": {"Camp!": {}, "camp": {"Decor 1": horn}}}},
+                [
+                    'keep: medieval: placed: "Camp!": not a scene\'s name',
+                    'keep: medieval: placed: camp: "Decor 1": not a place\'s id',
+                ],
+            ),
+            (
+                {"medieval": {"away": [f"kw.medieval/d{i}" for i in range(129)]}},
+                ["keep: medieval: away: must be a list of at most 128 long names"],
+            ),
+            (
+                {"medieval": {"away": [horn, horn, 3]}},
+                [
+                    'keep: medieval: away: "kw.medieval/horn" is listed twice',
+                    'keep: medieval: away: 3: must be a long name, "<pack>/<decoration>"',
+                ],
+            ),
+            (
+                {"medieval": {"placed": {"camp": {"decor1": shield}, "yard": {"decor2": shield}}}},
+                ["keep: medieval: kw.medieval/shield is placed twice"],
+            ),
+            (
+                {"medieval": {"placed": {"camp": {"decor1": shield}}, "away": [shield]}},
+                ["keep: medieval: kw.medieval/shield is both placed and away"],
+            ),
+        ]
+        for keep, want in cases:
+            with self.subTest(keep=keep):
+                status, _, got = self.s.put({"v": 1, "keep": keep})
+                self.assertEqual((status, got["problems"]), (400, want))
+                self.assertEqual(got["error"], want[0])
+        # a refused keep refuses the whole write, the other sections in it too
+        status, _, got = self.s.put({"look": {"tabard": "teal"}, "keep": {"World X": {}}})
+        self.assertEqual(status, 400)
+        self.assertEqual(self.get()[1]["look"], {}, "nothing refused was saved")
+        self.assertEqual(self.get()[1]["keep"], {})
 
     def test_a_body_that_is_not_json_is_refused(self):
         for raw in (b"{", b"look=teal", b'{"look": {"x": NaN}}', b"\xff\xfe"):
@@ -579,9 +673,44 @@ class StartTest(unittest.TestCase):
             s = app.Store(base)
         self.assertEqual(
             json.loads(s.get()[0]),
-            {"v": 1, "look": {"tabard": "teal"}, "display": {}, "quiet": {}, "scenes": {}},
+            {
+                "v": 1,
+                "look": {"tabard": "teal"},
+                "display": {},
+                "quiet": {},
+                "scenes": {},
+                "keep": {},
+            },
         )
         self.assertTrue(any('look.skin: unknown value "pale"' in line for line in logs.output))
+
+    def test_a_world_of_the_keep_the_checks_refuse_is_left_out_with_a_line(self):
+        base = tempfile.mkdtemp(prefix="kw-server-")
+        self.addCleanup(shutil.rmtree, base, True)
+        good = {"placed": {"camp": {"decor2": "kw.medieval/cask"}}, "away": []}
+        twice = {"away": ["kw.medieval/horn", "kw.medieval/horn"]}
+        with open(os.path.join(base, FILE), "w") as fh:
+            json.dump(
+                {
+                    "v": 1,
+                    "keep": {
+                        "medieval": twice,
+                        "kw.example/world.winter": good,
+                        "World X": {},
+                    },
+                },
+                fh,
+            )
+        with self.assertLogs("server", "WARNING") as logs:
+            s = app.Store(base)
+        self.assertEqual(json.loads(s.get()[0])["keep"], {"kw.example/world.winter": good})
+        self.assertEqual(
+            [line.split(":", 2)[2] for line in logs.output],
+            [
+                'settings: keep: medieval: left out: away: "kw.medieval/horn" is listed twice',
+                'settings: keep: "World X": left out: not a world: medieval or "<pack>/<world>"',
+            ],
+        )
 
     def test_a_file_that_is_not_json_counts_as_none_saved_and_is_kept_until_a_write(self):
         base = tempfile.mkdtemp(prefix="kw-server-")

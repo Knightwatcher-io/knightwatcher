@@ -2,7 +2,8 @@
 // sources of its saved level (this browser, the copy of the shared settings, the server), and
 // connect(), which keeps a store in step with the server's api/settings: the first answer, the
 // carry-over of a browser's own choices, a page with no server behind it, choices sent with PUT,
-// a refused write, and two displays sharing one server.
+// a refused write, and two displays sharing one server, a layout of the keep among what they
+// share.
 // Run with: node --test 'tests/web/**/*.test.js'
 //
 // The server here is a fake that keeps the settings as the real one does (server/store.py), and
@@ -12,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const SET = require('../../web/js/settings.js');
 
-const EMPTY = { v: 1, look: {}, display: {}, quiet: {}, scenes: {} };
+const EMPTY = { v: 1, look: {}, display: {}, quiet: {}, scenes: {}, keep: {} };
 const plain = v => JSON.parse(JSON.stringify(v));
 const WORLD = { can: { battlement: ['attack'], camp: ['attack', 'cpu_hot'], yard: ['attack', 'cpu_hot'] }, homes: { attack: 'battlement', cpu_hot: 'yard' } };
 
@@ -60,7 +61,7 @@ function display(srv, opts) {
 const look = d => d.store.now().values.look;
 
 test('the server\'s answer is taken only in the shared form, every section an object', () => {
-  assert.deepEqual(SET.sharedOf({ v: 1, look: { tabard: 'teal' } }), { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {} });
+  assert.deepEqual(SET.sharedOf({ v: 1, look: { tabard: 'teal' } }), { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {}, keep: {} });
   for (const bad of [null, [], 'x', { v: 2 }, { v: '1' }, { v: 1, look: [] }, { v: 1, display: 'large' }, { look: {} }]) assert.equal(SET.sharedOf(bad), null, JSON.stringify(bad));
 });
 
@@ -79,7 +80,7 @@ test('a page from disk, or with no copy, starts from this browser\'s choices; a 
 });
 
 test('the first answer makes the settings the server\'s, keeps a copy, and reloads the page when they differ from what it started with', async () => {
-  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: { clock: 12 }, quiet: {}, scenes: {} } });
+  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: { clock: 12 }, quiet: {}, scenes: {}, keep: {} } });
   const d = display(srv);
   assert.equal(d.store.mode(), 'local');
   await d.sync.poll(); await settle();
@@ -166,7 +167,7 @@ test('a server that cannot be reached changes nothing and is asked again', async
 });
 
 test('a choice is sent with PUT, naming the section, and nothing is written to this browser\'s key', async () => {
-  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {} } });
+  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {}, keep: {} } });
   const d = display(srv);
   await d.sync.poll(); await settle();
   d.store.choose('look', 'plume', 'gold');
@@ -185,7 +186,7 @@ test('a choice is sent with PUT, naming the section, and nothing is written to t
 });
 
 test('a refused write puts the settings back to the server\'s and says "Not saved:" with the reason', async () => {
-  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {} } });
+  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {}, keep: {} } });
   const d = display(srv);
   await d.sync.poll(); await settle();
   srv.refuse = 'look.plume: unknown value "gold"; use red';
@@ -207,7 +208,7 @@ test('a refused write puts the settings back to the server\'s and says "Not save
 });
 
 test('an answer to a poll sent before a choice does not undo it, and writes go one at a time', async () => {
-  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {} } });
+  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {}, keep: {} } });
   const d = display(srv);
   await d.sync.poll(); await settle();
   srv.hold = true;
@@ -247,7 +248,7 @@ test('two displays share one server: a choice on one reaches the other at its ne
 });
 
 test('where the copy cannot be kept the settings apply in place and the page is not reloaded', async () => {
-  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {} } });
+  const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {}, keep: {} } });
   const d = display(srv, { storage: storage({}, { setThrows: true }) });
   await d.sync.poll(); await settle();
   assert.equal(look(d).tabard, 'teal');
@@ -255,9 +256,88 @@ test('where the copy cannot be kept the settings apply in place and the page is 
 });
 
 test('the console names the shared settings when a value saved on the server is not one the page knows', async () => {
-  const srv = server({ data: { v: 1, look: { tabard: 'pink' }, display: {}, quiet: {}, scenes: {} } });
+  const srv = server({ data: { v: 1, look: { tabard: 'pink' }, display: {}, quiet: {}, scenes: {}, keep: {} } });
   const d = display(srv);
   await d.sync.poll(); await settle();
   d.store.now();
   assert.ok(d.lines.includes('knightwatcher: settings: look.tabard "pink" in the settings saved on the server is ignored: not a value the page knows'), d.lines.join('\n'));
+});
+
+/* ---- The keep: the household's decorations, shared as the fifth section --------------------------- */
+
+const D = d => 'kw.medieval/' + d;
+const HUNG = { placed: { camp: { decor1: D('hanging') } }, away: [D('horn')] };
+
+test('the server\'s answer carries the keep, and an answer from a server before the keep reads as one with none', () => {
+  assert.deepEqual(SET.sharedOf({ v: 1, keep: { medieval: HUNG } }), { v: 1, look: {}, display: {}, quiet: {}, scenes: {}, keep: { medieval: HUNG } });
+  assert.deepEqual(SET.sharedOf({ v: 1, look: {}, display: {}, quiet: {}, scenes: {} }).keep, {});
+  for (const bad of [{ v: 1, keep: [] }, { v: 1, keep: 'medieval' }]) assert.equal(SET.sharedOf(bad), null, JSON.stringify(bad));
+});
+
+test('a change of the keep on another display is applied in place at the next poll: the listeners hear of it, and the page is not reloaded', async () => {
+  const srv = server();
+  const a = display(srv), b = display(srv);
+  await a.sync.poll(); await b.sync.poll(); await settle();
+  const heard = [];
+  b.store.on(moved => heard.push(moved));
+  assert.equal(a.store.setKeep('medieval', HUNG), true);
+  await settle();
+  assert.deepEqual(srv.puts, [{ v: 1, keep: { medieval: HUNG } }], 'one write, the whole keep');
+  assert.deepEqual(a.notes, ['']);
+  await b.sync.poll(); await settle();
+  assert.deepEqual(plain(b.store.now().keep), { medieval: HUNG });
+  assert.deepEqual(heard, [false]);
+  assert.equal(b.reloads, 0, 'the keep alone changes in place');
+  assert.deepEqual(JSON.parse(b.st.m.get(SET.SHARED_KEY)).keep, { medieval: HUNG }, 'and the copy holds it');
+  // a change of the keep and a choice together reloads, as a choice alone does
+  a.store.setKeep('medieval', null); a.store.choose('look', 'tabard', 'violet'); await settle();
+  await b.sync.poll(); await settle();
+  assert.deepEqual([plain(b.store.now().keep), look(b).tabard, b.reloads], [{}, 'violet', 1]);
+  assert.deepEqual(heard, [false, true]);
+});
+
+test('the carry-over sends this browser\'s keep with its other choices', async () => {
+  const srv = server();
+  const d = display(srv, { init: { [SET.KEY]: JSON.stringify({ v: 1, look: { tabard: 'wine' }, keep: { medieval: HUNG, 'World X': {} } }) } });
+  assert.deepEqual(plain(d.store.now().keep), { medieval: HUNG }, 'the page starts from it');
+  await d.sync.poll(); await settle();
+  assert.deepEqual(srv.puts, [{ v: 1, look: { tabard: 'wine' }, keep: { medieval: HUNG } }], 'cleaned, as the server would take it');
+  assert.deepEqual(srv.data.keep, { medieval: HUNG });
+  assert.equal(d.st.m.has(SET.KEY), false);
+  // a browser with a keep alone carries it as well
+  const srv2 = server(), e = display(srv2, { init: { [SET.KEY]: JSON.stringify({ v: 1, keep: { medieval: { placed: {}, away: [] } } }) } });
+  await e.sync.poll(); await settle();
+  assert.deepEqual(srv2.puts, [{ v: 1, keep: { medieval: { placed: {}, away: [] } } }]);
+});
+
+test('a server from before the keep refuses it: "Not saved:" with its reason, and the keep goes back to the server\'s', async () => {
+  const srv = server();
+  const d = display(srv);
+  await d.sync.poll(); await settle();
+  srv.refuse = 'keep: unknown table';
+  assert.equal(d.store.setKeep('medieval', HUNG), true);
+  assert.deepEqual(plain(d.store.now().keep), { medieval: HUNG }, 'it shows at once');
+  await settle();
+  assert.deepEqual(d.notes, ['Not saved: keep: unknown table']);
+  assert.deepEqual(plain(d.store.now().keep), {}, 'back to the server\'s');
+  assert.equal(d.reloads, 0);
+  // the next drop that is taken clears the line
+  d.store.setKeep('medieval', HUNG); await settle();
+  assert.deepEqual([d.notes[1], srv.data.keep], ['', { medieval: HUNG }]);
+});
+
+test('two displays drop items in turn on one server: each write is the whole keep, the last one wins, and both end with it', async () => {
+  const srv = server();
+  const a = display(srv), b = display(srv);
+  await a.sync.poll(); await b.sync.poll(); await settle();
+  a.store.setKeep('medieval', HUNG); await settle();
+  // b has not polled since, and writes over a's entry with its own
+  const mine = { placed: { camp: { decor2: D('cask') } }, away: [] };
+  b.store.setKeep('medieval', mine); await settle();
+  b.store.setKeep('kw.example/world.winter', { placed: {}, away: [D('horn')] }); await settle();
+  assert.deepEqual(srv.puts.map(p => Object.keys(p)), [['v', 'keep'], ['v', 'keep'], ['v', 'keep']]);
+  await a.sync.poll(); await settle();
+  assert.deepEqual(plain(a.store.now().keep), plain(b.store.now().keep));
+  assert.deepEqual(plain(a.store.now().keep), { medieval: mine, 'kw.example/world.winter': { placed: {}, away: [D('horn')] } });
+  assert.equal(a.reloads + b.reloads, 0);
 });

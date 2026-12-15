@@ -1,11 +1,13 @@
 """The shared settings: what the settings screen saves for the whole deployment.
 
-One file, settings.json, in the server's data folder, holding the four sections the displays
-choose, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}}, with only the keys that
-have been saved. Every value is checked by the collector's own checks for the [look], [display],
-[quiet] and [scenes] tables of config.toml, so a value config.toml would refuse is refused here,
-in the same words. A write replaces whole sections and goes to a temporary file first, then is
-renamed into place. docs/server.md describes the store and the API.
+One file, settings.json, in the server's data folder, holding the five sections the displays
+choose, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "keep": {}}, with only the
+keys that have been saved. Every value of the first four is checked by the collector's own checks
+for the [look], [display], [quiet] and [scenes] tables of config.toml, so a value config.toml would
+refuse is refused here, in the same words. The fifth, the keep, is the household's decorations in
+each world, which config.toml has no table for: its form is checked here (check_keep), and the
+packs that give the decorations are the page's to know. A write replaces whole sections and goes to
+a temporary file first, then is renamed into place. docs/server.md describes the store and the API.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import threading
 from typing import Any
 
@@ -23,8 +26,18 @@ from collector.store import atomic_write
 
 FILE = "settings.json"
 VERSION = 1
-# The sections, in the order the file and the API give them: those of config.toml's defaults.
-SECTIONS: tuple[str, ...] = config.DEFAULT_TABLES
+# The sections, in the order the file and the API give them: those of config.toml's defaults, and
+# the keep.
+SECTIONS: tuple[str, ...] = (*config.DEFAULT_TABLES, "keep")
+# The keep's limits, which web/js/settings.js holds as KEEP. The 16 KiB cap on a body bounds the
+# rest.
+KEEP_WORLDS = 16
+KEEP_SCENES = 32
+KEEP_PLACES = 16
+KEEP_AWAY = 128
+# An id within a pack, as web/js/pack.js takes it: a scene's or a decor place's.
+LOCAL_ID = re.compile(r"[a-z][a-z0-9.-]{0,47}")
+BASE_WORLD = "medieval"
 
 log = logging.getLogger("server")
 
@@ -41,8 +54,88 @@ def _say_or(words: tuple[str, ...]) -> str:
     return f"{', '.join(words[:-1])} or {words[-1]}"
 
 
+def _long(value: Any) -> bool:
+    return isinstance(value, str) and config.LONG_NAME.fullmatch(value) is not None
+
+
+def _shown(value: Any) -> str:
+    return f'"{value}"' if isinstance(value, str) else repr(value)
+
+
+def check_keep(section: Any) -> list[str]:
+    """Every problem with the keep's form, one a line, each starting "keep:".
+
+    The keep is {<world>: {"placed": {<scene>: {<place>: <long name>}}, "away": [<long name>]}}:
+    at most KEEP_WORLDS worlds, each "medieval" or a preset's long name, with placed and away
+    both optional; at most KEEP_SCENES scenes, each a scene's name within its pack or a long name,
+    and KEEP_PLACES places in each; at most KEEP_AWAY in away, each once; and a decoration placed
+    once in a world at most, and never both placed and away. Whether a pack gives what a name
+    names is the page's to say: the server does not know the packs.
+    """
+    if not isinstance(section, dict) or len(section) > KEEP_WORLDS:
+        return [f"keep: must be a table of at most {KEEP_WORLDS} worlds"]
+    problems: list[str] = []
+    for world, entry in section.items():
+        if world != BASE_WORLD and not _long(world):
+            problems.append(f'keep: {_shown(world)}: not a world: {BASE_WORLD} or "<pack>/<world>"')
+            continue
+        w = f"keep: {world}"
+        if not isinstance(entry, dict):
+            problems.append(f"{w}: must be a table of placed and away")
+            continue
+        for key in entry:
+            if key not in ("placed", "away"):
+                problems.append(f"{w}: names an unknown key {_shown(key)}")
+        placed, away = entry.get("placed", {}), entry.get("away", [])
+        seen: set[str] = set()
+        if not isinstance(placed, dict):
+            problems.append(f"{w}: placed: must be a table of scenes")
+        elif len(placed) > KEEP_SCENES:
+            problems.append(f"{w}: placed: too many scenes, at most {KEEP_SCENES}")
+        else:
+            for scene, places in placed.items():
+                if LOCAL_ID.fullmatch(scene) is None and not _long(scene):
+                    problems.append(f"{w}: placed: {_shown(scene)}: not a scene's name")
+                    continue
+                at = f"{w}: placed: {scene}"
+                if not isinstance(places, dict):
+                    problems.append(f"{at}: must be a table of places")
+                    continue
+                if len(places) > KEEP_PLACES:
+                    problems.append(f"{at}: too many places, at most {KEEP_PLACES}")
+                    continue
+                for place, name in places.items():
+                    if LOCAL_ID.fullmatch(place) is None:
+                        problems.append(f"{at}: {_shown(place)}: not a place's id")
+                    elif not _long(name):
+                        problems.append(
+                            f'{at}: {place}: must be a long name, "<pack>/<decoration>"'
+                        )
+                    elif name in seen:
+                        problems.append(f"{w}: {name} is placed twice")
+                    else:
+                        seen.add(name)
+        if not isinstance(away, list) or len(away) > KEEP_AWAY:
+            problems.append(f"{w}: away: must be a list of at most {KEEP_AWAY} long names")
+            continue
+        listed: set[str] = set()
+        for name in away:
+            if not _long(name):
+                problems.append(
+                    f'{w}: away: {_shown(name)}: must be a long name, "<pack>/<decoration>"'
+                )
+                continue
+            if name in listed:
+                problems.append(f"{w}: away: {_shown(name)} is listed twice")
+            elif name in seen:
+                problems.append(f"{w}: {name} is both placed and away")
+            listed.add(name)
+    return problems
+
+
 def check(body: Any) -> dict[str, dict[str, Any]]:
-    """The sections a write names, each checked as config.toml's table of that name is.
+    """The sections a write names, each checked as config.toml's table of that name is, and the
+    keep by check_keep.
 
     body is the parsed JSON of a PUT: an object naming one or more sections, and optionally
     "v": 1. A section given as {} clears it. Raises Refused with every problem, in the words a bad
@@ -60,7 +153,9 @@ def check(body: Any) -> dict[str, dict[str, Any]]:
     given = {k: v for k, v in body.items() if k in SECTIONS}
     if not given and not problems:
         problems.append(f"name one or more of {_say_or(SECTIONS)}")
-    problems += config.check_defaults(given)
+    problems += config.check_defaults({k: v for k, v in given.items() if k != "keep"})
+    if "keep" in given:
+        problems += check_keep(given["keep"])
     if problems:
         raise Refused(problems)
     return copy.deepcopy(given)
@@ -68,6 +163,26 @@ def check(body: Any) -> dict[str, dict[str, Any]]:
 
 def _empty() -> dict[str, dict[str, Any]]:
     return {s: {} for s in SECTIONS}
+
+
+def _load_keep(given: dict[str, Any]) -> dict[str, Any]:
+    """The keep as the file holds it, world by world: a world check_keep refuses, or one past the
+    first KEEP_WORLDS, is left out with a line in the log naming it and its first problem."""
+    out: dict[str, Any] = {}
+    for world, entry in given.items():
+        name = world if world == BASE_WORLD or _long(world) else _shown(world)
+        if len(out) >= KEEP_WORLDS:
+            log.warning(
+                "settings: keep: %s: left out: at most %d worlds are kept", name, KEEP_WORLDS
+            )
+            continue
+        problems = check_keep({world: entry})
+        if problems:
+            first = problems[0].removeprefix(f"keep: {name}: ")
+            log.warning("settings: keep: %s: left out: %s", name, first)
+        else:
+            out[world] = copy.deepcopy(entry)
+    return out
 
 
 class Store:
@@ -85,8 +200,9 @@ class Store:
 
     def _load(self) -> dict[str, dict[str, Any]]:
         """The settings in the file, each key checked; a key the checks refuse is left out with a
-        line in the log, and a file that cannot be read at all counts as none saved. The file is
-        left as it is until the next write."""
+        line in the log, and a file that cannot be read at all counts as none saved. The keep is
+        read world by world, a world check_keep refuses left out with a line and the rest kept.
+        The file is left as it is until the next write."""
         out = _empty()
         try:
             with open(self.path, encoding="utf-8") as fh:
@@ -107,6 +223,9 @@ class Store:
             given = raw.get(section, {})
             if not isinstance(given, dict):
                 log.warning("settings: %s: %s is not an object, so it is left out", FILE, section)
+                continue
+            if section == "keep":
+                out["keep"] = _load_keep(given)
                 continue
             for key, value in given.items():
                 problems = config.check_defaults({section: {key: value}})

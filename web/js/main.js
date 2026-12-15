@@ -135,12 +135,21 @@
       dcItems.push([item.slice(0, at), item.slice(at + 1, c), d]);
     }
   }
-  /* The keep entry dc= gives for the world world: its placements, each decoration by its long name. */
+  /* The keep entry dc= gives for the world world: its placements, each decoration by its long name;
+     or, once the Decorate page has changed them on this display, what it made of them (dcOwn),
+     which is not saved. */
+  const dcOwn = {};
   function dcEntry(world) {
+    if (Object.prototype.hasOwnProperty.call(dcOwn, world)) return dcOwn[world];
     const own = typeof world === 'string' && world.indexOf('/') > 0 ? world.slice(0, world.indexOf('/')) : 'kw.medieval', placed = {};
     for (const [scene, place, d] of dcItems) (placed[scene] = placed[scene] || {})[place] = d.indexOf('/') > 0 ? d : own + '/' + d;
     return { placed };
   }
+  /* The Decorate page's hooks: ds=<scene> opens it on that scene, dp=<decoration> chooses an item as
+     a tap would, and dg=<decoration>:<x>,<y> holds one at that point of the grid as a drag would,
+     for the screenshots. A decoration is named by its long name or its id in the world's pack. */
+  const dgHook = (rawHook('dg') || '').match(/^([\w./-]+):(-?\d+),(-?\d+)$/);
+  const decorHooks = { scene: hv('ds'), pick: hv('dp'), drag: dgHook ? { id: dgHook[1], x: +dgHook[2], y: +dgHook[3] } : null };
   /* Served, the page starts from its copy of the shared settings, if it has one, until the server
      answers; from disk there is no server to ask. ?demo in the address forces the demo, which asks
      the server nothing either: no state file, no shared settings and no display check-in, so the
@@ -437,7 +446,13 @@
     else { Object.assign(E.input, KW.ui.extras(LIVE_TURN_MS), { helmet: S.h }); KW.ui.again(); }
     shownTime = ''; tick(); fit();
   });
-  const screen = KW.settings.mount({ store, surface, info: () => ({ version: ownVersion, mode, view: lastGood }), time: () => (freeze ? KW.hooks.t : performance.now()) });
+  /* With dc=, the Decorate page changes what the address placed, on this display alone (dcOwn). */
+  const keepHook = !dcItems ? null : {
+    entry: world => dcEntry(world),
+    set(world, entry) { dcOwn[world] = entry; settle(); E.invalidate(); }
+  };
+  const screen = KW.settings.mount({ store, surface, info: () => ({ version: ownVersion, mode, view: lastGood }), time: () => (freeze ? KW.hooks.t : performance.now()),
+    keep: keepHook, decorate: decorHooks });
 
   /* ---- The shared settings ------------------------------------------------------------------------
      Served, the page asks api/settings beside it at start and with every fetch of the state file,

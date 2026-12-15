@@ -428,6 +428,20 @@ SHOTS=(
   "settings-world-tablet|bar=0&t=2300&is=camp&set=world|1480,924"
   "settings-world-changed|bar=0&t=2300&is=camp&set=world&tb=forest&arm=one|1480,924"
   "settings-status-world|bar=0&t=2300&is=camp&set=status&tb=forest&sc=disk_full:camp|1480,924"
+  # the Decorate page on the camp, with the world's own layout, at 960 by 600, on the tablet and on
+  # the desktop; an item of the stores chosen (dp=), the cellar's places lit where it fits and dim
+  # where it does not; a placed item chosen, PUT AWAY in place of the tray's label; and mid-drag
+  # (dg=): the horn lifted off the scene over the tray, the horn over the camp's free place, and the
+  # candle from the tray over the cellar's shelf
+  "settings-decorate|bar=0&t=2300&is=battlement&set=decorate&ds=camp"
+  "settings-decorate-tablet|bar=0&t=2300&is=battlement&set=decorate&ds=camp|1480,924"
+  "settings-decorate-desktop|bar=0&t=2300&is=battlement&set=decorate&ds=camp|1920,1080"
+  "settings-decorate-chosen|bar=0&t=2300&is=battlement&set=decorate&ds=cellar&dp=hanging|1480,924"
+  "settings-decorate-chosen-small|bar=0&t=2300&is=battlement&set=decorate&ds=cellar&dp=hanging"
+  "settings-decorate-picked|bar=0&t=2300&is=battlement&set=decorate&ds=camp&dp=horn|1920,1080"
+  "settings-decorate-drag|bar=0&t=2300&is=battlement&set=decorate&ds=camp&dg=horn:480,690"
+  "settings-decorate-drag-tablet|bar=0&t=2300&is=battlement&set=decorate&ds=camp&dg=horn:820,430|1480,924"
+  "settings-decorate-drag-desktop|bar=0&t=2300&is=battlement&set=decorate&ds=cellar&dg=candle:300,230|1920,1080"
   # the mouser cat. Every shot above shows it resting at its spot, calico; these show it in the
   # ginger coat (pc=) at each of its eight spots, and catching. A fly of f= comes at -5000 ms, or
   # at fa=; one fly in the house while streaming buzzes until 13730, and the cat sits up alert from

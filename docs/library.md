@@ -144,7 +144,7 @@ speech bubble twice each, the gear at rest, and the house and the smithy); see
 A loaded pack is frozen: `{ ok: true, id, version, name, licence, format, provides, signed, data,
 own, swatches, decorations, sums }`, with `world` after them for a pack of format 1.1, where `data` is the pack as read, `own` its palettes resolved,
 `swatches` its swatches resolved, `decorations` each decoration's groups, compiled keyframes and
-`cost`, with, for a pack of format 1.6, its shapes compiled as two lists of records, `still` and
+`cost` (`KW.world.decorationOf` gives one by its long name), with, for a pack of format 1.6, its shapes compiled as two lists of records, `still` and
 `moving`, and `movingCost`, the moving part's cost, and `sums` each item's shapes and cost as `{ parts, view, rest }`, each `{ n, cost }`, with
 `stowed` after them for a weapon that has a stowed view (format 1.2).
 `world` holds what the counts step found for the world sections: `{ scenes, cast, props, stamps }`

@@ -524,6 +524,11 @@ test('the pack\'s decor places are the layout\'s, and its world owns the eight i
   for (const n of ['kw.medieval/camp', 'nowhere', null]) assert.equal(m.W.decorPlaces(n), null, String(n));
   assert.equal(loadDecor([]).W.decorPlaces('camp'), null);
   assert.equal(loadDecor([before16()]).W.decorPlaces('camp'), null);
+  // the compiled decoration a long name names, which the Decorate page draws and names; none for a
+  // name no pack the page has loaded gives, a short name, or a pack before 1.6
+  assert.deepEqual([m.W.decorationOf(M('hanging')).name, plain(m.W.decorationOf(M('lantern')).box)], ['Wall hanging', [28, 48]]);
+  for (const n of [M('urn'), 'kw.example/urn', 'horn', null]) assert.equal(m.W.decorationOf(n), null, String(n));
+  assert.equal(loadDecor([before16()]).W.decorationOf(M('horn')), null);
   // nothing is placed until a layout is put in use, and then, with no keep, the default
   assert.equal(m.W.keep, null);
   assert.equal(m.W.useKeep('medieval', null, false), true);
@@ -585,7 +590,7 @@ test('a placed decoration is drawn where its place puts it: its still part after
 
 test('the layout: the owner\'s placements first, each item once, then the world\'s default in each place left empty, but what was put away', () => {
   const m = loadDecor();
-  // decor-draft.md 5.1's household: the lantern moved to the camp, the wall hanging in the yard and
+  // an invented household's keep: the lantern moved to the camp, the wall hanging in the yard and
   // the house's shield put away
   const entry = { placed: { camp: { decor2: M('lantern') }, yard: { decor2: M('hanging') } }, away: [M('shield')] };
   assert.equal(m.W.useKeep('medieval', entry, false), true);
