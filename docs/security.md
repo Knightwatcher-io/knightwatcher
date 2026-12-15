@@ -242,8 +242,9 @@ port, so it gets less than the collector:
   at most 1,000 ids, is written at most once a minute, is never served, and no post is logged.
   The collector sends the count alone, never an id.
 - A write to the shared settings is JSON of at most 16 KiB, checked by the collector's own rules,
-  and refused when a browser says it comes from a page at another address. It can change only how
-  the displays look.
+  the decorations' layout, which config.toml has no table for, by the server's own; and it is
+  refused when a browser says it comes from a page at another address. It can change only how the
+  displays look.
 - The admin page changes what the collector watches, so it is behind a password of at least 12
   characters, and off without one. The password is compared in constant time, each wrong one is
   answered after a second, and five wrong in a row from one address pause signing in from that
