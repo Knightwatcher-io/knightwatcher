@@ -39,6 +39,7 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `skyFell(name, e)` | what `sky.js` calls when the sky of the scene `name` throws while drawing ([When a part throws](#when-a-part-throws)) |
 | `useKeep(world, entry, only)`, `keep` | put in use the decorations' layout of the world the settings choose, `'medieval'` or a preset's long name, from that world's entry of the shared keep or `null`, and say what it is: `{ world, free, placed, stores, ignored }`, or `null` before the first call; `useKeep` returns whether the layout changed ([Decorations](#decorations)) |
 | `decorPlaces(scene)` | the decor places of a scene as `KW.scenes` names it, from its compiled scene, or `null` where it draws no decorations: a code scene, a scene of a pack before 1.6 or one with no places |
+| `decorationOf(long)` | the compiled decoration a long name names, `"<pack>/<decoration>"`, as the packs the last `start` loaded give it, or `null` for a name no loaded pack of format 1.6 gives, or a short name; the settings screen's Decorate page draws and names an item by it |
 | `withoutDecor(fn)` | runs `fn` with nothing placed in any scene, and returns what it returns, for a picture of a scene as its own pack draws it |
 | `others` | what the last `start` found of the other world packs, `{ packs, parts, faults }`, or `null` before it |
 | `MEDIEVAL`, `PROPS`, `WORDS`, `OVERLAY` | `'kw.medieval'`, `'props.medieval'`, `'words.medieval'`, `'overlay.phosphor'` |

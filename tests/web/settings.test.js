@@ -2,8 +2,9 @@
 // their order (the address's hooks, this display's saved choices, the defaults in the state file,
 // the page's own), the values each level may hold, the browser's storage and what happens when it
 // refuses, the reset of a section, the look and the engine's input made from them, the 12-hour
-// clock, the quiet rotation in web/js/engine.js, the monarch's skin in web/js/scenes/court.js, and
-// a knight drawn from the base pack in every combination the settings offer.
+// clock, the quiet rotation in web/js/engine.js, the monarch's skin in web/js/scenes/court.js,
+// a knight drawn from the base pack in every combination the settings offer, and the keep: its
+// cleaning, the store's setKeep, the Decorate page's writes and its build at three sizes.
 // Run with: node --test 'tests/web/**/*.test.js'
 //
 // The pure part of settings.js loads under Node as it is. The engine, the court and the knight run
@@ -218,7 +219,7 @@ test('a choice is saved under one key as version 1 with the contract\'s names, a
   assert.equal(a.s.choose('display', 'clock', 12), true);
   assert.equal(a.s.choose('quiet', 'scenes', ['house', 'battlement']), true);
   assert.equal(told, 3);
-  assert.deepEqual(JSON.parse(st.m.get('knightwatcher.settings')), { v: 1, look: { skin: 'deep' }, display: { clock: 12 }, quiet: { scenes: ['house', 'battlement'] }, scenes: {} });
+  assert.deepEqual(JSON.parse(st.m.get('knightwatcher.settings')), { v: 1, look: { skin: 'deep' }, display: { clock: 12 }, quiet: { scenes: ['house', 'battlement'] }, scenes: {}, keep: {} });
   const b = store({ storage: st });
   assert.deepEqual([b.s.now().values.look.skin, b.s.now().from.look.skin], ['deep', 'saved']);
   assert.equal(b.s.now().values.display.clock, 12);
@@ -274,9 +275,9 @@ test('the reset of a section clears only that section\'s saved choices, which th
   assert.equal(r.values.quiet.minutes, 60);
   assert.equal(told, 1);
   assert.equal(s.own('look'), false);
-  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: { clock: 12 }, quiet: { minutes: 60 }, scenes: {} });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: { clock: 12 }, quiet: { minutes: 60 }, scenes: {}, keep: {} });
   s.reset('display'); s.reset('quiet');
-  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: {} });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: {}, keep: {} });
   assert.equal(told, 3);
 });
 
@@ -500,7 +501,7 @@ test('a choice of scene is saved under scenes, read back, and reset; a text save
   const st = storage(), a = store({ storage: st });
   assert.equal(a.s.choose('scenes', 'cpu_hot', 'camp'), true);
   assert.equal(a.s.choose('scenes', 'pi_silent', 'battlement'), true);
-  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: { cpu_hot: 'camp', pi_silent: 'battlement' } });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: { cpu_hot: 'camp', pi_silent: 'battlement' }, keep: {} });
   const b = store({ storage: st });
   assert.deepEqual([b.s.now().values.scenes.cpu_hot, b.s.now().from.scenes.cpu_hot], ['camp', 'saved']);
   assert.ok(b.s.own('scenes'));
@@ -515,7 +516,7 @@ test('a choice of scene is saved under scenes, read back, and reset; a text save
   assert.ok(Object.values(r.from.scenes).every(f => f === 'built-in'));
   assert.deepEqual(old.lines, []);
   assert.equal(old.s.choose('scenes', 'attack', 'yard'), true);
-  assert.deepEqual(JSON.parse(old.st.m.get(SET.KEY)), { v: 1, look: { skin: 'deep', monarch: 'c' }, display: { clock: 12 }, quiet: { minutes: 30 }, scenes: { attack: 'yard' } });
+  assert.deepEqual(JSON.parse(old.st.m.get(SET.KEY)), { v: 1, look: { skin: 'deep', monarch: 'c' }, display: { clock: 12 }, quiet: { minutes: 30 }, scenes: { attack: 'yard' }, keep: {} });
 });
 
 /* ---- The engine, the court and the knight in a sandbox ------------------------------------------ */
@@ -999,4 +1000,240 @@ test('the status page\'s Weather entry: off, the reading in the display\'s clock
   assert.deepEqual([SET.creditOn(view()), SET.creditOn({ weather: null, weatherRefused: true }), SET.creditOn({ weather: null }), SET.creditOn(null)], [true, true, false, false]);
   assert.match(entry, /a\.target = '_blank'; a\.rel = 'noopener noreferrer';/);
   assert.match(entry, /p\.appendChild\(link\(C\.name, C\.url\)\); p\.appendChild\(document\.createTextNode\(', '\)\); p\.appendChild\(link\(C\.licence, C\.licenceUrl\)\);/);
+});
+
+/* ---- The keep: the household's decorations in each world ----------------------------------------- */
+
+/* The screen's parts, KW.settings.screen, from settings.js run with a document, each result made a
+   plain value of this realm. */
+const SCREEN = (() => {
+  const box = vm.createContext({ window: {}, document: {}, console: { info() {}, warn() {} } });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), box, { filename: 'js/settings.js' });
+  const scr = box.window.KW.settings.screen;
+  return new Proxy(scr, { get: (o, k) => (typeof o[k] === 'function' ? (...a) => { const v = o[k](...a); return v === undefined ? v : plain(v); } : o[k]) });
+})();
+const D = d => 'kw.medieval/' + d;
+/* The medieval world's decorations as its pack gives them: the eight it owns and its layout. */
+const OWNS = ['banner', 'shield', 'horn', 'lantern', 'herbs', 'candle', 'cask', 'hanging'].map(D);
+const LAYOUT = { battlement: { decor1: D('lantern') }, camp: { decor1: D('horn') }, yard: { decor1: D('banner') }, house: { decor1: D('shield') }, smithy: { decor1: D('herbs') } };
+const MEDIEVAL_W = { free: OWNS, layout: LAYOUT };
+
+test('the keep is cleaned by the server\'s rules, entry by entry, each thing left out with a line and the rest kept', () => {
+  const lines = [], clean = raw => { lines.length = 0; return plain(SET.clean('keep', raw, 'saved', [], l => lines.push(l), null)); };
+  const ok = { medieval: { placed: { camp: { decor2: D('cask') }, 'kw.example/lodge': { decor1: D('horn') } }, away: [D('shield')] }, 'kw.example/world.winter': {} };
+  assert.deepEqual(clean(ok), { medieval: ok.medieval, 'kw.example/world.winter': { placed: {}, away: [] } });
+  assert.deepEqual(lines, []);
+  // a world that is not one; an entry that is not an object; a key of neither kind
+  assert.deepEqual(clean({ 'World X': {}, medieval: 3 }), {});
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /keep\.World X .* is ignored: not a world: medieval or "<pack>\/<world>"/);
+  assert.deepEqual(clean({ medieval: { layout: {}, away: [] } }), { medieval: { placed: {}, away: [] } });
+  assert.match(lines[0], /keep\.medieval\.layout .* is ignored: not a key of the keep: placed or away/);
+  // a scene or a place that is not a name, a value that is not a long name: that entry alone
+  assert.deepEqual(clean({ medieval: { placed: { 'Camp!': { decor1: D('horn') }, camp: { 'Decor 1': D('horn'), decor1: 'horn', decor2: D('banner') } } } }),
+    { medieval: { placed: { camp: { decor2: D('banner') } }, away: [] } });
+  assert.deepEqual(lines.map(l => l.replace(/^.* is ignored: /, '')), ['not a scene\'s name', 'not a place\'s id', 'not a decoration\'s long name, "<pack>/<decoration>"']);
+  // placed twice, listed twice, both placed and away: the first kept
+  assert.deepEqual(clean({ medieval: { placed: { camp: { decor1: D('horn') }, yard: { decor2: D('horn') } }, away: [D('banner'), D('banner'), D('horn')] } }),
+    { medieval: { placed: { camp: { decor1: D('horn') } }, away: [D('banner')] } });
+  assert.deepEqual(lines.map(l => l.replace(/^.* is ignored: /, '')), ['it is placed already', 'it is listed twice', 'it is placed']);
+  // the limits: 16 worlds, 32 scenes, 16 places, 128 away
+  const many = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => f(i)));
+  assert.equal(Object.keys(clean(many(17, i => ['kw.example/world.w' + i, {}]))).length, 16);
+  assert.equal(Object.keys(clean({ medieval: { placed: many(33, i => ['s' + i, { decor1: D('d' + i) }]) } }).medieval.placed).length, 32);
+  assert.equal(Object.keys(clean({ medieval: { placed: { camp: many(17, i => ['p' + i, D('d' + i)]) } } }).medieval.placed.camp).length, 16);
+  assert.equal(clean({ medieval: { away: Array.from({ length: 129 }, (_, i) => D('d' + i)) } }).medieval.away.length, 128);
+  assert.deepEqual(SET.KEEP, { worlds: 16, scenes: 32, places: 16, away: 128 });
+  assert.deepEqual(SET.SECTIONS, ['look', 'display', 'quiet', 'scenes', 'keep']);
+  assert.deepEqual(SET.LEVEL_SECTIONS, ['look', 'display', 'quiet', 'scenes']);
+});
+
+test('the store gives the saved keep, cleaned, beside what the display shows; a change of the keep alone tells the listeners with false', () => {
+  const st = storage(saved({ look: { skin: 'deep' }, keep: { medieval: { placed: { camp: { decor2: D('cask') } }, away: [] }, 'Nowhere': {} } }));
+  const { s, lines } = store({ storage: st });
+  assert.deepEqual(plain(s.now().keep), { medieval: { placed: { camp: { decor2: D('cask') } }, away: [] } });
+  assert.equal(lines.filter(l => l.includes('keep.Nowhere')).length, 1);
+  // the keep is no level: it changes nothing the display shows, and the address cannot set it
+  assert.equal(s.now().values.look.skin, 'deep');
+  assert.equal(Object.hasOwn(s.now().values, 'keep'), false);
+  const told = [];
+  s.on(moved => told.push(moved));
+  assert.equal(s.setKeep('medieval', { placed: { camp: { decor1: D('hanging') } }, away: [D('horn')] }), true);
+  assert.deepEqual(told, [false]);
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)).keep, { medieval: { placed: { camp: { decor1: D('hanging') } }, away: [D('horn')] } });
+  // the same entry again changes nothing; a choice of look is a change of what the display shows
+  s.setKeep('medieval', { placed: { camp: { decor1: D('hanging') } }, away: [D('horn')] });
+  assert.equal(s.choose('look', 'skin', 'tan'), true);
+  assert.deepEqual(told, [false, true]);
+  // an entry the keep would not hold, or a world that is not one, saves nothing
+  for (const [w, e] of [['medieval', { placed: { camp: { decor1: 'horn' } } }], ['medieval', { away: 'horn' }], ['World X', {}], ['medieval', 3]]) assert.equal(s.setKeep(w, e), false, JSON.stringify([w, e]));
+  assert.deepEqual(told, [false, true]);
+  // an entry with both empty is kept: it holds the world's own layout back
+  assert.equal(s.setKeep('medieval', { placed: {}, away: [] }), true);
+  assert.deepEqual(plain(s.now().keep), { medieval: { placed: {}, away: [] } });
+  // null removes the world's entry, which puts its own layout back
+  assert.equal(s.setKeep('medieval', null), true);
+  assert.deepEqual(plain(s.now().keep), {});
+  assert.deepEqual(told, [false, true, false, false]);
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)).keep, {});
+});
+
+test('each world keeps its own entry of the keep: choosing a world, and the reset of a section, leave it as it is', () => {
+  const st = storage(), { s } = store({ storage: st });
+  s.setKeep('medieval', { placed: { camp: { decor2: D('cask') } }, away: [] });
+  s.setKeep('kw.example/world.winter', { placed: {}, away: [D('horn')] });
+  const keep = plain(s.now().keep);
+  assert.deepEqual(s.chooseWorld('medieval'), []);
+  s.reset('look'); s.reset('scenes');
+  assert.deepEqual(plain(s.now().keep), keep);
+  assert.deepEqual(Object.keys(keep), ['medieval', 'kw.example/world.winter']);
+  // the seventeenth world is refused, the sixteen kept
+  for (let i = 0; i < 14; i++) assert.equal(s.setKeep('kw.example/world.w' + i, {}), true);
+  assert.equal(s.setKeep('kw.example/world.w14', {}), false);
+  assert.equal(s.setKeep('medieval', {}), true, 'a world already kept may change');
+});
+
+test('decorate writes what the owner sees: a change puts one item up or away, and nothing comes out of the stores by itself', () => {
+  const dec = (entry, op) => SCREEN.decorate(entry, op, MEDIEVAL_W);
+  const shown = entry => SCREEN.decorLayout(entry, MEDIEVAL_W);
+  // from the stores to a free place
+  assert.deepEqual(dec(null, { place: ['camp', 'decor2', D('cask')] }), { placed: { camp: { decor2: D('cask') } }, away: [] });
+  // into a place that shows an item of the layout: that item goes to the stores, and stays there
+  const e1 = dec(null, { place: ['camp', 'decor1', D('hanging')] });
+  assert.deepEqual(e1, { placed: { camp: { decor1: D('hanging') } }, away: [D('horn')] });
+  assert.equal(SCREEN.decorWhere(shown(e1), D('horn')), null);
+  // an item of the layout moved to another place, and its own place left empty
+  const e2 = dec(null, { place: ['camp', 'decor2', D('lantern')] });
+  assert.deepEqual(e2, { placed: { camp: { decor2: D('lantern') } }, away: [] });
+  assert.deepEqual(shown(e2).battlement, undefined);
+  // an item of the layout put away, and put back up, where it leaves away
+  const e3 = dec(null, { away: D('horn') });
+  assert.deepEqual(e3, { placed: {}, away: [D('horn')] });
+  assert.deepEqual(dec(e3, { place: ['camp', 'decor1', D('horn')] }), { placed: { camp: { decor1: D('horn') } }, away: [] });
+  // an item of the stores put away again: an empty entry, which is kept, not the layout
+  const e4 = dec({ placed: { camp: { decor2: D('cask') } }, away: [] }, { away: D('cask') });
+  assert.deepEqual(e4, { placed: {}, away: [] });
+  assert.deepEqual(SCREEN.decorStores(shown(e4), MEDIEVAL_W), [D('candle'), D('cask'), D('hanging')]);
+  // a place the owner filled, filled again: the item there goes to the stores, not to away
+  assert.deepEqual(dec({ placed: { camp: { decor2: D('hanging') } }, away: [] }, { place: ['camp', 'decor2', D('cask')] }), { placed: { camp: { decor2: D('cask') } }, away: [] });
+  // an item of the layout the change would bring out of the stores, its place freed, goes to away
+  assert.deepEqual(dec({ placed: { camp: { decor1: D('hanging') } }, away: [] }, { place: ['yard', 'decor2', D('hanging')] }),
+    { placed: { yard: { decor2: D('hanging') } }, away: [D('horn')] });
+  // a move from a place to another, within the owner's placements; away in order, each once
+  assert.deepEqual(dec({ placed: { camp: { decor2: D('cask') } }, away: [D('shield'), D('banner')] }, { place: ['cellar', 'decor2', D('cask')] }),
+    { placed: { cellar: { decor2: D('cask') } }, away: [D('banner'), D('shield')] });
+  // what decorate is given is not changed
+  const given = { placed: { camp: { decor2: D('cask') } }, away: [] }, copy = plain(given);
+  dec(given, { away: D('cask') });
+  assert.deepEqual(given, copy);
+});
+
+/* The page's scripts as index.html loads them, but the carriers and the files that drive the page,
+   with the medieval pack started: its KW, built once. */
+let pageKW = null;
+function withMedieval() {
+  if (pageKW) return pageKW;
+  const index = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
+  const page = [...index.matchAll(/<script src="([^"?]+)"><\/script>/g)].map(m => m[1]).filter(f => !f.startsWith('packs/') && !['js/demo.js', 'js/main.js'].includes(f));
+  const quiet = new Proxy({}, { set() { return true; }, get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}) });
+  const box = vm.createContext({ window: {}, console: { info() {}, warn() {} }, document: { createElement: () => ({ width: 0, height: 0, getContext: () => quiet }) } });
+  for (const f of page) { if (box.window.KW) box.KW = box.window.KW; vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f }); }
+  pageKW = box.window.KW;
+  pageKW.knight.start([], false);
+  pageKW.world.start([SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'))], true);
+  return pageKW;
+}
+
+test('the layout decorate works from is the one the page draws: KW.world.useKeep\'s, for the same entry', () => {
+  const KW = withMedieval(), W = KW.world, fits = (d, s, p) => { const pl = W.decorPlaces(s); return !!(pl && pl[p] && KW.pack.fitsPlace(W.decorationOf(d), pl[p])); };
+  const w = { free: OWNS, layout: LAYOUT, fits };
+  const entries = [null, { placed: {}, away: [] }, { placed: { camp: { decor1: D('hanging') } }, away: [D('horn')] }, { placed: { camp: { decor1: D('hanging') } }, away: [] },
+    { placed: { battlement: { decor1: D('horn') }, cellar: { decor2: D('cask') } }, away: [D('shield')] }, { placed: { house: { decor1: D('banner') }, nowhere: { decor1: D('cask') } }, away: [] }];
+  for (const e of entries) {
+    W.useKeep('medieval', e, false);
+    assert.deepEqual(SCREEN.decorLayout(e, w), plain(W.keep.placed), JSON.stringify(e));
+    assert.deepEqual(SCREEN.decorStores(SCREEN.decorLayout(e, w), w), plain(W.keep.stores), JSON.stringify(e));
+  }
+});
+
+/* The settings screen at the three sizes the Decorate page is drawn for, as measured in a headless
+   browser: the rail's height, and the scene's picture as the page draws it, at the scale
+   min(W / 960, H / 600) of the room above the bar. */
+const SIZES = [
+  { size: '960 by 600', small: true, rail: 467, scene: [542, 339] },
+  { size: '1480 by 924, the tablet', small: false, rail: 748, scene: [934, 584] },
+  { size: '1920 by 1080', small: false, rail: 904, scene: [1183, 740] }
+];
+
+test('the Decorate page at the three sizes: the rail\'s nine entries fit it, every place\'s touch area is at least 48 by 48 about its box, and the tray\'s page fits', () => {
+  // the rail: nine entries, Decorate second after World, spaced as settings.css spaces them
+  const src = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), css = fs.readFileSync(path.join(WEB, 'css/settings.css'), 'utf8');
+  const pages = [...src.match(/const PAGES = \{([\s\S]*?)\n {4}\};/)[1].matchAll(/^ {6}([a-z]+): \{/gm)].map(m => m[1]);
+  assert.deepEqual(pages.slice(0, 3), ['world', 'decorate', 'knight']);
+  assert.equal(pages.length, 9);
+  const px = (re, text) => +(text.match(re) || [])[1];
+  const small = css.slice(css.indexOf('@media (max-width: 1200px), (max-height: 760px)'));
+  const full = { button: px(/\.kws-rail button \{[^}]*min-height: (\d+)px/, css), gap: px(/\.kws-rail \{[^}]*gap: (\d+)px/, css), pad: 2 * px(/--gap: (\d+)px/, css) };
+  const sm = { button: px(/\.kws-rail button \{[^}]*min-height: (\d+)px/, small), gap: px(/\.kws-rail \{[^}]*gap: (\d+)px/, small),
+    pad: px(/\.kws-rail \{[^}]*padding-top: (\d+)px/, small) + px(/\.kws-rail \{[^}]*padding-bottom: (\d+)px/, small) };
+  assert.deepEqual([full, sm], [{ button: 56, gap: 6, pad: 32 }, { button: 48, gap: 2, pad: 12 }]);
+  const stack = r => pages.length * r.button + (pages.length - 1) * r.gap + r.pad;
+  assert.deepEqual([stack(full), stack(sm)], [584, 460]);
+  // the 1280 by 800 of the settings shot has 624 for the rail
+  for (const z of SIZES.concat({ size: '1280 by 800', small: false, rail: 624 })) assert.ok(stack(z.small ? sm : full) <= z.rail, z.size);
+
+  // the places: at the scene's scale at each size, min(W / 960, H / 600), every place of every
+  // scene has a touch area of at least TOUCH both ways, its box inside it at the scale, centred,
+  // and within one scene no two touch areas overlap
+  const W = withMedieval().world, scenes = SCREEN.decorScenes(Object.keys(withMedieval().scenes), n => W.decorPlaces(n));
+  assert.deepEqual(scenes, ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court']);
+  for (const z of SIZES) {
+    const s = Math.min(z.scene[0] / 960, z.scene[1] / 600);
+    for (const scene of scenes) {
+      const areas = Object.entries(W.decorPlaces(scene)).map(([id, pl]) => {
+        const a = SCREEN.touchArea(pl, s), b = SCREEN.placeBox(pl), at = z.size + ': ' + scene + '.' + id;
+        assert.ok(a.width >= SCREEN.TOUCH && a.height >= SCREEN.TOUCH, at);
+        assert.ok(Math.abs(a.inner.width - (b[2] - b[0]) * s) < 1e-9 && Math.abs(a.inner.height - (b[3] - b[1]) * s) < 1e-9, at);
+        assert.ok(Math.abs(a.left + a.inner.left - b[0] * s) < 1e-9 && Math.abs(a.top + a.inner.top - b[1] * s) < 1e-9, at);
+        assert.ok(Math.abs(2 * a.inner.left + a.inner.width - a.width) < 1e-9 && Math.abs(2 * a.inner.top + a.inner.height - a.height) < 1e-9, at);
+        return [at, a];
+      });
+      for (const [i, [n1, a]] of areas.entries()) for (const [n2, c] of areas.slice(i + 1)) {
+        assert.ok(a.left + a.width <= c.left || c.left + c.width <= a.left || a.top + a.height <= c.top || c.top + c.height <= a.top, n1 + ' against ' + n2);
+      }
+    }
+  }
+  // the house's 48 by 48 place is 27 pixels across at 960 by 600, and its touch area 48
+  const house = SCREEN.touchArea(W.decorPlaces('house').decor1, Math.min(542 / 960, 339 / 600));
+  assert.deepEqual([Math.round(house.inner.width), house.width], [27, 48]);
+
+  // the tray: whatever the count, a page's tiles, and the arrows when there is more than a page,
+  // fit the room the tiles have, with at least one tile a page
+  for (const [tile, gap] of [[116, 8], [132, 10]]) {
+    for (let avail = 120; avail <= 1400; avail += 7) {
+      for (let n = 0; n <= 16; n++) {
+        const per = SCREEN.trayPer(n, avail, tile, gap, SCREEN.TOUCH), used = per * tile + (per - 1) * gap + (n > per ? 2 * (SCREEN.TOUCH + gap) : 0);
+        assert.ok(per >= 1, [tile, avail, n].join());
+        if (per > 1) assert.ok(used <= avail, [tile, avail, n, per, used].join());
+      }
+    }
+  }
+});
+
+test('the Decorate page\'s words: each item by its name, how it goes up and its size, each place by what it takes', () => {
+  const W = withMedieval().world, dec = d => W.decorationOf(D(d)), L = SCREEN.decorLines;
+  assert.equal(SCREEN.sceneTitle('yard', {}), 'The training yard');
+  assert.equal(SCREEN.sceneTitle('kw.example/scene.glade', { titles: { 'kw.example/scene.glade': 'Glade' } }), 'The glade');
+  assert.equal(L.chosen(dec('lantern')), 'Lantern: it hangs or stands, 28 by 48. Tap a lit place, or drag it there.');
+  assert.equal(L.none(dec('cask')), 'No free place here takes the small cask: it stands, 32 by 40.');
+  assert.equal(L.picked(dec('horn')), 'Hunting horn: drag it to another place, or off the scene to put it away.');
+  assert.equal(L.up(dec('hanging'), 'The cellar', 'cellar'), 'Wall hanging is up in the cellar.');
+  assert.equal(L.up(dec('candle'), 'The battlement', 'battlement'), 'Candlestick is up on the battlement.');
+  assert.equal(L.away(dec('shield')), dec('shield').name + ' is in the stores.');
+  const camp = W.decorPlaces('camp');
+  assert.equal(L.place('The camp', 2, camp.decor2, null), 'The camp, place 2: free. Takes an item that hangs, up to 64 by 64.');
+  assert.equal(L.place('The camp', 1, camp.decor1, dec('horn')), 'The camp, place 1: the hunting horn.');
+  assert.equal(L.place('The cellar', 2, W.decorPlaces('cellar').decor2, null), 'The cellar, place 2: free. Takes an item that stands on a surface, up to 48 by 56.');
+  assert.deepEqual(SCREEN.keepLines([{ scene: 'camp', place: 'decor1', decoration: 'kw.medieval/urn', reason: 'no pack the page has loaded gives it' }], {}),
+    [['The camp, place decor1', ': kw.medieval/urn. No pack the page has loaded gives it.']]);
 });

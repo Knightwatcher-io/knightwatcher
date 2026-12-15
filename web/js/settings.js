@@ -83,13 +83,22 @@
   /* The scenes section's keys are condition ids, and which of them take part depends on what the
      scenes can act (see offered); KEYS.scenes is filled per store from the world it is given. */
   const KEYS = { look: Object.keys(ONE_OF.look), display: Object.keys(ONE_OF.display), quiet: Object.keys(SCHEMA.quiet), scenes: [] };
-  const SECTIONS = Object.keys(KEYS);
+  /* The sections the levels set, config.toml's tables, which resolve() works out; and the sections
+     saved, in this browser and on the server: those and the keep, the household's decorations in
+     each world (docs/display.md, The shared settings). The keep has no key of the contract, no
+     default and no level but the saved one; the address's dc= says what is placed in its stead
+     (main.js). KEEP holds its limits, server/store.py's. */
+  const LEVEL_SECTIONS = Object.keys(KEYS);
+  const SECTIONS = LEVEL_SECTIONS.concat('keep');
+  const KEEP = { worlds: 16, scenes: 32, places: 16, away: 128 };
   const MINUTES = { least: SCHEMA.quiet.minutes.min, most: SCHEMA.quiet.minutes.max };
   /* A long name, "<pack>/<id>", which a key marked long takes besides its short names: the
      schema's long_name, which tests/web/settings-schema.test.js holds this equal to. The look's two
      tables, items and devices, and the keys each may hold. */
   const LONG = /^[a-z][a-z0-9-]{1,31}(\.[a-z0-9-]{1,31}){0,3}\/[a-z][a-z0-9.-]{0,47}$/;
   const isLong = v => typeof v === 'string' && LONG.test(v);
+  /* An id within a pack, as pack.js takes it: a scene's or a decor place's. */
+  const LOCAL = /^[a-z][a-z0-9.-]{0,47}$/;
   const TABLES = {};
   for (const k of KEYS.look) if (SCHEMA.look[k].keys) TABLES[k] = SCHEMA.look[k].keys;
   /* The parts a world sets (docs/display.md, Worlds): every key of the look but the world itself, the
@@ -398,17 +407,65 @@
     return out;
   }
 
+  /* The keep, cleaned by the rules server/store.py checks it by: at most 16 worlds, each 'medieval'
+     or a preset's long name, holding placed, { <scene>: { <place>: <pack>/<decoration> } }, of at
+     most 32 scenes (a scene as KW.scenes names it) and 16 places each, and away, a list of at most
+     128 long names; a decoration placed once in a world, and never both placed and away. What
+     breaks a rule is left out, entry by entry, with no(key, value, why); the rest is kept in the
+     order given, each world as { placed, away }. Whether a pack the page has loaded gives what is
+     named is for KW.world.useKeep to say. */
+  function cleanKeep(raw, no) {
+    const out = {};
+    const notLong = 'not a decoration\'s long name, "<pack>/<decoration>"';
+    for (const w of Object.keys(raw)) {
+      const e = raw[w];
+      if (Object.keys(out).length >= KEEP.worlds) { no(w, e, 'more than ' + KEEP.worlds + ' worlds'); continue; }
+      if (w !== BASE_WORLD && !isLong(w)) { no(w, e, 'not a world: medieval or "<pack>/<world>"'); continue; }
+      if (!isObj(e)) { no(w, e, 'not an object'); continue; }
+      for (const k of Object.keys(e)) if (k !== 'placed' && k !== 'away') no(w + '.' + k, e[k], 'not a key of the keep: placed or away');
+      const one = { placed: {}, away: [] }, used = new Set(), placed = has(e, 'placed') ? e.placed : {}, away = has(e, 'away') ? e.away : [];
+      if (!isObj(placed)) no(w + '.placed', placed, 'not an object');
+      else for (const s of Object.keys(placed)) {
+        const at = w + '.placed.' + s, m = placed[s];
+        if (Object.keys(one.placed).length >= KEEP.scenes) { no(at, m, 'more than ' + KEEP.scenes + ' scenes'); continue; }
+        if (!LOCAL.test(s) && !isLong(s)) { no(at, m, 'not a scene\'s name'); continue; }
+        if (!isObj(m)) { no(at, m, 'not an object'); continue; }
+        const o = {};
+        for (const p of Object.keys(m)) {
+          const d = m[p];
+          if (Object.keys(o).length >= KEEP.places) no(at + '.' + p, d, 'more than ' + KEEP.places + ' places');
+          else if (!LOCAL.test(p)) no(at + '.' + p, d, 'not a place\'s id');
+          else if (!isLong(d)) no(at + '.' + p, d, notLong);
+          else if (used.has(d)) no(at + '.' + p, d, 'it is placed already');
+          else { o[p] = d; used.add(d); }
+        }
+        if (Object.keys(o).length) one.placed[s] = o;
+      }
+      if (!Array.isArray(away)) no(w + '.away', away, 'not a list');
+      else for (const d of away) {
+        if (one.away.length >= KEEP.away) no(w + '.away', d, 'more than ' + KEEP.away + ' decorations');
+        else if (!isLong(d)) no(w + '.away', d, notLong);
+        else if (one.away.includes(d)) no(w + '.away', d, 'it is listed twice');
+        else if (used.has(d)) no(w + '.away', d, 'it is placed');
+        else one.away.push(d);
+      }
+      out[w] = one;
+    }
+    return out;
+  }
+
   /* One section of one level, with only the keys and values the page knows. say(line, fault) is
      told of each thing left out, fault being { section, key, value, where, why }. ready is the list
      of builds the packs make ready: a build outside it is left out as well. world is what the page
      has loaded (see worldOf): a long name it has not loaded is left out, and so is a scene that
      cannot act the condition it is given. A long name the page has loaded is kept as the name it
-     stands for, kw.medieval/props.medieval as 'medieval'. */
+     stands for, kw.medieval/props.medieval as 'medieval'. The keep is cleaned by cleanKeep. */
   function clean(section, raw, where, ready, say, world) {
     const out = {};
     if (raw === undefined || raw === null) return out;
     if (!isObj(raw)) { say('knightwatcher: settings: ' + section + ' in ' + WHERE[where] + ' is not an object, so it is ignored', { section, key: null, value: raw, where, why: 'not an object' }); return out; }
     const no = (k, v, why) => say('knightwatcher: settings: ' + section + '.' + k + ' ' + show(v) + ' in ' + WHERE[where] + ' is ignored: ' + why, { section, key: k, value: v, where, why });
+    if (section === 'keep') return cleanKeep(raw, no);
     const W = worldOf(world), named = (kind, v) => (typeof v === 'string' && has(W.names[kind], v) ? W.names[kind][v] : null);
     const unknown = (v, what) => (isLong(v) ? 'no pack the page has loaded gives ' + what : 'not ' + (what === 'it' ? 'a value' : what.replace(/^that/, 'a')) + ' the page knows');
     if (section === 'scenes') {
@@ -508,7 +565,7 @@
       if (lv) masked.push({ section: sec, key: sub === undefined ? k : k + '.' + sub, level: lv, value });
       return wl ? [given, 'world'] : [own, 'built-in'];
     };
-    for (const sec of SECTIONS) {
+    for (const sec of LEVEL_SECTIONS) {
       values[sec] = {}; from[sec] = {};
       // the scenes section has a key for each condition that takes part, which the page's own holds,
       // and for each a level gives another world's scene
@@ -701,8 +758,8 @@
 
   /* ---- This display's saved choices ------------------------------------------------------------
      One key in the browser's storage, KEY, holding { "v": 1, "look": {...}, "display": {...},
-     "quiet": {...}, "scenes": {...} } with the contract's names and values; a text saved before
-     there was a scenes section reads as it did. Every read and write is wrapped, since
+     "quiet": {...}, "scenes": {...}, "keep": {...} } with the contract's names and values; a text
+     saved before there was a scenes section, or a keep, reads as it did. Every read and write is wrapped, since
      a browser may refuse storage outright; the choices then last until the page is reloaded. */
   function load(storage, say) {
     let text = null;
@@ -726,8 +783,9 @@
 
   /* ---- The shared settings ------------------------------------------------------------------------
      The server's answer at api/settings, { "v": 1, "look": {...}, "display": {...}, "quiet": {...},
-     "scenes": {...} } with only the keys saved (docs/server.md), as { v, look, display, quiet,
-     scenes } with every section an object, or null when it is not in that form. */
+     "scenes": {...}, "keep": {...} } with only the keys saved (docs/server.md), as { v, look,
+     display, quiet, scenes, keep } with every section an object, or null when it is not in that
+     form. A server from before the keep gives none, and the keep reads as empty. */
   function sharedOf(j) {
     if (!isObj(j) || j.v !== VERSION) return null;
     for (const sec of SECTIONS) if (has(j, sec) && !isObj(j[sec])) return null;
@@ -748,7 +806,9 @@
      storage (it may throw); pack, a function returning the base pack in use or null; world, a
      function returning what the scenes can act ({ can, homes }, see worldOf), which in the page
      defaults to what the loaded scenes and KW.state declare; say, where the console lines go (each
-     said once). The store tells each listener on() added whenever what the display shows changes. */
+     said once). The store tells each listener on() added whenever what the display shows or the
+     keep changes, with true when what the display shows changed apart from the keep, which applies
+     in place (main.js gives it to KW.world.useKeep). */
   function create(o) {
     o = isObj(o) ? o : {};
     const said = new Set(), sayTo = typeof o.say === 'function' ? o.say : line => { if (typeof console !== 'undefined') console.warn(line); };
@@ -761,7 +821,7 @@
        copy of the shared settings, until the server answers (only with o.cache, which main.js sets
        when the page is served); 'server', the shared settings the server gave. */
     const cached = o.cache ? loadCache(storage) : null;
-    let src = cached ? 'cache' : 'local', saved = cached ? cached : load(storage, say), defaults = null, last = '', sender = null;
+    let src = cached ? 'cache' : 'local', saved = cached ? cached : load(storage, say), defaults = null, last = '', lastShown = '', sender = null;
     const listeners = [];
     const sections = () => { const out = {}; for (const sec of SECTIONS) out[sec] = isObj(saved[sec]) ? JSON.parse(JSON.stringify(saved[sec])) : {}; return out; };
     /* A choice made on this display: kept in the browser with no server, sent to the server
@@ -771,7 +831,7 @@
     const loaded = () => { const w = worldOf(world()); return Object.assign({}, w, { items: Object.assign(itemsOf(pack()), w.items), gear: Object.assign(gearOf(pack()), w.gear) }); };
     const levelOf = (raw, where, ready, w, note) => {
       const out = {};
-      for (const sec of SECTIONS) out[sec] = clean(sec, isObj(raw) ? raw[sec] : undefined, where, ready, note, w);
+      for (const sec of LEVEL_SECTIONS) out[sec] = clean(sec, isObj(raw) ? raw[sec] : undefined, where, ready, note, w);
       return out;
     };
     const cleanSaved = (sec, raw, quiet) => clean(sec, raw, 'saved', buildsOf(pack()), quiet ? () => {} : say, loaded());
@@ -784,20 +844,24 @@
       if (own) Object.assign(levels, { hook: levelOf(hooks, 'hook', ready, w, note), saved: levelOf(saved, src === 'local' ? 'saved' : 'shared', ready, w, note) });
       return Object.assign(resolve(levels, builtIn(p, w), w), { ignored });
     }
-    const now = () => resolved(true);
-    /* What the display shows, as text to compare: what was ignored, and where, changes nothing on
-       screen. */
-    const shownKey = () => { const r = now(); delete r.ignored; return JSON.stringify(r); };
+    /* The saved keep, cleaned (see cleanKeep): each world's entry, { placed, away }. */
+    const keepOf = quiet => clean('keep', saved.keep, src === 'local' ? 'saved' : 'shared', [], quiet ? () => {} : say, null);
+    /* What the display shows, and keep, the saved keep. */
+    const now = () => Object.assign(resolved(true), { keep: keepOf(false) });
+    /* What the display shows apart from the keep, as text to compare: what was ignored, and where,
+       changes nothing on screen. */
+    const shownKey = () => { const r = resolved(true); delete r.ignored; return JSON.stringify(r); };
     /* What the display would show with no hooks and no saved choices: the defaults over the page's
        own. */
     const fallback = () => resolved(false);
     function changed() {
-      const key = shownKey();
+      const shown = shownKey(), key = shown + '\n' + JSON.stringify(keepOf(true));
       if (key === last) return;
-      last = key;
-      for (const fn of listeners) fn();
+      const moved = shown !== lastShown;
+      last = key; lastShown = shown;
+      for (const fn of listeners) fn(moved);
     }
-    last = shownKey();
+    lastShown = shownKey(); last = lastShown + '\n' + JSON.stringify(keepOf(true));
     return {
       now, fallback,
       /* Saves value for section.key on this display. A value the page does not know is refused
@@ -825,6 +889,27 @@
         saved = Object.assign({}, saved, { look: { world: one.world }, quiet, scenes: {} });
         commit(['look', 'quiet', 'scenes']); changed();
         return cleared;
+      },
+      /* Saves the world's entry of the keep ({ placed, away }, or null to remove it, which puts the
+         world's own layout back) on this display, in one write naming the keep. Each world keeps
+         its own entry: choosing another world leaves it as it is. Returns false, saving nothing,
+         for a world that is neither 'medieval' nor a long name, or an entry the keep would not hold
+         as it is (see cleanKeep). */
+      setKeep(world, entry) {
+        if (world !== BASE_WORLD && !isLong(world)) return false;
+        const keep = keepOf(true);
+        if (entry === null || entry === undefined) {
+          if (!has(keep, world)) return true;
+          delete keep[world];
+        } else {
+          let left = 0;
+          const one = clean('keep', { [world]: entry }, 'saved', [], () => { left++; }, null);
+          if (left || !has(one, world) || (!has(keep, world) && Object.keys(keep).length >= KEEP.worlds)) return false;
+          keep[world] = one[world];
+        }
+        saved = Object.assign({}, saved, { keep });
+        commit(['keep']); changed();
+        return true;
       },
       /* Saves the part id for the key k on this display, in one write naming the look: an item of
          any loaded pack for the slot k chooses (helmet, weapon for main and the rest) goes into
@@ -899,11 +984,13 @@
       /* The saved level, every section an object, as a write to the server sends it. */
       sections,
       /* Takes the shared settings (as sharedOf gives them) as the saved level, from now on
-         choices are sent to the server, and returns whether what the display shows changed. */
+         choices are sent to the server, and returns whether what the display shows changed apart
+         from the keep: a change of the keep alone is applied in place, with no reload, since the
+         scenes' keys hold what is placed (KW.world.useKeep). The listeners hear of either. */
       shared(j) {
         const before = shownKey();
         src = 'server'; saved = {};
-        for (const sec of SECTIONS) saved[sec] = JSON.parse(JSON.stringify(j[sec]));
+        for (const sec of SECTIONS) saved[sec] = isObj(j[sec]) ? JSON.parse(JSON.stringify(j[sec])) : {};
         changed();
         return shownKey() !== before;
       },
@@ -1036,7 +1123,7 @@
     return Object.assign({ can, hosts, homes }, cat);
   }
 
-  const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
+  const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, SECTIONS, LEVEL_SECTIONS, KEEP, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
     isLong, isPart, itemId, itemChoices, itemsOf, buildsOf, buildName, buildChoices, lookOf, builtIn, worldOf, worldParts, offered, clean, resolve, knightLook, greyed, engineInput, clock, usageLines,
     WEATHER_WORDS, WIND_WORDS, RAIN_WORDS, WEATHER_CREDIT, weatherOn, creditOn, weatherLines, displayWords,
     load, save, sharedOf, create, connect, pageWorld };
@@ -1217,9 +1304,13 @@
     }
     const st = W.status || {};
     // a part that threw while drawing says so in a sentence of its own, "The scene camp threw while
-    // drawing: ..."; a compile fault's reason is the path the compiler names, as it is
-    const why = f => (f.step === 'draw' ? f.reason.charAt(0).toUpperCase() + f.reason.slice(1) : f.reason);
-    for (const f of st.faults || []) out.push([SCENE_NAMES[f.scene] || f.scene, ': drawn from code. ' + why(f)]);
+    // drawing: ..."; a compile fault's reason is the path the compiler names, as it is. A scene's
+    // fault says what is lost by its step: a sky that threw leaves the scene without its sky, and a
+    // decoration that threw leaves the scene without it; the rest send the scene to the code's.
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const why = f => (f.step === 'draw' ? cap(f.reason) : f.reason);
+    const lost = { sky: ': drawn without its sky. ', decor: ': drawn without a decoration. ' };
+    for (const f of st.faults || []) out.push([SCENE_NAMES[f.scene] || f.scene, has(lost, f.step) ? lost[f.step] + cap(f.reason) : ': drawn from code. ' + why(f)]);
     for (const f of (W.props || {}).faults || []) out.push([f.kind, ': drawn from code. ' + why(f)]);
     for (const f of (W.devices || {}).faults || []) out.push([f.kind, ': the base world\'s drawing, not ' + f.set + '\'s: ' + f.reason + '.']);
     for (const f of (W.cast || {}).faults || []) out.push([f.member, ': drawn from code. ' + why(f)]);
@@ -1392,8 +1483,147 @@
     const more = listOf(W.scenes, n => W.names.scene[n] === n && W.scenes[n].quiet);
     return grouped(base.concat(more).map(id => ({ id })), C, r.values.look.world).map(g => ({ world: g.world, name: g.name, scenes: g.choices.map(c => c.id) }));
   }
+
+  /* ---- The Decorate page's working ---------------------------------------------------------------
+     A world's decorations, w: { free, layout, fits }. free is the long names the world owns, in its
+     order; layout is where the world itself puts them, { <scene>: { <place>: <long name> } }, each
+     scene as KW.scenes names it; fits(d, scene, place) says whether the decoration d may go in the
+     place, and with no fits every place takes every item. An entry is the world's entry of the keep,
+     { placed, away }, or null. */
+  const DECOR_ORDER = ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court'];
+  /* What stands in each place with the entry over the world's layout, as KW.world.useKeep works it
+     out: { <scene>: { <place>: <long name> } }. The entry's placements first, each decoration once
+     and only one the world owns and the place takes; then the layout's, in each place still empty,
+     but for a decoration placed already or put away. */
+  function decorLayout(entry, w) {
+    const W = isObj(w) ? w : {}, owned = new Set(Array.isArray(W.free) ? W.free : []), fits = typeof W.fits === 'function' ? W.fits : () => true;
+    const L = isObj(W.layout) ? W.layout : {}, e = isObj(entry) ? entry : {}, mine = isObj(e.placed) ? e.placed : {};
+    const out = {}, used = new Set(), away = new Set(Array.isArray(e.away) ? e.away : []);
+    const ok = (s, p, d) => owned.has(d) && !used.has(d) && fits(d, s, p);
+    const put = (s, p, d) => { (out[s] = out[s] || {})[p] = d; used.add(d); };
+    for (const s of Object.keys(mine)) for (const p of Object.keys(isObj(mine[s]) ? mine[s] : {})) if (ok(s, p, mine[s][p])) put(s, p, mine[s][p]);
+    for (const s of Object.keys(L)) for (const p of Object.keys(isObj(L[s]) ? L[s] : {})) {
+      const d = L[s][p];
+      if (!(out[s] && has(out[s], p)) && !away.has(d) && ok(s, p, d)) put(s, p, d);
+    }
+    return out;
+  }
+  /* Where the layout puts d: [scene, place], or null when it is in the stores. */
+  function decorWhere(lay, d) {
+    for (const s of Object.keys(lay)) for (const p of Object.keys(lay[s])) if (lay[s][p] === d) return [s, p];
+    return null;
+  }
+  /* The stores: what the world owns that the layout puts nowhere, in free's order. */
+  const decorStores = (lay, w) => (isObj(w) && Array.isArray(w.free) ? w.free : []).filter(d => !decorWhere(lay, d));
+  /* The entry after one change, op: { place: [scene, place, d] }, d put up in the place, from the
+     stores or from another place, and what stood there to the stores; or { away: d }, d to the
+     stores. The page writes what the owner sees, so nothing comes out of the stores by itself: an
+     item of the world's layout goes into away when it goes to the stores, and so does any the
+     change would bring out of them by freeing its place; an item put up leaves away. Returns the
+     new entry, { placed, away }, away in order. An entry with both empty is a real entry: it holds
+     the world's layout back (docs/display.md, the settings screen's Decorate). */
+  function decorate(entry, op, w) {
+    const W = isObj(w) ? w : {}, L = isObj(W.layout) ? W.layout : {}, free = Array.isArray(W.free) ? W.free : [];
+    const e = isObj(entry) ? entry : {}, before = decorLayout(entry, W);
+    const keep = { placed: isObj(e.placed) ? JSON.parse(JSON.stringify(e.placed)) : {}, away: Array.isArray(e.away) ? e.away.slice() : [] };
+    const byLayout = d => Object.keys(L).some(s => isObj(L[s]) && Object.keys(L[s]).some(p => L[s][p] === d));
+    const mine = d => Object.keys(keep.placed).some(s => Object.keys(keep.placed[s]).some(p => keep.placed[s][p] === d));
+    const unplace = d => { for (const s of Object.keys(keep.placed)) for (const p of Object.keys(keep.placed[s])) if (keep.placed[s][p] === d) delete keep.placed[s][p]; };
+    if (isObj(op) && Array.isArray(op.place) && op.place.length === 3) {
+      const [s, p, d] = op.place, was = before[s] ? before[s][p] : undefined;
+      unplace(d);
+      keep.away = keep.away.filter(n => n !== d);
+      if (was && was !== d) { unplace(was); if (byLayout(was)) keep.away.push(was); }
+      (keep.placed[s] = keep.placed[s] || {})[p] = d;
+    } else if (isObj(op) && typeof op.away === 'string') {
+      unplace(op.away);
+      if (byLayout(op.away)) keep.away.push(op.away);
+    }
+    for (;;) {
+      const after = decorLayout(keep, W), back = free.filter(d => decorWhere(after, d) && !decorWhere(before, d) && !mine(d) && !keep.away.includes(d));
+      if (!back.length) break;
+      keep.away.push(...back);
+    }
+    for (const s of Object.keys(keep.placed)) if (!Object.keys(keep.placed[s]).length) delete keep.placed[s];
+    keep.away = keep.away.filter((d, i) => keep.away.indexOf(d) === i).sort();
+    return keep;
+  }
+  /* The scenes the Decorate page steps through: those of names that placesOf(scene) gives places
+     for, the seven of the base world in the order battlement, camp, house, yard, cellar, smithy,
+     court, then any other in the order given. */
+  function decorScenes(names, placesOf) {
+    const all = Array.isArray(names) ? names : [];
+    const order = DECOR_ORDER.filter(s => all.includes(s)).concat(all.filter(s => !DECOR_ORDER.includes(s)));
+    return order.filter(s => { const p = placesOf(s); return isObj(p) && Object.keys(p).length > 0; });
+  }
+  /* A decor place's box on the grid, [x0, y0, x1, y1]: an item hangs from the middle of a hang
+     place's top, and stands on the middle of any other's foot (pack.js, decorOrigin). */
+  const placeBox = pl => (pl.kind === 'hang' ? [pl.x - pl.w / 2, pl.y, pl.x + pl.w / 2, pl.y + pl.h] : [pl.x - pl.w / 2, pl.y - pl.h, pl.x + pl.w / 2, pl.y]);
+  /* A place's button over the scene drawn at s CSS pixels to the grid pixel: at least TOUCH by
+     TOUCH about the box's middle, with the box itself, inner, inside it; in CSS pixels. */
+  const TOUCH = 48;
+  function touchArea(pl, s) {
+    const b = placeBox(pl), w = (b[2] - b[0]) * s, h = (b[3] - b[1]) * s, W = Math.max(TOUCH, w), H = Math.max(TOUCH, h);
+    return { left: b[0] * s - (W - w) / 2, top: b[1] * s - (H - h) / 2, width: W, height: H, inner: { left: (W - w) / 2, top: (H - h) / 2, width: w, height: h } };
+  }
+  /* The free place nearest the point g on the grid that takes the item of box [w, h], measured from
+     the middle of the item as it would stand there to g; open(place) says whether a place is free
+     and takes it. null when none does. */
+  function snapPlace(places, box, g, open) {
+    let best = null, bd = Infinity;
+    for (const p of Object.keys(places)) {
+      if (!open(p)) continue;
+      const pl = places[p], top = pl.kind === 'hang' ? pl.y : pl.y - box[1], d = Math.hypot(pl.x - g[0], top + box[1] / 2 - g[1]);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+  /* The tray's tiles a page shows: as many tiles of width tile, gap apart, as avail holds, or with
+     more than that, as many as it holds beside the two arrows, each arrow wide. At least one. */
+  function trayPer(n, avail, tile, gap, arrow) {
+    const per = Math.max(1, Math.floor((avail + gap) / (tile + gap)));
+    return n > per ? Math.max(1, Math.floor((avail - 2 * (arrow + gap) + gap) / (tile + gap))) : per;
+  }
+  /* ---- The Decorate page's words. dec is a compiled decoration ({ name, fits, box }). */
+  /* How it goes up: 'hangs', 'stands' or 'hangs or stands'; an item that fits a surface or a floor
+     stands. */
+  function decorKinds(fits) {
+    const f = Array.isArray(fits) ? fits : [], h = f.includes('hang'), s = f.includes('floor') || f.includes('surface');
+    return h && s ? 'hangs or stands' : h ? 'hangs' : 'stands';
+  }
+  const boxWords = box => box[0] + ' by ' + box[1];
+  const PLACE_TAKES = { hang: 'an item that hangs', floor: 'an item that stands on the floor', surface: 'an item that stands on a surface' };
+  /* A scene's title, the page's own name for it, 'The camp'; another pack's scene by its name. */
+  function sceneTitle(scene, cat) {
+    if (has(SCENE_NAMES, scene)) return 'The ' + lowerFirst(SCENE_NAMES[scene]);
+    const t = isObj(cat) && isObj(cat.titles) && typeof cat.titles[scene] === 'string' ? cat.titles[scene] : '';
+    return t ? 'The ' + lowerFirst(t) : scene;
+  }
+  /* The lines of the page, each by what it says. */
+  const decorLines = {
+    /* a place for a screen reader, n counting the scene's places from 1 */
+    place: (title, n, pl, dec) => title + ', place ' + n + ': ' + (dec ? 'the ' + lowerFirst(dec.name) + '.' : 'free. Takes ' + (PLACE_TAKES[pl.kind] || 'an item') + ', up to ' + pl.w + ' by ' + pl.h + '.'),
+    chosen: dec => dec.name + ': it ' + decorKinds(dec.fits) + ', ' + boxWords(dec.box) + '. Tap a lit place, or drag it there.',
+    picked: dec => dec.name + ': drag it to another place, or off the scene to put it away.',
+    // an item stands on the battlement, and is in any other scene
+    up: (dec, title, scene) => dec.name + ' is up ' + (scene === 'battlement' ? 'on ' : 'in ') + lowerFirst(title) + '.',
+    away: dec => dec.name + ' is in the stores.',
+    none: dec => 'No free place here takes the ' + lowerFirst(dec.name) + ': it ' + decorKinds(dec.fits) + ', ' + boxWords(dec.box) + '.',
+    refused: dec => 'That place does not take the ' + lowerFirst(dec.name) + '.',
+    reset: 'Back to the world\'s own layout. Everything else is in the stores.',
+    empty: 'Everything you own is up. Drag an item off the scene to put it away.',
+    code: 'The scenes are drawn from code, which has no decorations: the medieval pack could not be used (see Status).',
+    bare: 'This world\'s scenes have no places for decorations.',
+    hook: 'Set by the address: not saved.'
+  };
+  /* The Status page's lines for the keep's entries left out (KW.world.keep.ignored): [what, why],
+     'The camp, place decor1' and ': kw.medieval/urn. No pack the page has loaded gives it.' */
+  function keepLines(ignored, cat) {
+    return (Array.isArray(ignored) ? ignored : []).map(f => [sceneTitle(f.scene, cat) + ', place ' + f.place, ': ' + f.decoration + '. ' + f.reason.charAt(0).toUpperCase() + f.reason.slice(1) + '.']);
+  }
   api.screen = { DEVICE_KINDS, partKeys, changedParts, partLabel, valueName, chosenLine, deviceRows, devicesAfter, fallbackLines,
-    slotOf, drawnValue, worldOfValue, roleLabels, grouped, changedLine, knightRows, patronRows, castRows, sceneRows, quietGroups, noFoeLine, hostsFoe };
+    slotOf, drawnValue, worldOfValue, roleLabels, grouped, changedLine, knightRows, patronRows, castRows, sceneRows, quietGroups, noFoeLine, hostsFoe,
+    DECOR_ORDER, TOUCH, decorLayout, decorWhere, decorStores, decorate, decorScenes, placeBox, touchArea, snapPlace, trayPer, decorKinds, sceneTitle, decorLines, keepLines };
 
   function mount(o) {
     const store = o.store, K = KW.knight, D = KW.draw, V = KW.view, P = KW.props, U = V.U;
@@ -1424,8 +1654,14 @@
       if (!pics.has(key)) { const cv = document.createElement('canvas'); cv.width = V.HW; cv.height = V.HH; onGrid(cv.getContext('2d'), () => paint(cv)); pics.set(key, cv); }
       return pics.get(key);
     }
+    /* What is placed in the scene name, as text for a picture's key, so that a picture of a scene
+       is painted again when what is placed in it changes (KW.world.useKeep); '' with nothing. */
+    const placedKey = name => {
+      const k = KW.world && KW.world.keep, m = k && isObj(k.placed) && typeof name === 'string' ? k.placed[name] : null;
+      return m ? '|d:' + Object.keys(m).map(p => p + '=' + m[p]).join(',') : '';
+    };
     function scenePicture(name, helmetIndoors) {
-      return picture('scene|' + name, () => {
+      return picture('scene|' + name + placedKey(name), () => {
         const sc = KW.scenes[name], o2 = K.pose('idle', 2300);
         o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = helmetIndoors ? true : sc.helmet !== false; if (sc.sword === false) o2.sword = false;
         const s = sceneState(sc, o2, { id: 'a', skin: null, hair: null, robe: null });
@@ -1474,10 +1710,10 @@
        in the first of its own world's scenes it has one in, cropped about its spot. */
     const HOME_CROP = { x: 700, y: 400, w: 260, h: 200 };
     function petHome(id, coat0, helmetIndoors) {
-      const coat = coatId(coat0), key = 'pethome|' + id + '|' + coat + '|' + helmetIndoors;
+      const coat = coatId(coat0), pet0 = petOf(id), home = pet0 && pet0.spots && !has(pet0.spots, 'house') ? Object.keys(pet0.spots).find(n => KW.scenes[n]) : null, at = home || 'house';
+      const key = 'pethome|' + id + '|' + coat + '|' + helmetIndoors + placedKey(at);
       if (!pics.has(key)) {
-        const big = document.createElement('canvas'), pet0 = petOf(id); big.width = V.HW; big.height = V.HH;
-        const home = pet0 && pet0.spots && !has(pet0.spots, 'house') ? Object.keys(pet0.spots).find(n => KW.scenes[n]) : null, at = home || 'house';
+        const big = document.createElement('canvas'); big.width = V.HW; big.height = V.HH;
         const pet = pet0, sc = KW.scenes[at], o2 = K.pose('idle', 2300);
         o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = helmetIndoors ? true : sc.helmet !== false; if (sc.sword === false) o2.sword = false;
         onGrid(big.getContext('2d'), () => {
@@ -1693,8 +1929,8 @@
     }
     /* A world's card: its picture scene, with the knight in the world's own look, painted once. */
     function worldPicture(id, helmetIndoors) {
-      return picture('world|' + id + '|' + helmetIndoors, () => {
-        const cat = store.catalogue(), w = cat.worlds[id] || {}, s = cat.names.scene[w.picture], name = s && KW.scenes[s] ? s : KW.scenes[w.picture] ? w.picture : BASE_PICTURE;
+      const cat = store.catalogue(), w = cat.worlds[id] || {}, s = cat.names.scene[w.picture], name = s && KW.scenes[s] ? s : KW.scenes[w.picture] ? w.picture : BASE_PICTURE;
+      return picture('world|' + id + '|' + helmetIndoors + placedKey(name), () => {
         const look = store.worldLook(id), now = knightLook(store.now()), swap = !same(look, now);
         if (swap) K.look(look);
         try {
@@ -1826,11 +2062,288 @@
       return pics.get(key);
     }
 
+    /* ---- The Decorate page --------------------------------------------------------------------------
+       The household's decorations in the world in use (docs/display.md, The Decorate page): a scene
+       with its decor places, under it the scene's name between two arrows and the tray of the
+       stores. An item is dragged from the tray to a place, from a place to another or off the scene
+       to the stores; or chosen by a tap, and put up by a tap on a lit place. Each change is one write
+       of the keep (store.setKeep); with the address's dc=, one change of what it places, which this
+       display alone shows (o.keep: entry(world) and set(world, entry)). o.decorate holds the
+       address's ds=, dp= and dg=, taken the first time the page is built. */
+    const DRAG_PX = 8, NOTE_MS = 4000;
+    const keepHook = isObj(o.keep) ? o.keep : null;
+    const dc = { scene: null, pick: null, drag: null, press: null, page: 0, note: '', noteAt: 0, hooks: isObj(o.decorate) ? o.decorate : null, P: null, renders: 0 };
+    const ghost = el('canvas', 'kdc-ghost'); ghost.hidden = true; kws.appendChild(ghost);
+    const smallWindow = () => !!(window.matchMedia && window.matchMedia('(max-width: 1200px), (max-height: 760px)').matches);
+    const decOf = d => (KW.world && KW.world.decorationOf ? KW.world.decorationOf(d) : null);
+    /* The world in use's decorations: { world, pack, free, layout, own, fits } (see decorate). own is
+       the layout its pack gives, each scene as KW.scenes names it and each item by its long name;
+       layout is own, or none with dc=, which places exactly what it names. */
+    function decorWorld() {
+      const W = KW.world, k = W.keep, wd = store.catalogue().worlds[k.world] || {}, pack = typeof wd.pack === 'string' ? wd.pack : 'kw.medieval';
+      const pre = isObj(wd.preset) && isObj(wd.preset.keep) && isObj(wd.preset.keep.layout) ? wd.preset.keep.layout : {}, own = {};
+      for (const s of Object.keys(pre)) {
+        const scene = pack === 'kw.medieval' ? s : pack + '/' + s;
+        for (const p of Object.keys(isObj(pre[s]) ? pre[s] : {})) (own[scene] = own[scene] || {})[p] = pack + '/' + pre[s][p];
+      }
+      const fits = (d, s, p) => { const pl = W.decorPlaces(s); return !!(pl && has(pl, p) && KW.pack.fitsPlace(decOf(d), pl[p])); };
+      return { world: k.world, pack, free: k.free.slice(), layout: keepHook ? {} : own, own, fits };
+    }
+    const entryOf = world => (keepHook ? keepHook.entry(world) : store.now().keep[world] || null);
+    function dropNote(text) { dc.note = text; dc.noteAt = performance.now(); }
+    /* Runs fn, which may change the keep and so render the page through the store's listener, and
+       renders it when it did not. */
+    function thenRender(fn) { const n = dc.renders; fn(); if (dc.renders === n) render(); }
+    /* One change, op (see decorate), with the line that says what it did. */
+    function decorWrite(op, line) {
+      const w = decorWorld(), next = decorate(entryOf(w.world), op, w);
+      dropNote(line);
+      thenRender(() => { if (keepHook) keepHook.set(w.world, next); else store.setKeep(w.world, next); });
+    }
+    /* The scene without its decorations, as the Scenes page draws it, painted once and kept. */
+    function barePicture(name, helmetIndoors) {
+      return picture('bare|' + name + '|' + helmetIndoors, () => KW.world.withoutDecor(() => {
+        const sc = KW.scenes[name], o2 = K.pose('idle', 2300);
+        o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = helmetIndoors ? true : sc.helmet !== false; if (sc.sword === false) o2.sword = false;
+        const s = sceneState(sc, o2, { id: 'a', skin: null, hair: null, robe: null });
+        if (sc.paint) sc.paint(s); sc.draw(2300, s); K.draw(o2);
+      }));
+    }
+    function buildDecorate(box, _prev, r) {
+      const W = KW.world;
+      dc.P = null;
+      if (!W || !W.status || !W.status.pack || !W.keep || typeof W.decorPlaces !== 'function') { box.appendChild(el('p', 'kws-line', decorLines.code)); return; }
+      const scenes = decorScenes(Object.keys(KW.scenes), n => W.decorPlaces(n));
+      if (!scenes.length) { box.appendChild(el('p', 'kws-line', decorLines.bare)); return; }
+      const hooks = dc.hooks, w = decorWorld(), long = id => (typeof id === 'string' && id.indexOf('/') < 0 ? w.pack + '/' + id : id);
+      dc.hooks = null;
+      if (hooks && scenes.includes(hooks.scene)) dc.scene = hooks.scene;
+      if (!scenes.includes(dc.scene)) { const shown = KW.engine && KW.engine.scene ? KW.engine.scene() : ''; dc.scene = scenes.includes(shown) ? shown : scenes[0]; }
+      const scene = dc.scene, places = W.decorPlaces(scene), ids = Object.keys(places), title = sceneTitle(scene, store.catalogue()), lay = Object.assign({}, W.keep.placed[scene] || {});
+      const stores = W.keep.stores.filter(d => decOf(d)), at = d => ids.find(p => lay[p] === d) || null;
+      // dp= chooses an item, as a tap would: one in the stores, or one up in this scene
+      if (hooks && typeof hooks.pick === 'string') {
+        const d = long(hooks.pick), from = at(d);
+        if (from || stores.includes(d)) { dc.pick = { id: d, from }; dropNote(from ? decorLines.picked(decOf(d)) : decorLines.chosen(decOf(d))); }
+      }
+      // the scene, at the largest size the stage holds, centred, its top at the stage's top
+      const stage = el('div', 'kdc-stage'), pic = el('div', 'kdc-pic'), cv = el('canvas'), note = el('div', 'kdc-note');
+      cv.width = V.HW; cv.height = V.HH; note.setAttribute('role', 'status');
+      pic.appendChild(cv); stage.append(pic, note); box.appendChild(stage);
+      // the bar: the scene's name between the arrows, the reset under them, the tray beside
+      const bar = el('div', 'kdc-bar'), step = el('div', 'kdc-step'), row = el('div', 'kdc-steprow');
+      const button = (cls, text, focus, label) => { const b = el('button', cls, text); b.type = 'button'; b.dataset.focus = 'dc|' + focus; if (label) b.setAttribute('aria-label', label); return b; };
+      const turn = d => { dc.scene = scenes[(scenes.indexOf(scene) + d + scenes.length) % scenes.length]; dc.pick = null; dc.page = 0; render(); };
+      const before = button('kws-btn', '◀', 'before', 'The scene before'), after = button('kws-btn', '▶', 'after', 'The next scene');
+      before.addEventListener('click', () => turn(-1)); after.addEventListener('click', () => turn(1));
+      const name = el('div', 'kdc-name', title.toUpperCase());
+      name.appendChild(el('small', null, ids.filter(p => !has(lay, p)).length + ' of ' + ids.length + ' free'));
+      row.append(before, name, after);
+      const reset = button('kws-btn kdc-reset', 'AS THE WORLD SETS IT', 'reset');
+      reset.addEventListener('click', () => {
+        dc.pick = null; dropNote(decorLines.reset);
+        thenRender(() => { if (keepHook) keepHook.set(w.world, { placed: w.own }); else store.setKeep(w.world, null); });
+      });
+      step.append(row, reset);
+      const tray = el('div', 'kdc-tray'), tl = el('div', 'kdc-tlabel'), tiles = el('div', 'kdc-tiles');
+      tray.append(tl, tiles); bar.append(step, tray); box.appendChild(bar);
+      const rs = stage.getBoundingClientRect(), s = Math.max(0.1, Math.min(rs.width / V.HW, rs.height / V.HH));
+      Object.assign(pic.style, { width: V.HW * s + 'px', height: V.HH * s + 'px', left: (rs.width - V.HW * s) / 2 + 'px' });
+      // the places: a button each, its touch area about the place's box
+      const btns = {};
+      ids.forEach((p, i) => {
+        const pl = places[p], a = touchArea(pl, s), b = button('kdc-place', null, 'place.' + p), ring = el('i');
+        Object.assign(b.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+        Object.assign(ring.style, { left: a.inner.left + 'px', top: a.inner.top + 'px', width: a.inner.width + 'px', height: a.inner.height + 'px' });
+        b.appendChild(ring);
+        const what = () => (lay[p] ? { id: lay[p], from: p } : { place: p });
+        b.addEventListener('pointerdown', e => press(e, what()));
+        b.addEventListener('click', e => { if (e.detail === 0) tap(what()); });
+        pic.appendChild(b); btns[p] = { b, i, pl };
+      });
+      // the tray: the stores' label, or the button that puts a chosen placed item away; the tiles,
+      // a page at a time, with arrows when they do not fit
+      if (dc.pick && dc.pick.from) {
+        const away = button('kws-btn kdc-away', 'PUT AWAY', 'away');
+        away.addEventListener('click', () => { const d = dc.pick.id; dc.pick = null; decorWrite({ away: d }, decorLines.away(decOf(d))); });
+        tl.classList.add('wide'); tl.appendChild(away);
+      } else {
+        tl.appendChild(el('b', null, 'IN THE STORES'));
+        tl.appendChild(document.createTextNode(stores.length ? stores.length + (stores.length === 1 ? ' item' : ' items') : 'empty'));
+      }
+      const sm = smallWindow(), chip = sm ? 64 : 88, per = trayPer(stores.length, tiles.getBoundingClientRect().width, sm ? 116 : 132, sm ? 8 : 10, TOUCH);
+      const pages = Math.max(1, Math.ceil(stores.length / per));
+      dc.page = Math.max(0, Math.min(dc.page, pages - 1));
+      const arrow = (text, focus, label, d, off) => { const b = button('kws-btn kdc-page', text, focus, label); b.disabled = off; b.addEventListener('click', () => { dc.page += d; render(); }); return b; };
+      if (pages > 1) tiles.appendChild(arrow('◀', 'less', 'The items before', -1, dc.page === 0));
+      // everything up: said only of a world that owns something
+      if (!stores.length && w.free.length) tiles.appendChild(el('p', 'kws-line', decorLines.empty));
+      const tileEls = {};
+      for (const d of stores.slice(dc.page * per, dc.page * per + per)) {
+        const dec = decOf(d), t = button('kws-opt kdc-tile', null, 'tile.' + d), ch = el('span', 'chip'), c = el('canvas'), on = !!(dc.pick && dc.pick.id === d && !dc.pick.from);
+        ch.appendChild(c); t.append(ch, el('span', 'name', dec.name));
+        t.setAttribute('aria-label', dec.name + ': it ' + decorKinds(dec.fits) + ', ' + dec.box[0] + ' by ' + dec.box[1] + '.');
+        t.setAttribute('aria-pressed', String(on)); if (on) t.classList.add('on');
+        t.addEventListener('pointerdown', e => press(e, { id: d, from: null }));
+        t.addEventListener('click', e => { if (e.detail === 0) tap({ id: d, from: null }); });
+        tiles.appendChild(t); tileEls[d] = { t, c };
+      }
+      if (pages > 1) tiles.appendChild(arrow('▶', 'more', 'The next items', 1, dc.page === pages - 1));
+      dc.P = { scene, title, places, lay, btns, tiles: tileEls, tray, pic, cv, note, s, chip, helmet: r.values.display.helmet_indoors, fits: w.fits };
+      // dg= holds an item at a point of the grid, as a drag would: one up in this scene, lifted from
+      // its place, or one in the stores; a point off the grid is off the scene
+      if (hooks && isObj(hooks.drag)) {
+        const d = long(hooks.drag.id), from = at(d);
+        if (from || stores.includes(d)) { const pr = pic.getBoundingClientRect(); dc.pick = null; dc.drag = { id: d, from, target: undefined }; dragTo(pr.left + hooks.drag.x * s, pr.top + hooks.drag.y * s); }
+      }
+      decorClasses();
+    }
+    /* Each place's outline as what is in hand makes it (docs/display.md), its name for a screen reader, and
+       the tray lit while a placed item is held off the scene. */
+    function decorClasses() {
+      const P = dc.P;
+      if (!P) return;
+      const hand = dc.drag || dc.pick, id = hand ? hand.id : null;
+      for (const p of Object.keys(P.btns)) {
+        const { b, i, pl } = P.btns[p], lifted = !!(dc.drag && dc.drag.from === p), free = !P.lay[p] || lifted, chosen = !dc.drag && dc.pick && dc.pick.from === p;
+        b.className = 'kdc-place ' + (free ? 'free' : 'full');
+        if (id && free) b.classList.add(P.fits(id, P.scene, p) ? 'lit' : 'dim');
+        if (dc.drag && dc.drag.target === p) b.classList.add('target');
+        if (chosen) b.classList.add('picked');
+        b.setAttribute('aria-label', decorLines.place(P.title, i + 1, pl, free ? null : decOf(P.lay[p])));
+      }
+      for (const d of Object.keys(P.tiles)) P.tiles[d].t.classList.toggle('lifted', !!(dc.drag && dc.drag.id === d && !dc.drag.from));
+      P.tray.classList.toggle('over', !!(dc.drag && dc.drag.from && dc.drag.target === 'away'));
+    }
+    /* ---- Pressing, dragging and tapping. A press becomes a drag past DRAG_PX; lifted before, it is
+       a tap. The pointer is followed on the window, so that the press's own button may be built
+       again under it. */
+    function press(e, what) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      dc.press = Object.assign({ x: e.clientX, y: e.clientY, pid: e.pointerId }, what);
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* capture is a nicety */ }
+    }
+    /* The drag's item at the point (x, y) of the window: the nearest free place that takes it, from
+       the middle of the item as it would stand there, anywhere on the scene; off the scene, 'away';
+       on the scene with no place that takes it, null. */
+    function dragTo(x, y) {
+      const P = dc.P, g = dc.drag;
+      if (!P || !g) return;
+      g.x = x; g.y = y;
+      const rc = P.pic.getBoundingClientRect(), gx = (x - rc.left) / P.s, gy = (y - rc.top) / P.s, dec = decOf(g.id);
+      const t = gx >= 0 && gy >= 0 && gx < V.HW && gy < V.HH ? snapPlace(P.places, dec.box, [gx, gy], p => (!P.lay[p] || p === g.from) && P.fits(g.id, P.scene, p)) : 'away';
+      if (t !== g.target) { g.target = t; decorClasses(); }
+    }
+    window.addEventListener('pointermove', e => {
+      const pr = dc.press;
+      if (!pr || e.pointerId !== pr.pid) return;
+      if (!dc.drag && pr.id && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > DRAG_PX) { dc.drag = { id: pr.id, from: pr.from, target: undefined }; dc.pick = null; }
+      if (dc.drag) { touch(); dragTo(e.clientX, e.clientY); }
+    });
+    function letUp(e) {
+      const pr = dc.press;
+      if (!pr || e.pointerId !== pr.pid) return;
+      dc.press = null;
+      if (e.type === 'pointercancel') { dc.drag = null; render(); return; }
+      if (dc.drag) drop(); else tap(pr);
+    }
+    window.addEventListener('pointerup', letUp);
+    window.addEventListener('pointercancel', letUp);
+    function drop() {
+      const g = dc.drag, P = dc.P, dec = decOf(g.id);
+      dc.drag = null;
+      if (g.target === 'away') { if (g.from) { decorWrite({ away: g.id }, decorLines.away(dec)); return; } }
+      else if (g.target) { if (g.target !== g.from) { decorWrite({ place: [P.scene, g.target, g.id] }, decorLines.up(dec, P.title, P.scene)); return; } }
+      else dropNote(decorLines.none(dec));
+      render();
+    }
+    function tap(pr) {
+      const P = dc.P;
+      if (!P) return;
+      if (pr.place) {
+        // a free place: the item chosen goes up there, if the place takes it
+        if (dc.pick) {
+          const d = dc.pick.id, dec = decOf(d);
+          if (P.fits(d, P.scene, pr.place)) { dc.pick = null; decorWrite({ place: [P.scene, pr.place, d] }, decorLines.up(dec, P.title, P.scene)); return; }
+          dropNote(decorLines.refused(dec));
+        }
+        render();
+        return;
+      }
+      if (dc.pick && dc.pick.id === pr.id && dc.pick.from === pr.from) { dc.pick = null; dc.note = ''; }
+      else { dc.pick = { id: pr.id, from: pr.from }; dropNote(pr.from ? decorLines.picked(decOf(pr.id)) : decorLines.chosen(decOf(pr.id))); }
+      render();
+    }
+    /* Lets go of what is in hand: the drag, or the item chosen. Returns whether anything was. */
+    function letGo() {
+      const had = !!(dc.drag || dc.pick);
+      dc.press = null;
+      if (!had) return false;
+      // the note was about the item in hand, so it goes with it
+      dc.drag = null; dc.pick = null; dc.note = ''; render();
+      return true;
+    }
+    /* ---- Painting, every frame: the scene with what is up in it, the item a drag would put in a
+       place at six tenths, the tiles and the item under the pointer. An item is drawn at one to the
+       grid into a canvas of its own, then scaled. */
+    const scratch = document.createElement('canvas');
+    function drawItem(dec, x, y, t) { KW.pack.drawDecoration(dec, 'still', x, y, t, D); KW.pack.drawDecoration(dec, 'moving', x, y, t, D); }
+    function itemCanvas(dec, t) {
+      const [w, h] = dec.box;
+      if (scratch.width !== w || scratch.height !== h) { scratch.width = w; scratch.height = h; }
+      const c = scratch.getContext('2d');
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
+      onGrid(c, () => { try { drawItem(dec, w / 2, 0, t); } catch (e) { /* an item that throws is the scene's to report */ } });
+      return scratch;
+    }
+    function paintDecor(ms) {
+      const P = dc.P;
+      if (!P || !P.cv.isConnected) { ghost.hidden = true; return; }
+      const t = ms / 1000, c = P.cv.getContext('2d'), g = dc.drag;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, V.HW, V.HH);
+      c.drawImage(barePicture(P.scene, P.helmet), 0, 0);
+      onGrid(c, () => {
+        for (const p of Object.keys(P.lay)) {
+          const dec = decOf(P.lay[p]);
+          if ((g && g.from === p) || !dec || !has(P.places, p)) continue;
+          const o2 = KW.pack.decorOrigin(dec, P.places[p]);
+          try { drawItem(dec, o2[0], o2[1], t); } catch (e) { /* as above */ }
+        }
+        if (g && g.target && g.target !== 'away') {
+          const dec = decOf(g.id), o2 = KW.pack.decorOrigin(dec, P.places[g.target]);
+          D.alpha(0.6);
+          try { drawItem(dec, o2[0], o2[1], t); } catch (e) { /* as above */ } finally { D.alpha(1); }
+        }
+      });
+      const dpr = window.devicePixelRatio || 1, n = Math.round(P.chip * dpr);
+      for (const d of Object.keys(P.tiles)) {
+        const cv = P.tiles[d].c, dec = decOf(d), [w, h] = dec.box, k = Math.min(1, (P.chip - 8) / Math.max(w, h));
+        if (cv.width !== n) { cv.width = n; cv.height = n; cv.style.width = P.chip + 'px'; cv.style.height = P.chip + 'px'; }
+        const c2 = cv.getContext('2d'), dw = Math.round(w * k * dpr), dh = Math.round(h * k * dpr);
+        c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, n, n);
+        c2.imageSmoothingEnabled = k < 1; c2.imageSmoothingQuality = 'high';
+        c2.drawImage(itemCanvas(dec, t), Math.round((n - dw) / 2), Math.round((n - dh) / 2), dw, dh);
+      }
+      if (g && g.x !== undefined) {
+        const dec = decOf(g.id), [w, h] = dec.box;
+        if (ghost.width !== w || ghost.height !== h) { ghost.width = w; ghost.height = h; }
+        const c3 = ghost.getContext('2d');
+        c3.clearRect(0, 0, w, h); c3.drawImage(itemCanvas(dec, t), 0, 0);
+        Object.assign(ghost.style, { width: w * P.s + 'px', height: h * P.s + 'px', left: g.x - w * P.s / 2 + 'px', top: g.y - h * P.s / 2 + 'px' });
+        ghost.hidden = false;
+      } else ghost.hidden = true;
+      const text = dc.note && performance.now() - dc.noteAt < NOTE_MS ? dc.note : '';
+      if (P.note.textContent !== text) P.note.textContent = text;
+    }
+
     /* ---- The pages ---------------------------------------------------------------------------------- */
     const choose = (sec, k) => v => store.choose(sec, k, v);
     /* Each page, in the rail's order; a label as a function takes the words of the world in use. */
     const PAGES = {
       world: { label: 'World', build: buildWorld },
+      // the whole page, a scene that takes the room it has: no list that scrolls and no preview
+      decorate: { label: 'Decorate', whole: true, scope: () => (keepHook ? decorLines.hook : ''), build: buildDecorate },
       knight: { label: () => pageLabel('knight'), build(list, prev, r) {
         const pack = K.basePack(), cat = store.catalogue();
         if (!pack) list.appendChild(el('p', 'kws-line', 'The knight is drawn from code, which has only the default look: the base pack could not be used (see Status). Choices made here are kept and show once it can.'));
@@ -2027,6 +2540,13 @@
           const ul = el('ul'); dd.appendChild(ul);
           for (const [what, why] of out) { const li = el('li'); li.appendChild(el('code', '', what)); li.appendChild(document.createTextNode(why)); ul.appendChild(li); }
         });
+        // what the keep places that the page cannot use, kept in the store until it can (KW.world.useKeep)
+        const left = WK.keep && Array.isArray(WK.keep.ignored) ? keepLines(WK.keep.ignored, cat) : [];
+        if (left.length) stat('Decorations left out', dd => {
+          line(dd, 'warn', left.length === 1 ? 'One placement is left out:' : left.length + ' placements are left out:');
+          const ul = el('ul'); dd.appendChild(ul);
+          for (const [what, why] of left) { const li = el('li'); li.appendChild(el('code', '', what)); li.appendChild(document.createTextNode(why)); ul.appendChild(li); }
+        });
         stat('Refused packs', dd => {
           if (!s.refused.length) { line(dd, 'ok', 'None.'); return; }
           line(dd, 'warn', s.refused.length === 1 ? 'One pack was refused:' : s.refused.length + ' packs were refused:');
@@ -2065,15 +2585,17 @@
       // (KW.world.changes: it started again with the downloaded packs, or a part gave way to code)
       const pk = JSON.stringify(knightLook(r)) + '|' + r.values.display.helmet_indoors + '|' + (KW.world ? KW.world.changes : 0);
       if (pk !== picKey) { picKey = pk; pics.clear(); }
-      main.textContent = ''; main.dataset.page = st.page;
-      const list = el('div', 'kws-list'); main.appendChild(list);
+      main.textContent = ''; main.dataset.page = st.page; dc.renders++;
+      if (st.page !== 'decorate') dc.P = null;
+      const list = el('div', page.whole ? 'kdc' : 'kws-list'); main.appendChild(list);
       let prev = null;
       if (st.page === 'knight' || st.page === 'monarch' || st.page === 'pet') { prev = el('div', 'kws-prev'); main.appendChild(prev); }
       page.build(list, prev, r);
       if (same) list.scrollTop = top;
       // a failed save says so until the next one succeeds; otherwise where choices are kept
-      scope.textContent = page.scope || (st.unsaved || SCOPE[store.mode()]);
-      scope.style.color = !page.scope && st.unsaved ? '#ffb000' : '';
+      const own = typeof page.scope === 'function' ? page.scope() : page.scope;
+      scope.textContent = own || (st.unsaved || SCOPE[store.mode()]);
+      scope.style.color = !own && st.unsaved ? '#ffb000' : '';
       rail.querySelectorAll('button').forEach(b => {
         const text = labelText(PAGES[b.dataset.page]);
         if (b.textContent !== text) b.textContent = text;
@@ -2100,25 +2622,32 @@
       requestAnimationFrame(loop);
       if (!st.open) return;
       const kn = $('kws-knights'); if (kn) drawKnights(kn, o.time());
+      if (st.page === 'decorate') paintDecor(o.time()); else ghost.hidden = true;
       fresh();
     }
     requestAnimationFrame(loop);
     // changed says whether a choice was made while the screen was open; closing then reloads the
     // page, so that everything it draws starts again from the new settings
     let changed = false;
-    store.on(() => { if (st.open) { changed = true; render(); } });
+    // a change of the keep alone (moved false) is applied in place, and needs no reload; while an
+    // item is pressed the page waits, and is built again as it is let go
+    store.on(moved => { if (st.open) { if (moved !== false) changed = true; if (!dc.press) render(); } });
+    window.addEventListener('resize', () => { if (st.open && st.page === 'decorate' && !dc.press) render(); });
 
     /* ---- Opening, closing, the idle close */
     let idleTimer = 0;
     const touch = () => { st.lastTouch = performance.now(); };
     function open(page) {
       if (page && PAGES[page]) st.page = page;
+      // the Decorate page opens on the scene shown, nothing in hand
+      Object.assign(dc, { scene: null, pick: null, drag: null, press: null, page: 0, note: '' });
       st.notes = {}; st.open = true; changed = false; kws.hidden = false; hideCue(); touch(); render();
       clearInterval(idleTimer); idleTimer = setInterval(idleTick, 250);
       // the dialog takes the focus, so that the keyboard starts inside it, without a ring
       kws.querySelector('.kws-panel').focus({ preventScroll: true });
     }
     function close() {
+      dc.drag = null; dc.press = null; ghost.hidden = true;
       st.open = false; kws.hidden = true; clearInterval(idleTimer); if (kws.contains(document.activeElement)) document.activeElement.blur();
       if (changed) { changed = false; location.reload(); }
     }
@@ -2134,7 +2663,8 @@
     kws.addEventListener('pointerdown', touch, true);
     kws.addEventListener('wheel', touch, { passive: true, capture: true });
     kws.addEventListener('scroll', touch, true);
-    document.addEventListener('keydown', e => { if (!st.open) return; if (e.key === 'Escape') close(); else touch(); });
+    // Escape lets go of an item in hand on the Decorate page, and else closes the screen
+    document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !(st.page === 'decorate' && letGo())) close(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (st.open) render(); });
 
     /* ---- The hold

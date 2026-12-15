@@ -1,5 +1,6 @@
 // Tests for the page's start-up, web/js/main.js: which calls it makes to the display's server in
-// each mode, and the hash listener that opens the settings screen. Run with:
+// each mode, the hash listener that opens the settings screen, and the hooks it reads from the
+// address and passes on, the decorations' and the Decorate page's among them. Run with:
 // node --test 'tests/web/**/*.test.js'
 //
 // main.js runs in a sandbox with the real KW.state and stand-ins for everything else: the drawing,
@@ -37,7 +38,8 @@ const FROZEN = new Date(2026, 11, 3, 22).getTime();
 /* Runs main.js at the address `href`, with the page's version `version`. o.now is the wall clock in
    ms, which rec.wall moves on; o.state a state file the page is given for data/state.json. Returns
    what it did: rec.frame(now) runs one frame, rec.sky() is the engine's input.sky after it,
-   rec.warned the console's warnings and rec.hooks the settings hooks main.js gave the store.
+   rec.warned the console's warnings, rec.hooks the settings hooks main.js gave the store and
+   rec.mounted what it gave the settings screen.
    o.els gives elements of the page by id, each an object of its own over anything(); o.fonts the
    document's fonts; o.world stands in for KW.world beside anything(); o.display the display
    settings the store gives; and o.store what else the store's now() gives beside them (world,
@@ -55,7 +57,7 @@ function run(href, version = 'dev', o = {}) {
     knight: withOwn({ fetchPacks: f => { f('data/packs/index.json', {}); return anything(); } }),
     settings: withOwn({
       isLong: () => false,
-      mount: () => screen,
+      mount: mo => { rec.mounted = mo; return screen; },
       create: so => { rec.hooks = so.hooks; return own || anything(); },
       connect: o => { rec.connected += 1; return { poll: () => o.request('GET') }; }
     })
@@ -357,7 +359,7 @@ function keepCalls(href, world, keep) {
   const calls = [];
   const rec = run(href, 'dev', { world: { useKeep: (w, e, only) => { calls.push(JSON.parse(JSON.stringify([w, e, only]))); return false; } }, display: { clock: 24 },
     store: Object.assign({ world: { id: world } }, keep === undefined ? {} : { keep }) });
-  return { calls, warned: rec.warned };
+  return { calls, warned: rec.warned, mounted: rec.mounted };
 }
 
 test('without dc= the layout is the world\'s own: its entry of the saved keep where the store holds one, the default under it', () => {
@@ -391,4 +393,27 @@ test('a dc= item without a scene, a place and a decoration is left out with a li
   assert.deepEqual(got.warned, ['camp:horn', 'camp.decor1', '.decor1:horn', 'camp.:horn', 'camp.decor1:'].map(i => 'knightwatcher: dc=' + i + ' is ignored: it is not <scene>.<place>:<decoration>'));
   // dc= with nothing in it places nothing, as dc=none does
   assert.deepEqual(keepCalls('http://192.0.2.5:8080/#dc=', 'medieval').calls, [['medieval', { placed: {} }, true]]);
+});
+
+test('the Decorate page\'s hooks: ds= its scene, dp= the item chosen, dg=<decoration>:<x>,<y> the item held mid-drag', () => {
+  const plain = v => JSON.parse(JSON.stringify(v));
+  assert.deepEqual(plain(keepCalls('http://192.0.2.5:8080/#set=decorate&ds=cellar&dp=hanging', 'medieval').mounted.decorate), { scene: 'cellar', pick: 'hanging', drag: null });
+  assert.deepEqual(plain(keepCalls('http://192.0.2.5:8080/#set=decorate&ds=camp&dg=horn:480,690', 'medieval').mounted.decorate), { scene: 'camp', drag: { id: 'horn', x: 480, y: 690 } });
+  assert.deepEqual(plain(keepCalls('http://192.0.2.5:8080/#dg=kw.medieval/candle:-20,300', 'medieval').mounted.decorate.drag), { id: 'kw.medieval/candle', x: -20, y: 300 });
+  // a dg= that is not <decoration>:<x>,<y> holds nothing
+  for (const dg of ['horn', 'horn:480', 'horn:a,b', ':480,690']) assert.equal(keepCalls('http://192.0.2.5:8080/#dg=' + dg, 'medieval').mounted.decorate.drag, null, dg);
+});
+
+test('without dc= the settings screen is given no keep hook; with it, the page changes what dc= placed on this display alone', () => {
+  assert.equal(keepCalls('http://192.0.2.5:8080/', 'medieval').mounted.keep, null);
+  const saved = { medieval: { placed: { camp: { decor2: 'kw.medieval/lantern' } } } };
+  const got = keepCalls('http://192.0.2.5:8080/#dc=camp.decor1:horn', 'medieval', saved);
+  const hook = got.mounted.keep;
+  assert.deepEqual(JSON.parse(JSON.stringify(hook.entry('medieval'))), { placed: { camp: { decor1: 'kw.medieval/horn' } } });
+  // set() keeps the entry for that world and lays the scenes out again from it, the saved keep untouched
+  hook.set('medieval', { placed: { yard: { decor1: 'kw.medieval/shield' } } });
+  assert.deepEqual(got.calls, [['medieval', { placed: { camp: { decor1: 'kw.medieval/horn' } } }, true], ['medieval', { placed: { yard: { decor1: 'kw.medieval/shield' } } }, true]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(hook.entry('medieval'))), { placed: { yard: { decor1: 'kw.medieval/shield' } } });
+  // another world's entry is still dc='s
+  assert.deepEqual(JSON.parse(JSON.stringify(hook.entry('kw.example/world.forest'))), { placed: { camp: { decor1: 'kw.example/horn' } } });
 });

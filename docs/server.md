@@ -73,15 +73,21 @@ Content-Type: application/json; charset=utf-8
 Cache-Control: no-cache
 ETag: "4f1c2a9e0b7d3c6a5e81"
 
-{"v":1,"look":{"tabard":"teal","plume":"gold"},"display":{"clock":12},"quiet":{},"scenes":{"cpu_hot":"camp"}}
+{"v":1,"look":{"tabard":"teal","plume":"gold"},"display":{"clock":12},"quiet":{},"scenes":{"cpu_hot":"camp"},
+ "keep":{"medieval":{"placed":{"cellar":{"decor2":"kw.medieval/candle"}},"away":["kw.medieval/horn"]}}}
 ```
 
-The four sections are always there, holding only the keys that have been saved. Keys and values
-are the contract's, those of the `[look]`, `[display]`, `[quiet]` and `[scenes]` tables of
+The five sections are always there, holding only the keys that have been saved. In the first four,
+keys and values are the contract's, those of the `[look]`, `[display]`, `[quiet]` and `[scenes]` tables of
 `config.toml` ([configuration.md](./configuration.md#the-settings-screens-defaults)): the world and
 the part keys among them, the `items` and `devices` tables as objects inside `look`, and a long name,
-`"<pack>/<id>"`, wherever the table takes one, checked for its form alone. A store with
-nothing saved gives four empty sections. A display that chooses a world sends `look`, `quiet` and
+`"<pack>/<id>"`, wherever the table takes one, checked for its form alone. The fifth, `keep`, is
+the household's decorations, which the displays' Decorate page sets and `config.toml` has no table
+for: an entry for each world decorated, `medieval` or a preset's long name, holding `placed`, the
+long name of the decoration in each place of each scene the owner has filled, and `away`, the
+world's default items the owner has put in the stores
+([display.md](./display.md#the-settings-screen)). A store with nothing saved gives five empty
+sections. A display that chooses a world sends `look`, `quiet` and
 `scenes` in one write, the world alone in `look` and the parts it cleared left out
 ([display.md](./display.md#worlds)).
 
@@ -112,7 +118,26 @@ Content-Type: application/json; charset=utf-8
 ```
 
 `error` is the first problem, which the settings screen shows after "Not saved: ", and `problems`
-lists every one. The other refusals:
+lists every one.
+
+The keep is checked for its form alone, since the server does not know the packs; the page says
+whether a pack gives what a name names. Each problem starts `keep:`:
+
+| Rule | Problem |
+|---|---|
+| a table of at most 16 worlds | `keep: must be a table of at most 16 worlds` |
+| each world `medieval` or a long name | `keep: "World X": not a world: medieval or "<pack>/<world>"` |
+| each world a table of `placed` and `away`, both optional | `keep: medieval: must be a table of placed and away`, `keep: medieval: names an unknown key "layout"` |
+| `placed` a table of at most 32 scenes, each named as within its pack (`camp`) or by a long name | `keep: medieval: placed: must be a table of scenes`, `keep: medieval: placed: too many scenes, at most 32`, `keep: medieval: placed: "Camp": not a scene's name` |
+| each scene a table of at most 16 places, each an id | `keep: medieval: placed: camp: must be a table of places`, `keep: medieval: placed: camp: too many places, at most 16`, `keep: medieval: placed: camp: "Decor 1": not a place's id` |
+| each place a decoration's long name | `keep: medieval: placed: camp: decor1: must be a long name, "<pack>/<decoration>"` |
+| `away` a list of at most 128 long names, each once | `keep: medieval: away: must be a list of at most 128 long names`, `keep: medieval: away: "horn": must be a long name, "<pack>/<decoration>"`, `keep: medieval: away: "kw.medieval/horn" is listed twice` |
+| a decoration placed once in a world, and not also away | `keep: medieval: kw.medieval/shield is placed twice`, `keep: medieval: kw.medieval/horn is both placed and away` |
+
+The 16 KiB cap on a body bounds the rest; a household's whole keep for the medieval world is under
+600 bytes. A server from before the keep refuses a write that names it, `keep: unknown table`.
+
+The other refusals:
 
 | Status | When | `error` |
 |---|---|---|
@@ -236,7 +261,7 @@ answers `401 {"error": "sign in first"}` without one. While the page is off, eve
 | `POST /api/admin/sign-out` | ends this browser's session | `204`, with the cookie cleared |
 | `GET /api/admin/settings` | everything the page shows | below |
 | `PATCH /api/admin/settings` | `{"v": 1, "set": {"collector.interval_s": 15}, "reset": ["conditions.cpu_hot.pct"]}` | `200` with what `GET` then gives; `400 {"error": first, "problems": [...]}`, keeping nothing |
-| `POST /api/admin/reset` | puts everything back to `config.toml`: clears what is set on the page and the shared settings | `200` with what `GET` then gives; `400` while `config.toml` alone would be refused |
+| `POST /api/admin/reset` | puts everything back to `config.toml`: clears what is set on the page and the shared settings, all but the keep, which is the household's own arrangement and not a setting of `config.toml` | `200` with what `GET` then gives; `400` while `config.toml` alone would be refused |
 | `GET /api/admin/export` | the complete `config.toml` the collector now uses | `text/plain; charset=utf-8`, with `Content-Disposition: attachment; filename="config.toml"` |
 | `GET /api/admin/schema` | `collector/settings-schema.json`, from which the page takes every label, help line, default and range | the schema |
 
@@ -388,15 +413,18 @@ indented:
   },
   "display": {},
   "quiet": {},
-  "scenes": {}
+  "scenes": {},
+  "keep": {}
 }
 ```
 
 The server reads it once at start and keeps it in memory. Each accepted `PUT` writes the whole
 file to a temporary name in the same folder and renames it into place, so a reader never sees half
 a file, and the file is mode 640. At start, a key whose value the checks refuse (a value a newer
-or older version does not know) is left out with a line in the log, and a file that is not JSON or
-not version 1 counts as nothing saved; the file itself is left as it is until the next write. The
+or older version does not know) is left out with a line in the log; the keep is read world by
+world, and a world the checks refuse is left out whole, with the line `settings: keep: medieval:
+left out: placed: camp: decor1: must be a long name, "<pack>/<decoration>"`, the other worlds kept.
+A file that is not JSON or not version 1 counts as nothing saved; the file itself is left as it is until the next write. The
 store is never `config.toml`: the file seeds the defaults, and the store holds what the displays
 chose on top of them.
 
@@ -570,7 +598,9 @@ folder, and checks the types, the caching, the conditional requests, that no fol
 list of attempts to reach outside the served files (`/../`, encoded dots and slashes, a link, the
 collector's memory, the settings file itself), every refusal of a write above, that a refused
 value gets the same words `config.toml` gets, the world, its parts and long names taken, the
-atomic write and the store read again at start.
+keep's every form refused with each of its problems, a keep saved, read back and kept through a
+restart, a world of the keep the checks refuse left out at start with its line, the atomic write
+and the store read again at start.
 `tests/server/test_admin.py` checks the admin page's side with a password made for the run: the
 page off without a password and with one of 11 characters, the cookie's flags, the wait after a
 wrong password and the pause after five, doubling to fifteen minutes, the constant-time compare,
@@ -579,8 +609,8 @@ across a restart, ended by a new password, never stored as a usable token, the s
 address needs,
 cross-origin writes refused, a change kept and written, a refused one with the collector's words
 and nothing kept, a credential refused by its variable's name, the devices replaced whole,
-the reset, the export read back and built by the collector (the world and the `items` and
-`devices` tables among it, written as inline tables), `credentials.json` never served, the
+the reset, which leaves the keep, the export read back and built by the collector (the world and
+the `items` and `devices` tables among it, written as inline tables, and no table for the keep), `credentials.json` never served, the
 admin page stamped and served at `/admin/`, and that the password never reaches a log, an answer
 or the environment once read.
 `tests/server/test_displays.py` checks `/api/displays`: a post recorded and answered `204`, every

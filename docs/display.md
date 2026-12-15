@@ -488,8 +488,9 @@ parts to the rows of the other pages. The rules for the folder and the index are
 Served over HTTP, the page asks `api/settings` beside it for the deployment's settings: once at
 start, and again with every fetch of the state file, so every five seconds. A demo forced by
 `?demo` never asks, and keeps its choices in the browser. The bundled server answers
-`{ "v": 1, "look": {...}, "display": {...}, "quiet": {...}, "scenes": {...} }` with only the keys
-saved ([server.md](./server.md#the-settings-api)). The fetch asks the browser to check its copy
+`{ "v": 1, "look": {...}, "display": {...}, "quiet": {...}, "scenes": {...}, "keep": {...} }` with
+only the keys saved, `keep` holding the decorations each world has placed (the
+[Decorate page](#the-settings-screen)) ([server.md](./server.md#the-settings-api)). The fetch asks the browser to check its copy
 (`cache: "no-cache"`), so while nothing has changed the server answers `304` with no body. It is
 cut off after four seconds. `KW.settings.connect` does the rest:
 
@@ -510,12 +511,19 @@ cut off after four seconds. `KW.settings.connect` does the rest:
   choice on one display reaches every other within one poll. While the screen is open the page
   is not reloaded under it; the screen shows the change and reloads the page as it closes. Where
   the browser keeps no copy (a private window may refuse storage) the page is not reloaded, since
-  it would start from something else each time, and the settings apply in place.
+  it would start from something else each time, and the settings apply in place. A change to the
+  keep alone, a layout made on another display's Decorate page, never reloads the page, the screen
+  open or not: it applies in place, and the wall shows it at its next frame, since each scene's
+  key holds its placements and a new key paints the backdrop again
+  ([world-loading.md](./world-loading.md#decorations)). A drop on a desktop would otherwise reload
+  every wall in the house, the knight's walk starting over each time.
 - **A choice** on the screen applies at once and is sent with `PUT`, naming the sections it
   changed, each in full: `{ "v": 1, "look": {...} }`. A reset sends the section empty and "As
   drawn" sends it without that key. One write is in flight at a time, and choices made meanwhile
   go in the next. An answer to a poll sent before the latest choice is dropped, so an older answer
-  never undoes a choice.
+  never undoes a choice. Two people changing one section at once on two displays: the last write
+  wins, for the keep as for every section. Each drop on the Decorate page sends the whole keep, so
+  a drop lost that way shows on its screen at the next poll and is made again.
 - **A write that fails**, refused by the server or not answered, puts the settings back to the
   server's last answer, and the line under the screen's title says `Not saved: ` with the server's
   reason (`error` in its answer), `the server answered 500`, or `the server did not answer`, in
@@ -533,8 +541,9 @@ browser's.
 
 With no server, the choices are kept in the browser. One key in its `localStorage`,
 `knightwatcher.settings`, holds
-`{ "v": 1, "look": {...}, "display": {...}, "quiet": {...}, "scenes": {...} }`, with the contract's
-names and values. A text saved before there was a `scenes` section is still version 1 and reads as
+`{ "v": 1, "look": {...}, "display": {...}, "quiet": {...}, "scenes": {...}, "keep": {...} }`, with
+the contract's names and values, so the page from disk and the website's demo decorate in the
+browser. A text saved before there was a `scenes` section is still version 1 and reads as
 it did, each condition in its own scene. A choice is saved the moment it is made. Every read and write is wrapped: where a browser refuses
 storage, as a private window may, the page works all the same, the choices last until it is
 reloaded, and the console says so once. A stored text that is not JSON, or not version 1, is
@@ -546,17 +555,21 @@ bundled one.
 **The store.** `KW.settings.create({ hooks, storage, pack, world, say, cache })` holds the levels (`world`,
 a function giving `{ can, homes }`, defaults to `pageWorld`, and a test passes its own; `cache`
 true starts the saved level from the copy of the shared settings, as `main.js` does when served): `now()`
-gives `{ values, from }`, every key's value and the level it came from (`hook`, `saved`, `defaults`
-or `built-in`); `fallback()` the same without the hooks and the saved settings, for the reset's
+gives `{ values, from, keep }`, every key's value and the level it came from (`hook`, `saved`,
+`defaults` or `built-in`), and the saved keep, cleaned by the server's rules entry by entry, each
+entry left out with a line in the console (the keep has no hook, defaults or built-in level); `fallback()` the same without the hooks and the saved settings, for the reset's
 line; `choose(section, key, value)` saves one choice and refuses a value it does not know;
 `clear(section, key)` clears the saved choice for one key, which the monarch's "As drawn"
 uses; `reset(section)` clears a section's saved choices; `own(section)` says whether anything is
 saved there; `offered()` gives the conditions offered, each with the scenes that can act it;
-`defaults(raw)` takes the state file's section; and `on(fn)` adds a listener, told whenever what the
-display shows changes. For the shared settings, `mode()` says where choices are kept (`server` or
+`defaults(raw)` takes the state file's section; `setKeep(world, entry)` saves one world's entry of
+the keep, `{ placed, away }`, or removes it for `null`, and refuses an entry the cleaning would
+change and a seventeenth world; and `on(fn)` adds a listener, told whenever what the display shows
+changes, with `true`, or with `false` when only the keep changed. Choosing a world and the reset
+of a section leave the keep as it is: each world keeps its entry. For the shared settings, `mode()` says where choices are kept (`server` or
 `local`), `shared(j)` takes the server's settings as the saved level and says whether what the
-display shows changed, `local()` goes back to this browser's choices, `sections()` gives the saved
-level as a write sends it, `carry()` this browser's own choices for the carry-over, and
+display shows changed apart from the keep, `local()` goes back to this browser's choices, `sections()` gives the saved
+level as a write sends it, `carry()` this browser's own choices for the carry-over, the keep among them, and
 `sending(fn)` names the function told of each choice while the settings are the server's.
 `KW.settings.connect({ store, request, storage, reload, holding, note, say })` ties a store to the
 server: `request(method, body)` makes the request, `reload()` starts the page again, `holding()`
@@ -576,9 +589,10 @@ back. The click of any other press is swallowed, the one whose hold opened the s
 so the screen that has just opened under the finger is not tapped by the release. The display asks
 for no menu, no selection and no scrolling on a long press (`touch-action: none` on `#surface`).
 
-**Layout.** A side rail of eight pages, World, the knight, the monarch, the cast, display, quiet
-scenes, scenes and status, with DONE at the top right. The screen opens on the knight's page; World
-is first in the rail. The knight's and the monarch's pages take their names from the labels of the
+**Layout.** A side rail of nine pages, World, Decorate, the knight, the monarch, the cast, display,
+quiet scenes, scenes and status, with DONE at the top right. The screen opens on the knight's page;
+World is first in the rail and Decorate second, both being about the world in use. The rail's
+entries are 56 pixels tall and 6 apart, so that all nine fit at 1280 by 800. The knight's and the monarch's pages take their names from the labels of the
 world's words in use, `watcher` and `patron` ("The knight" and "The monarch" in `words.medieval`),
 and keep "The knight" and "The monarch" where there are none. A role's label is the words' own while
 the part in that role comes from the words' world, and the role's plain name otherwise
@@ -601,8 +615,8 @@ row `{ key, label, groups, cur, own, changed, warn }`, which the admin page's ho
 too. With only the medieval world loaded each row has its one group and reads as before. The screen covers the whole window, review bar included; the scene
 keeps running behind, dimmed, and shows each choice as it is made. Every choice applies at once,
 with no Save button. On a window up to 1200 wide or 760 tall the screen is drawn a little tighter,
-with labels above their choices, the rail's entries 48 pixels tall and 6 apart so that all eight
-fit, and the house's preview left out; every touch target stays at least 48 pixels tall.
+with labels above their choices, the rail's entries 48 pixels tall and 2 apart, with 6 above and
+below, so that all nine fit at 960 by 600, and the house's preview left out; every touch target stays at least 48 pixels tall.
 
 **The choices' grid.** The choices of a row sit in an even grid, aligned row by row
 (`web/css/settings.css`). Choices in words (the build, the weapon, the hair style, each piece of
@@ -650,6 +664,71 @@ world's set clears a kind this display chose, so that it follows the world again
 (`KW.settings.screen.devicesAfter`). With one prop set, as the project ships, there are no device rows. The
 page ends with the reset of the look: "The default is the Medieval world, every part as it comes",
 or with the parts `config.toml` sets beside it ("with a forest tabard").
+
+**Decorate.** Where the world in use's decorations hang and stand, scene by scene. The page has the
+whole of the screen's room, with no list and no preview. On top, the scene at the largest size the
+room allows, `min(W / 960, H / 600)` of the room above the bar (0.57 at 960 by 600, 0.97 on the
+tablet's 1480 by 924, 1.23 at 1920 by 1080), drawn as the screen's frozen picture of the scene
+with nothing placed (`KW.world.withoutDecor`), and over it every decoration placed there, drawn each
+frame by `KW.pack.drawDecoration`, so the lantern's flame flickers as on the wall. Under it a bar,
+132 pixels tall (104 in a small window): on the left the scene's name between two arrows, which
+step through the scenes with decor places (the battlement, the camp, the house, the yard, the
+cellar, the smithy and the court, then another pack's), starting from the scene on the wall,
+`1 of 2 free` under it and the reset under that; on the right the tray, the world's stores (the items it owns that are placed nowhere), under
+`IN THE STORES` and the count, a tile each with the item drawn whole, at one grid pixel to the CSS
+pixel or smaller to fit its chip of 88 by 88 (64 in a small window), and its name. Tiles that do
+not fit go to pages with arrows at the tray's ends; the tray never scrolls, so a drag that starts on
+a tile is never taken for a scroll.
+
+Each decor place of the scene is a button over the picture at its box, its touch area the box
+grown to at least 48 by 48 about its middle (the house's 48-by-48 place is 27 pixels across at 960
+by 600). Its outline is dashed gold while it is free and absent while it is full, gold on hover.
+While an item is dragged or chosen, a free place that takes it is outlined solid gold, one that
+does not is dashed grey, and the place a drop would go to is bright, with the item drawn in it at
+six tenths. A screen reader hears "The camp, place 2: free. Takes an item that hangs, up to 64 by
+64." or "The camp, place 1: the hunting horn."
+
+**Dragging**, by touch, mouse or pen alike: a press on a tile or on a placed item becomes a drag
+once it has moved 8 pixels. The item follows the pointer at the scene's scale; a placed item leaves
+its place, and a tile dims. Over the scene the nearest free place that takes the item shows it,
+measured from the middle of the item under the pointer to its middle as it would sit in each
+place, anywhere on the scene. Off the scene, a placed item's drag lights the tray. The drop:
+
+| Where | A tray item | A placed item |
+|---|---|---|
+| on the scene, a place lit | placed there, saved | moved there, saved |
+| on the scene, no free place takes it | back to the tray, with the line `No free place here takes the small cask: it stands, 32 by 40.` | back to its place, the same line |
+| off the scene | back to the tray, nothing saved | to the stores, saved |
+
+Escape, or a cancelled pointer, ends a drag with nothing changed; while an item is in hand, Escape
+lets go of it and does not close the screen, and a second Escape closes it. Each move of a drag
+counts as a touch for the screen's minute.
+
+**Without dragging**, a tap on a tile chooses the item: it takes a gold ring, the places that take
+it light, and the line says "Lantern: it hangs or stands, 28 by 48. Tap a lit place, or drag it
+there." A tap on a lit place puts it there. A tap on a placed item chooses it, and PUT AWAY takes
+the tray's label's place and puts it in the stores. A second tap on the item, or Escape, lets it go.
+Every tile, place and button is a button, so a keyboard reaches them all: Tab, then Enter or Space
+as a tap.
+
+Each change is one write of the whole keep and shows on every wall at its next poll, in place
+([The shared settings](#the-shared-settings)); its line shows over the foot of the scene for four
+seconds: "Wall hanging is up in the cellar.", "Hunting horn is in the stores." The page writes
+what the owner sees, and nothing comes out of the stores by itself
+(`KW.settings.screen.decorate`): an item placed leaves any other place, and a default item that a
+change takes down, or would bring out of the stores by freeing its place, goes into the entry's
+`away`. AS THE WORLD SETS IT removes the world's entry: the world's own layout comes back,
+everything else goes to the stores, and an entry the page left out
+([Status](#the-settings-screen), Decorations left out) goes with it.
+
+Where a world's scenes draw no decorations, a line takes the place of the scene and the bar: "The
+scenes are drawn from code, which has no decorations: the medieval pack could not be used (see
+Status).", or "This world's scenes have no places for decorations." for a world whose pack is
+before format 1.6 or whose scenes have no places. A world that owns nothing shows the page as usual,
+its tray `empty`; with everything a world owns up, the tray says "Everything you own is up. Drag an
+item off the scene to put it away." Under the address's `dc=` the page changes what the address
+placed, on that display alone, and the line under the title says "Set by the address: not saved.";
+AS THE WORLD SETS IT then puts the world's own layout there, unsaved.
 
 **The knight.** Build, weapon, skin tone, hair colour, hair style, tabard and plume, each a row of
 choices, and under a line headed Armour ten more rows of gear: shield, helmet, plume style, body,
@@ -748,7 +827,7 @@ was written and how often the collector writes it, the sources in it (all workin
 one with its error and the time of its last read), the weather (below), whether the collector's usage counts are on
 (On., or Off., with a line saying that `KW_ANALYTICS` in `.env` changes it; "Not known" before a
 state file, or from a collector that does not say; [configuration.md](./configuration.md#usage-counts)),
-then three entries for the world, and the packs
+then three entries for the world, the decorations left out when there are any, and the packs
 refused, each with its step and reason.
 
 The **Weather** entry says what the sky is drawn from, from the last valid state file:
@@ -793,8 +872,15 @@ the demo.". A failing source is listed under the sources, as any other is. The w
   drawing: ..."), a kind of device drawn from the base world's set, the word set given way to the
   collector's words, a part of another world not drawn because it failed to compile or threw
   ("test.orbit/deck: not drawn, so the base world's is used. The scene test.orbit/deck threw while
-  drawing: ..."), and the knight's items that fell back. "None. Every part is
+  drawing: ..."), a scene drawn without its sky or without a decoration, because that one threw
+  ("Camp: drawn without a decoration. The decoration kw.medieval/horn threw while drawing: ..."),
+  and the knight's items that fell back. "None. Every part is
   drawn from where it is set." when there are none.
+- **Decorations left out**, only when there are any: each entry of the keep the page cannot use
+  (`KW.world.keep.ignored`, [world-loading.md](./world-loading.md#decorations)), under "One
+  placement is left out:" or "3 placements are left out:", a line each: "The camp, place decor1:
+  kw.medieval/urn. No pack the page has loaded gives it." An entry left out stays in the keep, so
+  a pack that comes back brings it back.
 
 **Where choices are kept.** Under the title, each editable page says where its choices go: "Saved
 on the Knightwatcher server, for every display." with the bundled server, or "Kept in this browser
@@ -824,11 +910,14 @@ outranking the saved choices until the page is opened without them, and the scre
 the bar while open, shows those rows as set by the address. Its quiet scene buttons keep one scene
 as `is=` does, over the rotation. Everything chosen on the screen in the demo is saved as in live mode.
 
-**The calls.** `KW.settings.mount({ store, surface, info, time })`, from `main.js`, builds the
-screen into `#kws` and `#kws-cue` in `index.html`: `surface` is where the hold is watched, `info()`
-gives the status page `{ version, mode, view }`, and `time()` the time the knight's preview is
-drawn at, the frozen time when `t=` freezes it. What the World page, the part pages and the status
-page's world entries show is worked out in `KW.settings.screen`, apart from the drawing, so that
+**The calls.** `KW.settings.mount({ store, surface, info, time, keep, decorate })`, from `main.js`,
+builds the screen into `#kws` and `#kws-cue` in `index.html`: `surface` is where the hold is
+watched, `info()` gives the status page `{ version, mode, view }`, and `time()` the time the
+knight's preview and the Decorate page's decorations are drawn at, the frozen time when `t=`
+freezes it. `keep`, given under `dc=` and `null` otherwise, is `{ entry(world), set(world, entry) }`,
+which the Decorate page reads and writes in place of the store's keep; `decorate` is the page's
+hooks, `{ scene, pick, drag }`, from `ds=`, `dp=` and `dg=`. What the World page, the part pages, the Decorate page and the
+status page's world entries show is worked out in `KW.settings.screen`, apart from the drawing, so that
 `tests/web/worlds.test.js` and `tests/web/world-mix.test.js` read it. It returns `open(page)`, `close()`, `isOpen()` and
 `cue(x, y, q)`. Nothing of the screen is drawn while it is shut, so with it shut and nothing saved
 the page looks exactly as before there were settings.
@@ -836,7 +925,7 @@ the page looks exactly as before there were settings.
 ## The address
 
 The hash holds the demo's settings and a set of test hooks. `h=`, `hs=`, `t=`, `kx=`, `pt=`, `pl=`,
-`set=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
+`set=`, the Decorate page's (`ds=`, `dp=` and `dg=`), `dc=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
 `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`, `pc=`,
 `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `sc=`) and the sky's (`tod=`, `wx=`, `wn=` and
 `wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=` and `rg=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
@@ -881,7 +970,11 @@ down is used.
 | `wx=` | the weather now: `off`, no weather at all, or one of `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` and `thunder`. With `tod=` or `wx=` a sky is drawn where the state file has no weather, clear and calm unless the hooks say otherwise |
 | `wn=` | the wind: `calm`, `breezy` or `strong`; calm when `wx=` comes without it |
 | `wxa=` | the weather before `wx=` and how many minutes ago it changed, `<state>:<minutes>`, decimals allowed: the slow changes and the fade worked out as if that had happened. `wx=clear&wxa=rain:5` is the ground drying under a rainbow, `wx=snow&wxa=cloud:30` snow half settled, and `wxa=rain:0.75` half way through the 90-second fade |
-| `set=` | opens the settings screen at load on a page: `world`, `knight`, `monarch`, `pet` (the cast), `display`, `quiet`, `scenes` or `status`. `set=hold` instead shows the cue of the hold seven tenths of the way through, over the knight's head, and leaves it there; for screenshots. A later change of the hash to one holding `set=<page>` opens the screen at that page without a reload, and takes the `set=` out of the hash again, so the same change works each time; the website's Open the settings button sets its demo frame's hash so. `set=hold` does nothing then |
+| `set=` | opens the settings screen at load on a page: `world`, `decorate`, `knight`, `monarch`, `pet` (the cast), `display`, `quiet`, `scenes` or `status`. `set=hold` instead shows the cue of the hold seven tenths of the way through, over the knight's head, and leaves it there; for screenshots. A later change of the hash to one holding `set=<page>` opens the screen at that page without a reload, and takes the `set=` out of the hash again, so the same change works each time; the website's Open the settings button sets its demo frame's hash so. `set=hold` does nothing then |
+| `ds=` | the scene the Decorate page opens on, by the name `KW.scenes` gives it, such as `set=decorate&ds=cellar`. Without it, or for a scene with no decor places, the page opens on the scene on the wall when that scene has some, and otherwise on the first that has |
+| `dp=` | chooses an item on the Decorate page as a tap would, by its long name or its id in the pack of the world in use: an item in the stores, or one placed in the scene shown, such as `ds=camp&dp=horn`; another is ignored |
+| `dg=` | holds an item on the Decorate page mid-drag, for screenshots, `<decoration>:<x>,<y>`, the item named as for `dp=` and the point on the scene's grid of 960 by 600: `dg=horn:820,430`. An item placed in the scene shown is lifted from its place, any other from the tray; a point off the grid is off the scene, over the tray: `dg=horn:480,690` |
+| `dc=` | the decorations placed, in place of the keep and the world's own layout: `none` places nothing, and `<scene>.<place>:<decoration>`, separated by commas, places exactly those, a decoration by its long name or its id in the pack of the world in use, such as `dc=camp.decor1:horn,yard.decor2:hanging` ([world-loading.md](./world-loading.md#decorations)). The Decorate page then changes what it placed, on this display alone and unsaved |
 | `dv=` | the demo's list of devices: kinds separated by commas, each followed by `-` for down or `!` for down and alerting, placed by the filling rule. `dv=pi,camera!,camera,machine,vm-,x` fills the pie's place, two high places and three ground places, the third with the plain box. An empty item is an entry the page cannot read. Each device is named after its kind, as the Devices row names them (NAS, Cam, VM, Router, Pi, Cam 2 for a second camera), for `device_down`'s words: `dv=machine!` reads `NAS DOWN`. Without the hook the demo shows the Devices row's set ([The demo's devices](#modes)). With `device_down` on, the knight looks towards the first device that is down and alerts |
 | `wd=` | the world: `medieval`, or a loaded world by its long name, such as `wd=kw.example/world.neon`, chosen at the address's level, so that it sets every part the address leaves alone. A hook's value may hold the slash of a long name, as `bd=kw.example/body.courier` or `sk=kw.example/chrome` |
 | `bd=` | the knight's build: `a` Classic, `b` Broad or `c` Slim, the base pack's `build.<value>`, or a loaded body by its long name. A page that cannot draw from the base pack draws Classic whatever the hook says |
@@ -909,7 +1002,7 @@ force, `tod=`, `wx=` and `wn=` while the Sky row sets them, and `rg=1` while its
 on. A sky hook's value the page does
 not know is ignored with a line in the console, `knightwatcher: sky: wx= "hail" in the address is
 ignored: not off or a weather the page knows`. `t=` alone freezes the knight's time and leaves the
-weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `dv=`, `pl=`, `set=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=`, `sm=`, and the readings' `tc=`, `rn=` and `rd=`)
+weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `dv=`, `pl=`, `set=`, `ds=`, `dp=`, `dg=`, `dc=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=`, `sm=`, and the readings' `tc=`, `rn=` and `rd=`)
 are read once when the page loads, and the rewritten hash leaves them out, so they last until the
 page is opened again. `set=` and `bar=` are also read on a change of the hash, as the table says. The
 demo rewrites the hash with `history.replaceState`, which is no such change.
@@ -967,7 +1060,9 @@ collector since" once `state.json` says so), or refused, with the field as typed
 and the server's words after "Not saved: ". A new device is filled in first and sent whole
 by Add to the list. A change to the look, display, quiet scenes or scenes is sent to
 `api/settings`, as a wall's screen sends it. Put everything back, at the foot of the `.env`
-section, asks first and says what it clears.
+section, asks first and says what it clears. It clears the look, display, quiet scenes and scenes
+and leaves the keep, the household's decorations, which are not settings of `config.toml`; the
+admin page shows nothing of the keep, and Download config.toml has no table for it.
 
 The Household display section holds the rows of a wall's Display page, from the headline size to
 the lightning flash, the temperature's unit (Celsius or Fahrenheit) among them. The entries of

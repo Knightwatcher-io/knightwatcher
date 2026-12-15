@@ -718,7 +718,29 @@ class SettingsTest(AdminCase):
         with open(os.path.join(self.s.data, SHARED_FILE), encoding="utf-8") as fh:
             self.assertEqual(json.load(fh)["look"], {})
         status, _, shared = self.s.json_call("GET", "/api/settings")
-        self.assertEqual(shared, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}})
+        self.assertEqual(
+            shared, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "keep": {}}
+        )
+
+    def test_reset_and_export_leave_the_keep(self):
+        # The keep is the household's arrangement of its decorations, no setting of config.toml:
+        # the reset puts the settings back to config.toml and leaves it, and the export, a
+        # config.toml, has no table for it.
+        keep = {
+            "medieval": {
+                "placed": {"camp": {"decor1": "kw.medieval/hanging"}},
+                "away": ["kw.medieval/horn"],
+            }
+        }
+        self.assertEqual(self.s.put({"v": 1, "look": {"tabard": "teal"}, "keep": keep})[0], 200)
+        text = self.s.json_call("GET", "/api/admin/export", cookie=self.cookie)[2].decode("utf-8")
+        self.assertNotIn("[keep", text)
+        self.assertNotIn("kw.medieval/hanging", text)
+        status, _, _ = self.s.json_call("POST", "/api/admin/reset", {"v": 1}, self.cookie)
+        self.assertEqual(status, 200)
+        status, _, shared = self.s.json_call("GET", "/api/settings")
+        self.assertEqual(shared["look"], {})
+        self.assertEqual(shared["keep"], keep)
 
     def test_reset_is_refused_while_config_toml_alone_would_be(self):
         self.patch({"set": {"collector.interval_s": 15}})

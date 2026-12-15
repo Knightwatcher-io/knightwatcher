@@ -382,14 +382,22 @@ style, tabard, plume, and under Armour the shield, helmet, plume style, body, sh
 hands, legs, feet and back), the monarch and the monarch's skin, hair and robe, the cat's coat, the display preferences
 (headline size, a 24-hour or 12-hour clock, the temperature in degrees Celsius or Fahrenheit,
 whether the helmet stays on indoors, whether lightning flashes in a storm), which quiet
-scenes take turns and for how long, the scene each offered condition plays in, and a read-only
-status page: the page's version, the state file's age, the sources and the packs. A side rail keeps every page one tap away. A choice applies at once, to the scene
+scenes take turns and for how long, the scene each offered condition plays in, where the world's
+decorations hang and stand, and a read-only status page: the page's version, the state file's age, the sources and the packs. A side rail keeps every page one tap away. A choice applies at once, to the scene
 behind as well, which keeps running dimmed, and there is no Save button; each page ends with a
 button that puts the settings back to the config default. The screen closes with DONE, Escape, or
 after a minute without a touch, counting down the last ten seconds, and reloads the page as it
 closes when anything was changed; tapping the dimmed edge does
 not close it, so a hand brushing the frame does nothing. Every touch target is at least 48 CSS
 pixels, for a large tablet in landscape and a small desktop window alike.
+
+The Decorate page shows one scene at a time, as large as the screen allows, with the world's
+stores in a tray under it. An item is dragged from the tray to a place in the scene, from one
+place to another, or off the scene to put it away; the places that take it light while it is held,
+and the nearest of them shows it where it would go. A tap on an item and then on a place does the
+same without dragging, for a keyboard or an unsteady hand. Nothing comes out of the stores by
+itself, and AS THE WORLD SETS IT puts the world's own layout back. A layout made in a desktop
+browser shows on every wall at its next poll, with no reload.
 
 The settings belong to the deployment, not to one display: the bundled server keeps what any
 screen chooses, and every display shows the same, a change on one reaching the others within

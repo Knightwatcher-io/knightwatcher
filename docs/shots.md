@@ -252,6 +252,26 @@ Fallbacks entries show that tabard and a full disk asked for in the camp, which 
 settings shot that shows the rail differs in it, where World was added first; `settings-status`
 differs in its entries too, where the Knight entry gave way to World, Parts and Fallbacks.
 
+The nine shots after them show the Decorate page ([display.md](./display.md#the-settings-screen)),
+over the battlement, each with the world's own layout:
+
+- `settings-decorate`, `settings-decorate-tablet` and `settings-decorate-desktop`: the camp
+  (`set=decorate&ds=camp`), its horn up and its second place free, at 960 by 600, 1480 by 924 and
+  1920 by 1080;
+- `settings-decorate-chosen` and `settings-decorate-chosen-small`: the wall hanging chosen from the
+  stores in the cellar (`ds=cellar&dp=hanging`), the cellar's hang place lit and its shelf dimmed,
+  at 1480 by 924 and 960 by 600;
+- `settings-decorate-picked`: the camp's horn chosen where it hangs (`dp=horn`), PUT AWAY in the
+  tray's label's place, at 1920 by 1080;
+- `settings-decorate-drag`, `settings-decorate-drag-tablet` and `settings-decorate-drag-desktop`:
+  mid-drag (`dg=<decoration>:<x>,<y>`, a point on the grid): the horn lifted off the camp and over
+  the tray, which lights (`dg=horn:480,690`, at 960 by 600); the horn over the camp's free place,
+  shown there at six tenths (`dg=horn:820,430`, at 1480 by 924); and the candlestick from the tray
+  over the cellar's shelf, the hang place dimmed (`ds=cellar&dg=candle:300,230`, at 1920 by 1080).
+
+The line a choice shows over the scene lasts four seconds of the page's time, which `t=` freezes,
+so the chosen and picked shots keep it.
+
 Against a reference from before parts could be mixed across worlds, every settings shot that shows
 the rail differs in it, where the pet's page became "The cast"; the cat's settings shots
 (`cat-settings-`) show the cast's page, with the foe and the pest under the pet; and each settings
@@ -710,3 +730,9 @@ Against a reference from before the decorations (`kw.medieval` 0.11.0, format 1.
 - the eleven `decor-` shots, which show the bare scenes in the reference, since its page does not
   read `dc=`;
 - `read-bar`'s clock, when the two sets show different minutes.
+
+Against a reference from before the Decorate page, taken by this script from a copy of that page
+(`PAGE=`), the nine `settings-decorate` shots show the knight's page, since that page does not
+know `set=decorate`. Every other settings shot that shows the rail differs in the rail alone, where
+Decorate is added second and the entries move closer: 56 pixels tall and 6 apart, and 48 tall and 2
+apart in a small window. `settings-hold`, with the screen shut, is the same.

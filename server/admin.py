@@ -535,6 +535,9 @@ class Admin:
 
     @staticmethod
     def shared_sections() -> tuple[str, ...]:
+        # The shared sections the reset clears: config.toml's tables. The keep, the household's
+        # decorations in each world, is no setting of config.toml but its own arrangement, so the
+        # reset leaves it, and the export has no table for it.
         return config_mod.DEFAULT_TABLES
 
     def _write(self, given: dict[str, Any]) -> None:
