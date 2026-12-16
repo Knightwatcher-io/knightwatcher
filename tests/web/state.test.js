@@ -161,10 +161,14 @@ test('without a devices section the pie stands alone, gone while the Pi is down 
   assert.deepEqual(ST.map(file({ facts: null }), at(0)).devices, PIE(true));
 });
 
-test('a devices section of the wrong shape falls back to the pie', () => {
+test('a devices key of the wrong shape, or null, draws no device, and the conditions that look at one do not throw', () => {
   for (const bad of [null, 'list', 3, [], [{ kind: 'machine', state: 'down' }], { list: null }, { list: 'pi' }, { list: { 0: {} } }, { items: [] }]) {
     const f = withDevices(bad); f.facts.pi = { up: false };
-    assert.deepEqual(ST.map(f, at(0)).devices, PIE(false), JSON.stringify(bad));
+    assert.deepEqual(ST.map(f, at(0)).devices, [], JSON.stringify(bad));
+    const g = withDevices(bad, { conditions: [Object.assign(cond('device_down', 'warning'), { devices: [0] })] });
+    assert.equal(ST.map(g, at(0)).w.place, null, JSON.stringify(bad));
+    const h = withDevices(bad, { conditions: [cond('pi_silent', 'warning')] });
+    assert.deepEqual(ST.map(h, at(0)).devices, [], JSON.stringify(bad));
   }
 });
 
@@ -353,7 +357,8 @@ test('a check never reads the facts of the condition it borrows', () => {
   v = ST.map(file({ facts: noStreams, conditions: [cond('attack', 'critical'), check('streaming')] }), at(0));
   assert.equal(v.streamsBehind, false);
   // borrowing pi_silent: the pie keeps its dish while the Pi answers
-  const noDevices = Object.assign({}, EXAMPLE.facts, { devices: undefined, pi: { up: true } });
+  const noDevices = Object.assign({}, EXAMPLE.facts, { pi: { up: true } });
+  delete noDevices.devices;
   v = ST.map(file({ facts: noDevices, conditions: [check('pi_silent')] }), at(0));
   assert.deepEqual(v.devices, [{ place: 'pie', kind: 'pi', ok: true, alert: true }]);
   assert.equal(ST.map(file({ facts: noDevices, conditions: [cond('pi_silent', 'warning')] }), at(0)).devices[0].ok, false);

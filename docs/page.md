@@ -567,13 +567,13 @@ device does not move while the list stays the same.
 `ok` is false only for `state` `down`: `up`, `unknown` and anything else draw it whole, since the
 page does not judge. `alert` is true only for `alert === true`.
 
-**The fallback.** When `facts.devices` is absent, `null` or not an object with a `list` array (a
-collector from before devices), `devices` is the pie alone in its place,
-`{ place: 'pie', kind: 'pi', ok, alert: true }`, with `ok` false while `facts.pi.up === false` or a
-`pi_silent` condition is in the list, as before there were devices; a check acted as `pi_silent`
-is not one. A file with a devices list
-takes the pie's state from the list alone, so the pie leaves its dish when the Pi is judged down
-and not at the first missed check.
+**The fallback.** When `facts` has no `devices` key at all (a collector from before devices),
+`devices` is the pie alone in its place, `{ place: 'pie', kind: 'pi', ok, alert: true }`, with `ok`
+false while `facts.pi.up === false` or a `pi_silent` condition is in the list, as before there were
+devices; a check acted as `pi_silent` is not one. With the key there, `null` (no device is
+configured) and anything that is not an object with a `list` array draw no device. A file with a
+devices list takes the pie's state from the list alone, so the pie leaves its dish when the Pi is
+judged down and not at the first missed check.
 
 **Places.** A scene's `places` is `{ pie, h1, h2, h3, g1, g2, g3 }`, each
 `{ cls, kind, x, y, w, h }`: `cls` is `pie`, `high` or `ground`, and the rest is the shape the

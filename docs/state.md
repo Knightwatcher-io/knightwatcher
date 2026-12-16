@@ -510,6 +510,12 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
     the moment it was judged down), and `null` for `unknown`.
 
   Nothing about the devices is kept across a restart: each starts `unknown` again.
+
+  A file with the `devices` key, `null` included, draws exactly the devices its list holds, and
+  none when the key is `null` or is not an object with a `list` array: the page draws no pie for a
+  Pi the household does not have. Only a file with no `devices` key at all, from a collector before
+  devices, has the page draw the pie alone, judged by `facts.pi.up` and `pi_silent`
+  ([page.md](./page.md#devices)).
 - **`facts.weather`** is the weather at the household's location and the sun times there, from
   `[sources.weather]` ([collector.md](./collector.md#the-weather)). It is `null` while that source
   is off, and while it has never had a reading for the location set; otherwise an object with
