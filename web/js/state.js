@@ -390,12 +390,12 @@
   }
 
   /* The devices the scene draws, from the file's facts and its known conditions, as
-     arrange() gives them. Without a devices section of that shape (an older collector), the pie
-     stands alone in its place, gone while facts.pi.up is false or pi_silent is raised, as before
-     there were devices. */
+     arrange() gives them. A file with a devices key of its own draws what its list holds, and
+     none when the key is null or anything but a list of devices. Only a file with no such key at
+     all (a collector from before devices) has the pie stand alone in its place, gone while
+     facts.pi.up is false or pi_silent is raised, as before there were devices. */
   function placed(facts, known) {
-    const sec = facts.devices;
-    if (isObj(sec) && Array.isArray(sec.list)) return arrange(sec.list);
+    if ('devices' in facts) return arrange(isObj(facts.devices) ? facts.devices.list : null);
     const piUp = isObj(facts.pi) ? facts.pi.up : undefined;
     return { devices: [{ place: 'pie', kind: 'pi', ok: piUp !== false && !known.some(c => c.file === 'pi_silent'), alert: true }], at: [] };
   }
