@@ -594,6 +594,65 @@
     };
   }
 
+  /* ---- What the wall cannot read ---------------------------------------------------------------
+     The wall owns up to what it cannot see: while all is quiet, the quiet line names a source that
+     has failed and says what is wrong, right after its first part, and several take turns,
+     FAILED_TURN_MS each. The settings screen's status page lists them all with their errors. A source
+     counts once it has failed for FAILED_MS, so that one read that went wrong says nothing; one
+     whose first read is still running has not failed.
+     What is wrong is told from the collector's own text for the error, the first of FAULTS that
+     takes it: its key is missing from .env, or refused; a setting is wrong; the service is down; a
+     file of the host cannot be read; and otherwise the reply was not what was expected, as with
+     HTTP 404, which may be a setting or a service. A check of a device, the internet or the DNS
+     reaches out to learn whether something answers, so for one that failed it is the check that did. */
+  const FAILED_MS = 5 * 60 * 1000, FAILED_TURN_MS = 8000, FIRST_READ = 'first read still running';
+  const FAULTS = [
+    ['nokey', /^[A-Z0-9_]+( and [A-Z0-9_]+)* missing$/],
+    ['badkey', /^HTTP 40[13]: credentials refused/],
+    ['config', /^not a valid web address$|^no fail2ban database at |^sources\.security\.database is a folder|^not a fail2ban database$|^the provider reads (several machines|one machine);/],
+    ['service', /^HTTP (429|5\d\d)\b|^timed out$|^previous read still running$|^connection (refused|reset by peer|timed out)$|^no route to host$|^(host|network) is (down|unreachable)$|^name (not resolved|lookup timed out)$/],
+    ['file', /^cannot (read|open|stat) |^fail2ban database /],
+    ['reply', /^/]
+  ];
+  const IS_CHECK = /^(device:|pi$|wan$|dns$)/;
+  const faultOf = (id, error) => { const k = FAULTS.find(f => f[1].test(error))[0]; return IS_CHECK.test(id) && k !== 'config' ? 'check' : k; };
+  /* What the wall calls a source: a name for each of the collector's own, and the name the owner
+     gave a device or an entry of a list. */
+  const SOURCE_NAMES = { host: 'This machine', containers: 'Docker', wan: 'Internet', dns: 'DNS', weather: 'Weather', backup: 'Backup log', pi: 'Pi', updates: 'Updates', ssh: 'SSH',
+    streams: 'Stream server', adblock: 'Ad blocker', security: 'Security log', sonarr: 'Sonarr', radarr: 'Radarr', lidarr: 'Lidarr' };
+  const sourceName = id => (id.indexOf(':') > 0 ? id.slice(id.indexOf(':') + 1) : has(SOURCE_NAMES, id) ? SOURCE_NAMES[id] : id);
+  /* The sources of the valid view v that count as failed: { list, since }, list [{ name, fault }] with
+     what only the owner can mend first, a key or a setting, each group in the file's order, and since when each failing source
+     began to, by its id in ms, which is was at the next call. The start is the time of the failed
+     read first seen, so a page just opened counts a source that gave up long ago at once. Times are
+     the file's own, never the display's clock. */
+  function failedSources(v, was) {
+    const now = v.generatedAt, since = {}, list = [];
+    for (const s of v.sources) {
+      if (s.ok || s.error === FIRST_READ) continue;
+      const had = was && has(was, s.name) ? was[s.name] : s.at === null ? now : s.at;
+      since[s.name] = Math.min(had, now);
+      if (now - since[s.name] >= FAILED_MS) list.push({ name: sourceName(s.name), fault: faultOf(s.name, s.error) });
+    }
+    const own = x => ['nokey', 'badkey', 'config'].includes(x.fault);
+    return { list: list.filter(own).concat(list.filter(x => !own(x))), since };
+  }
+  /* Which of n failed sources has its turn at t ms. */
+  const failedTurn = (n, t) => (n > 1 ? Math.floor(t / FAILED_TURN_MS) % n : 0);
+  /* The quiet line q, { parts, own }, with the failed source x after its first part, in the parts
+     and in the collector's own line alike; q itself without one. */
+  const FAULT_WORDS = { nokey: 'key missing', badkey: 'key refused', config: 'config error', service: 'service down', file: 'file unreadable', reply: 'unexpected reply', check: 'check failed' };
+  function withFailed(q, x) {
+    if (!x) return q;
+    const own = String(q.own || '').split(SEP);
+    const text = x.name + ': ' + FAULT_WORDS[x.fault];
+    own.splice(1, 0, text);
+    return { parts: q.parts ? [q.parts[0], { k: 'failed', text }, ...q.parts.slice(1)] : q.parts, own: own.filter(t => t).join(SEP) };
+  }
+  /* The address's fl=, the demo's failed sources: <id>/<fault> separated by commas, as
+     sonarr/badkey,backup/file. One it cannot read is left out. */
+  const failedFromHook = text => String(text || '').split(',').map(t => t.split('/')).filter(p => p.length === 2 && /^[\w: -]{1,40}$/.test(p[0]) && has(FAULT_WORDS, p[1])).map(([id, fault]) => ({ name: sourceName(id), fault }));
+
   /* When a condition began, from its since, in ms, or null for none or a time that is not one. */
   function sinceOf(v) {
     const ms = typeof v === 'string' ? Date.parse(v) : NaN;
@@ -743,7 +802,7 @@
 
   const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, CREATURES, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, WAITING, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
     SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput,
-    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, tallyCount, ledgerRate };
+    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, tallyCount, ledgerRate, FAILED_MS, FAILED_TURN_MS, FAULT_WORDS, faultOf, sourceName, failedSources, failedTurn, withFailed, failedFromHook };
   KW.state = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? (window.KW = window.KW || {}) : {});

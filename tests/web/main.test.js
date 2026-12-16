@@ -289,6 +289,8 @@ function liveState(wall, conditions, parts) {
   state.facts.weather = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/weather-facts.json'), 'utf8'));
   state.conditions = conditions;
   state.quiet_parts = parts;
+  // its sources' reads are months before the wall's clock: none is failing, but where a test says so
+  for (const k of Object.keys(state.sources)) Object.assign(state.sources[k], { ok: true, error: '' });
   return state;
 }
 const settled = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
@@ -316,6 +318,45 @@ test('a live state file\'s temperature reaches the readout: alone while all is q
   assert.deepEqual(await shown([], { at: '2026-12-03T12:00:00Z' }), ['', '', true]);
   // the demo's hooks do nothing on a live display: its readings are its file's
   assert.deepEqual(await shown([], { hash: '#tc=30&rd=1W' }), ['7°', 'on', true]);
+});
+
+test('a live wall names what it cannot read while all is quiet, each in turn, and not over a condition', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5);
+  const shown = async (bad, conditions, now = wall) => {
+    const els = readEls(), state = liveState(wall, conditions || [], [{ k: 'quiet' }, { k: 'backup', at: '03:12' }]);
+    for (const [k, [min, error]] of Object.entries(bad)) state.sources[k] = { ok: false, at: new Date(wall - min * 60000).toISOString().slice(0, 19) + 'Z', error };
+    run('http://192.0.2.5:8080/', 'dev', { now, state, els, world: WORLD([]), display: { clock: 24 } });
+    await settled();
+    return els.quiet.textContent;
+  };
+  const key = 'HTTP 401: credentials refused';
+  assert.equal(await shown({}), 'QUIET · BACKUP');
+  assert.equal(await shown({ adblock: [2, key] }), 'QUIET · BACKUP', 'two minutes is too soon');
+  assert.equal(await shown({ adblock: [9, key] }), 'QUIET · Ad blocker: key refused · BACKUP');
+  const two = { containers: [30, 'timed out'], adblock: [9, key] }, seen = [];
+  for (const s of [0, 8, 16]) seen.push(await shown(two, [], wall + s * 1000));
+  assert.deepEqual(new Set(seen), new Set(['QUIET · Ad blocker: key refused · BACKUP', 'QUIET · Docker: service down · BACKUP']));
+  assert.notEqual(seen[0], seen[1]); assert.equal(seen[0], seen[2]);
+  // and on an open page, with no new report, by the tick of every second
+  const els = readEls(), state = liveState(wall, [], [{ k: 'quiet' }]);
+  for (const k of ['containers', 'adblock']) state.sources[k] = { ok: false, at: new Date(wall - 9 * 60000).toISOString().slice(0, 19) + 'Z', error: key };
+  const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, state, els, world: WORLD([]), display: { clock: 24 } }), tick = rec.intervals.find(([, ms]) => ms === 1000)[0];
+  await settled();
+  const first = els.quiet.textContent; rec.wall += 8000; tick(); const second = els.quiet.textContent; rec.wall += 8000; tick();
+  assert.deepEqual([first, second].sort(), ['QUIET · Ad blocker: key refused', 'QUIET · Docker: key refused']);
+  assert.equal(els.quiet.textContent, first);
+  // a source read again at each report, and failing each time, counts from the first
+  const els2 = readEls(), live = liveState(wall, [], [{ k: 'quiet' }]), iso = ms => new Date(ms).toISOString().slice(0, 19) + 'Z';
+  const report = ms => { live.generated_at = iso(ms); live.sources.adblock = { ok: false, at: iso(ms), error: key }; };
+  report(wall);
+  const page = run('http://192.0.2.5:8080/', 'dev', { now: wall, state: live, els: els2, world: WORLD([]), display: { clock: 24 } }), said = [];
+  await settled();
+  for (const min of [0, 4, 6]) {
+    if (min) { page.wall = wall + min * 60000; report(page.wall); const polls = page.timers.filter(([, ms]) => ms === 5000); polls[polls.length - 1][0](); await settled(); }
+    said.push(els2.quiet.textContent);
+  }
+  assert.deepEqual(said, ['QUIET', 'QUIET', 'QUIET · Ad blocker: key refused']);
+  assert.equal(await shown({ adblock: [9, key] }, [{ id: 'disk_full', level: 'warning', since: '2026-12-03T13:00:00Z', headline: 'DISK', detail: 'd' }]), '');
 });
 
 test('the quiet line is fitted to its box when shown, again on a resize, and again when a font finishes loading', async () => {

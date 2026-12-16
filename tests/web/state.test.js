@@ -869,3 +869,70 @@ test('the tally\'s figures: the purse in full up to 99,999 and in short above, a
   // the collector's own answers (collector/realm/shop.py ledger_rate)
   for (const [n, want] of [[0, '+0/h'], [14, '+14/h'], [999, '+999/h'], [1000, '+1k/h'], [25000, '+25k/h']]) assert.equal(ST.ledgerRate(n), want, String(n));
 });
+
+// ---- What the wall cannot read ------------------------------------------------------------------------
+
+test('a source counts as failed once it has failed for five minutes by the file\'s clock, and no longer once it reads', () => {
+  const T = Date.parse('2026-12-16T12:00:00Z'), MIN = 60000;
+  const view = (min, ...sources) => ({ generatedAt: T + min * MIN, sources: sources.map(([name, ok, at]) => ({ name, ok, at: T + at * MIN, error: ok ? '' : 'timed out' })) });
+  let was = {};
+  const names = (...a) => { const r = ST.failedSources(view(...a), was); was = r.since; return r.list.map(x => x.name); };
+  // one read that went wrong says nothing; each later failed read has a later time, and the start stands
+  assert.deepEqual(names(0, ['sonarr', false, 0], ['radarr', true, 0]), []);
+  assert.deepEqual(names(4.9, ['sonarr', false, 4.9], ['radarr', true, 4.9]), []);
+  assert.deepEqual(names(5, ['sonarr', false, 5], ['radarr', true, 5]), ['Sonarr']);
+  // a read that works starts it again
+  assert.deepEqual(names(6, ['sonarr', true, 6], ['radarr', true, 6]), []);
+  assert.deepEqual(names(7, ['sonarr', false, 7], ['radarr', false, 7]), []);
+  assert.deepEqual(names(12, ['sonarr', false, 12], ['radarr', false, 12]), ['Sonarr', 'Radarr']);
+  // a source taken out of the file is forgotten
+  assert.deepEqual(names(13, ['radarr', false, 13]), ['Radarr']);
+  assert.deepEqual(Object.keys(was), ['radarr']);
+});
+
+test('a page just opened counts a source that gave up long ago at once, and never one whose first read is still running', () => {
+  const T = Date.parse('2026-12-16T12:00:00Z'), one = s => ST.failedSources({ generatedAt: T, sources: [Object.assign({ name: 'constructor', ok: false, at: T, error: '' }, s)] }, {});
+  assert.equal(one({ at: T - 3600e3, error: 'HTTP 500' }).list.length, 1);
+  assert.equal(one({ at: T - 3600e3, error: 'first read still running' }).list.length, 0);
+  assert.equal(one({ at: T }).list.length, 0);
+  // no time, or one yet to come, counts from now
+  for (const at of [null, T + 3600e3]) assert.deepEqual({ ...one({ at }).since }, { constructor: T });
+});
+
+test('what is wrong is told from the collector\'s own texts, which the collector still writes', () => {
+  const of = (id, error) => ST.faultOf(id, error);
+  for (const [fault, ...errors] of [
+    ['nokey', 'KW_SONARR_API_KEY missing', 'KW_ADGUARD_USER and KW_ADGUARD_PASSWORD missing'],
+    ['badkey', 'HTTP 401: credentials refused', 'HTTP 403: credentials refused; paused until 14:20'],
+    ['config', 'not a valid web address', 'no fail2ban database at sources.security.database', 'not a fail2ban database'],
+    // 429 is a service that asks for fewer requests, whatever the collector's text says
+    ['service', 'HTTP 429: credentials refused; paused until 14:20', 'HTTP 502', 'timed out', 'previous read still running', 'connection refused', 'no route to host', 'name not resolved'],
+    ['file', 'cannot read the backup log (No such file or directory)', 'cannot open the fail2ban database (see the read ACL in configuration.md)', 'fail2ban database busy'],
+    ['reply', 'HTTP 404', 'response is not JSON', 'nothing at $.data', 'TLS error', 'something new', '']
+  ]) for (const t of errors) assert.equal(of('sonarr', t), fault, t);
+  // a check that failed says so, never that the machine it asks after is down
+  for (const id of ['device:NAS', 'pi', 'wan', 'dns']) assert.equal(of(id, 'timed out'), 'check', id);
+  const py = f => fs.readFileSync(path.join(__dirname, '../../collector', f), 'utf8');
+  for (const [f, ...texts] of [['net.py', '{exc.code}: credentials refused', '"timed out"', '"not a valid web address"', '"connection refused"', '"name not resolved"', '"name lookup timed out"'],
+    ['conditions.py', 'FIRST_READ = "first read still running"'], ['runner.py', '"previous read still running"'], ['sources/__init__.py', "{' and '.join(self.variables)} missing"],
+    ['providers/fail2ban.py', '"no fail2ban database at sources.security.database"', '"sources.security.database is a folder', '"not a fail2ban database"'],
+    ['kinds/usage.py', 'the provider reads several machines;', 'the provider reads one machine;'], ['sources/backup.py', 'cannot read the backup log']]) for (const t of texts) assert.ok(py(f).includes(t), f + ': ' + t);
+});
+
+test('failed sources are named as the owner knows them, what only they can mend first, and take turns of eight seconds', () => {
+  const T = Date.parse('2026-12-16T12:00:00Z'), bad = (name, error) => ({ name, ok: false, at: T - 3600e3, error });
+  const { list } = ST.failedSources({ generatedAt: T, sources: [bad('streams', 'timed out'), bad('device:NAS', 'timed out'), bad('sonarr', 'HTTP 401: credentials refused'), bad('json:tank', 'HTTP 404'), bad('lidarr', 'KW_LIDARR_API_KEY missing')] }, {});
+  const q = { parts: [{ k: 'quiet' }, { k: 'up', n: '29' }], own: 'ALL QUIET · 29 up' };
+  assert.deepEqual(list.map(x => ST.withFailed(q, x).own), ['Sonarr: key refused', 'Lidarr: key missing', 'Stream server: service down', 'NAS: check failed', 'tank: unexpected reply'].map(t => 'ALL QUIET · ' + t + ' · 29 up'));
+  assert.deepEqual(ST.withFailed(q, list[0]).parts, [{ k: 'quiet' }, { k: 'failed', text: 'Sonarr: key refused' }, { k: 'up', n: '29' }]);
+  assert.deepEqual([0, 7999, 8000, 39999, 40000].map(t => ST.failedTurn(5, t)), [0, 0, 1, 4, 0]);
+  assert.deepEqual([ST.failedTurn(0, 9000), ST.failedTurn(1, 9000)], [0, 0]);
+  // none failed, a file with no parts, and one with no line either
+  assert.equal(ST.withFailed(q, undefined), q);
+  assert.deepEqual(ST.withFailed({ parts: null, own: '' }, list[0]), { parts: null, own: 'Sonarr: key refused' });
+  // every source of the collector's own has a name, and the address's fl= takes each fault
+  const own = ST.map(EXAMPLE, at(10)).sources.map(s => s.name);
+  for (const id of own.concat(['host', 'wan', 'dns', 'weather', 'backup', 'updates', 'ssh', 'streams', 'security', 'sonarr', 'radarr', 'lidarr'])) assert.notEqual(ST.sourceName(id), id, id);
+  assert.deepEqual(ST.failedFromHook('sonarr/badkey,json:tank/reply,x,pi/constructor,<b>/file'), [{ name: 'Sonarr', fault: 'badkey' }, { name: 'tank', fault: 'reply' }]);
+  assert.deepEqual(ST.failedFromHook(''), []);
+});

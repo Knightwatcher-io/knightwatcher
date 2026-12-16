@@ -106,7 +106,8 @@ test('the quiet line with rain on the way and the household\'s readings, in the 
   assert.equal(Q([{ k: 'quiet' }, { k: 'reading', text: '212W' }, { k: 'reading', text: '68% tank' }]), 'ALL QUIET · 212W · 68% tank');
   // a part with no value for its template is passed over, as for every kind
   assert.equal(Q([{ k: 'quiet' }, { k: 'rain' }, { k: 'reading' }, { k: 'up', n: '29' }]), 'ALL QUIET · 29 up');
-  assert.deepEqual(plain(s.W.PAGE_QUIET), { rain: ['RAIN {at}'], snow: ['SNOW {at}'], sleet: ['SLEET {at}'], reading: ['{text}'] });
+  assert.deepEqual(plain(s.W.PAGE_QUIET), { rain: ['RAIN {at}'], snow: ['SNOW {at}'], sleet: ['SLEET {at}'], reading: ['{text}'],
+    failed: ['{text}'] });
   // a word set cannot give templates for them: the pack library refuses one
   const refused = PK.read(edited(p => { p.words['words.medieval'].quiet.rain = ['STORM AT {at}']; }), { allowUnsigned: true });
   assert.equal(refused.ok, false);
@@ -115,6 +116,13 @@ test('the quiet line with rain on the way and the household\'s readings, in the 
   assert.equal(Q([{ k: 'quiet' }, { k: 'rain', at: '18:00' }, { k: 'hail', at: '18:00' }]), 'OWN');
   // with no words, the collector's line as it is
   assert.equal(sandbox().W.quietLine(R, 'ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up'), 'ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up');
+});
+
+test('a failed source stands right after all quiet, the last part to be dropped, and its name is text alone', () => {
+  const s = started(), Q = (text, limit) => s.W.quietLine([{ k: 'quiet' }, { k: 'failed', text }, { k: 'rain', at: '18:00' }, { k: 'reading', text: '212W' }], 'OWN', limit);
+  assert.equal(Q('Sonarr: key refused'), 'ALL QUIET · Sonarr: key refused · RAIN 18:00 · 212W');
+  assert.deepEqual([50, 31, 30].map(n => Q('Sonarr: key refused', n)), ['ALL QUIET · Sonarr: key refused · RAIN 18:00', 'ALL QUIET · Sonarr: key refused', 'ALL QUIET']);
+  assert.equal(Q('{at}: key refused', 30), 'ALL QUIET · {at}: key refused');
 });
 
 test('the quiet line fitted to its box: whole parts dropped from the end, down to the first, which alone is cut', () => {
@@ -230,8 +238,8 @@ test('join: a value is text, never markup, and main.js writes the words with tex
   assert.ok(MAIN.includes('read.textContent = ST.readout('));
   assert.ok(MAIN.includes('cap.textContent = text'));
   // the live quiet line and the captions go through the words, the line fitted to its box
-  assert.ok(MAIN.includes('const quietOf = v => ({ parts: v.quietParts, own: v.quietLine });'));
-  assert.ok(MAIN.includes('KW.world.quietLine(q.parts, q.own, limit)'));
+  assert.ok(MAIN.includes('const quietOf = v => ({ parts: v.quietParts, own: v.quietLine, failed: failed.list });'));
+  assert.ok(MAIN.includes('KW.world.quietLine(w.parts, w.own, limit)'));
   assert.ok(MAIN.includes('rain = KW.world ? KW.world.rainWords(v.quietParts)'));
   assert.ok(MAIN.includes('KW.world.caption(e.type, e.parts, e.text)'));
   assert.ok(MAIN.includes('E.fireEvent(e.act, captionOf(e))'));

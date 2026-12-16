@@ -303,8 +303,9 @@ collector has stopped writing it. `docker compose ps` shows whether the collecto
 again, and the page comes back by itself at the next valid file. A change to `.env` needs
 `docker compose up -d` instead, since a restart keeps the old values.
 
-**A source is failing and the wall stays quiet.** A source that cannot be read raises nothing on
-the wall. Hold anywhere on the display for two seconds to open the settings screen, then open the
+**ALL QUIET, then "Sonarr: key refused" or the like.** The collector has not been able to read that
+service for five minutes or more, so the wall cannot say how it is. [Modes](display.md#modes) lists what it
+can say. Hold anywhere on the display for two seconds to open the settings screen, then open the
 Status tab: it lists each failing source with its error and the time of its last read. With the
 [admin page](#the-admin-page) on, its "N sources failing" link goes to the first one. An error
 such as `KW_SONARR_API_KEY missing` means `.env` holds no value for that variable: set it and run

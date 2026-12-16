@@ -189,6 +189,21 @@ hides the review bar and drives the display:
   then the containers, the backup, the second reading, the first and rain on the way) rather than
   cutting one, so a narrower screen or the 12-hour clock shows fewer parts. The collector's own
   line, shown when the world has no words, is cut by the box as before.
+  What the collector cannot read is named right after all quiet, with what is wrong: `ALL QUIET ·
+  Sonarr: key refused · backup 03:12`. It shows once it has failed for five minutes, by the times in
+  the state file, and several take turns of eight seconds, those only the owner can mend (a key or a
+  setting) first. The Status tab lists them all with their errors. Only the quiet line says so: a
+  headline does not.
+
+  | On the wall | What it means |
+  |---|---|
+  | `key missing` | `.env` holds no value for its credential |
+  | `key refused` | the service turned the credential down (HTTP 401 or 403) |
+  | `config error` | a setting is wrong, such as an address or a path |
+  | `service down` | the service did not answer, or answered with an error of its own |
+  | `file unreadable` | a file of the host cannot be read, such as the backup log |
+  | `unexpected reply` | it answered, but not with what was asked for, such as HTTP 404 |
+  | `check failed` | the check of a device, the internet or the DNS could not finish, so nothing is known of what it checks |
 - Under the clock, the readout gives the temperature and rain on the way, in the detail's size
   and colour. While all is quiet it is the temperature alone, `7°`, since rain on the way is in
   the quiet line. Under a condition at work, at a quiet level (streaming) or asleep it is the
@@ -1196,7 +1211,7 @@ The hash holds the demo's settings and a set of test hooks. `h=`, `hs=`, `t=`, `
 the creatures' and the trophies' (`cp=`, `rl=`, `bm=`, `bt=` and `tn=`), `set=`, the Decorate page's (`ds=`, `dp=` and `dg=`), `dc=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
 `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`, `pc=`,
 `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `sc=`) and the sky's (`tod=`, `wx=`, `wn=` and
-`wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=` and `rg=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
+`wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `fl=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=` and `rg=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
 settings hooks, `h=` and `hs=` are the highest of the settings' levels (see [Settings](#settings)):
 each outranks this display's saved choices and the state file's defaults while the address holds
 it, and a value it does not know is ignored, with a line in the console, so that the next level
@@ -1234,6 +1249,7 @@ down is used.
 | `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
 | `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00` |
 | `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
+| `fl=` | the demo's failed sources for the quiet line, `<source>/<what is wrong>` separated by commas: `fl=sonarr/badkey,backup/file`. What is wrong is `nokey`, `badkey`, `config`, `service`, `file`, `reply` or `check` |
 | `rg=` | the review bar's Readings group: `1` on, `0` off. A value of `tc=`, `rn=`, `rd=` or `rg=` the page cannot read is ignored with a line in the console, `knightwatcher: readings: tc= "61" in the address is ignored: not a temperature from -60 to 60`, as the sky's are |
 | `tod=` | the sky's clock, in the display's local time: `HH:MM`, `HH:MM:SS` or `YYYY-MM-DDTHH:MM[:SS]`, such as `tod=2026-12-03T15:53`. With `t=` it stays there, and without it runs on from there. A time with no date is on the display's date, or on 3 December 2026 with `t=`. The sun times are the state file's when it has them, and otherwise the demo's sun day (sunrise 07:47, sunset 15:53). With `t=` and no `tod=` the sky's clock stands at 22:00 on 3 December 2026, so a shot's moon is the same whatever day it is taken |
 | `wx=` | the weather now: `off`, no weather at all, or one of `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` and `thunder`. With `tod=` or `wx=` a sky is drawn where the state file has no weather, clear and calm unless the hooks say otherwise |

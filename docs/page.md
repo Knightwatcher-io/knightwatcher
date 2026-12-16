@@ -504,7 +504,12 @@ Rain on the way (`rain`, `snow`, `sleet`) and the household's readings (`reading
 word set can word, since a pack's quiet templates are for `quiet`, `up`, `backup` and `ads` alone
 (`QUIET_PARTS` in `pack.js`). The page words them itself, the same in every world, in the
 collector's words: `KW.world.PAGE_QUIET` gives `RAIN {at}`, `SNOW {at}`, `SLEET {at}` and `{text}`,
-which `quietLine` takes for a kind the word set has no templates for.
+which `quietLine` takes for a kind the word set has no templates for. A source that has
+failed is a part the page adds itself. `KW.state.failedSources(view, was)` lists those that have
+failed for five minutes by the file's own times, each with its name and what is wrong, which
+`faultOf` tells from the collector's text for the error; `failedTurn` says whose turn of eight
+seconds it is; and `KW.state.withFailed` puts that one, `Sonarr: key refused`, after the line's first
+part, in the parts and in the collector's own line alike. `KW.ui.streamTick` moves it on.
 
 `KW.ui.show` takes the quiet line as `{ parts, own }`, and `fitQuiet()` fits it to its box: it
 writes the whole line, and while `#quiet` overflows it builds the line again at one character

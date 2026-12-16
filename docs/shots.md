@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 484 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 486 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -93,9 +93,10 @@ clock (`ck=12`), whose digits the comparison leaves out with the rest of the clo
 the court with monarch C in the brown skin (`ms=brown`). Against a reference from before the
 settings these eleven are missing and the rest compare as usual.
 
-The nineteen `read-` shots, between `clock-12` and `mon-skin`, show the readings: the temperature
+The twenty-one `read-` shots, between `clock-12` and `mon-skin`, show the readings: the temperature
 under the clock and rain on the way, from the demo's hooks (`tc=` the temperature in degrees
-Celsius, `rn=` rain on the way, `rd=` the household's readings, `tu=` the unit). They are taken at
+Celsius, `rn=` rain on the way, `rd=` the household's readings, `tu=` the unit, `fl=` the
+sources that have failed). They are taken at
 640 by 400 unless they name a size; the clock's mask, scaled with the shot, covers only part of
 the readout, and the rest of it is compared.
 
@@ -104,6 +105,8 @@ the readout, and the rest of it is compared.
 | `read-quiet` | the camp, all quiet: `ALL QUIET · RAIN 18:00 · 212W · 68% tank` and `7°` under the clock |
 | `read-quiet-f` | the battlement in Fahrenheit (`tu=f`, `tc=-3.6`): `26°`, no rain and no readings |
 | `read-quiet-12` | the 12-hour clock, with one reading, so the backup and the containers follow it: `ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up` |
+| `read-failed` | the battlement at 960 by 600, a key refused: `ALL QUIET · Sonarr: key refused · backup 03:12` |
+| `read-failed-turn` | the camp, the second of two failed sources, whose turn it is at 10.3 seconds, beside rain on the way: `ALL QUIET · Stream server: service down`, with the parts that fit after it |
 | `read-snow-day` | the yard at noon in snow: `-2°`, `SNOW 16:00` in the line |
 | `read-sleet-night` | the battlement at night in sleet: `1°`, `SLEET 23:00` in the line |
 | `read-work-s`, `read-work-m`, `read-work-l-12` | at work under each size of headline, the large one with the 12-hour clock: `7° · RAIN 18:00` |

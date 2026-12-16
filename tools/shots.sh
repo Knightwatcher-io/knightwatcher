@@ -132,7 +132,8 @@ SHOTS=(
   # the readings (tc= the temperature in degrees Celsius, rn= rain on the way, rd= the household's
   # readings, tu= the unit), at 640 by 400 unless an entry names a size: the quiet line with rain on
   # the way and two readings and the temperature under the clock, in Celsius and in Fahrenheit, and
-  # with the 12-hour clock, whose wider corner leaves the line room for fewer parts; snow by day and
+  # with the 12-hour clock, whose wider corner leaves the line room for fewer parts; a key
+  # that was refused, and the second of two failed sources beside rain on the way (fl=); snow by day and
   # sleet by night; the readout under each size of headline at work, under a quiet-level condition
   # by night and by day, asleep and with rain on the way alone, and none under a warning or a
   # critical condition; a line whose parts are dropped to fit its box at the tablet's size, at 640
@@ -140,6 +141,8 @@ SHOTS=(
   "read-quiet|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,68%25%20tank|640,400"
   "read-quiet-f|bar=0&t=2300&is=battlement&tc=-3.6&tu=f|640,400"
   "read-quiet-12|bar=0&t=2300&is=camp&ck=12&tc=7&rn=rain:18:00&rd=212W|640,400"
+  "read-failed|bar=0&t=2300&is=battlement&fl=sonarr/badkey&tc=7|960,600"
+  "read-failed-turn|bar=0&t=10300&is=camp&fl=sonarr/badkey,streams/service&tc=7&rn=rain:18:00&rd=212W|640,400"
   "read-snow-day|bar=0&t=2300&is=yard&tod=12:00&wx=snow&tc=-2&rn=snow:16:00&rd=212W|640,400"
   "read-sleet-night|bar=0&t=2300&is=battlement&tod=22:00&wx=sleet&tc=1&rn=sleet:23:00&rd=68%25%20tank|640,400"
   "read-work-s|bar=0&t=2300&on=ssh&hs=s&tc=7&rn=rain:18:00&rd=212W|640,400"
