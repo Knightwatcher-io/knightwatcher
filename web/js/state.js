@@ -427,6 +427,10 @@
                   night
        more       { n, crit }: the other known conditions at warning or critical, and whether any
                   of them is critical
+       active     every known condition, in the file's order, highest first, for the settings
+                  screen's status page: { file, id, level, st, hl, since }, hl the file's headline
+                  ('' when it has none) and since when it began in ms, or null when the file does
+                  not say
        streams    the streams the file reports, { n, sessions } (see streamsOf), or null
        streamsBehind  whether streaming is up but a higher condition is shown, for its badge
        quietLine  the collector's line shown when w is null
@@ -538,6 +542,7 @@
     return {
       ok: true, problem: '', generatedAt, ageS, w,
       more: { n: rest.length, crit: rest.some(c => c.level === 'critical') },
+      active: known.map((c, i) => ({ file: c.file, id: c.id, level: c.level, st: c.st, hl: c.hl, since: sinceOf(raw[i].since) })),
       streams: streamsOf(facts.streams), streamsBehind: known.slice(1).some(c => c.file === 'streaming'),
       quietLine: str(file.quiet_line), quietParts: quietParts(file.quiet_parts),
       devices: drawn.devices,
@@ -557,6 +562,12 @@
     };
   }
 
+  /* When a condition began, from its since, in ms, or null for none or a time that is not one. */
+  function sinceOf(v) {
+    const ms = typeof v === 'string' ? Date.parse(v) : NaN;
+    return Number.isFinite(ms) ? ms : null;
+  }
+
   /* Which of a valid file's events to play, given the highest seq played so far (null before the
      first file). The first file's events are adopted unplayed, and so are a file's whose seq has
      gone backwards, which means the collector started again. Returns { play, lastSeq }. */
@@ -567,28 +578,42 @@
   }
 
   /* What the page does with the view of one fetch, given the last valid view (null before the
-     first) and the time nowMs. Returns { kind, ageS }, kind being:
+     first) and the time nowMs. A page that asks for the state file never starts the demo by
+     itself: the demo is for a page opened from disk or forced by ?demo, which ask nothing. Returns
+     { kind, ageS }, kind being:
        'live'    the file is valid: show it
-       'demo'    no valid file has ever arrived
+       'wait'    no valid file has arrived yet, and there is none or the fetch failed: WAITING for
+                 the collector's first report
        'hold'    the fetch failed or the file could not be read, and the last valid file is not yet
                  older than three of its intervals: keep showing it
-       'silent'  NO SIGNAL: the file is stale, or has a schema the page does not know, or the fetch
-                 failed and the last valid file is older than three of its intervals
-     ageS is how long ago the newest file the page has seen was written. */
+       'silent'  NO SIGNAL: the file is stale, or has a schema the page does not know, whether or
+                 not a valid file came before it; or it was fetched but cannot be read, and no valid
+                 file came before it; or it could not be fetched or read, and the last valid file is
+                 older than three of its intervals
+     ageS is how long ago the newest file the page has seen was written, or null when no file the
+     page has seen says. */
   function judge(view, lastGood, nowMs) {
     if (view.ok) return { kind: 'live', ageS: view.ageS };
-    if (!lastGood) return { kind: 'demo', ageS: null };
+    const own = typeof view.generatedAt === 'number' ? (nowMs - view.generatedAt) / 1000 : null;
+    if (!lastGood) return view.problem === 'unreachable' ? { kind: 'wait', ageS: null } : { kind: 'silent', ageS: own };
     const ageS = (nowMs - lastGood.generatedAt) / 1000;
-    if (view.problem === 'stale') return { kind: 'silent', ageS: view.generatedAt > lastGood.generatedAt ? (nowMs - view.generatedAt) / 1000 : ageS };
+    if (view.problem === 'stale') return { kind: 'silent', ageS: view.generatedAt > lastGood.generatedAt ? own : ageS };
     if (view.problem === 'schema') return { kind: 'silent', ageS };
     return { kind: ageS > 3 * lastGood.intervalS ? 'silent' : 'hold', ageS };
   }
 
-  /* The knight's state once the collector has fallen silent: the last state shown, under a red
-     NO SIGNAL and how long it has been. */
-  function noSignal(w, ageS) {
+  /* The words of a page waiting for the collector's first report: amber, never the green of all
+     quiet, over the plain idle scene. */
+  const WAITING = Object.freeze({ st: 'warn', hl: 'WAITING', sub: 'for the collector\'s first report' });
+
+  /* The knight's state under NO SIGNAL: the last state shown (idle when none was), under a red
+     headline and the reason, by problem, the view's: a report the page cannot read, or one of a
+     schema it does not know, says so, since the collector wrote it and is not silent; a stale file
+     or a failed fetch says how long the collector has been silent. */
+  const UNUSABLE = { malformed: 'the collector\'s report cannot be read', schema: 'the collector\'s report is of another version' };
+  function noSignal(w, ageS, problem) {
     const min = Math.max(0, Math.floor(ageS / 60));
-    return Object.assign({}, w || IDLE, { st: 'crit', hl: 'NO SIGNAL', sub: 'collector silent for ' + min + ' min' });
+    return Object.assign({}, w || IDLE, { st: 'crit', hl: 'NO SIGNAL', sub: has(UNUSABLE, problem) ? UNUSABLE[problem] : 'collector silent for ' + min + ' min' });
   }
 
   /* ---- New versions of the page --------------------------------------------------------------
@@ -664,8 +689,8 @@
   }
 
   /* Fetches data/state.json now and every 5 seconds after, and hands each result to onView: what
-     map() made of it, or { ok: false, problem: 'unreachable' } when it could not be fetched or
-     parsed. Browser only. */
+     map() made of it, { ok: false, problem: 'unreachable' } when it could not be fetched, or
+     { ok: false, problem: 'malformed' } when what was fetched is not JSON. Browser only. */
   function start(onView) {
     const poll = async () => {
       let view;
@@ -674,7 +699,8 @@
         const r = await fetch('data/state.json', { cache: 'no-store', signal: ctl.signal });
         view = r.ok ? map(await r.json(), Date.now()) : { ok: false, problem: 'unreachable', generatedAt: null };
       } catch (e) {
-        view = { ok: false, problem: 'unreachable', generatedAt: null };
+        // r.json() gives a SyntaxError for a body that is not JSON, and another error for one cut off
+        view = { ok: false, problem: e && e.name === 'SyntaxError' ? 'malformed' : 'unreachable', generatedAt: null };
       }
       clearTimeout(cut);
       onView(view);
@@ -683,7 +709,7 @@
     poll();
   }
 
-  const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
+  const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, WAITING, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
     SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput,
     RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, shortCount, ledgerRate };
   KW.state = api;

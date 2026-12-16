@@ -153,6 +153,12 @@
 .kws-stat li::before { content: ""; position: absolute; left: 0; top: .32em; width: 8px; height: 8px; background: #ffb000; }
 .kws-stat code { font-family: inherit; color: #ffe28a; }
 .kws-stat .quiet { color: #aab6c6; }
+/* The conditions active now, each marked in its level's colour on the display. */
+.kws-stat .kws-active li.crit::before { background: #ff4a3d; }
+.kws-stat .kws-active li.info::before { background: #3fd0ff; }
+.kws-stat .kws-active li.ok::before { background: #39ff6a; }
+.kws-stat .kws-active li.sleep::before { background: #1c8a3a; }
+.kws-stat .kws-active li.ok, .kws-stat .kws-active li.warn { color: inherit; }
 
 /* The World page. A world's card: its picture scene, drawn by the scene's own code, with its name
    under it. */

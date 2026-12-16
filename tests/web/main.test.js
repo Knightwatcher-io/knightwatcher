@@ -43,20 +43,25 @@ const FROZEN = new Date(2026, 11, 3, 22).getTime();
    o.els gives elements of the page by id, each an object of its own over anything(); o.fonts the
    document's fonts; o.world stands in for KW.world beside anything(); o.display the display
    settings the store gives; and o.store what else the store's now() gives beside them (world,
-   keep). */
+   keep). o.respond() gives the answer to each fetch of data/state.json, in place of o.state; o.demo
+   stands in for KW.demo beside anything(); o.opened() says whether the settings screen has been
+   opened on this display (KW.settings.wasOpened). rec.perf is performance.now(), rec.reloads
+   counts the page's reloads, rec.poll() runs the next fetch of the state file and rec.second() the
+   page's once-a-second interval. */
 function run(href, version = 'dev', o = {}) {
   const u = new URL(href);
-  const rec = { fetched: [], timers: [], listeners: {}, opened: [], connected: 0, replaced: [], warned: [], frames: [], wall: o.now || Date.UTC(2026, 11, 3, 14, 5) };
+  const rec = { fetched: [], timers: [], listeners: {}, opened: [], connected: 0, replaced: [], warned: [], frames: [], intervals: [], wall: o.now || Date.UTC(2026, 11, 3, 14, 5), perf: 0, reloads: 0 };
   class Clock extends Date { static now() { return rec.wall; } }
   const engine = withOwn({ input: {} });
-  const location = { protocol: u.protocol, search: u.search, pathname: u.pathname, hash: u.hash, reload() {} };
+  const location = { protocol: u.protocol, search: u.search, pathname: u.pathname, hash: u.hash, reload() { rec.reloads += 1; } };
   const screen = { open: page => rec.opened.push(page), isOpen: () => false, note() {}, cue() {} };
   const own = o.display ? withOwn({ now: () => withOwn(Object.assign({ values: withOwn({ display: withOwn(o.display) }) }, o.store || {})) }) : null;
   const KW = {
-    view: anything(), engine, demo: anything(), world: o.world ? withOwn(o.world) : anything(), draw: anything(), sky: { frozenClock: () => FROZEN },
+    view: anything(), engine, demo: o.demo ? withOwn(o.demo) : anything(), world: o.world ? withOwn(o.world) : anything(), draw: anything(), sky: { frozenClock: () => FROZEN },
     knight: withOwn({ fetchPacks: f => { f('data/packs/index.json', {}); return anything(); } }),
     settings: withOwn({
       isLong: () => false,
+      ...(o.opened ? { wasOpened: () => o.opened() } : {}),
       mount: mo => { rec.mounted = mo; return screen; },
       create: so => { rec.hooks = so.hooks; return own || anything(); },
       connect: o => { rec.connected += 1; return { poll: () => o.request('GET') }; }
@@ -69,10 +74,14 @@ function run(href, version = 'dev', o = {}) {
       querySelector: sel => (/kw-version/.test(sel) ? { content: version } : anything()),
       addEventListener: () => {}, visibilityState: 'visible', fullscreenEnabled: false
     }, o.els ? { getElementById: id => (o.els[id] ? withOwn(o.els[id]) : anything()) } : {}, o.fonts ? { fonts: o.fonts } : {})),
-    navigator: {}, performance: { now: () => 0 }, crypto: { getRandomValues: a => a },
+    navigator: {}, performance: { now: () => rec.perf }, crypto: { getRandomValues: a => a },
     getComputedStyle: () => anything(), requestAnimationFrame: f => { rec.frames.push(f); return 0; },
-    fetch: url => { rec.fetched.push(url); return url === 'data/state.json' && o.state ? Promise.resolve({ ok: true, json: async () => o.state }) : new Promise(() => {}); },
-    setInterval: (f, ms) => { rec.timers.push([f, ms]); return rec.timers.length; },
+    fetch: url => {
+      rec.fetched.push(url);
+      if (url === 'data/state.json' && o.respond) return Promise.resolve(o.respond());
+      return url === 'data/state.json' && o.state ? Promise.resolve({ ok: true, json: async () => o.state }) : new Promise(() => {});
+    },
+    setInterval: (f, ms) => { rec.timers.push([f, ms]); rec.intervals.push([f, ms]); return rec.timers.length; },
     setTimeout: (f, ms) => { rec.timers.push([f, ms]); return rec.timers.length; },
     clearTimeout: () => {}, clearInterval: () => {},
     AbortController, URLSearchParams, URL, Uint8Array, Promise, JSON, Math, Date: Clock
@@ -87,6 +96,8 @@ function run(href, version = 'dev', o = {}) {
   rec.hash = h => { location.hash = h; for (const fn of rec.listeners.hashchange || []) fn(); };
   rec.location = location;
   rec.KW = KW;
+  rec.poll = () => { const due = rec.timers.filter(([, ms]) => ms === 5000); rec.timers = rec.timers.filter(([, ms]) => ms !== 5000); for (const [f] of due) f(); };
+  rec.second = () => { for (const [f, ms] of rec.intervals) if (ms === 1000) f(); };
   rec.frame = now => rec.frames.filter(f => f.name === 'frame').pop()(now);
   rec.sky = () => JSON.parse(JSON.stringify(engine.input.sky));
   return rec;
@@ -325,6 +336,133 @@ test('the quiet line is fitted to its box when shown, again on a resize, and aga
   // the source fits the line on each show, and the headline against the whole corner
   assert.match(MAIN, /hl\.textContent = t\.hl; if \(!t\.hl\) \{ quietSrc = t\.quiet; fitQuiet\(\); \}/);
   assert.match(MAIN, /room = row\.clientWidth - corner\.offsetWidth - row\.clientWidth \* \.04;/);
+});
+
+// ---- The waiting screen, NO SIGNAL at load, and the hint of the hold ---------------------------------
+
+/* The page's elements for the words over the scene, readEls's with the headline and the detail, and
+   tap(), a real tap on the display. */
+function wallEls() {
+  const els = readEls(100), clicks = [];
+  els.surface.addEventListener = (type, fn) => { if (type === 'click') clicks.push(fn); };
+  Object.assign(els, { hl: { textContent: '' }, sub: { textContent: '' } });
+  return { els, tap: () => clicks.forEach(f => f({ isTrusted: true })) };
+}
+const NOT_FOUND = { ok: false, status: 404, json: async () => ({}) };
+const words = els => [els.hl.textContent, els.sub.textContent, els.surface.className.split(' ')[0], els.surface.className.includes('quiet')];
+
+test('served with no state file the page waits in amber over the idle scene, never the demo, and goes live with no reload', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5), { els } = wallEls(), demo = { started: 0 };
+  let answer = NOT_FOUND;
+  const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, els, respond: () => answer, world: WORLD([]), display: { clock: 24 }, demo: { start() { demo.started += 1; } } });
+  await settled();
+  assert.deepEqual(words(els), ['WAITING', 'for the collector\'s first report', 'st-warn', false]);
+  assert.equal(rec.mounted.info().mode, 'wait');
+  // the plain idle scene: no devices, no television, no readings in the corner
+  const input = rec.KW.engine.input;
+  assert.deepEqual([input.w.id, input.devices.length, input.tv, els.read.textContent], ['idle', 0, false, '']);
+  // a fetch that fails, and one cut off while its body is read, wait too
+  for (const bad of [{ ok: false, json: async () => null }, { ok: true, json: async () => { throw new TypeError('network'); } }]) {
+    answer = bad;
+    rec.poll(); await settled();
+    assert.equal(els.hl.textContent, 'WAITING');
+  }
+  assert.equal(demo.started, 0, 'the demo never starts');
+  // the first good file: live at once, with no reload
+  answer = { ok: true, json: async () => liveState(wall, [], PARTS) };
+  rec.poll(); await settled();
+  assert.deepEqual(words(els), ['', 'for the collector\'s first report', 'st-ok', true]);
+  assert.equal(els.quiet.textContent, 'QUIET · RAIN · 212W · 68% tank · BACKUP');
+  assert.deepEqual([rec.mounted.info().mode, rec.reloads, demo.started], ['live', 0, 0]);
+});
+
+test('reloaded while the collector is stopped, the page shows NO SIGNAL with the file\'s own age, never the demo', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5), { els } = wallEls(), demo = { started: 0 };
+  const stale = liveState(wall - (7 * 60 + 5) * 1000, [], PARTS);
+  const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, els, respond: () => ({ ok: true, json: async () => stale }), world: WORLD([]), display: { clock: 24 }, demo: { start() { demo.started += 1; } } });
+  await settled();
+  assert.deepEqual(words(els), ['NO SIGNAL', 'collector silent for 7 min', 'st-crit', false]);
+  assert.equal(demo.started, 0);
+  // an unknown schema at load: NO SIGNAL as well
+  const { els: e2 } = wallEls(), later = Object.assign(liveState(wall - 125 * 1000, [], PARTS), { schema: 2 });
+  run('http://192.0.2.5:8080/', 'dev', { now: wall, els: e2, respond: () => ({ ok: true, json: async () => later }), world: WORLD([]), display: { clock: 24 } });
+  await settled();
+  assert.deepEqual(words(e2), ['NO SIGNAL', 'the collector\'s report is of another version', 'st-crit', false]);
+  // from disk or with ?demo, the demo still starts, and asks nothing
+  for (const href of ['file:///srv/kw/web/index.html', 'http://192.0.2.5:8080/?demo', 'https://knightwatcher.io/demo/?demo#demo=1&bar=0']) {
+    const d = { started: 0 }, r = run(href, 'dev', { demo: { start() { d.started += 1; } } });
+    assert.equal(d.started, 1, href);
+    assert.ok(!r.fetched.includes('data/state.json'), href);
+  }
+});
+
+test('a fetched file the page cannot use is NO SIGNAL with its reason, and the status page hears of every answer', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5), notJson = { ok: true, json: async () => { throw new SyntaxError('not JSON'); } };
+  const plain = v => JSON.parse(JSON.stringify(v)), of = file => ({ ok: true, json: async () => file }), good = liveState(wall, [], PARTS);
+  const CANNOT = ['NO SIGNAL', 'the collector\'s report cannot be read', 'st-crit', false], OTHER = ['NO SIGNAL', 'the collector\'s report is of another version', 'st-crit', false];
+  // at load: not JSON, or JSON that breaks the contract
+  for (const bad of [notJson, of([]), of(Object.assign({}, good, { interval_s: 0 }))]) {
+    const { els } = wallEls(), rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, els, respond: () => bad, world: WORLD([]), display: { clock: 24 } });
+    await settled();
+    assert.deepEqual(words(els), CANNOT);
+    const { kind, problem } = rec.mounted.info().last;
+    assert.deepEqual([kind, problem], ['silent', 'malformed']);
+  }
+  // after a good file: held while that one is young, as a failed fetch is, and the status page told
+  const { els } = wallEls();
+  let answer = of(good);
+  const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, els, respond: () => answer, world: WORLD([]), display: { clock: 24 } });
+  assert.equal(rec.mounted.info().last, null);
+  await settled();
+  assert.equal(rec.mounted.info().last.kind, 'live');
+  for (const [bad, problem] of [[notJson, 'malformed'], [NOT_FOUND, 'unreachable']]) {
+    answer = bad;
+    rec.poll(); await settled();
+    assert.equal(els.hl.textContent, '');
+    assert.deepEqual(plain(rec.mounted.info().last), { kind: 'hold', problem, at: null });
+  }
+  // an unknown schema after it: at once, though the collector is writing
+  answer = of(Object.assign({}, good, { schema: 2 }));
+  rec.poll(); await settled();
+  assert.deepEqual(words(els), OTHER);
+  // a file that has gone stale: the last valid view still there for the status page, beside the answer
+  answer = of(liveState(wall - 600 * 1000, [], PARTS));
+  rec.poll(); await settled();
+  assert.deepEqual([words(els)[0], rec.mounted.info().last.problem, rec.mounted.info().view.generatedAt], ['NO SIGNAL', 'stale', wall]);
+});
+
+test('a tap shows how to reach the settings for a minute, in the quiet line or the waiting screen\'s, never over a condition, and never once opened', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5), HINT = 'HOLD ANYWHERE FOR SETTINGS';
+  let opened = false, answer = { ok: true, json: async () => liveState(wall, [], PARTS) };
+  const { els, tap } = wallEls();
+  const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, els, respond: () => answer, world: WORLD([]), display: { clock: 24 }, opened: () => opened });
+  await settled();
+  const line = 'QUIET · RAIN · 212W · 68% tank · BACKUP';
+  assert.equal(els.quiet.textContent, line);
+  tap();
+  assert.equal(els.quiet.textContent, HINT);
+  rec.perf = 59000; rec.second();
+  assert.equal(els.quiet.textContent, HINT);
+  rec.perf = 60001; rec.second();
+  assert.equal(els.quiet.textContent, line, 'gone after a minute');
+  // a condition's headline and detail stay as they are
+  answer = { ok: true, json: async () => liveState(wall, [{ id: 'disk_full', level: 'warning', since: '2026-12-03T13:00:00Z', headline: 'VAULT FULL', detail: '/data 97%' }], PARTS) };
+  rec.poll(); await settled();
+  tap(); rec.second();
+  assert.deepEqual(words(els), ['VAULT FULL', '/data 97%', 'st-warn', false]);
+  // once the settings have been opened on this display, a tap shows nothing
+  answer = { ok: true, json: async () => liveState(wall, [], PARTS) };
+  rec.poll(); await settled();
+  opened = true; rec.perf = 100000; tap(); rec.second();
+  assert.equal(els.quiet.textContent, line);
+  // the waiting screen takes it in its second line, and gives it back after the minute
+  const w = wallEls();
+  const waiting = run('http://192.0.2.5:8080/', 'dev', { now: wall, els: w.els, respond: () => NOT_FOUND, world: WORLD([]), display: { clock: 24 }, opened: () => false });
+  await settled();
+  w.tap();
+  assert.deepEqual(words(w.els), ['WAITING', HINT, 'st-warn', false]);
+  waiting.perf = 60001; waiting.second();
+  assert.deepEqual(words(w.els), ['WAITING', 'for the collector\'s first report', 'st-warn', false]);
 });
 
 test('tu= sets the temperature\'s unit, and the demo\'s tc=, rn=, rd= and rg= are read, a bad one warned, with nothing asked of the server', () => {

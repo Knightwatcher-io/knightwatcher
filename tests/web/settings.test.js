@@ -917,6 +917,73 @@ test('the status page says whether the usage counts are on, read only, and how .
   assert.ok(!Object.keys(SET.SCHEMA).includes('analytics'));
 });
 
+test('the status page lists the conditions active now first, worst first, with when each began, and ends with where to look when something is off', () => {
+  const now = new Date(2026, 11, 3, 14, 5).getTime(), at = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
+  const view = { active: [
+    { file: 'wan_down', id: 'wan_down', level: 'critical', st: 'crit', hl: 'WAN DOWN', since: at(3, 13, 58) },
+    { file: 'disk_full', id: 'disk_full', level: 'warning', st: 'warn', hl: 'VAULT FULL', since: at(1, 21, 30) },
+    { file: 'check:ups', id: 'cpu_hot', level: 'warning', st: 'warn', hl: '', since: null },
+    { file: 'night', id: 'night', level: 'sleep', st: 'sleep', hl: 'NIGHT', since: at(3, 0, 4) }] };
+  assert.deepEqual(plain(SET.activeLines(view, 'live', 24, now)), { lines: [], items: [
+    ['crit', 'WAN DOWN, since 13:58'], ['warn', 'VAULT FULL, since 1 Dec, 21:30'], ['warn', 'check:ups'], ['sleep', 'NIGHT, since 00:04']] });
+  assert.deepEqual(plain(SET.activeLines(view, 'live', 12, now)).items[0], ['crit', 'WAN DOWN, since 1:58 PM']);
+  assert.deepEqual(plain(SET.activeLines({ active: [] }, 'live', 24, now)), { lines: [['ok', 'None.']], items: [] });
+  assert.deepEqual(plain(SET.activeLines(null, 'wait', 24, now)), { lines: [['quiet', 'None known yet.']], items: [] });
+  assert.deepEqual(plain(SET.activeLines(null, 'demo', 24, now)), { lines: [['quiet', 'Not known. The display is showing the demo.']], items: [] });
+  // from a real file: the order and the words map gives
+  const v = ST.map(Object.assign(JSON.parse(JSON.stringify(FIXTURE)), { generated_at: new Date(now).toISOString(), interval_s: 30,
+    conditions: [{ id: 'attack', level: 'critical', since: new Date(at(3, 14, 1)).toISOString(), headline: 'UNDER ATTACK', detail: '' },
+      { id: 'disk_full', level: 'warning', since: new Date(at(3, 9, 0)).toISOString(), headline: 'VAULT FULL', detail: '' }] }), now);
+  assert.deepEqual(plain(SET.activeLines(v, 'live', 24, now)).items, [['crit', 'UNDER ATTACK, since 14:01'], ['warn', 'VAULT FULL, since 09:00']]);
+  // not live on that file, held or under NO SIGNAL: when the report was written comes first, quietly
+  const old = Object.assign({ generatedAt: at(3, 13, 59), intervalS: 10 }, view);
+  for (const last of [{ kind: 'silent', problem: 'stale', at: at(3, 13, 59) }, { kind: 'hold', problem: 'unreachable', at: null }]) {
+    const a = plain(SET.activeLines(old, 'live', 24, now, last));
+    assert.deepEqual(a.lines, [['quiet', 'As of 13:59, the last report.']]);
+    assert.equal(a.items.length, 4);
+  }
+  const silent = { kind: 'silent', problem: 'stale', at: at(2, 21, 30) };
+  assert.deepEqual(plain(SET.activeLines({ generatedAt: at(2, 21, 30), active: [] }, 'live', 12, now, silent)).lines, [['quiet', 'As of 2 Dec, 9:30 PM, the last report.'], ['quiet', 'None.']]);
+  assert.deepEqual(plain(SET.activeLines(old, 'live', 24, now, { kind: 'live', problem: '', at: old.generatedAt })).lines, []);
+  // a first answer that was read but not usable is not "none yet"
+  assert.deepEqual(plain(SET.activeLines(null, 'wait', 24, now, silent)).lines, [['quiet', 'Not known: the last report is stale.']]);
+  assert.deepEqual(plain(SET.activeLines(null, 'wait', 24, now, { kind: 'wait', problem: 'unreachable', at: null })).lines, [['quiet', 'None known yet.']]);
+  const said = (v, last, mode) => plain(SET.fileLines(v, mode || 'wait', 24, now, last));
+  assert.deepEqual(said(null, silent), [['warn', 'Read, but stale: last written 2 Dec, 21:30.']]);
+  assert.deepEqual(said(null, { kind: 'silent', problem: 'malformed', at: null }), [['warn', 'Fetched, but it cannot be read.']]);
+  assert.deepEqual(said(null, { kind: 'silent', problem: 'schema', at: null }), [['warn', 'Read, but it is of another version than this page knows.']]);
+  assert.deepEqual(said(null, null), [['warn', 'None read yet.']]);
+  assert.deepEqual(said(null, null, 'demo'), [['quiet', 'None. The display is showing the demo, on invented data.']]);
+  assert.deepEqual(said(old, { kind: 'live', problem: '', at: old.generatedAt }), [['quiet', 'The collector writes it every 10 seconds.']]);
+  assert.deepEqual(said(old, { kind: 'silent', problem: 'stale', at: old.generatedAt }), [['warn', 'It is stale.'], ['quiet', 'The collector was writing it every 10 seconds.']]);
+  assert.equal(said(old, { kind: 'hold', problem: 'unreachable', at: null })[0][1], 'The last fetch of it failed.');
+  // first on the page, and the help line last, as plain text that opens nothing
+  const text = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), page = text.slice(text.indexOf("status: { label: 'Status'"), text.indexOf('function fresh()'));
+  assert.ok(page.indexOf("stat('Active now'") < page.indexOf("stat('Version'"));
+  assert.equal(SET.HELP_LINE, 'When something is off: knightwatcher.io/docs/install/#when-something-is-off');
+  assert.match(page, /list\.appendChild\(el\('p', 'kws-line kws-calm', HELP_LINE\)\);\n {6}\} \}/);
+});
+
+test('whether the settings have been opened on this display is kept in its storage, and in memory where that refuses', () => {
+  // each page its own copy of settings.js, as each load of the page has
+  const page = () => { const box = vm.createContext({ window: {}, console }); vm.runInContext(fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), box); return box.window.KW.settings; };
+  const st = storage(), first = page();
+  assert.equal(first.OPENED_KEY, 'kw-settings-opened');
+  assert.equal(first.wasOpened(st.get), false);
+  first.markOpened(st.get);
+  assert.equal(st.m.get('kw-settings-opened'), '1');
+  assert.equal(first.wasOpened(st.get), true);
+  // the next load of the page in the same browser reads it from the storage; another browser has not
+  assert.equal(page().wasOpened(st.get), true);
+  assert.equal(page().wasOpened(storage().get), false);
+  // refused storage: false until it is opened, then true for the rest of that page
+  const refused = page(), no = storage(undefined, { getThrows: true, setThrows: true }).get;
+  assert.equal(refused.wasOpened(no), false);
+  refused.markOpened(no);
+  assert.equal(refused.wasOpened(no), true);
+  assert.equal(page().wasOpened(no), false);
+});
+
 /* ---- The weather: the lightning flash and the status page ----------------------------------------- */
 
 test('the lightning flash comes from each level in turn: lt= in the address, the saved choice, the state file, the page\'s own on', () => {
@@ -1234,19 +1301,20 @@ class El {
 }
 /* The settings screen over the medieval world, with the realm given.now in use and the keep in a
    store of its own, the scenes laid out again on each change of it, as main.js does. */
-function mounted(given) {
+function mounted(given, info) {
   const ids = {}, at = id => (ids[id] = new El('div'));
-  const kws = at('kws'), cue = at('kws-cue'), main = at('kws-main'), part = (tag, cls) => Object.assign(new El(tag), { className: cls }), rail = part('nav', 'kws-rail');
+  const kws = at('kws'), cue = at('kws-cue'), main = at('kws-main'), part = (tag, cls) => Object.assign(new El(tag), { className: cls }), rail = part('nav', 'kws-rail'), frames = [];
   cue.appendChild(part('span', 'kws-cue-bar'));
   kws.append(part('div', 'kws-panel'), rail, main, at('kws-foot'), at('kws-scope'), at('kws-done'));
   const doc = { createElement: t => new El(t), createTextNode: t => Object.assign(new El('#text'), { own: t }), getElementById: id => ids[id] || null, addEventListener() {}, activeElement: null };
-  const KW = startMedieval(doc, { addEventListener() {}, performance: { now: () => 0 }, requestAnimationFrame() {}, setInterval: () => 0, clearInterval() {} });
+  const KW = startMedieval(doc, { addEventListener() {}, performance: { now: () => 0 }, requestAnimationFrame(f) { frames.push(f); }, setInterval: () => 0, clearInterval() {} });
   const store = KW.settings.create({ storage: storage().get, pack: () => KW.knight.basePack(), say() {} });
   const lay = () => { KW.world.useKeep('medieval', store.now().keep.medieval || null, false, given.now); };
   store.on(lay); lay();
-  const screen = KW.settings.mount({ store, surface: new El('div'), info: () => ({ version: 'dev', mode: 'live', view: null }), time: () => 0, realm: () => given.now, served: () => true });
+  const screen = KW.settings.mount({ store, surface: new El('div'), info: info || (() => ({ version: 'dev', mode: 'live', view: null })), time: () => 0, realm: () => given.now, served: () => true });
   const focus = f => main.querySelector('[data-focus="' + f + '"]');
-  return { W: KW.world, lay, screen, rail, main, focus, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
+  const frame = () => { for (const f of frames.splice(0)) f(); };
+  return { W: KW.world, lay, screen, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
 }
 
 test('with the realm off the Decorate page stands alone, with no Shop and no Economy, and still lists and moves what was bought', () => {
@@ -1274,6 +1342,28 @@ test('with the realm off the Decorate page stands alone, with no Shop and no Eco
   m.press('dc|tile.' + D('pennant')); m.press('dc|place.decor2');
   assert.deepEqual(m.keep(), { placed: { camp: { decor2: D('pennant') } }, away: [D('birdcage')] });
   assert.equal(plain(m.W.keep.placed.camp).decor2, D('pennant'));
+});
+
+test('the status page left open as the signal is lost stops showing the conditions as current, and says the file is stale', () => {
+  const at = Date.now() - 600 * 1000, live = { version: 'dev', mode: 'live', last: { kind: 'live', problem: '', at },
+    view: { ok: true, generatedAt: at, intervalS: 10, analytics: true, sources: [{ name: 'dns', ok: true, error: '', at }], weather: null, active: [{ file: 'disk_full', id: 'disk_full', level: 'warning', st: 'warn', hl: 'VAULT FULL', since: at }] } };
+  let info = live;
+  const m = mounted({ now: { on: false, owned: [], knight: {} } }, () => info);
+  const stat = label => { const d = m.main.querySelectorAll('.kws-stat').find(e => e.children[0].textContent === label); return d.children[1].textContent; };
+  m.screen.open('status'); m.frame();
+  assert.match(stat('Active now'), /^VAULT FULL, since /);
+  assert.match(stat('State file'), /The collector writes it every 10 seconds\.$/);
+  assert.equal(stat('Sources'), 'All 1 working.');
+  info = Object.assign({}, live, { last: { kind: 'silent', problem: 'stale', at } });
+  m.frame();
+  assert.match(stat('Active now'), /^As of .*, the last report\.VAULT FULL, since /);
+  assert.match(stat('State file'), /It is stale\.The collector was writing it every 10 seconds\.$/);
+  assert.equal(stat('Sources'), 'All 1 working at the last report.');
+  // loaded onto a stale file: read, and stale
+  info = { version: 'dev', mode: 'wait', view: null, last: { kind: 'silent', problem: 'stale', at } };
+  m.frame();
+  assert.equal(stat('Active now'), 'Not known: the last report is stale.');
+  assert.match(stat('State file'), /^Read, but stale: last written /);
 });
 
 /* The settings screen at the three sizes the Decorate page is drawn for, as measured in a headless
