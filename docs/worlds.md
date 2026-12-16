@@ -537,8 +537,8 @@ how the creatures play is in [page.md](./page.md#the-creatures), which trophies 
   ([cast.md](./cast.md#the-cast)). A preset names none.
 - **A scene's `stages`**: for `attack`, `wan_down`, `container_unhealthy` or `disk_full`, the
   creatures that come, their keys, and the pet's part ([scenes.md](./scenes.md#stages)).
-- **A trophy**, a decoration with a `milestone`, and the decor place kind `trophy` it hangs in
-  ([packs.md](./packs.md#trophies-in-format-19)).
+- **A trophy**, a decoration with a `milestone`, and the decor place kind `trophy` it hangs in,
+  which is in one of the preset's quiet scenes ([packs.md](./packs.md#trophies-in-format-19)).
 - **The lectern**: a scene's `realm.lectern`, beside its tally, and a prop set's `lectern`
   ([scenes.md](./scenes.md#the-lectern), [cast.md](./cast.md#the-lecterns-drawing)).
 
