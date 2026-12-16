@@ -544,8 +544,9 @@ cut off after four seconds. `KW.settings.connect` does the rest:
   ([world-loading.md](./world-loading.md#decorations)). A drop on a desktop would otherwise reload
   every wall in the house, the knight's walk starting over each time.
 - **A choice** on the screen applies at once and is sent with `PUT`, naming the sections it
-  changed, each in full: `{ "v": 1, "look": {...} }`. A reset sends the section empty and "As
-  drawn" sends it without that key. One write is in flight at a time, and choices made meanwhile
+  changed, each in full: `{ "v": 1, "look": {...} }`. A page's reset sends its section
+  without that page's keys, a whole section's reset sends it empty, and "As drawn" sends it
+  without that key. One write is in flight at a time, and choices made meanwhile
   go in the next. An answer to a poll sent before the latest choice is dropped, so an older answer
   never undoes a choice. Two people changing one section at once on two displays: the last write
   wins, for the keep as for every section. Each drop on the Decorate page sends the whole keep, so
@@ -583,11 +584,15 @@ a function giving `{ can, homes }`, defaults to `pageWorld`, and a test passes i
 true starts the saved level from the copy of the shared settings, as `main.js` does when served): `now()`
 gives `{ values, from, keep }`, every key's value and the level it came from (`hook`, `saved`,
 `defaults` or `built-in`), and the saved keep, cleaned by the server's rules entry by entry, each
-entry left out with a line in the console (the keep has no hook, defaults or built-in level); `fallback()` the same without the hooks and the saved settings, for the reset's
+entry left out with a line in the console (the keep has no hook, defaults or built-in level); `fallback(section, keys)` the same without the hooks and, for the section and keys named, the saved choices, for the reset's
 line; `choose(section, key, value)` saves one choice and refuses a value it does not know;
 `clear(section, key)` clears the saved choice for one key, which the monarch's "As drawn"
-uses; `reset(section)` clears a section's saved choices; `own(section)` says whether anything is
-saved there; `offered()` gives the conditions offered, each with the scenes that can act it;
+uses; `reset(section, keys)` clears a section's saved choices, or only those of `keys`; `own(section, keys)` says whether anything is
+saved there, or for those keys; `undoable(fn)` runs a change of what is saved and returns what
+`putBack(u)` needs to undo it, or `null` when nothing changed; `canPutBack(u)` says whether the
+change is still as it was made, at the same level and with nothing it changed chosen again since;
+`putBack(u)` puts back exactly what was saved before it, in one write, and saves nothing when
+`canPutBack` is false; `offered()` gives the conditions offered, each with the scenes that can act it;
 `defaults(raw)` takes the state file's section; `setKeep(world, entry)` saves one world's entry of
 the keep, `{ placed, away }`, or removes it for `null`, and refuses an entry the cleaning would
 change and a seventeenth world; and `on(fn)` adds a listener, told whenever what the display shows
@@ -690,31 +695,36 @@ size for every kind and set, so the largest device shows whole, the world's set 
 (`KW.settings.screen.deviceRows`). A choice saves the set for that kind in `look.devices`; the
 world's set clears a kind this display chose, so that it follows the world again
 (`KW.settings.screen.devicesAfter`). With one prop set, as the project ships, there are no device rows. The
-page ends with the reset of the look: "The default is the Medieval world, every part as it comes",
-or with the parts `config.toml` sets beside it ("with a forest tabard").
+page ends with its reset, which clears the world and the devices chosen here and no part of another
+page: "The default is the Medieval world. A part chosen on another page stays as it is.", or with what
+`config.toml` sets of these beside it.
 
 **Decorate.** Where the world in use's decorations hang and stand, scene by scene. The page has the
-whole of the screen's room, with no list and no preview. On top, the scene at the largest size the
-room allows, `min(W / 960, H / 600)` of the room above the bar (0.57 at 960 by 600, 0.97 on the
-tablet's 1480 by 924, 1.23 at 1920 by 1080), drawn as the screen's frozen picture of the scene
-with nothing placed (`KW.world.withoutDecor`), and over it every decoration placed there, drawn each
-frame by `KW.pack.drawDecoration`, so the lantern's flame flickers as on the wall. Under it a bar,
-132 pixels tall (104 in a small window): on the left the scene's name between two arrows, which
-step through the scenes with decor places (the battlement, the camp, the house, the yard, the
-cellar, the smithy and the court, then another pack's), starting from the scene on the wall,
-`1 of 2 free` under it and the reset under that; on the right the tray, the world's stores (the items it owns that are placed nowhere), under
-`IN THE STORES` and the count, a tile each with the item drawn whole, at one grid pixel to the CSS
-pixel or smaller to fit its chip of 88 by 88 (64 in a small window), and its name. Tiles that do
-not fit go to pages with arrows at the tray's ends; the tray never scrolls, so a drag that starts on
-a tile is never taken for a scroll.
+whole of the screen's room, with no list and no preview. On top, a row of 52 pixels (48 in a small
+window) with the page's line, the realm's tabs to its left while the realm is on; the line never
+covers the scene, and on a window up to 900 wide it has a row of its own under the tabs. Under it
+the scene at the largest size the room allows, `min(W / 960, H / 600)` of the room above the bar
+(0.46 at 960 by 600, 0.87 on the tablet's 1480 by 924, 1.13 at 1920 by 1080, 0.59 at 800 by 1280),
+drawn as the screen's frozen picture of the scene with nothing placed (`KW.world.withoutDecor`), and
+over it every decoration placed there, drawn each frame by `KW.pack.drawDecoration`, so the
+lantern's flame flickers as on the wall. Under it a bar, 132 pixels tall (110 in a small window): on
+the left the scene's name, on two lines at most, between two arrows, which step through the scenes
+with decor places (the battlement, the camp, the house, the yard, the cellar, the smithy and the
+court, then another pack's), starting from the scene on the wall, `1 of 2 free` under it, and under
+that the two resets, AS THE WORLD SETS IT and the smaller EVERY SCENE; on the right the tray, the
+world's stores (the items it owns that are placed nowhere), under `IN THE STORES` and the count, a
+tile each with the item drawn whole, at one grid pixel to the CSS pixel or smaller to fit its chip
+of 88 by 88 (64 in a small window), and its name. Tiles that do not fit go to pages with arrows at
+the tray's ends; the tray never scrolls, so a drag that starts on a tile is never taken for a
+scroll.
 
 Each decor place of the scene is a button over the picture at its box, its touch area the box
-grown to at least 48 by 48 about its middle (the house's 48-by-48 place is 27 pixels across at 960
+grown to at least 48 by 48 about its middle (the house's 48-by-48 place is 22 pixels across at 960
 by 600). Its outline is dashed gold while it is free and absent while it is full, gold on hover.
 While an item is dragged or chosen, a free place that takes it is outlined solid gold, one that
 does not is dashed grey, and the place a drop would go to is bright, with the item drawn in it at
-six tenths. A screen reader hears "The camp, place 2: free. Takes an item that hangs, up to 64 by
-64." or "The camp, place 1: the hunting horn."
+six tenths. A screen reader hears "The camp, place 2: free. Takes an item that hangs, up to 64 wide,
+64 tall." or "The camp, place 1: the hunting horn."
 
 **Dragging**, by touch, mouse or pen alike: a press on a tile or on a placed item becomes a drag
 once it has moved 8 pixels. The item follows the pointer at the scene's scale; a placed item leaves
@@ -725,7 +735,7 @@ place, anywhere on the scene. Off the scene, a placed item's drag lights the tra
 | Where | A tray item | A placed item |
 |---|---|---|
 | on the scene, a place lit | placed there, saved | moved there, saved |
-| on the scene, no free place takes it | back to the tray, with the line `No free place here takes the small cask: it stands, 32 by 40.` | back to its place, the same line |
+| on the scene, no free place takes it | back to the tray, with the line that says why (below) | back to its place, the same line |
 | off the scene | back to the tray, nothing saved | to the stores, saved |
 
 Escape, or a cancelled pointer, ends a drag with nothing changed; while an item is in hand, Escape
@@ -733,30 +743,51 @@ lets go of it and does not close the screen, and a second Escape closes it. Each
 counts as a touch for the screen's minute.
 
 **Without dragging**, a tap on a tile chooses the item: it takes a gold ring, the places that take
-it light, and the line says "Lantern: it hangs or stands, 28 by 48. Tap a lit place, or drag it
-there." A tap on a lit place puts it there. A tap on a placed item chooses it, and PUT AWAY takes
-the tray's label's place and puts it in the stores. A second tap on the item, or Escape, lets it go.
+it light, and the line says "Lantern: it hangs or stands, 28 wide, 48 tall. Tap a lit place, or drag
+it there." A tap on a lit place puts it there. A tap on a placed item chooses it, and PUT AWAY takes
+the tray's label's place and puts it in the stores. The tray's items stay beside it under "or swap
+for": a tap on one puts it in that place and sends the item that was there to the stores, and the
+line says so, "Small cask is up on the battlement. The candlestick is in the stores."; a tile the
+place does not take is dimmed. A second tap on the item, or Escape, lets it go.
 Every tile, place and button is a button, so a keyboard reaches them all: Tab, then Enter or Space
 as a tap.
 
-Each change is one write of the whole keep and shows on every wall at its next poll, in place
-([The shared settings](#the-shared-settings)); its line shows over the foot of the scene for four
-seconds: "Wall hanging is up in the cellar.", "Hunting horn is in the stores." The page writes
-what the owner sees, and nothing comes out of the stores by itself
-(`KW.settings.screen.decorate`): an item placed leaves any other place, and a default item that a
-change takes down, or would bring out of the stores by freeing its place, goes into the entry's
-`away`. AS THE WORLD SETS IT removes the world's entry: the world's own layout comes back,
-everything else goes to the stores, and an entry the page left out
-([Status](#the-settings-screen), Decorations left out) goes with it.
+**Why not.** When the scene has no free place for the item in hand, the line says what would help
+(`KW.settings.screen.decorRoom`): "The battlement is full: put something away first." when every
+place is taken; "No free place here takes the wall hanging: put something away first." when a place
+that takes it is taken and the free ones do not; and "Nothing here takes the wall hanging: it hangs,
+56 wide, 76 tall." when no place there ever does. A place that refuses an item gives the size that
+is too much, "The wall hanging is 76 tall and this hook takes 64.", or how the item goes up, "The
+small cask stands, and this hook takes an item that hangs."
+
+Each change is one write of the whole keep and shows on every wall at its next poll, in place ([The
+shared settings](#the-shared-settings)); its line shows for four seconds: "Wall hanging is up in the
+cellar.", "Hunting horn is in the stores." The page writes what the owner sees, and nothing comes
+out of the stores by itself (`KW.settings.screen.decorate`): an item placed leaves any other place,
+and a default item that a change takes down, or would bring out of the stores by freeing its place,
+goes into the entry's `away`.
+
+AS THE WORLD SETS IT puts back the scene shown and leaves every other scene as it is
+(`KW.settings.screen.decorSceneBack`): the knight's placements in it and then the world's own come
+back, and what else was up there goes to the stores: "The training yard is reset. 1 item went to the
+stores." An item of the scene's own that is up in another scene stays there, and the line says so,
+"The house is reset. Still in the camp: round shield." EVERY SCENE asks first, "Every scene back to
+the world's layout?" with YES and NO, and YES removes the world's entry: the world's own layout comes
+back in every scene, with what the knight has put up, everything else goes to the stores, and an
+entry the page left out ([Status](#the-settings-screen), Decorations left out) goes with it: "Every
+scene is as the world sets it, with what the knight has put up." The question puts the keyboard on
+NO and is gone when the page, the tab or the world changes. A reset the store refuses (too many
+worlds or items in the stores) says "That could not be saved." and keeps no UNDO. Either shows
+UNDO beside its line, for the world it was made in alone ([Reset](#the-settings-screen), below).
 
 Where a world's scenes draw no decorations, a line takes the place of the scene and the bar: "The
-scenes are drawn from code, which has no decorations: the medieval pack could not be used (see
-Status).", or "This world's scenes have no places for decorations." for a world whose pack is
-before format 1.6 or whose scenes have no places. A world that owns nothing shows the page as usual,
-its tray `empty`; with everything a world owns up, the tray says "Everything you own is up. Drag an
-item off the scene to put it away." Under the address's `dc=` the page changes what the address
-placed, on that display alone, and the line under the title says "Set by the address: not saved.";
-AS THE WORLD SETS IT then puts the world's own layout there, unsaved.
+medieval pack could not be used, so the scenes have no decorations (see Status).", or "This world's
+scenes have no places for decorations." for a world whose pack is before format 1.6 or whose scenes
+have no places. A world that owns nothing shows the page as usual, its tray `empty`; with everything
+a world owns up, the tray says "Everything you own is up. Drag an item off the scene to put it
+away." Under the address's `dc=` the page changes what the address placed, on that display alone,
+and the line under the title says "Set by the address: not saved."; the two resets then put the
+world's own layout there, unsaved.
 
 ### The realm
 
@@ -778,40 +809,47 @@ under the owner's: an item the owner placed or put away, or a place the owner to
 ([world-loading.md](./world-loading.md#decorations)).
 
 **Shop.** On top, the coffer as the wall draws it, the purse, and under it what the knight saves
-for: "Saving for: Songbird cage, 300. 52 to go.", "Every item is free to place. Earning carries
-on." while the realm is open, "The knight does not shop: buy from the list yourself." while
-`knight_shops` is off, or "Everything on the list is bought."; at the right the renown. Then the
-wish list, everything for sale that is not owned and not struck off: first the owner's order, then
-the rest by price, cheapest first, as the collector works it out
-([collector.md](./collector.md)). The first is marked SAVING FOR while the knight shops. Each row
-shows the item drawn, its name and its price, with ▲ and ▼ to move it and STRIKE to take it off the
-list; a row also moves by its grip, ≡, dragged by touch or mouse. Each change is one write of
-`wishes`, `{ order, off }`, to the shared settings ([server.md](./server.md#the-settings-api)), and
-the order written is the list as shown down to the item moved, or to the last item the order already
-named where that is lower, so an item placed by hand keeps its place. An item the purse covers has BUY,
-served alone, which posts `{ id, buy }` to `api/realm/buy` with a fresh id of 32 hexadecimal
-characters ([server.md](./server.md#post-apirealmbuy)); the line under the purse says "Buying the
-songbird cage…" until the state file's `realm.orders` answers that id, then "Bought. It is in the
-stores." with PLACE IT, which opens the Decorate tab with the item in hand, on the scene shown when
-a free place there takes it, or else on the first scene that has one; "Not enough crowns: 300
-needed, 248 in the purse."; "The songbird cage is owned already."; "No pack the collector reads
-sells the songbird cage."; or "The realm is off. Nothing was spent." A `503` says "The server is
-not taking orders just now. Nothing was spent.", no answer at all "The order did not reach the
-server. Nothing was spent.", and an order the collector has not answered in two minutes "The
-collector has not answered. The order may still go through." From disk, or in the demo, there is no
-BUY, and the line "Buying needs the bundled server. The list still reorders here." Under the list,
-Owned: each item bought, placed in a scene or in the stores with PLACE IT; and Struck off, each with
-PUT BACK. The line under the screen's title says "Prices are the packs'. Bought is owned for good,
-in every world." A collector from before the realm says "The collector does not keep a purse yet;
-update it to the release with the realm."
+for: "Saving for: Songbird cage, 300. 52 to go.", "Every item is free to place. Earning carries on."
+while the realm is open, "The knight does not shop: buy from the list yourself." while
+`knight_shops` is off, or "Everything on the list is bought."; at the right the renown, and under
+all of it a line saying what renown is: "Renown is ten for each full day on watch and one for each
+fault fixed. It is never spent." ([collector.md](./collector.md)). Then the wish list, everything
+for sale that is not owned and not struck off: first the owner's order, then the rest by price,
+cheapest first, as the collector works it out ([collector.md](./collector.md)). The first is marked
+SAVING FOR while the knight shops. Each row shows the item drawn, its name and its price, with ▲ and
+▼ to move it and STRIKE to take it off the list; a row also moves by its grip, ≡, dragged by touch
+or mouse. Each change is one write of `wishes`, `{ order, off }`, to the shared settings
+([server.md](./server.md#the-settings-api)), and the order written is the list as shown down to the
+item moved, or to the last item the order already named where that is lower, so an item placed by
+hand keeps its place. An item the purse does not cover has its price in grey with what is missing,
+"40 crowns, 38 to go". An item the purse covers has BUY, served alone, which posts `{ id, buy }` to
+`api/realm/buy` with a fresh id of 32 hexadecimal characters
+([server.md](./server.md#post-apirealmbuy)); the line under the purse says "Buying the songbird
+cage…" until the state file's `realm.orders` answers that id, then "Bought. It is in the stores."
+with PLACE IT, which opens the Decorate tab with the item in hand, on the scene shown when a free
+place there takes it, or else on the first scene that has one; "Not enough crowns: 300 needed, 248
+in the purse."; "The songbird cage is owned already."; "No pack the collector reads sells the
+songbird cage."; or "The realm is off. Nothing was spent." A `503` says "The server is not taking
+orders just now. Nothing was spent.", no answer at all "The order did not reach the server. Nothing
+was spent.", and an order the collector has not answered in two minutes "The collector has not
+answered. The order may still go through." From disk, or in the demo, there is no BUY, and the line
+"Buying needs the bundled server. The list still reorders here." Under the list, Owned: each item
+bought, placed in a scene or in the stores with PLACE IT; and Struck off, each with PUT BACK. The
+line under the screen's title says "Prices are the packs'. Bought is owned for good, in every
+world." A collector from before the realm says "The collector does not keep a purse yet; update it
+to the release with the realm."
 
 **Economy.** The rates of `[economy]`, a level of the shared settings as the look is
 ([server.md](./server.md#the-settings-api)). First "Today: 312 crowns, 288 of them wages, at +14/h
 now."; then Speed, Slow, Normal or Fast, which halves, keeps or doubles every rate; then the switch
-"The knight buys from the wish list". ADVANCED: EVERY RATE opens the twelve rates, each with − and
-+ in its step, RESET once it is set here, its meaning and its default. A rate whose source the
-collector does not read is greyed, with the reason, such as "No backup is read, so none is paid for
-(see [sources.backup]). The rate can still be set."
+"The knight buys from the wish list". ADVANCED: EVERY RATE opens the twelve rates, each with − and +
+in its step, RESET once it is set here, what it pays for in plain words and its default (what
+`config.toml` sets, or the collector's own), and the page scrolls to them. − or + held repeats,
+every 220 milliseconds at first and every 60 after eight steps, and the rate is saved once, as it is
+let go. The button captures the pointer where the browser allows. A hold whose pointer is lost, or
+whose window loses the focus or is hidden, ends as a cancelled touch does, and saves nothing. A rate whose source the collector does not read is greyed, with the reason, such as "No
+backup is watched, so none is paid for. The rate can still be set." The admin page gives the same
+rates with their names in `config.toml`.
 
 **The knight.** Build, weapon, skin tone, hair colour, hair style, tabard and plume, each a row of
 choices, and under a line headed Armour ten more rows of gear: shield, helmet, plume style, body,
@@ -833,8 +871,8 @@ it."), the plume's colour too unless the long cloak, which takes the plume's col
 body of another pack the knight could not draw (its pack refused, or the knight's status falling
 back from it) is greyed as an unready build is, "Coming". Under the house's preview a line says
 when the helmet drawn has no rest view, so the stool stays bare. The build row shows the contract's three
-builds, `a`, `b` and `c`, each by the name the base pack gives it, Classic, Broad and Slim, with
-Ready under each (`KW.settings.buildChoices`). A build the base pack in use does not declare, as a
+builds, `a`, `b` and `c`, each by the name the base pack gives it, Classic, Broad and Slim
+(`KW.settings.buildChoices`). A build the base pack in use does not declare, as a
 fork's base pack might, is greyed with a dashed border, named by its letter (Build B) and says
 Coming, and a tap on it says in a line under the row that it is not drawn yet and changes nothing.
 The line under the knight's page that names the default look gives the build by its name too
@@ -871,7 +909,7 @@ with no room for a foe (one whose `hosts` lack the foe), the foe row says in amb
 there and that the Scenes page chooses where attacks play. Beside the rows, under "At home", the pet
 at rest in the chosen coat: the cat curled on the house's floor in front of the hearth, cropped
 from the house drawn by its own code, and another world's pet at its spot in the first of its own
-world's scenes. The page ends with the reset of the look, whose words name the pet and its coat
+world's scenes. The page ends with its reset, whose words name the pet and its coat
 ("the mouser cat, calico"). The pet cannot be turned off. The rail calls it "The cast", and the
 address still opens it with `set=pet`.
 
@@ -988,11 +1026,26 @@ only: no Knightwatcher server." without one. A save the server refused replaces 
 **Reset.** Each editable page ends with USE THE CONFIG DEFAULT and a line saying whether anything
 is saved there ("Saved for every display." with the server, "This display has its own look." or
 "choices" without) and what the default is, and whether that comes from `config.toml`.
-The button clears the saved choices for the section, on every display with the server, so it falls back to the defaults;
-on the World page and the two look pages it clears the whole look, the world, the knight and the
-monarch, which is one section, and on
-the scenes page every condition's scene. A row a
-hook sets says "The page's address sets this for now."
+The button clears the choices saved on that page, on every display with the server, so that they fall
+back to the defaults, and leaves every other page's alone. The look is one section of the settings
+that four pages share, so each clears its own keys of it (`KW.settings.LOOK_PAGES`): World the world,
+the devices, the overlay and the words; The monarch the monarch, the skin, the hair and the robe; The
+cast the pet, its coat, the foe and the pest; and The knight the rest. On the scenes page it clears
+every condition's scene. A row a hook sets says "The page's address sets this for now."
+
+Every reset, the Decorate page's two and each rate's among them, shows what it did with UNDO beside
+it for 20 seconds, "The knight is back to the default." UNDO puts back exactly the choices the reset
+changed, where they were kept, in one write. It goes early when one of those choices has been made
+anew since, here or on another display (a choice made on another display is learnt at the next
+poll), or when the server refused the reset, so that it never undoes a newer choice. A page's reset
+(the look's four pages, the economy's, the display's, the quiet scenes' and the scenes') goes as
+soon as that page has choices of its own again, whichever key, for its words ("The knight is back to
+the default.", "Every rate is back to the default.", "The display is back to the default.") are then
+no longer true, and the button is there again; a rate's RESET and the Decorate resets keep theirs
+until a choice of what they changed. The Decorate page keeps the undo of each world apart, and shows
+it in that world alone. When UNDO is pressed or runs out with the keyboard on it, the keyboard goes
+back to the button that started the reset, or where that is greyed to the nearest control of its
+row (a rate's minus, the scene's arrow); the same after YES or NO. Closing the screen ends it.
 
 **Closing.** DONE, Escape on a keyboard, or 60 seconds without a touch. The footer says so, and for
 the last 10 seconds counts down in amber. When a choice was made while the screen was open, closing

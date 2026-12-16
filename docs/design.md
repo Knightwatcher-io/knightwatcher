@@ -396,8 +396,9 @@ stores in a tray under it. An item is dragged from the tray to a place in the sc
 place to another, or off the scene to put it away; the places that take it light while it is held,
 and the nearest of them shows it where it would go. A tap on an item and then on a place does the
 same without dragging, for a keyboard or an unsteady hand. Nothing comes out of the stores by
-itself, and AS THE WORLD SETS IT puts the world's own layout back. A layout made in a desktop
-browser shows on every wall at its next poll, with no reload.
+itself. AS THE WORLD SETS IT puts the scene on screen back to the world's own layout, and EVERY
+SCENE does so for all of them after asking; each can be undone for a few seconds. A layout made in a
+desktop browser shows on every wall at its next poll, with no reload.
 
 The settings belong to the deployment, not to one display: the bundled server keeps what any
 screen chooses, and every display shows the same, a change on one reaching the others within

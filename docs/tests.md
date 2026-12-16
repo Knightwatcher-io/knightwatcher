@@ -36,7 +36,7 @@ shorter commands below leave the wrapper out.
 | `tests/web/props.test.js` | the devices inside their places, gone against up, only what moves drawn each frame |
 | `tests/web/scenes.test.js` | every scene's paint and draw against the stored records, from code and from the pack |
 | `tests/web/settings-schema.test.js` | the page's lists of settings, scenes and conditions against the settings schema |
-| `tests/web/settings.test.js` | the settings' levels, storage, look and engine input, the knight in 1 080 looks within the caps and in 216 of them drawn, the lightning flash and the temperature's unit from each level in turn, every display setting on the wall's Display page and the admin page's Household display, the Display page's reset sentence, the status page's read-only line on the usage counts, its Weather entry (the temperature in the display's unit, rain on the way in its clock, the stale line) and Open-Meteo's credit, and its source code link, the conditions active now, with when the report was written once the page is not live on it, what is said of a state file that was read but is not usable, and the line on where to look when something is off; whether the settings were ever opened on this display, kept in its storage; the keep cleaned by the server's rules, `setKeep`, each world's entry kept apart, the Decorate page's writes row by row and its layout held to `KW.world.useKeep`'s, its build at three sizes, and the screen mounted with the realm on and then off |
+| `tests/web/settings.test.js` | the settings' levels, storage, look and engine input, the knight in 1 080 looks within the caps and in 216 of them drawn, the lightning flash and the temperature's unit from each level in turn, every display setting on the wall's Display page and the admin page's Household display, the Display page's reset sentence, the status page's read-only line on the usage counts, its Weather entry (the temperature in the display's unit, rain on the way in its clock, the stale line) and Open-Meteo's credit, and its source code link, the conditions active now, with when the report was written once the page is not live on it, what is said of a state file that was read but is not usable, and the line on where to look when something is off; whether the settings were ever opened on this display, kept in its storage; each page's reset clearing that page alone, with its undo in both modes; the keep cleaned by the server's rules, `setKeep`, each world's entry kept apart, the Decorate page's writes row by row, one scene's reset among them, and its layout held to `KW.world.useKeep`'s, its build at four sizes with no button under the footer, and the screen mounted: with the realm on and then off, its resets and their UNDO (a page's going once it has choices again, each world's kept apart, the keyboard returned to the button that began the reset, a refusal said in the line), the question of every scene gone with its page or world, a full scene, a refusal and a swap, the Shop with little in the purse, and a rate held, let go when its pointer is lost, its window blurred or its page hidden |
 | `tests/web/shared-settings.test.js` | the shared settings against a fake server, the keep among them: a keep-only change applied in place with no reload, carried over, refused by an older server, and two displays' layouts, the last write winning |
 | `tests/web/sky-budget.test.js` | the frame budget of `sky.test.js`, in a process of its own |
 | `tests/web/sky.test.js` | the sky: the phase to the second, the sun's and the moon's arcs, polar nights and days, the fades as functions of the clock, the slow state and `wxa=`, the flash off, the code's sky set against the pack's, the night with no weather, the frame budget of every scene in every phase, weather and wind, the pixels a repaint visits, a sky that throws, stale readings, the faint shadows of the open sky, a frozen frame drawn the same whatever frames came before it, and a new scene's fade in timed from the frame after its first ([The page's tests](#the-pages-tests)) |
@@ -509,7 +509,7 @@ scene can act it, the monarch's skin (the court's own calls for the warm swatch,
 swatch's colours alone for every monarch), the monarch's hair and robe (the court's own calls when
 none is given or one cannot be read, each swatch's bands where one is, and the backdrop's key), and
 `look()`. It checks the build row's choices (`KW.settings.buildChoices`): Classic, Broad and Slim
-from the base pack's names with Ready under each, a renamed build shown by its new name, and a
+from the base pack's names, a renamed build shown by its new name, and a
 base pack that draws build A alone greying the other two by their letters. It resolves the knight
 from the base pack in every combination the settings offer, weapon by skin by hair by hair style
 with the build, the tabard and the plume cycled, 1 080 looks, and checks that none falls back or
@@ -534,17 +534,24 @@ server's rules and limits, each thing left out with a line and the rest kept; `n
 what the display shows, a keep-only change telling the listeners `false`, and `setKeep` refusing
 what the cleaning would change; each world's entry kept through choosing a world and the reset of
 a section; `KW.settings.screen.decorate` row by row, a change putting one item up or away and a
-default item going to `away` rather than coming out of the stores; and, in a sandbox of the page's
+default item going to `away` rather than coming out of the stores;
+`KW.settings.screen.decorSceneBack` over 400 layouts drawn from a fixed seed, the scene put back as the
+world and the knight set it and every other scene as it was; and, in a sandbox of the page's
 scripts with the medieval pack started, that the layout it works from and the stores it lists are
-`KW.world.useKeep`'s for the same entry. The Decorate page's build is checked at three sizes, 960
-by 600, 1480 by 924 and 1920 by 1080, from what the browser measured there: the rail's nine
-entries, Decorate second, fit at the spacing `settings.css` gives them; every decor place of every
+`KW.world.useKeep`'s for the same entry. The Decorate page's build is checked at four sizes, 960
+by 600, 1480 by 924, 1920 by 1080 and 800 by 1280, from what the browser measured there: the bar's
+column of buttons, with the scene's name on two lines, is no taller than the bar, so none reaches the
+footer; the rail's nine entries, Decorate second, fit at the spacing `settings.css` gives them; every decor place of every
 scene has a touch area of at least 48 by 48 about its box, its box inside it at the scene's scale,
 and no two in one scene overlap; and a page of the tray, with its arrows, fits the room the tiles
-have. The screen itself is mounted once, in a document of plain elements: with the realm on the entry
+have. The screen itself is mounted in a document of plain elements: with the realm on the entry
 is Realm with its three tabs; with it off the entry is Decorate, with no tabs and no purse even when
 opened as `set=shop` opens it, the tray lists what was bought, the knight's item goes to the stores
-and stays there, and another goes up in its place.
+and stays there, and another goes up in its place. Mounted again it is asked for the knight's reset,
+which leaves the monarch and the cast, and its UNDO, gone after 20 seconds or a newer choice; for the
+Decorate page's two resets, EVERY SCENE asking first; for a full scene, a refusal with its size and a
+swap in one tap; for the Shop with 2 crowns, which offers no BUY; and for a rate held, saved once as it
+is let go.
 
 The stored record changes only when the knight is meant to look different. Store it again from the
 code as it is with `KNIGHT_LOG=write node --test tests/web/knight.test.js`, and look at the

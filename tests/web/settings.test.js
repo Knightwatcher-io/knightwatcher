@@ -193,11 +193,11 @@ test('the builds ready are those the base pack declares, and a build from a leve
   assert.deepEqual([none.s.now().values.look.build, none.s.now().from.look.build], [null, 'built-in']);
 });
 
-test('the build row names each build as the base pack does, Ready under each, and greys only a build the pack does not draw', () => {
+test('the build row names each build as the base pack does, and greys only a build the pack does not draw', () => {
   assert.deepEqual(SET.buildChoices(PACK, 'a'), [
-    { id: 'a', chip: 'CLASSIC', name: 'Ready', kind: 'wide' },
-    { id: 'b', chip: 'BROAD', name: 'Ready', kind: 'wide' },
-    { id: 'c', chip: 'SLIM', name: 'Ready', kind: 'wide' }]);
+    { id: 'a', chip: 'CLASSIC', kind: 'wide' },
+    { id: 'b', chip: 'BROAD', kind: 'wide' },
+    { id: 'c', chip: 'SLIM', kind: 'wide' }]);
   assert.deepEqual(['a', 'b', 'c'].map(id => SET.buildName(PACK, id)), ['Classic', 'Broad', 'Slim']);
   // the names are the pack's: a pack that names its builds otherwise is shown so
   const renamed = withBuilds('build.a', 'build.b', 'build.c'); renamed.builds['build.b'].name = 'Wide';
@@ -307,6 +307,50 @@ test('the reset of a section clears only that section\'s saved choices, which th
   s.reset('display'); s.reset('quiet');
   assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {} });
   assert.equal(told, 3);
+});
+
+test('a page\'s reset clears that page\'s choices alone: every key of the look is on one page, and each page leaves the others\'', () => {
+  assert.deepEqual(Object.values(SET.LOOK_PAGES).flat().sort(), [...SET.KEYS.look].sort());
+  const look = { tabard: 'wine', weapon: 'longsword', monarch: 'c', monarch_hair: 'red', pet_coat: 'ginger', devices: {} };
+  const page = k => Object.keys(SET.LOOK_PAGES).find(p => SET.LOOK_PAGES[p].includes(k));
+  assert.deepEqual(['tabard', 'items', 'monarch_hair', 'pet_coat', 'world', 'devices'].map(page), ['knight', 'knight', 'monarch', 'pet', 'world', 'world']);
+  for (const p of ['knight', 'monarch', 'pet']) {
+    const st = storage(saved({ look })), { s } = store({ storage: st });
+    const kept = plain(s.sections().look);
+    assert.equal(s.own('look', SET.LOOK_PAGES[p]), true);
+    s.reset('look', SET.LOOK_PAGES[p]);
+    assert.equal(s.own('look', SET.LOOK_PAGES[p]), false);
+    for (const k of SET.LOOK_PAGES[p]) delete kept[k];
+    assert.deepEqual(JSON.parse(st.m.get(SET.KEY)).look, kept, p);
+  }
+});
+
+test('a reset is undone exactly, in one write, while nothing it changed has been chosen again', () => {
+  const st = storage(saved({ look: { tabard: 'wine', monarch: 'c' }, display: { clock: 12 } })), { s } = store({ storage: st });
+  const before = JSON.parse(JSON.stringify(s.sections()));
+  let told = 0; s.on(() => told++);
+  const u = s.undoable(() => s.reset('look', SET.LOOK_PAGES.knight));
+  assert.equal(s.now().values.look.tabard, 'blue');
+  // a choice of another key since is kept: the undo touches what the reset changed
+  s.choose('look', 'monarch', 'b');
+  told = 0;
+  assert.equal(s.putBack(u), true);
+  assert.equal(told, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.sections())), Object.assign({}, before, { look: { tabard: 'wine', monarch: 'b' } }));
+  // a newer choice of a key the reset changed wins: nothing is put back
+  const v = s.undoable(() => s.reset('look', SET.LOOK_PAGES.knight));
+  s.choose('look', 'tabard', 'forest');
+  assert.equal(s.canPutBack(v), false);
+  assert.equal(s.putBack(v), false);
+  assert.equal(s.now().values.look.tabard, 'forest');
+  // the keep is put back too; a reset with nothing to clear has no undo
+  const entry = { placed: { camp: { decor2: D('cask') } }, away: [D('horn')] };
+  s.setKeep('medieval', entry);
+  const k = s.undoable(() => s.setKeep('medieval', null));
+  assert.equal(s.putBack(k), true);
+  assert.deepEqual(plain(s.now().keep), { medieval: entry });
+  s.reset('quiet');
+  assert.equal(s.undoable(() => s.reset('quiet')), null);
 });
 
 test('listeners hear of a change only when what the display shows changes', () => {
@@ -1041,7 +1085,7 @@ test('the temperature\'s unit comes from each level in turn: tu= in the address,
   assert.match(text, /row\('temperature', 'Temperature', \[\{ id: 'celsius', chip: '7\\u00b0C', name: 'Celsius', kind: 'text' \}, \{ id: 'fahrenheit', chip: '45\\u00b0F', name: 'Fahrenheit', kind: 'text' \}\]/);
   assert.match(text, /choose\('display', 'temperature'\), hookNote\(r, 'display', 'temperature'\)/);
   assert.ok(text.indexOf("row('clock', 'Clock'") < text.indexOf("row('temperature', 'Temperature'") && text.indexOf("row('temperature', 'Temperature'") < text.indexOf("row('helmet_indoors'"));
-  assert.match(text, /reset\('display', 'choices', displayWords\(defaultsOf\('display'\)\.values\)/);
+  assert.match(text, /reset\('display', \{[^}]*displayWords\(/);
   const own = { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true };
   assert.equal(SET.displayWords(own), 'a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on and the temperature in Celsius');
   assert.equal(SET.displayWords(Object.assign({}, own, { headline: 'large', clock: 12, temperature: 'fahrenheit', helmet_indoors: true, lightning: false })),
@@ -1237,6 +1281,42 @@ test('decorate writes what the owner sees: a change puts one item up or away, an
   assert.deepEqual(given, copy);
 });
 
+test('one scene put back: the world\'s and the knight\'s placements return to it, every other scene stays as it was, over 400 layouts', () => {
+  let seed = 7;
+  const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  const places = [];
+  for (const s of ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court']) for (const p of ['decor1', 'decor2', 'decor3']) places.push([s, p]);
+  const W = withMedieval().world, fits = (d, s, p) => { const pl = W.decorPlaces(s); return !!(pl && pl[p] && withMedieval().pack.fitsPlace(W.decorationOf(d), pl[p])); };
+  let nulls = 0, stayed = 0;
+  for (let i = 0; i < 400; i++) {
+    const items = OWNS.slice(), entry = { placed: {}, away: [] }, knight = {};
+    for (const d of items) {
+      const [s, p] = places[rnd(places.length)], o = rnd(5);
+      if (o < 2 && fits(d, s, p) && !(entry.placed[s] || {})[p]) (entry.placed[s] = entry.placed[s] || {})[p] = d;
+      else if (o === 2) entry.away.push(d);
+      const [ks, kp] = places[rnd(places.length)];
+      if (o % 2 && fits(d, ks, kp) && !(knight[ks] || {})[kp]) (knight[ks] = knight[ks] || {})[kp] = d;
+    }
+    const w = Object.assign({ fits, knight }, MEDIEVAL_W), given = i % 9 ? entry : null, scene = places[rnd(places.length)][0], at = JSON.stringify([given, knight, scene]);
+    const was = SCREEN.decorLayout(given, w), next = SCREEN.decorSceneBack(given, scene, w), now = SCREEN.decorLayout(next, w);
+    const others = L => Object.fromEntries(Object.entries(L).filter(([s, m]) => s !== scene && Object.keys(m).length));
+    assert.deepEqual(others(now), others(was), at);
+    // in the scene: only what the knight or the world puts there, each in its place, and all of it
+    // that is not up elsewhere
+    const here = now[scene] || {}, K = knight[scene] || {}, L = LAYOUT[scene] || {}, up = new Set(Object.values(others(now)).flatMap(m => Object.values(m)));
+    for (const [p, d] of Object.entries(here)) assert.ok(K[p] === d || L[p] === d, at);
+    for (const [p, d] of Object.entries(K)) if (up.has(d)) stayed++; else assert.ok(Object.values(here).includes(d), at);
+    for (const [p, d] of Object.entries(L)) if (up.has(d)) stayed++; else if (!here[p]) assert.ok(Object.values(here).includes(d), at);
+    // the server takes it: nothing placed twice, nor both placed and away
+    if (!next) { nulls++; continue; }
+    const all = Object.values(next.placed).flatMap(m => Object.values(m)).concat(next.away);
+    assert.equal(new Set(all).size, all.length, at);
+    assert.deepEqual(plain(SET.clean('keep', { medieval: next }, 'saved', [], l => assert.fail(l), null)), { medieval: next });
+    assert.deepEqual(SCREEN.decorLayout(SCREEN.decorSceneBack(next, scene, w), w), now, 'once is enough');
+  }
+  assert.ok(nulls > 20 && stayed > 20, nulls + ' ' + stayed);
+});
+
 /* The page's scripts as index.html loads them, but the carriers and the files that drive the page,
    with the medieval pack started, in the document doc, with globals what else the page finds about
    it: its KW. */
@@ -1277,7 +1357,7 @@ test('the layout decorate works from is the one the page draws: KW.world.useKeep
    page tested here never holds. */
 class El {
   constructor(tag) { Object.assign(this, { tag, children: [], parent: null, dataset: {}, attrs: {}, listeners: {}, style: {}, className: '', own: '', hidden: false, width: 0, height: 0, ctx: quietCtx() }); }
-  set textContent(v) { this.children = []; this.own = String(v); }
+  set textContent(v) { for (const c of this.children) c.parent = null; this.children = []; this.own = String(v); }
   get textContent() { return this.own + this.children.map(c => c.textContent).join(''); }
   get classes() { return this.className.split(' ').filter(Boolean); }
   get classList() { const at = (c, on) => { this.className = this.classes.filter(x => x !== c).concat(on ? [c] : []).join(' '); }; return { add: c => at(c, true), remove: c => at(c, false), toggle: at }; }
@@ -1288,7 +1368,11 @@ class El {
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
   // Enter or Space on a button: a click no pointer made
   click() { for (const f of this.listeners.click || []) f({ type: 'click', detail: 0 }); }
-  focus() {}
+  // the focus is the page's, one element at a time, kept only while it is still in the document
+  // in the page while its top is the screen
+  get isConnected() { let e = this; while (e.parent) e = e.parent; return !!e.mounted; }
+  focus() { El.active = this; }
+  blur() { if (El.active === this) El.active = null; }
   contains(e) { for (; e; e = e.parent) if (e === this) return true; return false; }
   getContext() { return this.ctx; }
   getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 600 }; }
@@ -1306,15 +1390,28 @@ function mounted(given, info) {
   const kws = at('kws'), cue = at('kws-cue'), main = at('kws-main'), part = (tag, cls) => Object.assign(new El(tag), { className: cls }), rail = part('nav', 'kws-rail'), frames = [];
   cue.appendChild(part('span', 'kws-cue-bar'));
   kws.append(part('div', 'kws-panel'), rail, main, at('kws-foot'), at('kws-scope'), at('kws-done'));
-  const doc = { createElement: t => new El(t), createTextNode: t => Object.assign(new El('#text'), { own: t }), getElementById: id => ids[id] || null, addEventListener() {}, activeElement: null };
-  const KW = startMedieval(doc, { addEventListener() {}, performance: { now: () => 0 }, requestAnimationFrame(f) { frames.push(f); }, setInterval: () => 0, clearInterval() {} });
-  const store = KW.settings.create({ storage: storage().get, pack: () => KW.knight.basePack(), say() {} });
-  const lay = () => { KW.world.useKeep('medieval', store.now().keep.medieval || null, false, given.now); };
+  El.active = null; kws.mounted = true;
+  let docHidden = false;
+  const docL = {}, doc = { createElement: t => new El(t), createTextNode: t => Object.assign(new El('#text'), { own: t }), getElementById: id => ids[id] || null,
+    addEventListener(t, f) { (docL[t] = docL[t] || []).push(f); }, get hidden() { return docHidden; }, get activeElement() { return El.active && kws.contains(El.active) ? El.active : null; } };
+  // the page's clock and its timers, which wait(ms) runs, and the window's listeners
+  const win = {}, clock = { t: 0, timers: [], ticks: [] };
+  const KW = startMedieval(doc, { addEventListener(t, f) { (win[t] = win[t] || []).push(f); }, performance: { now: () => clock.t }, requestAnimationFrame(f) { frames.push(f); },
+    setInterval: f => clock.ticks.push(f), clearInterval() {}, setTimeout: (f, ms) => { clock.timers.push({ f, at: clock.t + ms }); return clock.timers.length; }, clearTimeout(n) { if (clock.timers[n - 1]) clock.timers[n - 1].f = null; } });
+  const wait = ms => { for (const end = clock.t + ms; ;) { const x = clock.timers.filter(q => q.f && q.at <= end).sort((a, b) => a.at - b.at)[0]; if (!x) { clock.t = end; break; } clock.t = x.at; const f = x.f; x.f = null; f(); } for (const f of clock.ticks) f(); };
+  const pointer = (type, el) => { for (const f of (el ? el.listeners[type] : win[type]) || []) f({ type, pointerId: 1, pointerType: 'touch', button: 0, preventDefault() {}, target: el }); };
+  const local = storage(given.saved ? saved(given.saved) : undefined), store = KW.settings.create({ storage: local.get, pack: () => KW.knight.basePack(), say() {} });
+  let world = 'medieval';
+  // a world the page has not loaded is laid out as the base world and named as it is, which is all the screen reads of it
+  const lay = () => { KW.world.useKeep(world, store.now().keep[world] || null, false, given.now); KW.world.keep.world = world; };
   store.on(lay); lay();
   const screen = KW.settings.mount({ store, surface: new El('div'), info: info || (() => ({ version: 'dev', mode: 'live', view: null })), time: () => 0, realm: () => given.now, served: () => true });
   const focus = f => main.querySelector('[data-focus="' + f + '"]');
   const frame = () => { for (const f of frames.splice(0)) f(); };
-  return { W: KW.world, lay, screen, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
+  // the world in use changes, as a choice of world does, and the page is drawn again
+  const useWorld = w => { world = w; lay(); store.choose('display', 'clock', store.now().values.display.clock === 12 ? 24 : 12); };
+  const active = () => (El.active && main.contains(El.active) ? El.active.dataset.focus : null);
+  return { W: KW.world, store, wait, pointer, lay, screen, useWorld, active, hide: v => { docHidden = v; for (const f of docL.visibilitychange || []) f({ type: 'visibilitychange' }); }, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
 }
 
 test('with the realm off the Decorate page stands alone, with no Shop and no Economy, and still lists and moves what was bought', () => {
@@ -1344,6 +1441,103 @@ test('with the realm off the Decorate page stands alone, with no Shop and no Eco
   assert.equal(plain(m.W.keep.placed.camp).decor2, D('pennant'));
 });
 
+const OFF = { on: false, owned: [], knight: {} };
+const steps = (m, name) => { for (let i = 0; i < 7 && !m.main.querySelector('.kdc-name').textContent.startsWith(name); i++) m.press('dc|after'); };
+const lineOf = m => m.main.querySelector('.kdc-note').children[0].textContent;
+
+test('the knight\'s reset puts back the knight alone and shows UNDO for 20 seconds, which puts back exactly what was there', () => {
+  const look = { weapon: 'longsword', tabard: 'wine', monarch: 'c', pet_coat: 'ginger' }, m = mounted({ now: OFF, saved: { look } }), own = () => plain(m.store.sections().look);
+  const key = 'reset|look|knight', undo = 'undo|' + key;
+  m.screen.open('knight');
+  m.press(key);
+  assert.deepEqual(own(), { monarch: 'c', pet_coat: 'ginger' });
+  assert.equal(m.main.querySelector('.kws-undoline').textContent, 'The knight is back to the default.UNDO');
+  m.press(undo);
+  assert.deepEqual(own(), look);
+  assert.equal(m.focus(undo), null);
+  // it goes after 20 seconds, and the button it stood in for comes back
+  m.press(key); m.wait(19900);
+  assert.ok(m.focus(undo));
+  m.wait(200);
+  assert.equal(m.focus(undo), null);
+  assert.ok(m.focus(key));
+  // the monarch's and the cast's, each its own; a newer choice of what a reset cleared retires its UNDO
+  m.screen.open('monarch'); m.press('reset|look|monarch');
+  assert.deepEqual(own(), { pet_coat: 'ginger' });
+  m.store.choose('look', 'monarch', 'b'); m.wait(250);
+  assert.equal(m.focus('undo|reset|look|monarch'), null);
+  m.screen.open('pet'); m.press('reset|look|pet');
+  assert.deepEqual(own(), { monarch: 'b' });
+});
+
+test('the Decorate page\'s resets: the scene shown alone, every scene only once asked, each with UNDO', () => {
+  const entry = { placed: { battlement: { decor1: D('candle') }, yard: { decor2: D('hanging') } }, away: [] }, m = mounted({ now: OFF, saved: { keep: { medieval: entry } } });
+  m.screen.open('decorate'); steps(m, 'THE TRAINING YARD');
+  m.press('dc|reset');
+  assert.equal(lineOf(m), 'The training yard is reset. 1 item went to the stores.');
+  assert.deepEqual(m.keep(), { placed: { battlement: { decor1: D('candle') } }, away: [] });
+  m.press('undo|keep|medieval');
+  assert.deepEqual(m.keep(), entry);
+  assert.equal(lineOf(m), 'Put back as it was.');
+  m.press('dc|every');
+  assert.equal(lineOf(m), 'Every scene back to the world\'s layout?');
+  assert.deepEqual(m.keep(), entry, 'asking changes nothing');
+  m.press('dc|no');
+  assert.deepEqual([m.keep(), m.focus('dc|yes')], [entry, null]);
+  m.press('dc|every'); m.press('dc|yes');
+  assert.equal(m.keep(), null);
+  m.press('undo|keep|medieval');
+  assert.deepEqual(m.keep(), entry);
+});
+
+test('the Decorate page says why: a full scene, a size that is too much, and a swap in one tap', () => {
+  const entry = { placed: { battlement: { decor1: D('candle') } }, away: [] }, m = mounted({ now: OFF, saved: { keep: { medieval: entry } } });
+  m.screen.open('decorate'); steps(m, 'THE BATTLEMENT');
+  m.press('dc|tile.' + D('cask'));
+  assert.equal(lineOf(m), 'The battlement is full: put something away first.');
+  m.press('dc|tile.' + D('cask'));
+  // the item up there in hand: a tap on one in the tray swaps them
+  m.press('dc|place.decor1');
+  m.press('dc|tile.' + D('hanging'));
+  assert.match(lineOf(m), /^The wall hanging /);
+  assert.deepEqual(m.keep(), entry, 'a refusal changes nothing');
+  m.press('dc|tile.' + D('cask'));
+  assert.equal(lineOf(m), 'Small cask is up on the battlement. The candlestick is in the stores.');
+  assert.deepEqual(m.keep(), { placed: { battlement: { decor1: D('cask') } }, away: [] });
+  steps(m, 'THE CAMP');
+  m.press('dc|tile.' + D('hanging')); m.press('dc|place.decor2');
+  assert.equal(lineOf(m), 'The wall hanging is 76 tall and this hook takes 64.');
+});
+
+test('the Shop with 2 crowns: each price in grey with what is missing, no BUY, and what renown is; a rate held steps faster and is saved once', () => {
+  const given = { now: { on: true, open: false, purse: 2, owned: [], knight: {}, orders: [], renown: { score: 0 }, ledger: { total: '2', rate: '+12/h' }, today: { crowns: 2, wages: 2 } } }, m = mounted(given);
+  m.screen.open('shop');
+  assert.equal(m.main.querySelector('.krl-fame').textContent, 'Renown is ten for each full day on watch and one for each fault fixed. It is never spent.');
+  const far = m.main.querySelectorAll('.price').map(e => [e.classes.includes('far'), e.textContent]);
+  assert.deepEqual(far[0], [true, '40 crowns, 38 to go']);
+  assert.ok(far.every(x => x[0]));
+  assert.deepEqual(m.main.querySelectorAll('button').filter(b => b.textContent === 'BUY').length, 0);
+  given.now.purse = 40; m.screen.open('shop');
+  assert.deepEqual(m.main.querySelectorAll('button').filter(b => b.textContent === 'BUY').length, 1);
+  // the rates, in plain words
+  m.screen.open('economy'); m.press('adv');
+  assert.doesNotMatch(m.main.textContent, /\[[a-z.]+\]|sources\./);
+  let writes = 0; m.store.on(() => writes++);
+  const wage = () => m.store.now().values.economy.wage;
+  m.pointer('pointerdown', m.focus('p|wage'));
+  m.wait(400); assert.equal(m.main.querySelector('.krl-val').textContent, '13');
+  m.wait(2600);
+  assert.ok(+m.main.querySelector('.krl-val').textContent > 25);
+  assert.deepEqual([wage(), writes], [12, 0], 'nothing is saved while it is held');
+  m.pointer('pointerup');
+  assert.equal(writes, 1);
+  const held = wage();
+  assert.ok(held > 25);
+  // its RESET has an UNDO of its own
+  m.press('r|wage'); assert.equal(wage(), 12);
+  m.press('undo|rate|wage'); assert.equal(wage(), held);
+});
+
 test('the status page left open as the signal is lost stops showing the conditions as current, and says the file is stale', () => {
   const at = Date.now() - 600 * 1000, live = { version: 'dev', mode: 'live', last: { kind: 'live', problem: '', at },
     view: { ok: true, generatedAt: at, intervalS: 10, analytics: true, sources: [{ name: 'dns', ok: true, error: '', at }], weather: null, active: [{ file: 'disk_full', id: 'disk_full', level: 'warning', st: 'warn', hl: 'VAULT FULL', since: at }] } };
@@ -1366,16 +1560,17 @@ test('the status page left open as the signal is lost stops showing the conditio
   assert.match(stat('State file'), /^Read, but stale: last written /);
 });
 
-/* The settings screen at the three sizes the Decorate page is drawn for, as measured in a headless
+/* The settings screen at the four sizes the Decorate page is drawn for, as measured in a headless
    browser: the rail's height, and the scene's picture as the page draws it, at the scale
-   min(W / 960, H / 600) of the room above the bar. */
+   min(W / 960, H / 600) of the room above the bar, under the row of the realm's tabs. */
 const SIZES = [
-  { size: '960 by 600', small: true, rail: 467, scene: [542, 339] },
-  { size: '1480 by 924, the tablet', small: false, rail: 748, scene: [934, 584] },
-  { size: '1920 by 1080', small: false, rail: 904, scene: [1183, 740] }
+  { size: '960 by 600', small: true, rail: 467, scene: [442, 276] },
+  { size: '1480 by 924, the tablet', small: false, rail: 748, scene: [834, 521] },
+  { size: '1920 by 1080', small: false, rail: 904, scene: [1084, 677] },
+  { size: '800 by 1280, a tablet upright', small: true, rail: 1147, scene: [563, 351] }
 ];
 
-test('the Decorate page at the three sizes: the rail\'s nine entries fit it, every place\'s touch area is at least 48 by 48 about its box, and the tray\'s page fits', () => {
+test('the Decorate page at the four sizes: the rail\'s nine entries fit it, no button reaches under the footer, every place\'s touch area is at least 48 by 48 about its box, and the tray\'s page fits', () => {
   // the rail: nine entries, Decorate second after World, spaced as settings.css spaces them
   const src = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), css = fs.readFileSync(path.join(WEB, 'css/settings.css'), 'utf8');
   const pages = [...src.match(/const PAGES = \{([\s\S]*?)\n {4}\};/)[1].matchAll(/^ {6}([a-z]+): \{/gm)].map(m => m[1]);
@@ -1391,6 +1586,20 @@ test('the Decorate page at the three sizes: the rail\'s nine entries fit it, eve
   assert.deepEqual([stack(full), stack(sm)], [584, 460]);
   // the 1280 by 800 of the settings shot has 624 for the rail
   for (const z of SIZES.concat({ size: '1280 by 800', small: false, rail: 624 })) assert.ok(stack(z.small ? sm : full) <= z.rail, z.size);
+
+  // the bar: its left column, the scene's name on two lines with the count under it between the
+  // arrows and the two resets below, is no taller than the bar, which the page ends with, so every
+  // button of it is above the footer; each is at least TOUCH tall
+  const sizes = text => ({ bar: px(/\.kdc-bar \{[^}]*height: (\d+)px/, text), gap: px(/\.kdc-step \{[^}]*gap: (\d+)px/, text), arrow: px(/\.kdc-steprow \.kws-btn \{[^}]*min-height: (\d+)px/, text),
+    reset: px(/\.kdc-step \.kdc-reset \{[^}]*min-height: (\d+)px/, text), name: px(/\.kdc-name \{[^}]*font-size: (\d+)px/, text) });
+  const bars = [sizes(css), sizes(small)], counts = [px(/--t-name: (\d+)px/, css) + px(/\.kdc-name small \{[^}]*margin-top: (\d+)px/, css), px(/\.kdc-name small \{[^}]*font-size: (\d+)px/, small)];
+  assert.deepEqual(bars, [{ bar: 132, gap: 8, arrow: 56, reset: 52, name: 25 }, { bar: 110, gap: 6, arrow: 48, reset: 48, name: 20 }]);
+  assert.match(css, /\.kdc-name > span \{[^}]*-webkit-line-clamp: 2; overflow: hidden/);
+  for (const [i, b] of bars.entries()) {
+    const row = b.bar - b.gap - b.reset;
+    assert.ok(b.arrow <= row && b.arrow >= SCREEN.TOUCH && b.reset >= SCREEN.TOUCH, JSON.stringify(b));
+    assert.ok(2 * b.name * .95 + counts[i] <= row, JSON.stringify([b, row, counts[i]]));
+  }
 
   // the places: at the scene's scale at each size, min(W / 960, H / 600), every place of every
   // scene has a touch area of at least TOUCH both ways, its box inside it at the scale, centred,
@@ -1413,9 +1622,9 @@ test('the Decorate page at the three sizes: the rail\'s nine entries fit it, eve
       }
     }
   }
-  // the house's 48 by 48 place is 27 pixels across at 960 by 600, and its touch area 48
-  const house = SCREEN.touchArea(W.decorPlaces('house').decor1, Math.min(542 / 960, 339 / 600));
-  assert.deepEqual([Math.round(house.inner.width), house.width], [27, 48]);
+  // the house's 48 by 48 place is 22 pixels across at 960 by 600, and its touch area 48
+  const house = SCREEN.touchArea(W.decorPlaces('house').decor1, Math.min(442 / 960, 276 / 600));
+  assert.deepEqual([Math.round(house.inner.width), house.width], [22, 48]);
 
   // the tray: whatever the count, a page's tiles, and the arrows when there is more than a page,
   // fit the room the tiles have, with at least one tile a page
@@ -1434,16 +1643,173 @@ test('the Decorate page\'s words: each item by its name, how it goes up and its 
   const W = withMedieval().world, dec = d => W.decorationOf(D(d)), L = SCREEN.decorLines;
   assert.equal(SCREEN.sceneTitle('yard', {}), 'The training yard');
   assert.equal(SCREEN.sceneTitle('kw.example/scene.glade', { titles: { 'kw.example/scene.glade': 'Glade' } }), 'The glade');
-  assert.equal(L.chosen(dec('lantern')), 'Lantern: it hangs or stands, 28 by 48. Tap a lit place, or drag it there.');
-  assert.equal(L.none(dec('cask')), 'No free place here takes the small cask: it stands, 32 by 40.');
-  assert.equal(L.picked(dec('horn')), 'Hunting horn: drag it to another place, or off the scene to put it away.');
+  assert.equal(L.chosen(dec('lantern')), 'Lantern: it hangs or stands, 28 wide, 48 tall. Tap a lit place, or drag it there.');
+  assert.equal(L.picked(dec('horn'), true), 'Hunting horn: drag it elsewhere, put it away, or tap an item below to swap it.');
+  assert.equal(L.picked(dec('horn'), false), 'Hunting horn: drag it elsewhere or put it away.');
+  assert.equal(L.swapped(dec('cask'), dec('candle'), 'The battlement', 'battlement'), 'Small cask is up on the battlement. The candlestick is in the stores.');
+  // no place for the item in hand: full only when a place would take it and every place is taken
+  const hang = p => p[0] === 'h', room = (places, lay) => SCREEN.decorRoom(places, lay, hang);
+  assert.deepEqual([room({ h1: 1, f1: 1 }, {}), room({ h1: 1, f1: 1 }, { h1: 'x', f1: 'y' }), room({ h1: 1, f1: 1 }, { h1: 'x' }), room({ f1: 1 }, { f1: 'y' })], ['free', 'full', 'taken', 'none']);
+  assert.equal(L.room('full', dec('cask'), 'The battlement'), 'The battlement is full: put something away first.');
+  assert.equal(L.room('taken', dec('hanging'), 'The camp'), 'No free place here takes the wall hanging: put something away first.');
+  assert.equal(L.room('none', dec('hanging'), 'The camp'), 'Nothing here takes the wall hanging: it hangs, 56 wide, 76 tall.');
+  // a place that refuses an item gives the size that is too much, or how the item goes up
+  assert.equal(L.refused(dec('hanging'), W.decorPlaces('camp').decor2), 'The wall hanging is 76 tall and this hook takes 64.');
+  assert.equal(L.refused({ name: 'Tapestry', fits: ['hang'], box: [90, 80] }, { kind: 'hang', w: 64, h: 64 }), 'The tapestry is 90 wide and 80 tall and this hook takes 64 and 64.');
+  assert.match(L.refused(dec('cask'), W.decorPlaces('camp').decor2), /^The small cask stands.*, and this hook takes an item that hangs\.$/);
+  // a scene put back: what came down, or what of its own stays up elsewhere
+  assert.equal(L.sceneBack('The training yard', null, 0), 'The training yard is as the world sets it.');
+  assert.equal(L.sceneBack('The training yard', null, 1), 'The training yard is reset. 1 item went to the stores.');
+  assert.equal(L.sceneBack('The cellar', { dec: dec('shield'), scene: 'camp', title: 'The camp' }, 2), 'The cellar is reset. Still in the camp: round shield.');
   assert.equal(L.up(dec('hanging'), 'The cellar', 'cellar'), 'Wall hanging is up in the cellar.');
   assert.equal(L.up(dec('candle'), 'The battlement', 'battlement'), 'Candlestick is up on the battlement.');
   assert.equal(L.away(dec('shield')), dec('shield').name + ' is in the stores.');
   const camp = W.decorPlaces('camp');
-  assert.equal(L.place('The camp', 2, camp.decor2, null), 'The camp, place 2: free. Takes an item that hangs, up to 64 by 64.');
+  assert.equal(L.place('The camp', 2, camp.decor2, null), 'The camp, place 2: free. Takes an item that hangs, up to 64 wide, 64 tall.');
   assert.equal(L.place('The camp', 1, camp.decor1, dec('horn')), 'The camp, place 1: the hunting horn.');
-  assert.equal(L.place('The cellar', 2, W.decorPlaces('cellar').decor2, null), 'The cellar, place 2: free. Takes an item that stands on a surface, up to 48 by 56.');
+  assert.equal(L.place('The cellar', 2, W.decorPlaces('cellar').decor2, null), 'The cellar, place 2: free. Takes an item that stands on a surface, up to 48 wide, 56 tall.');
   assert.deepEqual(SCREEN.keepLines([{ scene: 'camp', place: 'decor1', decoration: 'kw.medieval/urn', reason: 'no pack the page has loaded gives it' }], {}),
     [['The camp, place decor1', ': kw.medieval/urn. No pack the page has loaded gives it.']]);
+});
+
+/* ---- Resets, the question and the held stepper: what the cold reader found ----------------------- */
+const ENTRY = { placed: { battlement: { decor1: D('candle') }, yard: { decor2: D('hanging') } }, away: [] };
+const ON = { on: true, open: false, purse: 40, owned: [], knight: {}, orders: [], renown: { score: 0 }, ledger: { total: '40', rate: '+12/h' }, today: { crowns: 0, wages: 0 } };
+const TABARD = { weapon: 'longsword', tabard: 'wine' };
+
+test('a page\'s reset line goes once that page has choices of its own again; a rate\'s RESET and the Decorate resets keep their rule', () => {
+  const m = mounted({ now: ON, saved: { look: TABARD, economy: { wage: 20, fix_reward: 30 } } }), key = 'reset|look|knight', undo = 'undo|' + key;
+  m.screen.open('knight'); m.press(key);
+  assert.ok(m.focus(undo));
+  // a choice of a key the reset did not change, on the same page
+  m.store.choose('look', 'hair', 'black');
+  assert.equal(m.focus(undo), null);
+  assert.ok(m.focus(key));
+  assert.doesNotMatch(m.main.textContent, /back to the default/);
+  // a choice on another page leaves it
+  m.press(key); m.store.choose('look', 'monarch', 'b');
+  assert.ok(m.focus(undo));
+  // the economy's whole-section reset, and a rate's own, which stays while another rate is chosen
+  m.screen.open('economy'); m.press('adv');
+  m.press('r|wage');
+  m.store.choose('economy', 'day_bonus', 60);
+  assert.ok(m.focus('undo|rate|wage'));
+  m.press('reset|economy');
+  m.store.choose('economy', 'wage', 15);
+  assert.equal(m.focus('undo|reset|economy'), null);
+  // the Decorate page's reset stays through a choice elsewhere
+  const d = mounted({ now: OFF, saved: { keep: { medieval: ENTRY } } });
+  d.screen.open('decorate'); steps(d, 'THE TRAINING YARD'); d.press('dc|reset');
+  d.store.choose('look', 'hair', 'black'); d.frame();
+  assert.equal(lineOf(d), 'The training yard is reset. 1 item went to the stores.');
+});
+
+test('the Decorate undo is the world\'s own: a reset in one world shows no line and no UNDO in another, and is there again on coming back', () => {
+  const m = mounted({ now: OFF, saved: { keep: { medieval: ENTRY } } });
+  m.screen.open('decorate'); steps(m, 'THE TRAINING YARD'); m.press('dc|reset'); m.frame();
+  assert.ok(m.focus('undo|keep|medieval'));
+  m.useWorld('kw.acme/hall'); m.frame();
+  assert.equal(m.focus('undo|keep|medieval'), null);
+  assert.equal(lineOf(m), '');
+  assert.equal(m.main.querySelectorAll('button').filter(b => b.dataset.focus === 'undo|keep|kw.acme/hall' && !b.hidden).length, 0);
+  m.useWorld('medieval'); m.frame();
+  assert.equal(lineOf(m), 'The training yard is reset. 1 item went to the stores.');
+  m.press('undo|keep|medieval');
+  assert.deepEqual(m.keep(), ENTRY);
+});
+
+test('the question of every scene is of the page and the world it was asked in, and puts the keyboard on NO', () => {
+  const m = mounted({ now: ON, saved: { keep: { medieval: ENTRY } } }), page = k => m.rail.children.find(b => b.dataset.page === k).click();
+  m.screen.open('decorate'); m.press('dc|every');
+  assert.equal(m.active(), 'dc|no');
+  assert.equal(lineOf(m), 'Every scene back to the world\'s layout?');
+  // another page, and back
+  page('knight'); page('decorate');
+  assert.equal(m.focus('dc|yes'), null);
+  assert.deepEqual(m.keep(), ENTRY);
+  // another tab of the Realm, and back
+  m.press('dc|every'); m.press('rt|shop'); m.press('rt|decorate');
+  assert.equal(m.focus('dc|yes'), null);
+  // another world, and back
+  m.press('dc|every'); m.useWorld('kw.acme/hall'); m.useWorld('medieval');
+  assert.equal(m.focus('dc|yes'), null);
+  assert.deepEqual(m.keep(), ENTRY);
+  // another scene already put it away
+  m.press('dc|every'); m.press('dc|after');
+  assert.equal(m.focus('dc|yes'), null);
+});
+
+test('the keyboard goes back to the button that started a reset when its UNDO is pressed or runs out, and after YES or NO', () => {
+  const m = mounted({ now: ON, saved: { look: TABARD, economy: { wage: 20 }, keep: { medieval: ENTRY } } }), key = 'reset|look|knight';
+  m.screen.open('knight'); m.press(key);
+  assert.equal(m.active(), 'undo|' + key);
+  m.press('undo|' + key);
+  assert.equal(m.active(), key);
+  m.press(key); m.wait(20500);
+  assert.equal(m.active(), key);
+  // a rate: its RESET, and its minus where RESET is greyed
+  m.screen.open('economy'); m.press('adv'); m.press('r|wage');
+  assert.equal(m.active(), 'undo|rate|wage');
+  m.press('undo|rate|wage');
+  assert.equal(m.active(), 'r|wage');
+  m.press('r|wage'); m.wait(20500);
+  assert.equal(m.active(), 'm|wage');
+  // Decorate: the scene's reset, and the whole question
+  m.screen.open('decorate'); m.press('rt|decorate'); steps(m, 'THE TRAINING YARD'); m.press('dc|reset'); m.frame();
+  assert.equal(m.active(), 'undo|keep|medieval');
+  m.press('undo|keep|medieval'); m.frame();
+  assert.equal(m.active(), 'dc|reset');
+  m.press('dc|reset'); m.wait(20500); m.frame();
+  assert.equal(m.active(), 'dc|reset');
+  m.press('dc|every'); m.press('dc|no');
+  assert.equal(m.active(), 'dc|every');
+  m.press('dc|every'); m.press('dc|yes'); m.frame();
+  assert.equal(m.active(), 'undo|keep|medieval');
+  assert.equal(m.keep(), null);
+  m.press('undo|keep|medieval'); m.frame(); m.wait(20500); m.frame();
+  assert.equal(m.active(), 'dc|every');
+});
+
+test('a reset the store refuses says so in the Decorate line, and keeps no UNDO', () => {
+  const m = mounted({ now: OFF, saved: { keep: { medieval: ENTRY } } });
+  m.store.setKeep = () => false;
+  m.screen.open('decorate'); steps(m, 'THE TRAINING YARD'); m.press('dc|reset'); m.frame();
+  assert.equal(lineOf(m), 'That could not be saved.');
+  assert.deepEqual(m.keep(), ENTRY);
+  assert.equal(m.main.querySelectorAll('button').filter(b => b.dataset.focus === 'undo|keep|medieval' && !b.hidden).length, 0);
+  m.press('dc|every'); m.press('dc|yes'); m.frame();
+  assert.equal(lineOf(m), 'That could not be saved.');
+  assert.equal(m.active(), 'dc|every');
+});
+
+test('a held stepper lets go, saving nothing, when the pointer is lost, the window loses focus or the page is hidden; a normal release saves once in either order', () => {
+  const m = mounted({ now: ON }), wage = () => m.store.now().values.economy.wage, shown = () => m.main.querySelector('.krl-val').textContent;
+  m.screen.open('economy'); m.press('adv');
+  let writes = 0, captured = []; m.store.on(() => writes++);
+  const hold = () => { const b = m.focus('p|wage'); b.setPointerCapture = id => captured.push(id); m.pointer('pointerdown', b); m.wait(400); return b; };
+  let b = hold();
+  assert.deepEqual(captured, [1]);
+  assert.equal(shown(), '13');
+  // the capture is lost with no pointerup
+  m.pointer('lostpointercapture', b); m.wait(10);
+  const stopped = shown();
+  m.wait(3000);
+  assert.deepEqual([shown(), writes, wage()], [stopped, 0, 12].map(String).map((x, i) => (i ? Number(x) : x)));
+  assert.equal(m.main.querySelector('.krl-val').textContent, '12', 'drawn again from what is saved');
+  // the window loses the focus
+  hold(); m.pointer('blur'); m.wait(3000);
+  assert.deepEqual([wage(), writes, shown()], [12, 0, '12']);
+  // the page is hidden
+  hold(); m.hide(true); m.hide(false); m.wait(3000);
+  assert.deepEqual([wage(), writes, shown()], [12, 0, '12']);
+  // pointerup, then the capture released: one write
+  b = hold(); m.pointer('pointerup'); m.pointer('lostpointercapture', b); m.wait(100);
+  assert.deepEqual([wage(), writes], [13, 1]);
+  // the capture released first, then pointerup: one write
+  b = hold(); m.pointer('lostpointercapture', b); m.pointer('pointerup'); m.wait(100);
+  assert.deepEqual([wage(), writes], [14, 2]);
+});
+
+test('every scene back says what stays: the knight\'s own placements', () => {
+  assert.equal(SCREEN.decorLines.every, 'Every scene is as the world sets it, with what the knight has put up.');
 });

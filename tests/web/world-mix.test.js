@@ -177,7 +177,7 @@ test('the knight page lists every loaded world\'s choices, the world in use\'s f
   eq(names(byKey(rows, 'helmet')), ['Medieval: open kettle coif bascinet', 'Orbit: ' + O('helm.dome')]);
   eq(names(byKey(rows, 'shield')), ['Medieval: heater round kite'], 'a world with no shield gives no group');
   eq(plain(byKey(rows, 'weapon').groups[1].choices), [{ id: O('main.bar'), chip: 'Pry bar', name: 'Two hands', kind: 'text' }]);
-  eq(plain(byKey(rows, 'build').groups[1].choices), [{ id: O('body.unit'), chip: 'UNIT', name: 'Ready', kind: 'wide' }]);
+  eq(plain(byKey(rows, 'build').groups[1].choices), [{ id: O('body.unit'), chip: 'UNIT', kind: 'wide' }]);
   assert.ok(rows.every(x => !x.changed), 'nothing differs from the world with nothing set');
   // Orbit in use: its choices first
   const w = rowsOf(store(KW, { hooks: { look: { world: WORLD } } }), 'knight');
