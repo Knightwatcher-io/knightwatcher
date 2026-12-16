@@ -241,8 +241,29 @@ line, then exits 2; with none it prints `config ok:` and the sources and devices
 checks `config.toml` alone, which is what the collector needs to start: what is set on the admin
 page is checked by the server before it is kept, and laid over the file once the collector has
 started on it ([collector.md](./collector.md#taking-up-a-change)). An
-unknown setting is an error, so a typo does not silently fall back to a default. Without
-`--env-file` the credentials are taken from the process's environment, as they are inside the
+unknown setting is an error, so a typo does not silently fall back to a default.
+
+Each table and each source or list entry is read on its own, and checked further whenever reading
+it found nothing wrong, so one mistake never hides another elsewhere in the file: an unknown source
+and a time zone that does not exist are both listed at once. A table or entry with a problem of
+its own, such as a wrong type or a setting that is not known, is not checked beyond that problem,
+since a default stands in for what was refused and a message about the default would mislead. A
+check that borrows a condition is held against the priority list only once the conditions were
+read without a problem, and the machines that Under strain watches are compared across every
+source only once all of them were. Where a name is not known and a known one is
+near it, capitals aside, the message ends by offering that one; a time zone is offered from those
+the system knows:
+
+```
+config: sources.sonar: unknown source, did you mean "sonarr"?
+config: collector.intervall_s: unknown setting, did you mean "interval_s"?
+config: collector.timezone: unknown time zone 'europe/london', did you mean "Europe/London"?
+```
+
+A name near nothing keeps the plain message, and a setting that was removed or that the table
+would refuse where it stands is never offered.
+
+Without `--env-file` the credentials are taken from the process's environment, as they are inside the
 container. A message names a missing credential by its variable and never shows a value:
 
 ```
