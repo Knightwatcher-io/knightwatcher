@@ -7,7 +7,7 @@ The bundled server keeps what is set on its admin page in one file in its own fo
 Each key of `set` is the dotted path of one setting of config.toml (its table and its key), and
 each value replaces what config.toml holds there, or the default where the file leaves it out. A
 list is one value: set here, it replaces the file's list whole. `device` is the whole list of
-[[device]] tables in the same way. Only the collector's settings are kept here, the realm's two
+[[device]] tables in the same way. Only the collector's settings are kept here, the realm's
 switches of [realm] among them, and only those the schema marks editable; the look, display, quiet
 scenes, scenes and the realm's rates ([economy]) are the shared settings of settings.json
 (server/store.py), and credentials are never in either.

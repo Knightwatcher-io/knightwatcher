@@ -8,7 +8,7 @@ Devices are the `[[device]]` tables, checked here and turned into one list with 
 `[sources.pi]` first. The `[look]`, `[display]`, `[quiet]`, `[scenes]` and `[economy]` tables are
 the settings screen's household defaults; they have no defaults here, and only what they set is
 written to state.json. `[economy]` is the one the collector reads as well, for the realm's rates
-(collector/realm/shop.py). `[realm]` holds the realm's two switches, with their defaults. Where
+(collector/realm/shop.py). `[realm]` holds the realm's switches, with their defaults. Where
 they take the long name of a part from a pack, "<pack>/<id>", only its form is checked here.
 The sections read through a kind (collector/kinds/) take their provider from `from`, or the
 provider of their own name, and the provider's file names the credentials it needs and any
@@ -57,7 +57,7 @@ from collector.kinds import GENERIC_USAGE, LISTS, SECTIONS, kind_of, provider_of
 CONDITION_IDS = schema.condition_ids()
 
 COLLECTOR_DEFAULTS: dict[str, Any] = schema.defaults("collector")
-# The realm's two switches, [realm].
+# The realm's switches, [realm].
 REALM_DEFAULTS: dict[str, Any] = schema.defaults("realm")
 
 CONDITION_DEFAULTS: dict[str, Any] = {
@@ -234,7 +234,8 @@ class Config:
     defaults: dict[str, dict[str, Any]] = field(
         default_factory=lambda: {t: {} for t in DEFAULT_TABLES}
     )
-    # The realm's switches, [realm]: whether it is on, and whether everything is open.
+    # The realm's switches, [realm]: whether it is on, whether everything is open, and whether the
+    # night's report is given.
     realm: dict[str, Any] = field(default_factory=lambda: dict(REALM_DEFAULTS))
 
     @property

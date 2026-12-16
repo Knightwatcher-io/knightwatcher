@@ -280,6 +280,15 @@ def step(
     return out, pay
 
 
+def counted(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[dict[str, int], int]:
+    """What the step from before to after counted, by earner and before any cap, and the whole
+    crowns it put in the purse, for the diary."""
+    was, now = before.get("today"), after["today"]
+    had = was["counts"] if was is not None and was["day"] == now["day"] else {}
+    counts = {earner: n - had.get(earner, 0) for earner, n in now["counts"].items()}
+    return counts, after["earned"] - before.get("earned", 0)
+
+
 def _preset(rates: Mapping[str, Any]) -> float:
     return PRESETS.get(rates.get("preset", "normal"), 1)
 

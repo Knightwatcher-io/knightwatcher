@@ -292,8 +292,8 @@ How the collector runs. The whole table may be left out to take the defaults.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `interval_s` | a whole number of seconds, at least 5 | `10` | household | Seconds between polls. The displays treat a state file older than three polls as stale and say so. |
-| `output_dir` | a folder inside the container | `"/out"` | household | Folder state.json is written to, with a copy of the realm file, realm.json, for the admin page's download. compose.yaml mounts KW_OUT here. |
-| `state_dir` | a folder inside the container | `"/var/lib/knightwatcher"` | household | Folder for memory.json, the realm file realm.json and its day's copy, the usage counts' install.json and the collector's lock. compose.yaml mounts KW_VAR here. |
+| `output_dir` | a folder inside the container | `"/out"` | household | Folder state.json is written to, with a copy of the realm file, realm.json, for the admin page's download, and one of the chronicle, chronicle.json, for the walls. compose.yaml mounts KW_OUT here. |
+| `state_dir` | a folder inside the container | `"/var/lib/knightwatcher"` | household | Folder for memory.json, the realm file realm.json and its day's copy, the chronicle chronicle.json, the usage counts' install.json and the collector's lock. compose.yaml mounts KW_VAR here. |
 | `timezone` | an IANA time zone, such as "Europe/London" | `"UTC"` | household | Zone for the night hours and the times shown in words. |
 | `http_timeout_s` | a number of seconds, above zero | `5.0` | household | Timeout for each network call. Must be shorter than the time between polls, so a poll every 5 seconds needs it lowered. A device's check uses at most 3 seconds of it for each step. |
 | `auth_backoff_s` | a whole number of seconds, at least 1200 | `1200` | household | Pause after a 401, 403 or 429 before the service is called again. Cannot be set below 1200. |
@@ -761,6 +761,7 @@ The realm, the knight's purse and shop: on or off, and everything free to place.
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the knight earns, keeps a purse and shops. false turns the realm off: no tally on the wall, no earning, no shop, and the realm file is left as it is; true again resumes from it, with no pay for the time it was off. Items already bought stay where they hang. |
 | `open` | `true` or `false` | `false` | household | Whether every item is free to place. true opens the stores: the knight does not shop and nothing is bought, while earning and renown go on. |
+| `report` | `true` or `false` | `true` | household | Whether the collector gives the walls a report of the night, from the end of the quiet hours until noon: what the knight met and which faults there were. false gives none; the days are kept in the chronicle all the same. |
 
 ### Providers
 
@@ -1728,13 +1729,17 @@ preset = "slow"
 sleep_times = 0              # nothing earned at night
 ```
 
-`[realm]` holds the realm's two switches, set here or on the admin page, never on a wall.
+`[realm]` holds the realm's three switches, set here or on the admin page, never on a wall.
 `enabled = false` turns the realm off: no tally on the wall, no earning and no shop. The items
 bought stay where they hang, and the Decorate page still moves them. The collector leaves the realm
 file as it is, so turning it on again resumes from the same purse, with nothing paid for the time it
 was off. `open = true` makes every item free to place: the
 knight stops shopping and nothing is bought, while earning, renown and the milestones go on, so
-turning it off again finds the purse as it would have been.
+turning it off again finds the purse as it would have been. `report = false` stops the night's
+report, which the collector gives from the end of the quiet hours until noon; the days are kept in
+the chronicle all the same ([collector.md](./collector.md#the-diary-and-the-chronicle)). The night
+is `start` to `end` of `[conditions.night]`, whether or not `night` is in `priority`. No wall shows
+the report or the chronicle yet.
 
 ```toml
 [realm]

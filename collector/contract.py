@@ -9,7 +9,7 @@ from typing import Any
 from collector import SCHEMA, text
 from collector.config import CONDITION_IDS, DEFAULT_TABLES, LONG_NAME, check_defaults
 from collector.kinds.streams import NAME_MAX, SESSION_KEYS, SESSIONS_MAX
-from collector.realm import bestiary
+from collector.realm import bestiary, diary
 
 LEVELS = {"critical", "warning", "work", "quiet", "sleep"}
 EVENT_TYPES = {"ad_blocked", "ip_banned", "import", "backup_done"}
@@ -68,10 +68,11 @@ STRAIN_RESOURCES = ("cpu", "memory")
 # most characters a long name the realm writes may have (collector/realm/shop.py).
 REALM_KEYS = {
     "on", "open", "purse", "earned", "rate", "ledger", "renown", "owned", "knight", "wish",
-    "today", "orders", "admin", "problem", "bestiary", "trophies",
+    "today", "orders", "admin", "problem", "bestiary", "trophies", "bought", "report",
+    "today_tally",
 }  # fmt: skip
-# What the off form has beside `on` and `orders`, the three together or not at all.
-REALM_KEPT = {"owned", "knight", "trophies"}
+# What the off form has beside `on` and `orders`, the four together or not at all.
+REALM_KEPT = {"owned", "bought", "knight", "trophies"}
 REALM_RESULTS = ("bought", "short", "owned", "unknown", "off", "open")
 REALM_ORDERS_MAX = 8
 REALM_LONG_MAX = 80
@@ -434,6 +435,55 @@ def _realm_owned(owned: Any) -> list[str]:
     return []
 
 
+def _realm_bought(bought: Any, owned: Any) -> list[str]:
+    ok = isinstance(bought, list) and all(
+        isinstance(b, dict)
+        and set(b) == {"item", "at", "by"}
+        and _ts(b["at"])
+        and b["by"] in ("knight", "owner")
+        for b in bought
+    )
+    if not ok:
+        return ["realm.bought is not a list of items, when and by whom each was bought"]
+    return [] if [b["item"] for b in bought] == owned else ["realm.bought is not realm.owned"]
+
+
+def _realm_tally(tally: Any, w: str) -> list[str]:
+    ok = diary.is_tally(tally) and set(tally) == set(diary.COUNTS)
+    return [] if ok else [f"{w} is not the six counts, whole numbers from 0"]
+
+
+def _realm_report(r: Any) -> list[str]:
+    """Check realm.report, the night's: its times, its tally and its faults, each by an id this
+    collector knows and nothing else of it but its level and its times."""
+    if r is None:
+        return []
+    keys = {"from", "woke", "until", "tally", "faults", "more"}
+    if not isinstance(r, dict) or set(r) - {"cut"} != keys or r.get("cut", True) is not True:
+        return ["realm.report is not null or a night, its tally and its faults"]
+    p = []
+    times = [r["from"], r["woke"], r["until"]]
+    if not all(_ts(t) for t in times) or sorted(set(times)) != times:
+        p.append("realm.report's from, woke and until are not UTC timestamps in order")
+    p += _realm_tally(r["tally"], "realm.report.tally")
+    if not _whole(r["more"], 0, bestiary.MOST):
+        p.append("realm.report.more is not a whole number from 0")
+    if not isinstance(r["faults"], list) or len(r["faults"]) > diary.FAULTS_MAX:
+        return [*p, f"realm.report.faults is not a list of at most {diary.FAULTS_MAX}"]
+    for i, f in enumerate(r["faults"]):
+        if (
+            not isinstance(f, dict)
+            or set(f) - {"to", "cut"} != {"id", "level", "from"}
+            or f["id"] not in diary.FAULT_IDS
+            or f["level"] not in ("warning", "critical")
+            or not _ts(f["from"])
+            or ("to" in f and not (_ts(f["to"]) and f["to"] >= f["from"]))
+            or ("cut" in f and not (f["cut"] is True and "to" in f))
+        ):
+            p.append(f"realm.report.faults[{i}] is not a fault's id, level and times")
+    return p
+
+
 def _realm_knight(knight: Any) -> list[str]:
     ok = isinstance(knight, dict) and all(
         _REALM_KEY.fullmatch(world)
@@ -515,19 +565,24 @@ def _realm_trophies(trophies: Any) -> list[str]:
 
 
 def _realm(r: Any) -> list[str]:
-    """Check `realm`, the knight's purse and shop: off, with what is owned, the knight's placements
-    and the trophies where the realm file gives them; on with every field; or on with the file left
-    alone (on, open, problem and admin alone)."""
+    """Check `realm`, the knight's purse and shop: off, with what is owned and bought, the knight's
+    placements and the trophies where the realm file gives them; on with every field; or on with
+    the file left alone (on, open, problem and admin alone)."""
     if not isinstance(r, dict) or not isinstance(r.get("on"), bool):
         return ["realm is not an object with on, true or false"]
     p: list[str] = []
     if not r["on"]:
         if set(r) - {"on", "orders"} - REALM_KEPT:
-            p.append("realm is off and has a key other than on, orders, owned, knight and trophies")
+            p.append(
+                "realm is off and has a key other than on, orders, owned, bought, knight and "
+                "trophies"
+            )
         if 0 < len(REALM_KEPT & set(r)) < len(REALM_KEPT):
-            p.append("realm is off and gives owned, knight and trophies in part")
+            p.append("realm is off and gives owned, bought, knight and trophies in part")
         if "owned" in r:
             p += _realm_owned(r["owned"])
+        if "bought" in r and "owned" in r:
+            p += _realm_bought(r["bought"], r["owned"])
         if "knight" in r:
             p += _realm_knight(r["knight"])
         if "trophies" in r:
@@ -569,6 +624,7 @@ def _realm(r: Any) -> list[str]:
     ):
         p.append("realm.renown is not an object of score, days and fixes, whole numbers")
     p += _realm_owned(r["owned"])
+    p += _realm_bought(r["bought"], r["owned"])
     p += _realm_knight(r["knight"])
     wish = r["wish"]
     if wish is not None and (
@@ -590,6 +646,8 @@ def _realm(r: Any) -> list[str]:
     p += _realm_admin(r["admin"])
     p += _realm_bestiary(r["bestiary"], r["trophies"])
     p += _realm_trophies(r["trophies"])
+    p += _realm_report(r["report"])
+    p += _realm_tally(r["today_tally"], "realm.today_tally")
     if r["problem"] is not None and not _text(r["problem"], 200):
         p.append("realm.problem is not null or text of 1 to 200")
     return p

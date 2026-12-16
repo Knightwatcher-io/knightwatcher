@@ -5,7 +5,9 @@ At each poll, with the realm on:
 
 1. earn.step pays the wage and the bounties for what the poll saw (collector/realm/earn.py), and
    bestiary.step takes in the creatures met and the milestones earned
-   (collector/realm/bestiary.py);
+   (collector/realm/bestiary.py), and diary.step writes both and the faults up in the day's page
+   and the night's (collector/realm/diary.py). A day that has closed goes to the chronicle
+   (collector/realm/chronicle.py);
 2. each order of the bundled server's orders.json not answered yet is applied, oldest first
    (collector/orders.py), and answered: bought, short, owned, unknown or open. An item the owner
    buys goes to the stores;
@@ -34,12 +36,18 @@ once after a purchase, an order answered, a placement dropped, a creature met fo
 trophy earned and the local day's turn, which also writes the day's copy; and on a clean stop
 (close()). A crash loses at most a minute of wages and counts.
 
+At the day's turn the chronicle is written first and the realm file after it, so a stop between the
+two closes the same day again at the next start, and the chronicle replaces it. While the chronicle
+cannot be written, or is from a newer version, the closed days wait in the realm file's diary, and
+each write of the realm file tries again.
+
 Only the loop earns. With once (the command line's --once) the section is written from the file as
 it stands: nothing is earned, bought, answered or written.
 """
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import datetime as dt
 import json
@@ -53,8 +61,9 @@ from collector import orders as orders_mod
 from collector import schema, text
 from collector.config import check_defaults
 from collector.kinds import kind_of
-from collector.realm import bestiary, earn, place
+from collector.realm import bestiary, chronicle, earn, place
 from collector.realm import catalogue as catalogue_mod
+from collector.realm import diary as diary_mod
 from collector.realm import file as realm_file
 from collector.store import atomic_write, read_small
 
@@ -198,6 +207,35 @@ def look_from_state(state: Mapping[str, Any], poll: earn.Poll, config: Any) -> b
     )
 
 
+# The diary's look ----------------------------------------------------------------------------
+
+
+def look_for_diary(
+    before: Mapping[str, Any], after: Mapping[str, Any], poll: earn.Poll, config: Any
+) -> diary_mod.Look:
+    """What the diary takes from a poll: the realm before it and after its earning and bestiary."""
+    seen, crowns = earn.counted(before, after)
+    flies = bestiary.flies(after.get("bestiary")) - bestiary.flies(before.get("bestiary"))
+    night = config.conditions["night"]
+    return diary_mod.Look(
+        at=poll.at,
+        day=poll.day,
+        interval_s=poll.interval_s,
+        tz=config.tz,
+        night=(night["start"], night["end"]),
+        conditions=poll.conditions,
+        tally={
+            "goblins": seen.get("goblin", 0),
+            "flies": flies,
+            "crates": seen.get("crate", 0),
+            "backups": seen.get("backup", 0),
+            "streams": seen.get("stream", 0),
+            "crowns": crowns,
+        },
+        started=poll.started,
+    )
+
+
 # The shop ------------------------------------------------------------------------------------
 
 
@@ -276,8 +314,10 @@ def section(
     book: Mapping[str, Any],
     reached: Mapping[str, bool],
     admin: dict[str, Any] | None = None,
+    report: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """The `realm` section of state.json for a realm in use, with book its bestiary."""
+    """The `realm` section of state.json for a realm in use, with book its bestiary and report
+    the night's, None when there is none to give."""
     purse = realm["purse"]["crowns"]
     rate = whole_rate(earn.hourly(r, conditions, devices))
     shops = not is_open and r.get("knight_shops", True)
@@ -303,14 +343,17 @@ def section(
         "admin": copy.deepcopy(admin),
         "problem": problem,
         "bestiary": bestiary.shown(book, reached),
+        "report": report,
+        "today_tally": diary_mod.tally(realm.get("diary")),
     }
 
 
 def kept(realm: Mapping[str, Any]) -> dict[str, Any]:
-    """What of a realm the walls draw, on or off: the items owned, the knight's placements and the
-    trophies."""
+    """What of a realm the walls draw, on or off: the items owned, when and by whom each was
+    bought, the knight's placements and the trophies."""
     return {
         "owned": owned_items(realm),
+        "bought": [{k: o[k] for k in ("item", "at", "by")} for o in realm.get("owned", ())],
         "knight": copy.deepcopy(realm.get("knight", {})),
         "trophies": bestiary.trophies(realm.get("bestiary")),
     }
@@ -375,6 +418,8 @@ class Keeper:
         self._kept: dict[str, Any] = {}
         self._kept_seen: tuple | None = ("never",)
         self._inputs: str | None = None
+        # What was last said of the chronicle in the log, so that a fault is told once.
+        self._chronicle_said: str | None = None
         # The admin page's last action (realm-admin.json) and the answer to it, for realm.admin;
         # the ids refused, so that one is answered once and not tried at every poll.
         self._admin_seen: tuple | None = ("never",)
@@ -439,6 +484,8 @@ class Keeper:
         self._started = True
         self._saved_at = None
         self._dirty = realm is not None
+        if realm is not None:
+            self._copy_chronicle(now)
 
     def _load_answer(self) -> None:
         """The answer to the last admin action the realm file says was applied, after a load."""
@@ -461,6 +508,66 @@ class Keeper:
         self._saved_at = now
         self._dirty = False
         return True
+
+    # The chronicle -----------------------------------------------------------------------------
+
+    def _say_chronicle(self, line: str) -> None:
+        if line != self._chronicle_said:
+            self._chronicle_said = line
+            log.warning("realm: %s", line)
+
+    def _read_chronicle(self, now: dt.datetime) -> tuple[dict[str, Any] | None, str]:
+        book, how, said = chronicle.load(self.state_dir, now)
+        for line in said:
+            self._say_chronicle(line)
+        return book, how
+
+    def _copy_chronicle(self, now: dt.datetime) -> None:
+        """Makes the output folder's copy what the state folder holds, at a start: the copy is
+        otherwise written once a day, and one of a chronicle that is gone would be served on."""
+        copy_ = os.path.join(self.out_dir, chronicle.FILE)
+        try:
+            book, how = self._read_chronicle(now)
+            if book is not None:
+                atomic_write(copy_, chronicle.dump(book), 0o644)
+            elif how == "missing":
+                with contextlib.suppress(FileNotFoundError):
+                    os.unlink(copy_)
+        except OSError as exc:
+            self._say_chronicle(f"cannot copy {chronicle.FILE}: {exc.strerror}")
+
+    def _close_days(self, realm: dict[str, Any], now: dt.datetime, tz: dt.tzinfo) -> bool:
+        """Puts the diary's closed days in the chronicle, and says whether it did. They leave the
+        realm in memory, and the caller writes the realm file next."""
+        try:
+            book, how = self._read_chronicle(now)
+            if how == "newer":
+                return False
+            for day in realm["diary"]["closed"]:
+                book = chronicle.add(book, day, tz)
+            data = chronicle.dump(book)
+            atomic_write(os.path.join(self.state_dir, chronicle.FILE), data, 0o640)
+            atomic_write(os.path.join(self.out_dir, chronicle.FILE), data, 0o644)
+        except OSError as exc:
+            self._say_chronicle(f"cannot write {chronicle.FILE}: {exc.strerror}")
+            return False
+        except Exception:
+            log.exception("realm: the chronicle's step failed")
+            return False
+        self._chronicle_said = None
+        realm["diary"] = {k: v for k, v in realm["diary"].items() if k != "closed"}
+        return True
+
+    def _new_chronicle(self) -> None:
+        """Sets the chronicle aside as chronicle.previous.json, for a reset. With none there the
+        one set aside before stays."""
+        with contextlib.suppress(FileNotFoundError):
+            os.replace(
+                os.path.join(self.state_dir, chronicle.FILE),
+                os.path.join(self.state_dir, chronicle.PREVIOUS),
+            )
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(os.path.join(self.out_dir, chronicle.FILE))
 
     # The admin page's restore and reset --------------------------------------------------------
 
@@ -501,6 +608,11 @@ class Keeper:
                 self._refuse(oid, "the realm file was refused: " + "; ".join(problems))
                 return
             new, _, _ = realm_file.parse(realm_file.dump(action["realm"]), now)
+            # The chronicle stays as it is, and so does the day it is waiting for: a day the file
+            # brought would take the place of one lived since.
+            new.pop("diary", None)
+            if self.realm is not None and "diary" in self.realm:
+                new["diary"] = self.realm["diary"]
         else:
             new = realm_file.empty(now)
         # The orders this install has answered stay answered, so none is applied twice.
@@ -525,6 +637,14 @@ class Keeper:
         except OSError as exc:
             self._refuse(oid, f"{realm_file.PREVIOUS} could not be written: {exc.strerror}")
             return
+        if action["do"] == "reset":
+            # Before the realm file, which says the reset is done: a stop between the two does the
+            # rest at the next start.
+            try:
+                self._new_chronicle()
+            except OSError as exc:
+                self._refuse(oid, f"{chronicle.FILE} could not be set aside: {exc.strerror}")
+                return
         self.realm, self.problem, self._frozen = new, None, None
         if not self._save(now):
             self._refuse(oid, f"{realm_file.FILE} could not be written")
@@ -640,6 +760,7 @@ class Keeper:
             self.realm.get("bestiary") or bestiary.start(now),
             reach(config),
             self.admin_answer,
+            diary_mod.report(self.realm.get("diary"), now) if switches["report"] else None,
         )
 
     def _earn(self, state, now, config, home: Household, r, prices, is_open: bool) -> None:
@@ -647,6 +768,7 @@ class Keeper:
         assert realm is not None
         day = now.astimezone(config.tz).strftime("%Y-%m-%d")
         before = (realm.get("today") or {}).get("day")
+        was = realm
         poll = earn.poll_from_state(state, now, day, started=self._started)
         self._started = False
         self._say_inputs(poll)
@@ -655,6 +777,7 @@ class Keeper:
         if turned:
             log.info("realm: a new day, %s; renown %d", day, earn.renown(realm))
         changed = self._keep_bestiary(realm, state, poll, config)
+        changed = self._keep_diary(realm, was, poll, config) or changed
 
         # The owner's orders, oldest first, each once.
         done = {a["id"] for a in realm.get("answered", ())} | self._off_ids
@@ -710,7 +833,22 @@ class Keeper:
         self._dirty = True
         due = self._saved_at is None or abs((now - self._saved_at).total_seconds()) >= WRITE_EVERY_S
         if changed or turned or due:
+            # The chronicle first: a day leaves the realm file only once it is there.
+            if (realm.get("diary") or {}).get("closed"):
+                self._close_days(realm, now, config.tz)
             self._save(now, day_turned=turned)
+
+    def _keep_diary(self, realm: dict[str, Any], was: Mapping[str, Any], poll, config) -> bool:
+        """Takes the poll into the realm's diary, was being the realm before it, and says whether a
+        day has closed. A fault in it is logged and leaves the diary as it was, as with the
+        bestiary."""
+        before = realm.get("diary")
+        try:
+            realm["diary"] = diary_mod.step(before, look_for_diary(was, realm, poll, config))
+        except Exception:
+            log.exception("realm: the diary's step failed")
+            return False
+        return before is not None and realm["diary"]["day"] != before["day"]
 
     def _keep_bestiary(self, realm: dict[str, Any], state, poll: earn.Poll, config) -> bool:
         """Takes the poll into the realm's bestiary, and says whether a first meeting or a trophy

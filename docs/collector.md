@@ -767,20 +767,20 @@ from `memory.json` so that a reset of one never touches the other. It holds the 
 crowns and millionths carried, every crown ever earned, the renown's two counts, every item owned
 with when and by whom it was bought (`knight` or `owner`), where the knight placed its items, the
 day on watch and what the bounties follow, the day's earnings by earner, the answers to the last 64
-orders, and the bestiary (below). Keys it does not know are kept as they are, so a later release can
-add to it. It is written whole, to a temporary name and renamed into place: at most once a minute
-while only wages and counts accrue, at once after a purchase, an order answered, a placement
-dropped, a creature met for the first time or a trophy earned, at the local day's turn, and as the
-collector stops cleanly. A crash loses at most a minute of wages and counts. At the
-day's turn it is also copied to `realm.yesterday.json` beside it. Each write also copies it to
+orders, the bestiary and the diary (both below). Keys it does not know are kept as they are, so a
+later release can add to it. It is written whole, to a temporary name and renamed into place: at
+most once a minute while only wages and counts accrue, at once after a purchase, an order answered,
+a placement dropped, a creature met for the first time or a trophy earned, at the local day's turn,
+and as the collector stops cleanly. A crash loses at most a minute of wages and counts. At the day's
+turn it is also copied to `realm.yesterday.json` beside it. Each write also copies it to
 `realm.json` in the output folder, mode 644, for the admin page's download; it holds no name,
-address or credential.
+address or credential, and a check of `[[sources.json]]` is in it as `check`.
 
 **A file that cannot be used.** At start the file is read and checked (`collector/realm/file.py`).
 A field out of its range, such as crowns earned below 0, is mended, that field alone, and logged as
 `realm: realm file mended: earned is below 0`. The bestiary is mended part by part in the same way,
-and one that cannot be used at all starts again by itself: whatever is wrong with it, the purse
-stands. A file that is not JSON, not an object, has a
+and one that cannot be used at all starts again by itself, as a diary with anything wrong in it
+does: whatever is wrong with either, the purse stands. A file that is not JSON, not an object, has a
 field of the wrong type or is larger than 1 MiB is damaged: it is renamed aside as
 `realm.damaged-<UTC time>.json`, kept, and the day's copy is used in its place, or a new realm
 when that will not do either. A file of a later version than this collector knows is left exactly
@@ -907,19 +907,73 @@ Counting begins at the first poll of a release with the bestiary. Nothing before
 condition already up, or a stream already playing, is met then. A collector of 0.7.1 run on the same
 file keeps the section as it is and counts nothing.
 
+### The diary and the chronicle
+
+The realm keeps what each day and each night held (`collector/realm/diary.py`), worked out at each
+poll after the bestiary. The day being lived and the last night are in the realm file's `diary`;
+closed days go to a file of their own, the chronicle (`collector/realm/chronicle.py`). A fault in
+either is logged and never stops the earning. Nothing on the walls shows them yet.
+
+**The tally** of a day or a night is six counts: the goblins, crates and backups by their events and
+the streams that ended, each as the earning counts it but before the day's cap; the flies, as the
+bestiary counts them; and the whole crowns put in the purse. A poll's counts belong to the day and
+the night the poll is in, so the day bonus is the new day's.
+
+**A fault** is a condition at warning or critical, whichever condition is first. Its id, its level
+and its times are kept, never its headline or its detail, which carry names and addresses. Every
+check of `[[sources.json]]` is kept as `check`, since the owner named it, so all the checks of one
+level are one fault, up while any of them is.
+
+- It runs from the condition's `since` at the first poll that saw it to the last poll that saw it. A
+  restart does not move its start.
+- Back within ten minutes of its end, it is the same one going on. The ten minutes are counted as
+  the bestiary counts them.
+- One that is gone at the first poll after a stop, or after a gap of the kind that ends a day on
+  watch, has `"cut": true`: it lasted at least until that last poll.
+- It is in every day it touched, with its true start.
+- A day or a night keeps 24. Past that the oldest one that has ended makes room, a warning before a
+  critical one, and `more` counts those left out.
+
+**The day** is the collector's local date. It closes at the first poll of a later one. A clock put
+back keeps the day it had, and a day without a poll leaves no entry.
+
+**The night** is `[conditions.night]`'s `start` to `end`, in the collector's zone, whether or not
+`night` is in `priority`, and 23:00 to 07:00 when the two are the same. From its end until local
+noon, or for three hours when that is later, `state.json` gives it as `realm.report`
+([state.md](./state.md#fields)), through a restart too. Nothing of the morning is added to it, but
+a fault still up at waking gets its end when it ends. `"cut": true` says the collector was not
+running for a part of it, by the same rule for a gap; a night it watched none of has no report.
+`[realm] report = false` stops the report alone.
+
+**The chronicle** is `chronicle.json` in the memory folder, mode 640, with a copy in the output
+folder, mode 644, for the walls; [state.md](./state.md#the-chronicle) gives its form. It is written
+once a day, as a day closes, and the copy at each start as well. It keeps 366 days and adds each day
+that leaves to a line for its month, kept for good. Before it would pass 512 KiB, days leave sooner:
+a year with five faults a day is about 225 KB.
+
+At the turn the chronicle is written first and the realm file after it. A stop between the two
+leaves the day in the realm file, the next start closes it again, and the chronicle replaces the
+entry it has, so no day is lost or counted twice. While the chronicle cannot be written, closed days
+wait in the realm file, the last 31 of them, and are tried again as the realm file is written.
+
+A day or a month out of form is left out alone. A file that is not a chronicle, or is over 512 KiB,
+is renamed aside as `chronicle.damaged-<UTC time>.json` and a new one is started. One of a later
+version is left as it is, and the closed days wait.
+
 ### The realm off and open
 
 With the realm off nothing is earned, bought or written, and an order from a wall is answered `off`
 in `state.json` alone and never applied, even once the realm is on again. What is owned stays where
 it hangs: the collector reads the realm file at the first poll with the realm off, and again only
-when the file changes, and gives its items, the knight's placements and the trophies in
-`realm.owned`, `realm.knight` and `realm.trophies`, so that the walls draw the items still and the
-Decorate page moves them. A field out of its range is mended in memory, as at a start, and the file
-keeps it. A file that is missing, damaged or from a later version gives none of the three and is left
-where it is, set aside only once the realm is on again; `--once` does the same. The bestiary counts
-nothing meanwhile, and the time the realm was off is a gap like any other. With everything open
-(`[realm] open = true`) earning, renown and the milestones go on, the knight does not shop, and an
-order is answered `open`.
+when the file changes, and gives its items, when each was bought, the knight's placements and the
+trophies in `realm.owned`, `realm.bought`, `realm.knight` and `realm.trophies`, so that the walls
+draw the items still and the Decorate page moves them. A field out of its range is mended in memory,
+as at a start, and the file keeps it. A file that is missing, damaged or from a later version gives
+none of the four and is left where it is, set aside only once the realm is on again; `--once` does
+the same. The bestiary counts nothing meanwhile, nor does the diary, and the time the realm was off
+is a gap like any other. The day it was turned off in closes once it is on again. With everything
+open (`[realm] open = true`) earning, renown, the milestones and the diary go on, the knight does
+not shop, and an order is answered `open`.
 
 ### Restore, reset and the log
 
@@ -932,12 +986,16 @@ the restored file, or an empty realm, is written at once with `admin` set to the
 answer is `realm.admin` in `state.json`, `ok` true, or false with the reason. A restored file is
 checked as the realm file is at start; one with any problem, even one that would be mended, is
 refused whole and the realm left as it was. A reset clears the purse, every crown earned, the
-renown, what is owned, the knight's placements, the trophies and the bestiary, and keeps the orders
-already answered so that none is applied twice. A restored file brings its own trophies and counts,
-the time since it was written a gap; one from before the bestiary has none, so the trophies in use
-go. Either one replaces a file of a newer version, and the first poll after pays no wage for the
-time before. `realm.previous.json` is one step of undo: to go back, restore it from the admin page.
-An action made while the realm is off waits until it is on; `--once` applies none.
+renown, what is owned, the knight's placements, the trophies, the bestiary and the diary, and keeps
+the orders already answered so that none is applied twice. It also sets the chronicle aside as
+`chronicle.previous.json` in the memory folder, in place of one set aside before, and the next
+midnight starts another. A restore leaves the chronicle as it is, and keeps the diary in use over
+the file's own. A restored file brings its own trophies and counts, the time since it was written a
+gap; one from before the bestiary has none, so the trophies in use go. Either one replaces a file of
+a newer version, and the first poll after pays no wage for the time before. `realm.previous.json` is
+one step of undo: to go back, restore it from the admin page. The chronicle comes back by hand: with
+the collector stopped, rename `chronicle.previous.json` to `chronicle.json` in the memory folder. An
+action made while the realm is off waits until it is on; `--once` applies none.
 
 **The log** says what the realm did, at info, in lines a replay of the day can be built from
 (`tools/realm-sim.py --replay`):
@@ -956,7 +1014,8 @@ realm: reset from the admin page applied (c03e5a71f9d24b6c8e0a2b4d6f8a1c3e); the
 
 `watching` is written each time the conditions, the devices on watch or the streams change, and
 `events` at each poll with an event that pays. A warning says when `settings.json` or `orders.json`
-cannot be read, an order in it is malformed, the realm file cannot be written, or an action in
+cannot be read, an order in it is malformed, the realm file cannot be written, the chronicle cannot
+be written or was mended or set aside, or an action in
 `realm-admin.json` cannot be read or is refused, or, with the realm off, that the realm file is
 damaged or from a later version.
 

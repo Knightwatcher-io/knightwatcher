@@ -272,11 +272,13 @@ class SettingsTest(unittest.TestCase):
 
     def test_the_realms_switches_are_taken_up_from_the_admin_page(self):
         running, _ = self.settings.start()
-        self.assertEqual(running.realm, {"enabled": True, "open": False})
-        write_admin(self.admin_path, {"realm.enabled": False, "realm.open": True})
+        self.assertEqual(running.realm, {"enabled": True, "open": False, "report": True})
+        write_admin(
+            self.admin_path, {"realm.enabled": False, "realm.open": True, "realm.report": False}
+        )
         with self.assertLogs("collector", "INFO"):
             new, said = self.settings.take_up(running)
-        self.assertEqual(new.realm, {"enabled": False, "open": True})
+        self.assertEqual(new.realm, {"enabled": False, "open": True, "report": False})
         self.assertEqual(said["problems"], [])
 
     def test_a_change_that_fails_is_not_taken_up(self):
