@@ -953,17 +953,38 @@ class RealmTest(AdminCase):
                 "knight.medieval.camp.decor2 is kw.medieval/tankard, which is not owned",
             ],
         )
-        for given, want in (([], ["not an object"]), ({**REALM, "v": 2}, ["v is not 1"])):
+        # and so is one whose bestiary would be mended: the trophy that is none, by its place
+        book = {
+            "since": "2026-12-20T18:00:04Z",
+            "last": "2026-12-23T14:20:31Z",
+            "met": {},
+            "flies": None,
+            "counts": {"crates": 0, "backups": 0},
+            "streaks": {"watch": 0, "calm": 0, "backup": 0},
+            "day": {"day": "2026-12-23", "whole": True, "able": True, "calm": True,
+                    "backup": True, "overdue": False},
+            "trophies": [{"id": "goblin.1", "at": "2026-12-20T19:02:31Z"}],
+        }  # fmt: skip
+        bad_trophy = {**book, "trophies": [*book["trophies"], {"id": "wolf.1", "at": "now"}]}
+        for given, want in (
+            ([], ["not an object"]),
+            ({**REALM, "v": 2}, ["v is not 1"]),
+            (
+                {**REALM, "bestiary": bad_trophy},
+                ["bestiary.trophies[1] is not a milestone and when"],
+            ),
+        ):
             status, _, body = self.s.json_call(
                 "POST", "/api/admin/realm/restore", given, self.cookie
             )
             self.assertEqual((status, body["problems"]), (400, want))
         self.assertIsNone(self.action())
-        status, _, body = self.s.json_call("POST", "/api/admin/realm/restore", REALM, self.cookie)
+        good = {**REALM, "bestiary": book}
+        status, _, body = self.s.json_call("POST", "/api/admin/realm/restore", good, self.cookie)
         self.assertEqual((status, body["do"]), (202, "restore"))
         action, why = self.action()
         self.assertIsNone(why)
-        self.assertEqual(action, {"id": body["id"], "do": "restore", "realm": REALM})
+        self.assertEqual(action, {"id": body["id"], "do": "restore", "realm": good})
         self.assertIn(f"realm restore from the admin page sent to the collector ({body['id']})",
                       self.s.log.getvalue())  # fmt: skip
         # a file under the cap that the collector, writing it indented, could not read back

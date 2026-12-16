@@ -43,9 +43,12 @@ its memory folder (`memory.json`, its lock, `install.json`, the usage counts' in
 when they are on, and the realm file, `realm.json`, with `realm.yesterday.json`, the day's copy,
 `realm.previous.json`, the file as it stood before the admin page's last restore or reset, and a
 damaged file set aside as `realm.damaged-<time>.json`). The realm file holds crowns, counts, item
-names and when each was bought, and nothing private, so its copy in the output folder may be
-served by a web server of the owner's own; the bundled server does not serve it. The packs in the output folder's `packs/` are put
-there by the operator: the collector leaves them alone.
+names and when each was bought, which creatures were met, when first and how often, and the
+milestones reached with their dates, and nothing private. Those dates say when the household was
+first attacked or first lost its line. `state.json` gives them in its `realm` too, to anyone who can
+open the wall. The copy in the output folder may therefore be served by a web server of the owner's
+own; the bundled server serves it to the admin page alone, signed in. The packs in the output
+folder's `packs/` are put there by the operator: the collector leaves them alone.
 
 - It has no Docker socket. Container state comes from a Docker API proxy that allows read calls
   alone. [Installing](./install.md#a-docker-api-proxy-for-the-containers) has a recipe for one,

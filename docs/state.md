@@ -89,7 +89,26 @@ and `facts` has a key for every section named below, `null` for one that has no 
     "today": { "crowns": 131, "wages": 118 },
     "orders": [ { "id": "6f1c0b9e2d4a47e88a3e1c5d7b9f0a12", "result": "bought" } ],
     "admin": null,
-    "problem": null
+    "problem": null,
+    "bestiary": {
+      "since": "2026-01-11T18:00:04Z",
+      "met": [ { "id": "goblin", "first": "2026-01-11T19:02:31Z", "count": 43 },
+               { "id": "fly", "first": "2026-01-11T18:00:14Z", "count": 19873 },
+               { "id": "ghost", "first": "2026-01-13T03:11:50Z", "count": 2 } ],
+      "ahead": [ { "id": "rats.1", "have": 0, "of": 1, "reach": true },
+                 { "id": "troll.1", "have": 0, "of": 1, "reach": true },
+                 { "id": "crow.1", "have": 0, "of": 1, "reach": true },
+                 { "id": "goblin.100", "have": 43, "of": 100, "reach": true },
+                 { "id": "flies.1m", "have": 19873, "of": 1000000, "reach": true },
+                 { "id": "crates.1000", "have": 0, "of": 1000, "reach": false },
+                 { "id": "backups.500", "have": 4, "of": 500, "reach": true },
+                 { "id": "backups.year", "have": 3, "of": 365, "reach": true },
+                 { "id": "watch.100", "have": 3, "of": 100, "reach": true },
+                 { "id": "calm.month", "have": 3, "of": 30, "reach": true } ]
+    },
+    "trophies": [ { "id": "stream.1", "at": "2026-01-11T18:40:21Z" },
+                  { "id": "goblin.1", "at": "2026-01-11T19:02:31Z" },
+                  { "id": "ghost.1", "at": "2026-01-13T03:11:50Z" } ]
   }
 }
 ```
@@ -308,7 +327,7 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
   `facts.weather.temp_c` and `facts.weather.rain`, the parts `rain`, `snow`, `sleet` and `reading`
   of `quiet_parts`, `defaults.display.lightning`, `defaults.display.temperature`,
-  `defaults.economy`, `analytics`, `realm` and `machines` on `cpu_hot`, are
+  `defaults.economy`, `analytics`, `realm`, `machines` on `cpu_hot` and `fifths` on `disk_full`, are
   optional: a page from before them ignores them, and a file from a collector before them lacks
   them. So are the conditions `check:<name>`, which a page from before them skips as ids it does
   not know.
@@ -371,6 +390,12 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
     The page bloats the knight while any machine has `memory`. While the condition is held after
     a resource has fallen back, the resource keeps the figure it last had while it counted
     ([collector.md](./collector.md#under-strain)).
+  - `fifths` is on `disk_full` alone: how far the disk the `detail` names, the fullest, has come
+    from the threshold to full, in fifths, the one it is in counted: a whole number from 1 to 5.
+    With the threshold at 90 it is 1 from 90%, 2 from 92%, 3 from 94%, 4 from 96% and 5 from 98%;
+    with the threshold at 100 it is 5. While the condition is held after the disk has room again, or
+    through a failed read, it stands with the words. A check that borrows `disk_full` has no disk to
+    measure and carries none. Nothing on the page reads it yet.
   - The `detail` of `streaming` is the first stream in `facts.streams.sessions` as one line,
     `Robin · The Gull Ledger S02E04 · 1 of 3`, with no `1 of 1` when one stream plays; without
     sessions it is the count, `3 streams`. A page from before the sessions shows it as it is, and
@@ -696,6 +721,18 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   - `problem`: `null`, or one line for the admin page and the Status page when the realm file
     was damaged at start: "The realm file was damaged and was set aside; started from
     yesterday's copy." or "... started afresh."
+  - `bestiary`: the creatures the household has met and the milestones it has not reached, an
+    object of three fields ([collector.md](./collector.md#the-bestiary) says what counts).
+    - `since`: when counting began.
+    - `met`: one entry a creature met, in the order `goblin`, `fly`, `rat`, `ghost`, `troll`,
+      `crow`: `{ "id", "first", "count" }`, the first sighting and how many there have been (for the
+      goblin the bans, for the fly the adverts blocked), from 1. A creature not met is left out.
+    - `ahead`: every milestone not earned yet, in the order of the table in collector.md:
+      `{ "id", "have", "of", "reach" }`, how far it has come, the figure it is earned at, and
+      whether any source in use could bring it. `have` is always below `of`.
+  - `trophies`: the milestones earned, in the order earned, each `{ "id", "at" }`, at most
+    thirteen. With `ahead` they are always all thirteen. A trophy leaves only by a restore or a
+    reset. Nothing on the page reads `bestiary` or `trophies` yet.
 
   With the realm on and its file left alone, `{ "on": true, "open": false, "problem": "The realm
   file is from a newer Knightwatcher and was left as it is.", "admin": null }`: the file is from
@@ -704,16 +741,19 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   realm file is damaged; the collector sets it aside when it runs." for a damaged file, since it
   writes no realm file.
 
-  With the realm off (`[realm] enabled = false`), `{ "on": false, "owned": [...], "knight": {...} }`,
-  `owned` and `knight` as above, since what is owned stays where it hangs. Either both are there or
-  neither is: `{ "on": false }` is a realm file that is missing, damaged or from a newer release.
-  `orders` is beside them while an order made meanwhile is answered `off`.
+  With the realm off (`[realm] enabled = false`), `{ "on": false, "owned": [...], "knight": {...},
+  "trophies": [...] }`, the three as above, since what is owned or earned stays where it hangs.
+  All three are there or none is: `{ "on": false }` is a realm file that is missing, damaged or from
+  a newer release. A file from before the bestiary gives an empty `trophies`. `orders` is beside
+  them while an order made meanwhile is answered `off`.
 
   A page from before the realm ignores `realm`: no coffer, no ledger, no shop, and the knight's
   items do not show. A page from the realm reads a file without it as the realm off, with nothing
   owned. `owned` and `knight` with the realm off came after 0.7.0, without a change of schema: a page
   of 0.7.0 ignores them, and a collector of 0.7.0 does not write them, so with either one the items
-  bought are not drawn while the realm is off.
+  bought are not drawn while the realm is off. `bestiary`, `trophies` and the `fifths` of `disk_full`
+  came after 0.7.1, in the same way: a page that does not know them ignores them, and a collector
+  of 0.7.1 writes none of them and keeps the realm file's section as it finds it.
 
 ## Under strain across versions
 
@@ -759,7 +799,8 @@ turn, in the collector's words: the same rule as the collector's `detail`, and n
 The realm follows it too. The collector decides what is earned, from the conditions and events it
 writes in the same file, what is bought and where the knight places it, and writes the ledger's
 figures; the page draws the coffer, the ledger as written, the coins and the items where the
-owner's placements and then the knight's put them, and decides nothing about money.
+owner's placements and then the knight's put them, and decides nothing about money. Which
+creatures have been met, what is counted and which milestones are reached are the collector's too.
 
 The weather follows the same split. The collector decides the weather, the wind and the
 temperature from the provider's figures, the sun times, and rain on the way; the page decides the

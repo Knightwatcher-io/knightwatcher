@@ -334,7 +334,7 @@ answers `401 {"error": "sign in first"}` without one. While the page is off, eve
 | `POST /api/admin/reset` | puts everything back to `config.toml`: clears what is set on the page and the shared settings, the realm's rates (`economy`) among them, all but the keep and the wish list, which are the household's own arrangement and not settings of `config.toml`; the realm file is not touched | `200` with what `GET` then gives; `400` while `config.toml` alone would be refused |
 | `GET /api/admin/export` | the complete `config.toml` the collector now uses | `text/plain; charset=utf-8`, with `Content-Disposition: attachment; filename="config.toml"` |
 | `GET /api/admin/schema` | `collector/settings-schema.json`, from which the page takes every label, help line, default and range | the schema |
-| `GET /api/admin/realm` | the realm file, the collector's copy in its output folder | `application/json`, with `Content-Disposition: attachment; filename="knightwatcher-realm-2026-12-23.json"` (the server's date); `404 {"error": "No realm file yet"}` before the collector has written one |
+| `GET /api/admin/realm` | the realm file (the purse, the items, the bestiary and the trophies), the collector's copy in its output folder | `application/json`, with `Content-Disposition: attachment; filename="knightwatcher-realm-2026-12-23.json"` (the server's date); `404 {"error": "No realm file yet"}` before the collector has written one |
 | `POST /api/admin/realm/restore` | a realm file as the body, at most 1 MiB | `202 {"id": ..., "do": "restore"}`; `400 {"error": first, "problems": [...]}` unless the collector would take the file as it is, writing nothing |
 | `POST /api/admin/realm/reset` | `{"really": true}`, and nothing else | `202 {"id": ..., "do": "reset"}`; `400 {"error": "send {\"really\": true} to reset the realm"}` |
 
@@ -386,8 +386,8 @@ walls set them.
 
 ### The realm file
 
-The realm file, `realm.json`, is the collector's: the purse, renown, the items owned and the
-knight's placements, in its state folder, which the server does not mount
+The realm file, `realm.json`, is the collector's: the purse, renown, the items owned, the knight's
+placements, the bestiary and the trophies, in its state folder, which the server does not mount
 ([collector.md](./collector.md)). The collector writes a copy to its output folder each time it
 writes the file, and `GET /api/admin/realm` answers that copy, read afresh, as a download.
 
@@ -402,7 +402,8 @@ written whole, to a temporary name, renamed into place, mode 640, with a new id 
 A restore is taken only when the collector would take the file as it is: its own
 `collector.realm.file.check` finds no problem, so a field the collector would mend (`purse.crowns
 is not a whole number from 0`), a version it would leave alone (`v is not 1`) or a placement of an
-item not owned is refused with every problem, and nothing is written; so is a file that, written
+item not owned, or a trophy that is no milestone (`bestiary.trophies[3] is not a milestone and
+when`), is refused with every problem, and nothing is written; so is a file that, written
 out as the collector writes it, would be larger than the 1 MiB it reads back. A reset is
 `{"really": true}`, so that a script's one call is a deliberate one; the page asks twice before it
 sends it ([display.md](./display.md#the-admin-page)). At its next poll the collector sees an id it
@@ -410,8 +411,9 @@ has not applied, copies its file as it stands to `realm.previous.json` in its st
 the restored realm or an empty one in place, and answers in the state file's `realm.admin`,
 `{"id": ..., "ok": true}`, or `ok: false` with the reason ([state.md](./state.md#fields)). A second
 action sent before the collector applied the first replaces it. A reset clears the purse, every
-crown earned, renown, the items owned and the knight's placements; the keep and the wish list are
-shared settings and stay. To undo a restore or a reset, restore `realm.previous.json`, copied out
+crown earned, renown, the items owned, the knight's placements, the trophies and the bestiary; the
+keep and the wish list are shared settings and stay. A restore of a file from before the bestiary
+clears the last two as well. To undo a restore or a reset, restore `realm.previous.json`, copied out
 of the collector's state folder. `collector/realm/file.py` holds both files' forms, and the server
 and the collector read and write them with the same code.
 

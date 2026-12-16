@@ -25,6 +25,8 @@ from unittest import mock
 from collector import contract, displays, heartbeat, providers
 from collector.cli import main
 from collector.config import build
+from collector.realm import bestiary
+from collector.realm import file as realm_file
 from collector.runner import Runner
 from collector.store import Memory
 from kw_helpers import FakeHttp, FakeProc, make_config
@@ -392,6 +394,23 @@ class PayloadTest(Case):
         sent = heartbeat.encode(self.built(make_config({}))).decode()
         for word in ("wage", "crowns", "purse", "wishes", "kw.base/x"):
             self.assertNotIn(word, sent)
+
+    def test_the_payload_is_the_same_with_creatures_met_and_trophies_earned(self):
+        before = heartbeat.encode(self.beat().build(make_config({})))
+        book, _, earned = bestiary.step(
+            None,
+            bestiary.Look(
+                at=dt.datetime(2026, 12, 20, 18, 0, 0, tzinfo=dt.UTC),
+                day="2026-12-20",
+                interval_s=10,
+                conditions=[{"id": "attack", "level": "critical"}],
+            ),
+        )
+        self.assertEqual(earned, ["troll.1"])
+        realm = {**realm_file.empty(dt.datetime(2026, 12, 20, tzinfo=dt.UTC)), "bestiary": book}
+        with open(os.path.join(self.var, realm_file.FILE), "wb") as fh:
+            fh.write(realm_file.dump(realm))
+        self.assertEqual(heartbeat.encode(self.beat().build(make_config({}))), before)
 
     def test_the_household_look_is_the_displays_choice_over_the_config(self):
         config = make_config(

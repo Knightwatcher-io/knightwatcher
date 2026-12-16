@@ -922,7 +922,7 @@
     return c;
   }
   function fileCard() {
-    const c = card('The realm file', 'realm.json', 'The purse, renown and the items owned are kept by the collector in realm.json in its state folder, with a copy in its output folder for the download. Before a restore or a reset it keeps the file it replaces as realm.previous.json in its state folder: to undo one, restore that file here.');
+    const c = card('The realm file', 'realm.json', 'The purse, renown, the items owned, the trophies and the bestiary are kept by the collector in realm.json in its state folder, with a copy in its output folder for the download. Before a restore or a reset it keeps the file it replaces as realm.previous.json in its state folder: to undo one, restore that file here.');
     const r = realmNow(), there = !!(r && r.on !== false && typeof r.purse === 'number'), acts = el('div', 'backrow acts-row');
     if (refusedHere('realm')) acts.appendChild(msgBox());
     const dl = el('a', 'btn line', 'Download the realm'); dl.setAttribute('download', '');
@@ -938,7 +938,7 @@
     acts.appendChild(btn('btn', 'Restore the realm...', () => pick.click()));
     acts.appendChild(btn('btn danger', 'Reset the realm...', () => { st.realmAsk = { kind: 'reset', step: 1 }; st.refused = null; render(); }));
     c.appendChild(acts);
-    if (!there) c.appendChild(rich('p', 'help pad', 'The download comes once the collector has written the realm.'));
+    if (!there) c.appendChild(rich('p', 'help pad', r && r.on === false ? 'The realm is off: its file stays as it is, and the download comes when the realm is on again.' : 'The download comes once the collector has written the realm.'));
     if (st.realmWait) {
       const a = realmAnswer(), done = st.realmWait.do === 'reset' ? 'Reset: the realm starts afresh.' : 'Restored: the collector uses the file sent.';
       const m = el('div', 'msg ' + (a && !a.ok ? 'trouble' : 'info') + ' inset'); m.setAttribute('role', 'status');
@@ -973,20 +973,20 @@
     if (a.kind === 'restore') {
       d.setAttribute('aria-label', 'Restore the realm');
       dh.appendChild(el('h2', '', 'Restore the realm?')); d.appendChild(dh);
-      d.appendChild(el('p', '', 'The realm in ' + a.name + ' takes the place of the purse, renown and items held now, from the collector\'s next poll. The collector keeps the realm it replaces as realm.previous.json in its state folder.'));
+      d.appendChild(el('p', '', 'The realm in ' + a.name + ' takes the place of the purse, renown, items, trophies and bestiary held now, from the collector\'s next poll. A file from before the bestiary has none, so the trophies go. The collector keeps the realm it replaces as realm.previous.json in its state folder.'));
       df.appendChild(cancel);
       df.appendChild(btn('btn gold', 'Restore', () => realmSend('admin/realm/restore', a.text, true, 'restore')));
     } else if (a.step === 1) {
       d.setAttribute('aria-label', 'Reset the realm');
       dh.appendChild(el('h2', '', 'Reset the realm?')); d.appendChild(dh);
-      d.appendChild(el('p', '', 'The purse, renown and every item bought are cleared. Download the realm first to keep them.'));
+      d.appendChild(el('p', '', 'The purse, renown, every item bought, the trophies and the bestiary are cleared. Download the realm first to keep them.'));
       df.appendChild(btn('btn danger', 'Reset the realm...', () => { st.realmAsk = { kind: 'reset', step: 2 }; render(); }));
       df.appendChild(cancel);
     } else {
       d.setAttribute('aria-label', 'Reset the realm for good');
       dh.appendChild(el('h2', '', 'Reset for good?')); d.appendChild(dh);
       const known = r && typeof r.purse === 'number';
-      d.appendChild(el('p', '', known ? 'Clear ' + plural(r.purse, 'crown', 'crowns') + ', renown ' + num(r.renown ? r.renown.score : 0) + ' and ' + plural(Array.isArray(r.owned) ? r.owned.length : 0, 'item', 'items') + ' for good?' : 'Clear the purse, renown and every item bought for good?'));
+      d.appendChild(el('p', '', known ? 'Clear ' + plural(r.purse, 'crown', 'crowns') + ', renown ' + num(r.renown ? r.renown.score : 0) + ', ' + plural(Array.isArray(r.owned) ? r.owned.length : 0, 'item', 'items') + ', the trophies and the bestiary for good?' : 'Clear the purse, renown, every item bought, the trophies and the bestiary for good?'));
       d.appendChild(el('p', '', 'The decorations placed and the wish list are the household\'s and stay. An item placed that is no longer owned leaves the walls.'));
       df.appendChild(btn('btn danger', 'Reset for good', () => realmSend('admin/realm/reset', { really: true }, false, 'reset')));
       df.appendChild(cancel);

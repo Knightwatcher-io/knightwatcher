@@ -8,6 +8,7 @@ import re
 import unittest
 
 from collector import contract
+from collector.realm import bestiary
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -188,6 +189,7 @@ class DevicesContractTest(unittest.TestCase):
         self.assertTrue(any(any(d["defaults"].values()) for d in documents))
         self.assertTrue(any("quiet_parts" in d for d in documents))
         self.assertTrue(any(d.get("realm", {}).get("owned") for d in documents))
+        self.assertTrue(any(d.get("realm", {}).get("trophies") for d in documents))
         typed = {e["type"] for d in documents for e in d["events"] if "parts" in e}
         self.assertEqual(typed, set(contract.EVENT_PARTS))
 
@@ -733,6 +735,22 @@ REALM = {
     "orders": [{"id": "6f1c0b9e2d4a47e88a3e1c5d7b9f0a12", "result": "bought"}],
     "admin": None,
     "problem": None,
+    "bestiary": {
+        "since": "2026-12-20T18:00:04Z",
+        "met": [
+            {"id": "goblin", "first": "2026-12-20T19:02:31Z", "count": 14},
+            {"id": "ghost", "first": "2026-12-22T03:11:50Z", "count": 2},
+        ],
+        "ahead": [
+            {"id": "stream.1", "have": 0, "of": 1, "reach": False},
+            {"id": "goblin.100", "have": 14, "of": 100, "reach": True},
+            {"id": "calm.month", "have": 8, "of": 30, "reach": True},
+        ],
+    },
+    "trophies": [
+        {"id": "goblin.1", "at": "2026-12-20T19:02:31Z"},
+        {"id": "ghost.1", "at": "2026-12-22T03:11:50Z"},
+    ],
 }
 
 
@@ -755,34 +773,110 @@ class RealmContractTest(unittest.TestCase):
         self.assertEqual(broken(lambda s: s.update(realm=alone)), [])
         self.assertEqual(
             broken(lambda s: s.update(realm={"on": False, "purse": 3})),
-            ["realm is off and has a key other than on, orders, owned and knight"],
+            ["realm is off and has a key other than on, orders, owned, knight and trophies"],
         )
         self.assertEqual(
             realm(lambda r: r.pop("wish")),
             ["realm is on and has neither every field nor on, open, problem and admin alone"],
         )
 
-    def test_off_with_what_is_owned_and_the_knights_placements(self):
+    def test_off_with_what_is_owned_the_knights_placements_and_the_trophies(self):
         def off(**more) -> list[str]:
             return broken(lambda s: s.update(realm={"on": False, **more}))
 
-        owned, knight = REALM["owned"], REALM["knight"]
-        self.assertEqual(off(owned=owned, knight=knight, orders=[]), [])
-        self.assertEqual(off(owned=[], knight={}), [])
-        one = "realm is off and gives one of owned and knight without the other"
-        self.assertEqual(off(owned=owned), [one])
-        self.assertEqual(off(knight=knight), [one])
+        owned, knight, trophies = REALM["owned"], REALM["knight"], REALM["trophies"]
+        self.assertEqual(off(owned=owned, knight=knight, trophies=trophies, orders=[]), [])
+        self.assertEqual(off(owned=[], knight={}, trophies=[]), [])
+        part = "realm is off and gives owned, knight and trophies in part"
+        self.assertEqual(off(owned=owned), [part])
+        self.assertEqual(off(trophies=trophies), [part])
+        self.assertEqual(off(owned=owned, knight=knight), [part])
         # each checked as with the realm on
         self.assertEqual(
-            off(owned=["a tankard"], knight={"medieval": {"camp": []}}),
+            off(owned=["a tankard"], knight={"medieval": {"camp": []}}, trophies=["ghost.1"]),
             [
                 "realm.owned is not a list of long names",
                 "realm.knight is not placements of long names by world, scene and place",
+                "realm.trophies[0] is not a milestone and when it was earned",
             ],
         )
         self.assertEqual(
-            off(owned=[owned[0], owned[0]], knight=knight), ["realm.owned lists an item twice"]
+            off(owned=[owned[0], owned[0]], knight=knight, trophies=[]),
+            ["realm.owned lists an item twice"],
         )
+
+    def test_the_bestiary_and_the_trophies(self):
+        whole = "realm.bestiary is not an object of since, met and ahead"
+        met = "realm.bestiary.met[1] is not a creature met, when first and how often"
+        ahead = "realm.bestiary.ahead[1] is not a milestone ahead, how far and whether in reach"
+        trophy = "realm.trophies[1] is not a milestone and when it was earned"
+        many = [{"id": mid, "at": "2026-12-22T03:11:50Z"} for mid, _ in bestiary.MILESTONES]
+
+        def b(change):
+            return lambda r: change(r["bestiary"])
+
+        for change, problem in (
+            (lambda r: r.update(bestiary=None), whole),
+            (b(lambda b: b.pop("since")), whole),
+            (b(lambda b: b.update(since="today")), whole),
+            (b(lambda b: b.update(wolves=[])), whole),
+            (b(lambda b: b.update(met={})), whole),
+            (b(lambda b: b["met"][1].update(id="wolf")), met),
+            (b(lambda b: b["met"][1].update(id=["ghost"])), met),
+            (b(lambda b: b["met"][1].update(id="goblin")), met),  # twice
+            (b(lambda b: b["met"][1].update(first=None)), met),
+            (b(lambda b: b["met"][1].update(count=0)), met),
+            (b(lambda b: b["met"][1].update(count=10**15 + 1)), met),
+            (b(lambda b: b["met"][1].update(up=True)), met),
+            (b(lambda b: b["ahead"][1].update(id="stream.1", of=1, have=0)), ahead),  # twice
+            (b(lambda b: b["ahead"][1].update(of=99)), ahead),
+            (b(lambda b: b["ahead"][1].update(have=100)), ahead),
+            (b(lambda b: b["ahead"][1].pop("reach")), ahead),
+            (
+                lambda r: r["trophies"].append({"id": "calm.month", "at": "2026-12-22T03:11:50Z"}),
+                "realm.bestiary lists a milestone that is earned",
+            ),
+            (lambda r: r["trophies"][1].update(id="wolf.1"), trophy),
+            (lambda r: r["trophies"][1].update(id=["ghost.1"]), trophy),
+            (lambda r: r["trophies"][1].update(at="today"), trophy),
+            (lambda r: r["trophies"][1].update(name="Sheet"), trophy),
+            (
+                lambda r: r["trophies"].append(r["trophies"][0]),
+                "realm.trophies lists a milestone twice",
+            ),
+            (
+                lambda r: (r["bestiary"].update(ahead=[]), r.update(trophies=[*many, many[0]])),
+                "realm.trophies is not a list of at most 13",
+            ),
+        ):
+            with self.subTest(problem=problem):
+                self.assertEqual(realm(change), [problem])
+        self.assertEqual(
+            realm(lambda r: (r["bestiary"].update(ahead=[]), r.update(trophies=many))), []
+        )
+
+    def test_the_fifths_of_a_full_disk(self):
+        disk = {
+            "id": "disk_full",
+            "level": "warning",
+            "since": "2026-12-22T09:02:10Z",
+            "headline": "DISK FULL",
+            "detail": "/data at 94% · 412 GB free",
+        }
+
+        def with_(**more) -> list[str]:
+            return broken(lambda s: s.update(conditions=[{**disk, **more}]))
+
+        self.assertEqual(with_(), [], "a collector from before it gives none")
+        for n in (1, 3, 5):
+            self.assertEqual(with_(fifths=n), [])
+        for n in (0, 6, 2.5, "3", True, None):
+            self.assertEqual(
+                with_(fifths=n), ["conditions[0].fifths is not a whole number from 1 to 5"], n
+            )
+        other = "conditions[0].fifths is on a condition that is not disk_full"
+        self.assertEqual(with_(fifths=3, id="backup_overdue"), [other])
+        self.assertEqual(with_(fifths=3, id="check:raid", **{"as": "disk_full"}), [other])
 
     def test_the_ledger_holds_five_characters_and_six(self):
         for total in ("0", "9,999", "48.1k", "100k", "999k", "1.4M", "100M", "9999M"):

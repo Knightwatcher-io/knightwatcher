@@ -1,7 +1,8 @@
 """The realm: the knight's purse, renown and the rules that fill them.
 
 earn.py holds the earning rules, pure: no file, no clock, no logging. tools/realm-sim.py runs them
-over invented households to tune the numbers they hold.
+over invented households to tune the numbers they hold. bestiary.py, pure as well, keeps which
+creatures the household has met and the trophies of its milestones.
 
 file.py reads, checks, mends and writes the realm file, realm.json, and reads the admin page's
 restore and reset from realm-admin.json. catalogue.py reads the prices from the packs, and

@@ -1136,11 +1136,13 @@ which also marks the section in the rail. Then the two switches of `[realm]`, th
 item free to place, set here as the collector's settings are, and the rates of `[economy]`, the
 speed first, each from the schema, saved to the shared settings for the household and used by the
 collector from its next poll. The last card is the realm file: Download the realm saves the
-collector's copy, `knightwatcher-realm-<date>.json`, and waits until the collector has written one;
+collector's copy, `knightwatcher-realm-<date>.json`, and waits until the collector has written one,
+or, with the realm off, until it is on again;
 Restore the realm takes a file chosen on this device and asks once, saying the collector keeps the
 realm it replaces as `realm.previous.json`; Reset the realm asks twice, first "Reset the realm? The
-purse, renown and every item bought are cleared. Download the realm first to keep them.", then,
-naming what is lost from the card, "Clear 9,020 crowns, renown 312 and 14 items for good?" with
+purse, renown, every item bought, the trophies and the bestiary are cleared. Download the realm
+first to keep them.", then, naming what is lost from the card, "Clear 9,020 crowns, renown 312, 14
+items, the trophies and the bestiary for good?" with
 Reset for good in the danger style and Cancel focused. A restore the server refuses shows its
 problems after "Not saved: ", the collector's own words; one it takes shows "Waiting for the
 collector" until the state file's `realm.admin` answers it, then the answer
