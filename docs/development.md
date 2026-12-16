@@ -93,7 +93,7 @@ tools/
                      the larger icons
   shots.sh           regression screenshots of the page, and the website's pictures
   shot-scale.js      shrinks the website's pictures for `shots.sh site`, the same bytes each time
-  shots-clock.js     stops the clock in the copy of web/ that `shots.sh site` shoots
+  shots-clock.js     stops the clock in the copy of web/ that `shots.sh take` and `shots.sh site` shoot
   contact-sweep.sh   every swung weapon against the drawn goblin at every spot, held to the
                      contact standard (its scripts in contact-sweep/, which the page's tests share)
   capped.sh          runs a command within a ceiling on CPU and memory, for the checks
@@ -297,6 +297,7 @@ tools/capped.sh node --test --test-concurrency=4 'tests/tools/**/*.test.js'
 CHROME=/path/to/chrome-headless-shell tools/shots.sh take /tmp/kw-ref    # before a change
 CHROME=/path/to/chrome-headless-shell tools/shots.sh take /tmp/kw-new    # after it
 tools/shots.sh compare /tmp/kw-ref /tmp/kw-new
+# a reference taken before the clock was stopped: CLOCK_MASK=1 tools/shots.sh compare /tmp/kw-ref /tmp/kw-new
 # the settings screen and the wall with the test world loaded, from a copy of web/ the script makes
 # and removes
 CHROME=/path/to/chrome-headless-shell tools/shots.sh worlds /tmp/kw-worlds-new
