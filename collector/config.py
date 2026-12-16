@@ -41,12 +41,13 @@ default secret, is optional, and its latitude and longitude are required numbers
 from __future__ import annotations
 
 import copy
+import difflib
 import os
 import re
 import tomllib
 import urllib.parse
 import zoneinfo
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -284,6 +285,40 @@ class Config:
         return self.places.get(source, f"sources.{source}")
 
 
+# How near a name must be to a known one, by difflib's ratio, for a message to offer it. At 0.75
+# a dropped, doubled, swapped or wrong letter in a name of five letters or more is caught
+# (sonar, raddar, intervall_s, diskfull, Europe/Londn) and words that are near nothing are not
+# (docker, truenas, nas, timeout, foo). A time zone is held to 0.66 so that UTX gives UTC.
+NEAR = 0.75
+NEAR_ZONE = 0.66
+
+
+def _near(name: Any, known: Iterable[str], cutoff: float = NEAR) -> str:
+    """The end of a message about a name that is not known: `, did you mean "x"?` when a known
+    name is near it, whatever the case, and nothing when none is. The one place the wording is
+    set. A name that begins several known names is unfinished rather than mistyped, and is
+    offered none, and no name of two letters or fewer is offered but for a change of case.
+    known holds only names that would be taken where the name was written, never a removed or
+    retired one."""
+    if not isinstance(name, str):
+        return ""
+    held = {k.lower(): k for k in known}
+    low = name.lower()
+    if low in held:
+        return f', did you mean "{held[low]}"?'
+    if sum(k.startswith(low) for k in held) > 1:
+        return ""
+    # A name of two letters is too short to tell a mistake from another word (nas and as).
+    best = difflib.get_close_matches(low, [k for k in held if len(k) > 2], n=1, cutoff=cutoff)
+    return f', did you mean "{held[best[0]]}"?' if best else ""
+
+
+def _unknown_zone(name: Any) -> str:
+    """The rest of a message about a time zone that zoneinfo does not know. The zones are read
+    only now that one is wrong."""
+    return f"unknown time zone {name!r}{_near(name, zoneinfo.available_timezones(), NEAR_ZONE)}"
+
+
 def _type_ok(default: Any, value: Any) -> bool:
     if isinstance(default, bool):
         return isinstance(value, bool)
@@ -294,14 +329,20 @@ def _type_ok(default: Any, value: Any) -> bool:
     return isinstance(value, type(default))
 
 
-def _merge(where: str, defaults: dict, given: dict, problems: list[str]) -> dict:
+def _merge(
+    where: str, defaults: dict, given: dict, problems: list[str], refused: Iterable[str] = ()
+) -> dict:
+    """given laid over defaults, a problem for each setting that is not taken. refused names the
+    settings of defaults that the table, as it is written, would refuse: never offered as the
+    near name of an unknown one."""
     out = copy.deepcopy(defaults)
     for key, value in given.items():
         if f"{where}.{key}" in REPLACED:
             problems.append(f"{where}.{key}: removed; use {REPLACED[f'{where}.{key}']}")
             continue
         if key not in defaults:
-            problems.append(f"{where}.{key}: unknown setting")
+            offered = [k for k in defaults if k not in refused]
+            problems.append(f"{where}.{key}: unknown setting{_near(key, offered)}")
             continue
         d = defaults[key]
         if d is None:
@@ -324,18 +365,23 @@ def _merge(where: str, defaults: dict, given: dict, problems: list[str]) -> dict
     return out
 
 
-def _check_ranges(where: str, values: dict, table: str, problems: list[str]) -> None:
-    """The ranges the schema gives for a table's settings, in the schema's order."""
+def _check_ranges(where: str, values: dict, table: str, problems: list[str]) -> set[str]:
+    """The ranges the schema gives for a table's settings, in the schema's order. The settings
+    that were out of range are returned."""
+    out: set[str] = set()
     for spec in schema.settings(table):
         key = spec["key"]
         if not any(k in spec for k in ("min", "above", "max")) or values.get(key) is None:
             continue
         if spec["type"] == "integer" and not _is_int(values[key]):
             problems.append(f"{where}.{key}: expected int")
+            out.add(key)
             continue
         why = schema.range_problem(spec, values[key])
         if why:
             problems.append(f"{where}.{key}: {why}")
+            out.add(key)
+    return out
 
 
 def _validate_collector(c: dict, problems: list[str]) -> None:
@@ -345,27 +391,39 @@ def _validate_collector(c: dict, problems: list[str]) -> None:
     try:
         zoneinfo.ZoneInfo(c["timezone"])
     except (zoneinfo.ZoneInfoNotFoundError, ValueError):
-        problems.append(f"collector.timezone: unknown time zone {c['timezone']!r}")
+        problems.append(f"collector.timezone: {_unknown_zone(c['timezone'])}")
 
 
 def _validate_conditions(c: dict, problems: list[str]) -> None:
-    seen = set()
+    seen: set[str] = set()
+    listed = [cid for cid in c["priority"] if isinstance(cid, str)]
     for cid in c["priority"]:
         if cid not in CONDITION_IDS:
-            problems.append(f"conditions.priority: unknown condition {cid!r}")
+            # Offered: the conditions the list does not name yet, the others being refused as
+            # listed twice. The retired memory_tight is no condition.
+            offered = [k for k in CONDITION_IDS if k not in listed]
+            problems.append(f"conditions.priority: unknown condition {cid!r}{_near(cid, offered)}")
         elif cid in seen:
             problems.append(f"conditions.priority: {cid!r} listed twice")
-        seen.add(cid)
+        if isinstance(cid, str):
+            seen.add(cid)
     _check_ranges("conditions", c, "conditions", problems)
+    refused: set[str] = set()
     for cid in CONDITION_IDS:
-        _check_ranges(f"conditions.{cid}", c[cid], f"conditions.{cid}", problems)
+        found = _check_ranges(f"conditions.{cid}", c[cid], f"conditions.{cid}", problems)
+        if cid == "cpu_hot":
+            refused = found
     if not all(isinstance(j, str) for j in c["attack"]["jails"]):
         problems.append("conditions.attack.jails: must be a list of strings")
     for key in ("start", "end"):
         if not _HHMM.match(c["night"][key]):
             problems.append(f"conditions.night.{key}: expected HH:MM, 24-hour")
     hot = c["cpu_hot"]
-    if not problems and hot["band"] >= min(hot["pct"], hot["memory_pct"]):
+    # Held against pct and memory_pct, which must have been in range for the comparison to say
+    # anything.
+    if not {"band", "pct", "memory_pct"} & refused and hot["band"] >= min(
+        hot["pct"], hot["memory_pct"]
+    ):
         problems.append("conditions.cpu_hot.band: must be below pct and memory_pct")
 
 
@@ -451,7 +509,7 @@ def _validate_source(name: str, s: dict, problems: list[str], registry, where=No
         try:
             zoneinfo.ZoneInfo(s["timezone"])
         except (zoneinfo.ZoneInfoNotFoundError, ValueError):
-            problems.append(f"sources.backup.timezone: unknown time zone {s['timezone']!r}")
+            problems.append(f"sources.backup.timezone: {_unknown_zone(s['timezone'])}")
     elif kind_of(name) == "usage":
         _validate_usage(name, where, s, registry, problems)
     elif name == "security":
@@ -471,6 +529,11 @@ def _validate_source(name: str, s: dict, problems: list[str], registry, where=No
         for i, h in enumerate(s["holders"]):
             if not isinstance(h, dict) or set(h) != {"name", "pattern"}:
                 problems.append(f"sources.updates.holders[{i}]: needs exactly name and pattern")
+                continue
+            texts = [k for k in ("name", "pattern") if not isinstance(h[k], str)]
+            for key in texts:
+                problems.append(f"sources.updates.holders[{i}].{key}: expected text")
+            if texts:
                 continue
             try:
                 re.compile(h["pattern"])
@@ -607,11 +670,18 @@ def _provider_settings(
     spec = _chosen(name, {**own, **given}, registry)
     declared = spec.settings if spec is not None else {}
     others = {k for p in registry.of_kind(kind_of(name)) for k in p.settings}
+    # Offered for an unknown one: what this provider takes, not what it refuses as not used by.
+    unused = unused_keys(name, {**own, **given}, registry)
+    offered = [k for k in (*own, *declared) if k not in unused]
     out: dict[str, Any] = {}
     for key, value in extra.items():
         w = f"{where}.{key}"
         if key not in declared:
-            problems.append(f"{w}: not used by {pid}" if key in others else f"{w}: unknown setting")
+            problems.append(
+                f"{w}: not used by {pid}"
+                if key in others
+                else f"{w}: unknown setting{_near(key, offered)}"
+            )
             continue
         d = declared[key]
         if not _setting_ok(d["type"], value):
@@ -667,7 +737,7 @@ def _device(w: str, t: dict, problems: list[str]) -> dict[str, Any]:
     """Check one [[device]] table and return it with its defaults filled in."""
     for key in t:
         if key not in DEVICE_SETTINGS:
-            problems.append(f"{w}.{key}: unknown setting")
+            problems.append(f"{w}.{key}: unknown setting{_near(key, DEVICE_SETTINGS)}")
     out = {**DEVICE_DEFAULTS, **{k: v for k, v in t.items() if k in DEVICE_DEFAULTS}}
 
     name = t.get("name")
@@ -894,7 +964,7 @@ def _defaults(raw: dict, problems: list[str]) -> dict[str, dict[str, Any]]:
         for key in given:
             if key not in known[table]:
                 what = "condition" if table == "scenes" else "setting"
-                problems.append(f"{table}.{key}: unknown {what}")
+                problems.append(f"{table}.{key}: unknown {what}{_near(key, known[table])}")
         for key in known[table]:
             if key not in given:
                 continue
@@ -961,7 +1031,8 @@ def _quiet_scenes(w: str, value: Any, problems: list[str]) -> None:
             problems.append(f"{w}: unknown scene {shown}; {_use(QUIET_SCENES, True)}")
         elif scene in seen:
             problems.append(f'{w}: "{scene}" listed twice')
-        seen.add(scene)
+        else:
+            seen.add(scene)
 
 
 def _credentials(
@@ -1019,17 +1090,19 @@ def _address(url: Any) -> tuple | None:
 
 def _list_entries(
     name: str, raw: Any, registry, problems: list[str]
-) -> tuple[dict[str, dict], dict[str, str]]:
+) -> tuple[dict[str, dict], dict[str, str], set[str]]:
     """A list of tables under [sources], such as [[sources.imports]], checked: (every enabled
     entry as a source, "<list>:<name>", with its defaults filled in; where each is set, as its
-    problems name it). Every entry, on or off, needs a name of its own and a from; the rest is
-    checked for the enabled entries alone, after the merge, as a section's is."""
+    problems name it; the sources read without a problem). Every entry, on or off, needs a name
+    of its own and a from; the rest is checked for the enabled entries alone, after the merge, as
+    a section's is."""
     out: dict[str, dict] = {}
     places: dict[str, str] = {}
+    clean: set[str] = set()
     table = f"sources.{name}"
     if not isinstance(raw, list) or not all(isinstance(t, dict) for t in raw):
         problems.append(f"{table}: expected [[{table}]] tables")
-        return out, places
+        return out, places, clean
     if len(raw) > LIST_MAX[name]:
         problems.append(f"{table}: at most {LIST_MAX[name]}")
     named: dict[str, int] = {}
@@ -1059,6 +1132,7 @@ def _list_entries(
             problems.append(f"{w}.from: expected the id of a provider")
             continue
         source = f"{name}:{entry}"
+        before = len(problems)
         given, declared = _provider_settings(source, given, registry, problems, w)
         merged = _merge(w, LIST_DEFAULTS[name], given, problems)
         merged.update(declared)
@@ -1070,20 +1144,25 @@ def _list_entries(
         if merged["enabled"] is True:
             out[source] = merged
             places[source] = w
-    return out, places
+            if len(problems) == before:
+                clean.add(source)
+    return out, places, clean
 
 
-def _check_entries(raw: Any, problems: list[str]) -> tuple[dict[str, dict], dict[str, str]]:
+def _check_entries(
+    raw: Any, problems: list[str]
+) -> tuple[dict[str, dict], dict[str, str], set[str]]:
     """[[sources.json]], checked as far as an entry stands alone: (every enabled entry as the
-    source "json:<name>", with its defaults filled in; where each is set, sources.json[0]). Every
-    entry, on or off, needs a name of its own; the rest of an enabled one is checked after the
-    merge, by _validate_check."""
+    source "json:<name>", with its defaults filled in; where each is set, sources.json[0]; the
+    sources read without a problem). Every entry, on or off, needs a name of its own; the rest of
+    an enabled one is checked after the merge, by _validate_check."""
     out: dict[str, dict] = {}
     places: dict[str, str] = {}
+    clean: set[str] = set()
     table = "sources.json"
     if not isinstance(raw, list) or not all(isinstance(t, dict) for t in raw):
         problems.append(f"{table}: expected [[{table}]] tables")
-        return out, places
+        return out, places, clean
     if len(raw) > LIST_MAX["json"]:
         problems.append(f"{table}: at most {LIST_MAX['json']}")
     named: dict[str, int] = {}
@@ -1106,8 +1185,15 @@ def _check_entries(raw: Any, problems: list[str]) -> tuple[dict[str, dict], dict
         # cannot hold; it is checked with the test it goes with. show is there only as written,
         # so that one written empty or wrong is refused alike (_validate_check), and an entry
         # without one has no show at all.
+        before = len(problems)
         rest = {k: v for k, v in given.items() if k not in ("value", "show")}
-        merged = _merge(w, LIST_DEFAULTS["json"], rest, problems)
+        # A setting of the check's condition is refused without a test, and a secret without a
+        # header: not offered for a misspelt one.
+        refused = (
+            *(() if given.get("test") else CHECK_ONLY),
+            *(() if given.get("header") else ("secret",)),
+        )
+        merged = _merge(w, LIST_DEFAULTS["json"], rest, problems, refused)
         merged["value"] = given.get("value")
         merged.pop("show", None)
         if "show" in given:
@@ -1127,6 +1213,8 @@ def _check_entries(raw: Any, problems: list[str]) -> tuple[dict[str, dict], dict
             for key in CHECK_ONLY:
                 if key in given:
                     problems.append(f"{w}.{key}: only applies with test")
+        # Read cleanly, as far as the entry alone goes: the limit on readings is the list's.
+        read_cleanly = len(problems) == before
         if "show" in merged:
             if len(showing) == READINGS_MAX:
                 problems.append(
@@ -1136,7 +1224,9 @@ def _check_entries(raw: Any, problems: list[str]) -> tuple[dict[str, dict], dict
             showing.append(w)
         out[f"json:{entry}"] = merged
         places[f"json:{entry}"] = w
-    return out, places
+        if read_cleanly:
+            clean.add(f"json:{entry}")
+    return out, places, clean
 
 
 def _check_url_problem(url: Any) -> str | None:
@@ -1159,8 +1249,10 @@ def _check_url_problem(url: Any) -> str | None:
     return None
 
 
-def _validate_check(w: str, s: dict, priority: list[str], problems: list[str]) -> None:
-    """One enabled entry of [[sources.json]], named in its problems by its place, w."""
+def _validate_check(w: str, s: dict, priority: list[str] | None, problems: list[str]) -> None:
+    """One enabled entry of [[sources.json]], named in its problems by its place, w. priority is
+    the conditions' priority list, or None while that was not read cleanly, when a condition a
+    check borrows is not held against it."""
     from collector.kinds import check
     from collector.providers.format import _HEADER_NAME, _HEADERS_REFUSED, FormatError
     from collector.providers.path import PathError, compile_path
@@ -1217,7 +1309,7 @@ def _validate_check(w: str, s: dict, priority: list[str], problems: list[str]) -
         )
     elif borrowed:
         _choice(f"{w}.as", borrowed, CHECK_BORROWS, problems)
-        if borrowed in CHECK_BORROWS and borrowed not in priority:
+        if borrowed in CHECK_BORROWS and priority is not None and borrowed not in priority:
             problems.append(
                 f'{w}.as: conditions.priority leaves out "{borrowed}", so this check would never '
                 "be raised; add it there, or borrow another"
@@ -1290,7 +1382,7 @@ def _validate_usage(name: str, w: str, s: dict, registry, problems: list[str]) -
         at = f"{w}.machines[{i}]"
         for key in m:
             if key not in MACHINE_KEYS:
-                problems.append(f"{at}.{key}: unknown setting")
+                problems.append(f"{at}.{key}: unknown setting{_near(key, MACHINE_KEYS)}")
         given = m.get("name")
         if "name" not in m:
             problems.append(f"{at}.name: required")
@@ -1555,36 +1647,43 @@ def build(
     registry = providers if providers is not None else providers_mod.builtin_only()
     problems: list[str] = []
     raw, warnings = translate(raw, problems)
+    tables = ("collector", "conditions", "sources", "device", "realm", *DEFAULT_TABLES)
     for key in raw:
-        if key not in ("collector", "conditions", "sources", "device", "realm", *DEFAULT_TABLES):
-            problems.append(f"{key}: unknown table")
-    collector = _merge("collector", COLLECTOR_DEFAULTS, raw.get("collector", {}), problems)
-    realm = raw.get("realm", {})
-    if isinstance(realm, dict):
-        realm = _merge("realm", REALM_DEFAULTS, realm, problems)
-    else:
-        problems.append("realm: expected a table")
-        realm = dict(REALM_DEFAULTS)
-    conditions = _merge("conditions", CONDITION_DEFAULTS, raw.get("conditions", {}), problems)
+        if key not in tables:
+            problems.append(f"{key}: unknown table{_near(key, tables)}")
+    # Each part of config.toml is read on its own and is checked further only if reading it added
+    # no problem: a setting that was refused leaves its default standing in its place, and a
+    # message about the default would mislead. A part that needs another is checked when that
+    # one was read cleanly.
+    collector, collector_clean = _read_table(raw, "collector", COLLECTOR_DEFAULTS, problems)
+    realm, _ = _read_table(raw, "realm", REALM_DEFAULTS, problems)
+    conditions, conditions_clean = _read_table(raw, "conditions", CONDITION_DEFAULTS, problems)
     sources: dict[str, dict] = {}
     places: dict[str, str] = {}
-    for name, given in raw.get("sources", {}).items():
-        if name == "json":
-            entries, where = _check_entries(given, problems)
+    clean: set[str] = set()
+    given_sources = raw.get("sources", {})
+    if not isinstance(given_sources, dict):
+        problems.append("sources: expected a table")
+        given_sources = {}
+    before = len(problems)
+    for name, given in given_sources.items():
+        if name == "json" or name in LISTS:
+            if name == "json":
+                entries, where, ok = _check_entries(given, problems)
+            else:
+                entries, where, ok = _list_entries(name, given, registry, problems)
             sources.update(entries)
             places.update(where)
-            continue
-        if name in LISTS:
-            entries, where = _list_entries(name, given, registry, problems)
-            sources.update(entries)
-            places.update(where)
+            clean |= ok
             continue
         if name not in SOURCE_DEFAULTS:
-            problems.append(f"sources.{name}: unknown source")
+            offered = (*SOURCE_DEFAULTS, *LISTS, "json")
+            problems.append(f"sources.{name}: unknown source{_near(name, offered)}")
             continue
         if not isinstance(given, dict):
             problems.append(f"sources.{name}: expected a table")
             continue
+        read = len(problems)
         declared: dict[str, Any] = {}
         if name in SECTIONS:
             given, declared = _provider_settings(name, given, registry, problems)
@@ -1597,17 +1696,30 @@ def build(
             merged["secret"] = provider_of(name, merged)
         if merged["enabled"]:
             sources[name] = merged
-    if not problems:
+            if len(problems) == read:
+                clean.add(name)
+    sources_clean = len(problems) == before
+    if collector_clean:
         _validate_collector(collector, problems)
+    # The conditions as the list read them: a priority that was refused is no list to hold a
+    # check against.
+    priority = conditions["priority"] if conditions_clean else None
+    shown = len(problems)
+    if conditions_clean:
         _validate_conditions(conditions, problems)
-        for name, s in sources.items():
-            if kind_of(name) == "check":
-                _validate_check(places[name], s, conditions["priority"], problems)
-            else:
-                _validate_source(name, s, problems, registry, places.get(name))
-        _same_service(sources, places, problems)
-        if not problems:
-            _machines_across(sources, places, conditions, problems)
+    conditions_ok = conditions_clean and len(problems) == shown
+    shown = len(problems)
+    for name, s in sources.items():
+        if name not in clean:
+            continue
+        if kind_of(name) == "check":
+            _validate_check(places[name], s, priority, problems)
+        else:
+            _validate_source(name, s, problems, registry, places.get(name))
+    # Two sources that read one service are compared, each read cleanly.
+    _same_service({n: s for n, s in sources.items() if n in clean}, places, problems)
+    if conditions_ok and sources_clean and len(problems) == shown:
+        _machines_across(sources, places, conditions, problems)
     devices = _devices(raw.get("device"), sources, conditions, problems)
     defaults = _defaults(raw, problems)
     lacking: dict[str, list[str]] = {}
@@ -1633,6 +1745,18 @@ def build(
         places,
         warnings,
     )
+
+
+def _read_table(raw: dict, name: str, defaults: dict, problems: list[str]) -> tuple[dict, bool]:
+    """A table of config.toml laid over its defaults, and whether it was read without a problem.
+    One that is no table is a problem, and the defaults stand."""
+    given = raw.get(name, {})
+    before = len(problems)
+    if not isinstance(given, dict):
+        problems.append(f"{name}: expected a table")
+        return copy.deepcopy(defaults), False
+    merged = _merge(name, defaults, given, problems)
+    return merged, len(problems) == before
 
 
 def providers_folder(raw: dict, config_path: str) -> str:

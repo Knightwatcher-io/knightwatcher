@@ -1,10 +1,13 @@
 import copy
+import itertools
 import os
 import re
 import secrets
 import tempfile
 import tomllib
 import unittest
+from typing import ClassVar
+from unittest import mock
 
 from collector import schema
 from collector.config import (
@@ -164,7 +167,10 @@ class BuildTest(unittest.TestCase):
     def test_unknown_setting_is_an_error(self):
         with self.assertRaises(ConfigError) as cm:
             build({"collector": {"intervall_s": 10}})
-        self.assertIn("collector.intervall_s: unknown setting", cm.exception.problems)
+        self.assertIn(
+            'collector.intervall_s: unknown setting, did you mean "interval_s"?',
+            cm.exception.problems,
+        )
 
     def test_wrong_type_is_an_error(self):
         with self.assertRaises(ConfigError) as cm:
@@ -747,7 +753,7 @@ class DeviceConfigTest(unittest.TestCase):
         self.assertProblems({"device": many(32), "sources": PI}, "device: at most 32 devices")
 
     def test_a_typo_and_tables_that_are_not_tables(self):
-        self.assertDevice(vault(prot=445), "device[0].prot: unknown setting")
+        self.assertDevice(vault(prot=445), 'device[0].prot: unknown setting, did you mean "port"?')
         self.assertProblems({"device": ["NAS"]}, "device[0]: expected a table")
         self.assertProblems({"device": "NAS"}, "device: expected [[device]] tables")
         self.assertProblems({"device": vault()}, "device: expected [[device]] tables")
@@ -1149,9 +1155,13 @@ class DefaultsConfigTest(unittest.TestCase):
 
     def test_an_unknown_key_and_tables_that_are_not_tables(self):
         self.assertProblems({"look": {"colour": "blue"}}, "look.colour: unknown setting")
-        self.assertProblems({"display": {"clock_24": True}}, "display.clock_24: unknown setting")
         self.assertProblems(
-            {"quiet": {"scene": ["camp"], "minutes": 5}}, "quiet.scene: unknown setting"
+            {"display": {"clock_24": True}},
+            'display.clock_24: unknown setting, did you mean "clock"?',
+        )
+        self.assertProblems(
+            {"quiet": {"scene": ["camp"], "minutes": 5}},
+            'quiet.scene: unknown setting, did you mean "scenes"?',
         )
         self.assertProblems({"look": "warm"}, "look: expected a table")
         self.assertProblems({"display": []}, "display: expected a table")
@@ -1399,3 +1409,577 @@ class RealmConfigTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EveryProblemTest(unittest.TestCase):
+    """check-config lists every problem it can find at once, and offers a near name for a name it
+    does not know."""
+
+    def test_a_part_read_cleanly_is_checked_whatever_is_wrong_elsewhere(self):
+        self.assertEqual(
+            problems(
+                {
+                    "collector": {"timezone": "UTX"},
+                    "sources": {"sonar": {"url": "http://192.0.2.30:8989"}, "raddar": {}},
+                }
+            ),
+            [
+                'sources.sonar: unknown source, did you mean "sonarr"?',
+                'sources.raddar: unknown source, did you mean "radarr"?',
+                "collector.timezone: unknown time zone 'UTX', did you mean \"UTC\"?",
+            ],
+        )
+
+    def test_a_part_that_was_not_read_cleanly_is_not_checked_further(self):
+        # interval_s is refused as text, so its default stands in for it: the range of
+        # http_timeout_s, which is held against interval_s, says nothing of it.
+        self.assertEqual(
+            problems({"collector": {"interval_s": "fast", "http_timeout_s": 50}}),
+            ["collector.interval_s: expected int"],
+        )
+        # The same table with its type right is checked: the timeout is not below the interval.
+        self.assertEqual(
+            problems({"collector": {"interval_s": 30, "http_timeout_s": 50}}),
+            ["collector.http_timeout_s: must be shorter than interval_s"],
+        )
+        # A conditions table that was not read cleanly leaves the check that borrows from its
+        # priority list unjudged: the list may not be what was written.
+        raw = {
+            "conditions": {"priority": ["attack"], "night": {"start": 5}},
+            "sources": {
+                "json": [
+                    {
+                        "name": "ups",
+                        "url": "http://192.0.2.50/api",
+                        "path": "$.a.b",
+                        "test": "missing",
+                        "headline": "UPS",
+                        "as": "disk_full",
+                    }
+                ]
+            },
+        }
+        self.assertEqual(problems(raw), ["conditions.night.start: expected str"])
+        raw["conditions"] = {"priority": ["attack"], "night": {"start": "25:00"}}
+        self.assertEqual(
+            problems(raw),
+            [
+                "conditions.night.start: expected HH:MM, 24-hour",
+                'sources.json[0].as: conditions.priority leaves out "disk_full", so this check '
+                "would never be raised; add it there, or borrow another",
+            ],
+        )
+
+    def test_one_entry_of_a_list_is_checked_beside_another_that_is_wrong(self):
+        good = {"name": "ups", "url": "http://192.0.2.50/api", "path": "$.a.b", "test": "missing"}
+        bad = {**good, "name": "fan", "url": "http://192.0.2.51/api", "enabled": "yes"}
+        got = problems({"sources": {"json": [{**good, "headline": ""}, bad], "wan": {"urls": []}}})
+        self.assertEqual(
+            got,
+            [
+                "sources.json[1].enabled: expected bool",
+                "sources.json[0].headline: required",
+                "sources.json[0].as: required",
+                "sources.wan.urls: must be a non-empty list of URLs",
+            ],
+        )
+
+    def test_the_comparison_of_band_waits_only_for_the_settings_it_compares(self):
+        # a wrong night hour no longer hides it
+        self.assertEqual(
+            problems(
+                {
+                    "conditions": {
+                        "cpu_hot": {"band": 40.0, "pct": 30.0},
+                        "night": {"start": "99:00"},
+                    }
+                }
+            ),
+            [
+                "conditions.night.start: expected HH:MM, 24-hour",
+                "conditions.cpu_hot.band: must be below pct and memory_pct",
+            ],
+        )
+        # nor does one of the other settings of cpu_hot hide it
+        self.assertEqual(
+            problems({"conditions": {"cpu_hot": {"band": 40.0, "pct": 30.0, "window_s": 1}}}),
+            [
+                "conditions.cpu_hot.window_s: must be at least 10",
+                "conditions.cpu_hot.band: must be below pct and memory_pct",
+            ],
+        )
+        # but not while one of the three is out of its range
+        self.assertEqual(
+            problems({"conditions": {"cpu_hot": {"band": 40.0, "pct": 500.0}}}),
+            ["conditions.cpu_hot.pct: must be above 0 and at most 100"],
+        )
+
+    def test_machines_across_wait_for_every_source_and_the_conditions(self):
+        usage = {
+            "name": "boxes",
+            "from": "json",
+            "url": "http://192.0.2.60/api",
+            "cpu": "$.cpu",
+            "machines": [{"name": "NAS", "cpu_pct": 2}],
+        }
+        host = {"host": {"name": "nas"}}
+        across = problems({"sources": {**host, "usage": [usage]}})
+        self.assertEqual(
+            across,
+            [
+                'sources.usage[0].machines[0].name: "NAS" is already the name of [sources.host]',
+                "sources.usage[0].machines[0].cpu_pct: must be above conditions.cpu_hot.band (5)",
+            ],
+        )
+        self.assertEqual(
+            problems({"sources": {**host, "usage": [usage], "wan": {"urls": []}}}),
+            ["sources.wan.urls: must be a non-empty list of URLs"],
+        )
+        self.assertEqual(
+            problems(
+                {"conditions": {"night": {"start": "99:00"}}, "sources": {**host, "usage": [usage]}}
+            ),
+            ["conditions.night.start: expected HH:MM, 24-hour"],
+        )
+        # nor while the conditions are no table, the band being then a default standing in
+        self.assertEqual(
+            problems({"conditions": 5, "sources": {**host, "usage": [usage]}}),
+            ["conditions: expected a table"],
+        )
+        # nor while a source was not read cleanly
+        self.assertEqual(
+            problems({"sources": {**host, "usage": [usage], "sonar": {}}}),
+            ['sources.sonar: unknown source, did you mean "sonarr"?'],
+        )
+
+    def test_two_sources_that_read_one_service_are_found_beside_another_problem(self):
+        one = "http://192.0.2.30:8989"
+        entry = {"name": "four-k", "from": "sonarr", "url": one}
+        same = (
+            "sources.imports[0].url: sonarr at this address is read by [sources.sonarr] already; "
+            "remove one"
+        )
+        raw = {"collector": {"timezone": "Mars/Base"}, "sources": {"sonarr": {"url": one}}}
+        raw["sources"]["imports"] = [entry]
+        self.assertEqual(problems(raw), ["collector.timezone: unknown time zone 'Mars/Base'", same])
+        # an entry that was not read cleanly is not compared
+        raw["sources"]["imports"] = [{**entry, "bogus": 1}]
+        self.assertEqual(
+            problems(raw),
+            [
+                "sources.imports[0].bogus: unknown setting",
+                "collector.timezone: unknown time zone 'Mars/Base'",
+            ],
+        )
+
+    def test_each_entry_of_a_list_stands_alone(self):
+        one = {"name": "hd", "from": "sonarr", "url": "http://192.0.2.31:8989"}
+        two = {"name": "four-k", "from": "sonarr", "url": "ftp://192.0.2.32:8989"}
+        three = {"name": "uhd", "from": "sonarr", "url": "http://192.0.2.33", "every_s": "soon"}
+        self.assertEqual(
+            problems({"sources": {"imports": [one, two, three]}}),
+            [
+                "sources.imports[2].every_s: expected int",
+                "sources.imports[1].url: must start with http:// or https://",
+            ],
+        )
+
+    def test_every_problem_of_a_file_with_several_kinds_is_listed_once_in_reading_order(self):
+        cases = [
+            (
+                {"collector": "fast", "conditions": 5, "sources": []},
+                [
+                    "collector: expected a table",
+                    "conditions: expected a table",
+                    "sources: expected a table",
+                ],
+            ),
+            (
+                {"realm": "x", "conditions": "x", "sources": {"wan": {"urls": []}}},
+                [
+                    "realm: expected a table",
+                    "conditions: expected a table",
+                    "sources.wan.urls: must be a non-empty list of URLs",
+                ],
+            ),
+            (
+                {
+                    "collector": {"interval_s": "fast", "timezone": "Mars/Olympus"},
+                    "conditions": {"night": {"start": "25:00"}, "cpu_hot": {"pct": 0}},
+                },
+                [
+                    "collector.interval_s: expected int",
+                    "conditions.cpu_hot.pct: must be above 0 and at most 100",
+                    "conditions.night.start: expected HH:MM, 24-hour",
+                ],
+            ),
+            (
+                {
+                    "conditions": {
+                        "priority": [["a"], {"b": 1}, 3, "cpu_hot", "cpu_hot"],
+                        "night": {"start": "25:00"},
+                    }
+                },
+                [
+                    "conditions.priority: unknown condition ['a']",
+                    "conditions.priority: unknown condition {'b': 1}",
+                    "conditions.priority: unknown condition 3",
+                    "conditions.priority: 'cpu_hot' listed twice",
+                    "conditions.night.start: expected HH:MM, 24-hour",
+                ],
+            ),
+            (
+                {
+                    "sources": {
+                        "sonar": {},
+                        "host": {"name": 5},
+                        "wan": {"urls": "x"},
+                        "pi": {"ports": []},
+                    }
+                },
+                [
+                    'sources.sonar: unknown source, did you mean "sonarr"?',
+                    "sources.host.name: expected str",
+                    "sources.wan.urls: expected list",
+                    "sources.pi.host: required when the source is enabled",
+                    "sources.pi.ports: must be a non-empty list of port numbers",
+                ],
+            ),
+            (
+                {
+                    "sources": {
+                        "updates": {
+                            "holders": [{"name": 5, "pattern": ["x"]}, {"name": "a"}, 7],
+                        }
+                    }
+                },
+                [
+                    "sources.updates.holders[0].name: expected text",
+                    "sources.updates.holders[0].pattern: expected text",
+                    "sources.updates.holders[1]: needs exactly name and pattern",
+                    "sources.updates.holders[2]: needs exactly name and pattern",
+                ],
+            ),
+            (
+                {"sources": {"json": {"name": "x"}, "imports": [5], "usage": ["x"]}},
+                [
+                    "sources.json: expected [[sources.json]] tables",
+                    "sources.imports: expected [[sources.imports]] tables",
+                    "sources.usage: expected [[sources.usage]] tables",
+                ],
+            ),
+            (
+                {"device": {"name": "x"}, "sources": {"wan": 5}},
+                ["sources.wan: expected a table", "device: expected [[device]] tables"],
+            ),
+            (
+                {
+                    "device": [5, {"name": 5, "kind": 5, "host": 5, "prot": 1}],
+                    "collector": {"intervl_s": 5},
+                },
+                [
+                    'collector.intervl_s: unknown setting, did you mean "interval_s"?',
+                    "device[0]: expected a table",
+                    'device[1].prot: unknown setting, did you mean "port"?',
+                    "device[1].name: 1 to 20 printable ASCII characters, no space at either end",
+                    "device[1].kind: expected str",
+                    "device[1].host: must be an address or a name",
+                    "device[1]: give host with port or ports, or url, and not both",
+                ],
+            ),
+            (
+                {"look": "x", "quiet": {"scenes": [["x"]]}, "scenes": {"cpu": 1}, "economy": []},
+                [
+                    "look: expected a table",
+                    "quiet.scenes: unknown scene ['x']; use battlement, camp, house, yard or "
+                    'smithy, or a long name, "<pack>/<id>"',
+                    "scenes.cpu: unknown condition",
+                    "economy: expected a table",
+                ],
+            ),
+            (
+                {"conditions": {"cpu_hot": {"band": 60, "pct": 40}, "night": {"start": 5}}},
+                ["conditions.night.start: expected str"],
+            ),
+            (
+                {"conditions": {"cpu_hot": {"band": 40, "pct": 30}, "night": {"start": "99:00"}}},
+                [
+                    "conditions.night.start: expected HH:MM, 24-hour",
+                    "conditions.cpu_hot.band: must be below pct and memory_pct",
+                ],
+            ),
+            (
+                {
+                    "sourcs": {},
+                    "colector": {},
+                    "sources": {"hosts": {}, "streams": {"from": "plex", "urll": "x"}},
+                },
+                [
+                    'sourcs: unknown table, did you mean "sources"?',
+                    'colector: unknown table, did you mean "collector"?',
+                    'sources.hosts: unknown source, did you mean "host"?',
+                    'sources.streams.urll: unknown setting, did you mean "url"?',
+                ],
+            ),
+        ]
+        for raw, want in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(problems(raw), want)
+
+    def test_nothing_but_a_config_error_is_raised(self):
+        # Every piece is a different way to be wrong; each is built alone and with every other,
+        # laid over it table by table, with and without credentials to check. Every problem is
+        # listed once.
+        check = {"name": "a", "url": 5, "path": 5, "test": 5, "headline": 5, "as": 5, "show": 5}
+        pieces = [
+            {"collector": "x"},
+            {"collector": {"interval_s": "x"}},
+            {"collector": {"interval_s": 1, "http_timeout_s": 9}},
+            {"collector": {"timezone": "UTX"}},
+            {"collector": {"timezone": ["x"]}},
+            {"collector": {"bogus": 1}},
+            {"conditions": []},
+            {"conditions": {"priority": [["a"], 3, "cpu_hot", "cpu_hot"]}},
+            {"conditions": {"priority": "x"}},
+            {"conditions": {"night": {"start": 5}}},
+            {"conditions": {"cpu_hot": {"band": 40.0, "pct": 30.0}}},
+            {"conditions": {"memory_tight": 5}},
+            {"conditions": {"memory_tight": {"available_pct": [], "window_s": "x"}}},
+            {"sources": []},
+            {"sources": {"sonar": 1}},
+            {"sources": {"wan": 5}},
+            {"sources": {"wan": {"urls": [5]}}},
+            {"sources": {"updates": {"holders": [{"name": 5, "pattern": ["x"]}]}}},
+            {"sources": {"backup": {"timezone": "Europe/Londn", "pattern": "("}}},
+            {"sources": {"json": {}}},
+            {"sources": {"json": [5]}},
+            {"sources": {"json": [check, {**check, "name": "b", "enabled": "yes"}]}},
+            {"sources": {"imports": [{"name": "a", "from": "sonarr", "bogus": 1}]}},
+            {"sources": {"usage": [{"name": "a", "from": "json", "machines": [5]}]}},
+            {"sources": {"host": {"name": 5}}},
+            {"device": {}},
+            {"device": [5, {"name": 5}]},
+            {"realm": 5},
+            {"look": []},
+            {"quiet": {"scenes": [["x"]]}},
+            {"bogus": 1},
+        ]
+
+        def lay(a, b):
+            out = copy.deepcopy(a)
+            for key, value in b.items():
+                if isinstance(out.get(key), dict) and isinstance(value, dict):
+                    out[key] = lay(out[key], value)
+                else:
+                    out[key] = copy.deepcopy(value)
+            return out
+
+        every = [*([p] for p in pieces), *([a, b] for a, b in itertools.combinations(pieces, 2))]
+        for parts in every:
+            raw = {}
+            for part in parts:
+                raw = lay(raw, part)
+            for env in (None, {}):
+                with self.subTest(raw=raw, env=env):
+                    try:
+                        build(copy.deepcopy(raw), env)
+                    except ConfigError as exc:
+                        self.assertEqual(len(exc.problems), len(set(exc.problems)), exc.problems)
+                    else:
+                        self.fail("a broken file was taken")
+
+
+class NearNameTest(unittest.TestCase):
+    """A name that is not known gets the near one, when there is one, and the words it always had
+    when there is not."""
+
+    # (what the name is, how it is written in a file, the message about it, with {} for the name)
+    PLACES: ClassVar[list] = [
+        ("table", lambda n: {n: {}}, "{}: unknown table"),
+        ("source", lambda n: {"sources": {n: {}}}, "sources.{}: unknown source"),
+        ("collector", lambda n: {"collector": {n: 1}}, "collector.{}: unknown setting"),
+        (
+            "conditions",
+            lambda n: {"conditions": {"cpu_hot": {n: 1}}},
+            "conditions.cpu_hot.{}: unknown setting",
+        ),
+        (
+            "section",
+            lambda n: {"sources": {"streams": {"from": "plex", n: "x"}}},
+            "sources.streams.{}: unknown setting",
+        ),
+        (
+            "entry",
+            lambda n: {"sources": {"imports": [{"name": "a", "from": "sonarr", n: "x"}]}},
+            "sources.imports[0].{}: unknown setting",
+        ),
+        (
+            "check",
+            lambda n: {
+                "sources": {
+                    "json": [{"name": "a", "url": "http://192.0.2.50/a", "test": "missing", n: 1}]
+                }
+            },
+            "sources.json[0].{}: unknown setting",
+        ),
+        (
+            "machine",
+            lambda n: {"sources": {"usage": [{"name": "a", "from": "json", "machines": [{n: 1}]}]}},
+            "sources.usage[0].machines[0].{}: unknown setting",
+        ),
+        ("device", lambda n: {"device": [{n: 1}]}, "device[0].{}: unknown setting"),
+        ("display", lambda n: {"display": {n: 1}}, "display.{}: unknown setting"),
+        ("scene", lambda n: {"scenes": {n: "camp"}}, "scenes.{}: unknown condition"),
+        (
+            "priority",
+            lambda n: {"conditions": {"priority": [n]}},
+            "conditions.priority: unknown condition '{}'",
+        ),
+    ]
+
+    def message(self, raw, place):
+        """The problem of a file that is about its name, which is the one with the place in it."""
+        found = [p for p in problems(raw) if p.startswith(place)]
+        self.assertEqual(len(found), 1, problems(raw))
+        return found[0]
+
+    def test_a_mistyped_name_is_offered_the_known_one(self):
+        cases = [
+            ("table", "sourcs", "sources"),
+            ("table", "Collector", "collector"),
+            ("table", "devices", "device"),
+            ("source", "sonar", "sonarr"),
+            ("source", "raddar", "radarr"),
+            ("source", "contaners", "containers"),
+            ("source", "wether", "weather"),
+            ("source", "Host", "host"),
+            ("source", "usages", "usage"),
+            ("collector", "intervall_s", "interval_s"),
+            ("collector", "http_timeout", "http_timeout_s"),
+            ("collector", "outputdir", "output_dir"),
+            ("conditions", "windows_s", "window_s"),
+            ("section", "urll", "url"),
+            ("section", "secrett", "secret"),
+            ("entry", "enable", "enabled"),
+            ("check", "headlne", "headline"),
+            ("check", "pathh", "path"),
+            ("machine", "nme", "name"),
+            ("machine", "cpu_pc", "cpu_pct"),
+            ("device", "prot", "port"),
+            ("device", "refused_count", "refused_counts"),
+            ("display", "headlin", "headline"),
+            ("scene", "disk_ful", "disk_full"),
+            ("scene", "attacks", "attack"),
+            ("priority", "diskfull", "disk_full"),
+            ("priority", "device_dwn", "device_down"),
+            ("priority", "pi_silnt", "pi_silent"),
+        ]
+        for what, typo, near in cases:
+            _, write, words = next(p for p in self.PLACES if p[0] == what)
+            with self.subTest(what=what, typo=typo):
+                place = words.format(typo).split(":")[0]
+                self.assertEqual(
+                    self.message(write(typo), place),
+                    f'{words.format(typo)}, did you mean "{near}"?',
+                )
+                # What is offered is taken where the name was written.
+                self.assertEqual([p for p in problems(write(near)) if "unknown" in p], [])
+
+    def test_a_name_that_is_near_nothing_keeps_its_words(self):
+        nothing = [
+            "foo",
+            "x",
+            "hello",
+            "zzz",
+            "server",
+            "docker",
+            "truenas",
+            "nas",
+            "timeout",
+            "log_level",
+            "debug",
+            "medieval",
+        ]
+        for what, write, words in self.PLACES:
+            for word in nothing:
+                with self.subTest(what=what, word=word):
+                    place = words.format(word).split(":")[0]
+                    found = [p for p in problems(write(word)) if p.startswith(place)]
+                    self.assertEqual(found, [words.format(word)])
+
+    def test_a_removed_or_retired_name_or_one_that_would_be_refused_is_never_offered(self):
+        # cpu_hot's for_s is removed, and is left to its own words when it is written exactly
+        self.assertEqual(
+            problems({"conditions": {"cpu_hot": {"for_ss": 1}}}),
+            ["conditions.cpu_hot.for_ss: unknown setting"],
+        )
+        self.assertEqual(
+            problems({"conditions": {"cpu_hot": {"for_s": 1}}}),
+            [
+                "conditions.cpu_hot.for_s: removed; "
+                "use window_s, the seconds the CPU is averaged over"
+            ],
+        )
+        # memory_tight is read as cpu_hot but retired, and a condition already listed would be
+        # listed twice
+        self.assertEqual(
+            problems({"conditions": {"priority": ["memory_tigh", "cpu_hot", "cpu_hott"]}}),
+            [
+                "conditions.priority: unknown condition 'memory_tigh'",
+                "conditions.priority: unknown condition 'cpu_hott'",
+            ],
+        )
+        # the fail2ban reads no address, so a mistyped url is not offered url, which it refuses
+        self.assertEqual(
+            problems({"sources": {"security": {"from": "fail2ban", "urll": "x"}}}),
+            ["sources.security.urll: unknown setting"],
+        )
+        # a check that has no test refuses the settings of a test, and one with no header its
+        # secret
+        reading = {"name": "a", "url": "http://192.0.2.50/a", "path": "$.a", "show": "{value}"}
+        for typo in ("valu", "secrte"):
+            with self.subTest(typo=typo):
+                self.assertEqual(
+                    problems({"sources": {"json": [{**reading, typo: 1}]}}),
+                    [f"sources.json[0].{typo}: unknown setting"],
+                )
+        self.assertEqual(
+            problems({"sources": {"json": [{**reading, "test": "missing", "headlne": 1}]}}),
+            ['sources.json[0].headlne: unknown setting, did you mean "headline"?'],
+        )
+
+    def test_a_time_zone_is_offered_whatever_its_case_and_read_only_for_a_problem(self):
+        zones = {
+            "UTX": "UTC",
+            "utc": "UTC",
+            "etc/gmt+1": "Etc/GMT+1",
+            "europe/london": "Europe/London",
+            "EUROPE/LONDON": "Europe/London",
+            "Europe/Londn": "Europe/London",
+            "America/NewYork": "America/New_York",
+            "Asia/Tokio": "Asia/Tokyo",
+            "Pacific/Aukland": "Pacific/Auckland",
+        }
+        for name, near in zones.items():
+            with self.subTest(name=name):
+                self.assertEqual(
+                    problems({"collector": {"timezone": name}}),
+                    [f'collector.timezone: unknown time zone {name!r}, did you mean "{near}"?'],
+                )
+        # Europe and America begin many zones: unfinished rather than mistyped
+        for name in ("Mars/Base", "Nowhere", "Europe", "America", "abc", "x", "12345"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    problems({"collector": {"timezone": name}}),
+                    [f"collector.timezone: unknown time zone {name!r}"],
+                )
+        self.assertEqual(
+            problems({"sources": {"backup": {"timezone": "Europe/Londn"}}}),
+            [
+                "sources.backup.timezone: unknown time zone 'Europe/Londn', "
+                'did you mean "Europe/London"?'
+            ],
+        )
+        with mock.patch("zoneinfo.available_timezones") as listed:
+            build({"collector": {"timezone": "Europe/London"}})
+            listed.assert_not_called()
