@@ -890,9 +890,16 @@ first state a page reads hangs at once, and puts each new one in a queue. While 
 with the trophy places, the house in the medieval world, is drawn without it, backdrop and key
 alike. Its `draw` hangs the first of the queue once four things hold: the scene has finished fading
 in (`s.fading`), no warning or critical condition is up, the settings screen is shut (`KW.world.covered`, which `settings.js` sets), and 600 ms have
-passed like that. The trophy is drawn as a moving part until it has landed and then joins the
-backdrop, so the page pays for it only while it moves. With `t=` frozen or less motion asked for
-(`s.still`) the queue is emptied at once. `tn=` holds the last trophy that hangs at one moment of it.
+passed like that. The trophy is drawn in front of the backdrop on its way down. When it lands it joins
+the scene's key, so `sky.js` starts on the backdrop that has it, and that takes many frames of a few
+milliseconds each. Until then the one from before stands in and `backdrop()` sets `s.stale`; while that
+is set `world.js` goes on drawing the trophy on its nail (`hangLive`), under the moving layers. The
+first frame without `s.stale` has the trophy in the backdrop, so it is no longer drawn here. `KW.sky.lit()` draws the
+trophy's still part all the way through the backdrop's own painting, its grade, its light and the fade
+of two states, so no pixel of it changes as it is handed over. Its small canvases go with the last
+trophy drawn so, and a frame with nothing to hang does none of this. With `t=` frozen or less motion
+asked for (`s.still`) the queue is emptied at once. `tn=` holds the last trophy that hangs at one
+moment of it, drawn without the backdrop's light.
 The Decorate page's picture of a scene shows every trophy, those waiting too.
 
 `KW.world.drawLectern(x, y)` draws the lectern as it stands, for the Bestiary tab's banner, and says

@@ -1,7 +1,7 @@
 // Tests for which trophies hang in the house, and where (docs/world-loading.md, The trophies;
 // web/js/world.js, trophiesHung and useKeep): those earned in the order they were earned, what the
-// owner hung or put away before them, the realm off, the trophies of another world, and the moment a
-// new one is hung. Run with:
+// owner hung or put away before them, the realm off, the trophies of another world, the moment a
+// new one is hung, and its landing with the engine and the sky's backdrops. Run with:
 // node --test tests/web/trophies.test.js
 //
 // The page's scripts run under Node in a sandbox with the medieval world's pack. What is earned is
@@ -263,4 +263,139 @@ test('a frozen page and a browser that asks for less motion show it hung, and tn
   const q = page();
   q.earn(0); q.earn(2);
   assert.equal((q.kw.scenes.house.key(stateIn(q.kw, { picture: true })).match(/trophy\d=/g) || []).length, 2);
+});
+
+/* ---- The landing, on the engine ------------------------------------------------------------------
+   The whole page's scripts with the engine and the sky, whose backdrops are painted in slices over
+   many frames, as on a display. Each canvas holds the trophies drawn into it, and run(to, at) draws a
+   frame every 50 ms and returns, for each frame, how much of each trophy shows and how far from its
+   nail: { t, stale, up: { <milestone>: { <dy>: share } } }. at is { <ms>: function }. */
+const ALL = [...fs.readFileSync(path.join(WEB, 'index.html'), 'utf8').matchAll(/<script src="([^"?]+)"><\/script>/g)].map(m => m[1])
+  .filter(f => !f.startsWith('packs/') && !['js/settings.js', 'js/bestiary.js', 'js/demo.js', 'js/main.js'].includes(f));
+function wallPage(phase = 22) {
+  const clock = { now: 0 }, made = [], nails = {};
+  let up = null, stale = false;
+  function canvas() {
+    const cv = { width: 0, height: 0, trophies: [] }, own = { globalAlpha: 1 }, at = { x: 0, y: 0 }, stack = [];
+    const ctx = new Proxy(own, { get(o, k) {
+      if (k in o) return o[k];
+      if (k === 'canvas') return cv;
+      if (k === 'at') return at;
+      if (k === 'getTransform') return () => ({ a: 1, b: 0, c: 0, d: 1, e: at.x, f: at.y });
+      if (k === 'setTransform') return (a, b, c, d, e, f) => { if (typeof a === 'object') [at.x, at.y] = [a.e, a.f]; else [at.x, at.y] = [e, f]; };
+      if (k === 'translate') return (x, y) => { at.x += x; at.y += y; };
+      if (k === 'save') return () => stack.push([at.x, at.y, o.globalAlpha]);
+      if (k === 'restore') return () => { [at.x, at.y, o.globalAlpha] = stack.pop(); };
+      if (k === 'drawImage') return (from, x, y, ...more) => {
+        if (cv !== main || !up || more.length) return;
+        const a = o.globalAlpha, whole = from.backdrop;
+        if (whole) for (const u of Object.values(up)) for (const dy of Object.keys(u)) u[dy] *= 1 - a;
+        for (const [id, py] of from.trophies || []) show(id, y + at.y + py, a, !whole);
+      };
+      return () => ({ addColorStop() {} });
+    } });
+    cv.getContext = () => ctx;
+    made.push(cv);
+    return cv;
+  }
+  const show = (id, y, a, over) => { const dy = y - nails[id], u = (up[id] = up[id] || {}); u[dy] = (u[dy] || 0) * (over ? 1 - a : 1) + a; };
+  const box = vm.createContext({ window: {}, console: { info() {}, warn(l) { throw new Error(l); }, log() {} }, performance: { now: () => (clock.now += 5) }, setTimeout, clearTimeout, document: { createElement: canvas } });
+  const main = canvas();
+  for (const f of ALL) { if (box.window.KW) box.KW = box.window.KW; vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f }); }
+  const kw = once(box.window.KW, ALL), E = kw.engine;
+  kw.hooks = {}; kw.ui = { caption() {} };
+  kw.knight.start([SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/base.pack.json'), 'utf8'))], true, { look: {} }); kw.world.start([MEDIEVAL], true);
+  Object.assign(kw.view, { LW: 960, LH: 600, X0: 0, Y0: 0, HL: -16, HR: 976, HT: -2, SC: 1 });
+  main.width = 960; main.height = 600; E.init(main.getContext('2d'));
+  const decor = plain(kw.scenes.house.decor), draw = kw.pack.drawDecoration, house = kw.scenes.house.draw, paint = kw.scenes.house.paintLayer;
+  kw.pack.drawDecoration = (dec, part, x, y, t, D) => {
+    if (dec.milestone && part === 'still') { const c = D.getCtx(); if (c === main.getContext()) { if (up) { p.raw++; show(dec.milestone, y + c.at.y, 1, true); } } else c.canvas.trophies.push([dec.milestone, y + c.at.y]); }
+    return draw(dec, part, x, y, t, D);
+  };
+  kw.scenes.house.paintLayer = (s, i) => { kw.draw.getCtx().canvas.backdrop = true; paint(s, i); };
+  kw.scenes.house.draw = (t, s) => { stale = !!s.stale; house(t, s); };
+  const sun = Array.from({ length: 3 }, (_, i) => [new Date(2026, 11, 3 + i, 7, 47).getTime(), new Date(2026, 11, 3 + i, 15, 53).getTime()]);
+  const day = new Date(2026, 11, 4).getTime() + phase * 3600000, p = { kw, made, raw: 0, t: 0, now: 'clear', is: 'house',
+    earn(n) { kw.world.useKeep('medieval', null, false, realm(n)); const h = plain(kw.world.keep.trophies.hung); for (const at of Object.keys(h)) nails[h[at].split('trophy.')[1]] = decor[at].y; },
+    run(ms, at = {}) {
+      const out = [], from = p.t;
+      for (; p.t < from + ms; p.t += 50) {
+        for (const k of Object.keys(at)) if (p.t - from >= +k) { at[k](); delete at[k]; }
+        E.input.w = kw.state.IDLE; E.input.is = p.is; E.input.sky = { off: false, sun, now: p.now, wind: 'calm', clock: day + p.t, flash: false, ago: null };
+        up = {}; stale = false; E.draw(p.t);
+        out.push({ t: p.t - from, stale, house: p.is === 'house', up }); up = null;
+      }
+      return out;
+    } };
+  return p;
+}
+/* Holds that from its first frame the trophy id shows in every frame of L, whole and in one place. */
+function whole(L, id, says) {
+  const from = L.findIndex(f => f.up[id]);
+  assert.ok(from >= 0, says + ': it comes');
+  for (const f of L.slice(from)) if (f.house) {
+    const at = Object.entries(f.up[id] || {}).filter(([, a]) => a > 1e-9);
+    assert.ok(at.length === 1 && at[0][1] > 1 - 1e-9, `${says}, ${id}, ${f.t - L[from].t} ms after its first frame: ${JSON.stringify(f.up[id] || 'gone')}`);
+  }
+  return L.slice(from);
+}
+
+test('a trophy that lands stays in sight, whole and in one place, until the backdrop that has it is on the wall', () => {
+  // at night, by day, and as the day turns to dusk, with two backdrops blended
+  for (const [says, hour] of [['night', 22], ['day', 12], ['a fade', 15.39]]) {
+    const p = wallPage(hour);
+    p.earn(1); p.run(3000); p.earn(2);
+    const L = whole(p.run(4000), ORDER[1], says), rest = L.filter(f => f.up[ORDER[1]][0]);
+    assert.ok(rest.filter(f => f.stale).length > 3, says + ': the backdrop takes its time');
+    assert.deepEqual([L[0], L.find(f => f.up[ORDER[1]][2])].map(f => Object.keys(f.up[ORDER[1]])), [['-26'], ['2']], says + ': it drops, and sits past its nail');
+    assert.equal(p.raw, 0, says + ': always in the light of the backdrop');
+    assert.ok(!rest.at(-1).stale && L.at(-1).up[ORDER[0]], says);
+  }
+  // the light changes as it drops, as it lands and as it glints
+  for (const ms of [800, 1200, 1500]) {
+    const p = wallPage();
+    p.earn(1); p.run(3000); p.earn(2);
+    whole(p.run(5000, { [ms]: () => { p.now = 'rain'; } }), ORDER[1], 'rain at ' + ms);
+  }
+  // three in a row, none lost as the next one's backdrop is painted
+  const q = wallPage();
+  q.earn(1); q.run(3000); q.earn(4);
+  const M3 = q.run(8000);
+  for (const id of ORDER.slice(1, 4)) whole(M3, id, 'three in a row');
+  // the house left just after it landed, and come back to
+  const r = wallPage();
+  r.earn(1); r.run(3000); r.earn(2);
+  whole(r.run(6000, { 1300: () => { r.is = 'camp'; }, 2500: () => { r.is = 'house'; } }), ORDER[1], 'left');
+});
+
+test('with nothing to hang a frame asks the sky for no trophy, and after a landing no canvas is made or kept for one', () => {
+  // as the day turns to dusk, when a trophy is laid twice, the second time in part
+  const p = wallPage(15.39), lit = p.kw.sky.lit;
+  let held = null, asked = 0;
+  p.kw.sky.lit = (m, ...a) => { held = m; asked++; const ok = lit(m, ...a); assert.equal(p.kw.draw.getCtx().globalAlpha, 1); return ok; };
+  p.earn(2); p.run(3000);
+  assert.equal(asked, 0);
+  p.earn(3); p.run(4000);
+  assert.ok(asked > 0);
+  assert.equal(held.size, 0);
+  const was = [asked, p.made.length];
+  p.run(2000);
+  assert.deepEqual([asked, p.made.length], was);
+  // held by tn= it is drawn as a moving part is
+  p.kw.hooks.hang = 200; p.raw = 0; p.run(100);
+  assert.ok(p.raw > 0);
+  assert.equal(asked, was[0]);
+});
+
+test('a scene whose sky is not drawn hangs a trophy the same, and one slow frame past the glint does not lose it', () => {
+  const p = wallPage();
+  p.earn(1); p.run(3000);
+  p.kw.world.skyFell = () => {}; p.kw.sky.fail('house', new Error('a test'));
+  p.earn(2);
+  whole(p.run(4000), ORDER[1], 'no sky');
+  assert.ok(p.raw > 0);
+  const q = wallPage();
+  q.earn(1); q.run(3000); q.earn(2);
+  const L = q.run(1000); q.t += 930;
+  whole(L.concat(q.run(3000)), ORDER[1], 'a slow frame');
 });
