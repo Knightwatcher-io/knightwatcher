@@ -43,7 +43,7 @@ realm's ten priced decorations, the currency, crowns, and a counting corner in e
 was signed on 15 December. Version 0.14.0, of format 1.8, puts the tally in the corner's place and
 was signed on 16 December. Version 0.15.0, of format 1.9, adds the creatures, the stages they play,
 the thirteen trophies with their places in the house and the lectern, and was signed on 16 December.
-Version 0.15.1, which words a finished backup's caption `BACKUP SAFE`, awaits its signature.
+Version 0.15.1, which words a finished backup's caption `BACKUP SAFE`, was signed on 16 December.
 Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
 alone.
 
@@ -1245,7 +1245,7 @@ cobweb; it was signed on 16 December. Version 0.15.0, of format `[1, 9]`, adds t
 the stages of the battlement, the cellar and the house, the thirteen trophies with their six places,
 the lectern and the palette set `bestiary`, and moves the house's tally from the wall over the side
 table, where the trophies now hang, to the beam left of the weapon; it was signed on 16 December. Version 0.15.1 words a finished backup's
-caption `BACKUP SAFE {at}`, which was `STORES SAFE {at}`; it awaits its signature. A
+caption `BACKUP SAFE {at}`, which was `STORES SAFE {at}`; it was signed on 16 December. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s
