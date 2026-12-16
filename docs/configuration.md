@@ -759,7 +759,7 @@ The realm, the knight's purse and shop: on or off, and everything free to place.
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `enabled` | `true` or `false` | `true` | household | Whether the knight earns, keeps a purse and shops. false turns the realm off: no tally on the wall, no earning, no shop, and the realm file is left as it is; true again resumes from it, with no pay for the time it was off. Items already bought stay where they hang. |
+| `enabled` | `true` or `false` | `true` | household | Whether the knight earns, keeps a purse and shops. false turns the realm off: no tally and no lectern on the walls, no earning, no shop and no counting of creatures or towards trophies, and the realm file is left as it is; true again resumes from it, with no pay for the time it was off. Items already bought stay where they hang. |
 | `open` | `true` or `false` | `false` | household | Whether every item is free to place. true opens the stores: the knight does not shop and nothing is bought, while earning and renown go on. |
 
 ### Providers
@@ -1729,12 +1729,12 @@ sleep_times = 0              # nothing earned at night
 ```
 
 `[realm]` holds the realm's two switches, set here or on the admin page, never on a wall.
-`enabled = false` turns the realm off: no tally on the wall, no earning and no shop. The items
-bought stay where they hang, and the Decorate page still moves them. The collector leaves the realm
-file as it is, so turning it on again resumes from the same purse, with nothing paid for the time it
-was off. `open = true` makes every item free to place: the
-knight stops shopping and nothing is bought, while earning, renown and the milestones go on, so
-turning it off again finds the purse as it would have been.
+`enabled = false` turns the realm off: no tally and no lectern on the walls, no earning, no shop, and no
+counting of creatures or towards trophies. The items bought stay where they hang, and the Decorate
+page still moves them. The collector leaves the realm file as it is, so turning it on again resumes
+from the same purse, with nothing paid for the time it was off. `open = true` makes every item free
+to place: the knight stops shopping and nothing is bought, while earning, renown and the milestones
+go on, so turning it off again finds the purse as it would have been.
 
 ```toml
 [realm]

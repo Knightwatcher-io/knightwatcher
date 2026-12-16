@@ -68,7 +68,7 @@ test('kw.medieval gives the word set words.medieval as designed', () => {
     name: 'Medieval', watcher: 'the knight', currency: { one: 'crown', many: 'crowns' },
     labels: { watcher: 'The knight', patron: 'The monarch', build: 'Build', tabard: 'Tabard', plume: 'Plume', helmet: 'Helmet', foe: 'Foe', critter: 'Pest', pet: 'The cat' },
     quiet: { quiet: ['ALL QUIET'], up: ['{n} up'], backup: ['backup {at}'], ads: ['{n} ads slain', '{short} ads slain', '{short} slain'] },
-    captions: { ip_banned: ['BANISHED {addr} · {jail}', 'BANISHED {addr}'], import: ['DELIVERED · {title}'], backup_done: ['STORES SAFE {at}'] } } });
+    captions: { ip_banned: ['BANISHED {addr} · {jail}', 'BANISHED {addr}'], import: ['DELIVERED · {title}'], backup_done: ['BACKUP SAFE {at}'] } } });
   const s = started(), w = s.W.words;
   assert.deepEqual(plain(w), Object.assign({ source: 'pack', set: 'words.medieval', faults: [] }, plain(r.data.words['words.medieval'])));
 });
@@ -160,7 +160,7 @@ test('each caption from the medieval words', () => {
   const s = started(), C = (type, parts) => s.W.caption(type, parts, 'OWN');
   assert.equal(C('ip_banned', { addr: '203.0.113.77', jail: 'sshd' }), 'BANISHED 203.0.113.77 · sshd');
   assert.equal(C('import', { title: 'The Gull Ledger S02E04' }), 'DELIVERED · The Gull Ledger S02E04');
-  assert.equal(C('backup_done', { at: '03:12' }), 'STORES SAFE 03:12');
+  assert.equal(C('backup_done', { at: '03:12' }), 'BACKUP SAFE 03:12');
   // a ban with no jail passes over the template that needs one
   assert.equal(C('ip_banned', { addr: '203.0.113.77' }), 'BANISHED 203.0.113.77');
   assert.equal(C('ip_banned', { addr: '203.0.113.77', jail: '' }), 'BANISHED 203.0.113.77');
@@ -217,8 +217,8 @@ test('join: the limits are the collector\'s, 52 for the quiet line and 44 for a 
   assert.equal(len(s.W.quietLine(at(33), '')), 52);
   assert.equal(s.W.quietLine(at(34), ''), 'ALL QUIET');
   // a caption at 44 and at 45
-  assert.equal(s.W.caption('backup_done', { at: 'y'.repeat(32) }, ''), 'STORES SAFE ' + 'y'.repeat(32));
-  assert.equal(s.W.caption('backup_done', { at: 'y'.repeat(33) }, ''), 'STORES SAFE ' + 'y'.repeat(31) + '…');
+  assert.equal(s.W.caption('backup_done', { at: 'y'.repeat(32) }, ''), 'BACKUP SAFE ' + 'y'.repeat(32));
+  assert.equal(s.W.caption('backup_done', { at: 'y'.repeat(33) }, ''), 'BACKUP SAFE ' + 'y'.repeat(31) + '…');
 });
 
 test('join: characters are counted by code point, and runs of white space are made single, as the collector does', () => {
@@ -348,7 +348,7 @@ test('compileOverlay takes only colours and a font the engine ships, and makes t
 test('a dev page takes the words and the overlay from kw.medieval unsigned, and adds no line for them', () => {
   const s = started();
   assert.deepEqual([s.W.words.source, s.W.overlay.source], ['pack', 'pack']);
-  assert.deepEqual(s.lines, [['info', 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.15.0, unsigned']]);
+  assert.deepEqual(s.lines, [['info', 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.15.1, unsigned']]);
 });
 
 test('a deployed page refuses kw.medieval unsigned: the collector\'s text and display.css\'s colours, until it is signed', () => {
@@ -381,7 +381,7 @@ test('words or an overlay that fail to compile are the code\'s, each with a line
   assert.deepEqual(s.lines, [
     ['warn', 'knightwatcher: the words are the collector\'s: the word set words.medieval could not be compiled: words.words.medieval.quiet.ads: is not a list of templates'],
     ['warn', 'knightwatcher: the overlay is drawn from code: the overlay overlay.phosphor could not be compiled: overlays.overlay.phosphor.font: the font "comic" is not built in this engine yet'],
-    ['info', 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.15.0, unsigned']]);
+    ['info', 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.15.1, unsigned']]);
   assert.equal(s.W.quietLine(quiet('4,812', '4,812'), 'OWN'), 'OWN');
 });
 
@@ -425,7 +425,7 @@ test('the demo\'s three events carry the collector\'s text and parts, and show t
     goblin: { name: 'IP banned', type: 'ip_banned', text: 'BANNED 203.0.113.77 · sshd', parts: { addr: '203.0.113.77', jail: 'sshd' } },
     crate: { name: 'Import', type: 'import', text: 'IMPORTED · Saltmarsh Wardens S02E04', parts: { title: 'Saltmarsh Wardens S02E04' } },
     feast: { name: 'Backup done', type: 'backup_done', text: 'BACKUP DONE 03:12', parts: { at: '03:12' } } });
-  assert.deepEqual(['goblin', 'crate', 'feast'].map(D.captionOf), ['BANISHED 203.0.113.77 · sshd', 'DELIVERED · Saltmarsh Wardens S02E04', 'STORES SAFE 03:12']);
+  assert.deepEqual(['goblin', 'crate', 'feast'].map(D.captionOf), ['BANISHED 203.0.113.77 · sshd', 'DELIVERED · Saltmarsh Wardens S02E04', 'BACKUP SAFE 03:12']);
   // the demo's events are types the state file maps to the same acts
   for (const [act, e] of Object.entries(D.EVENTS)) assert.equal(s.KW.state.EVENTS[e.type], act);
   // without the words, as on a deployed page before the signing run, the collector's text

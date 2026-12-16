@@ -902,7 +902,7 @@
       "settings": [
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Realm", "label": "The realm" } }, "editable": true,
-          "help": "Whether the knight earns, keeps a purse and shops. false turns the realm off: no tally on the wall, no earning, no shop, and the realm file is left as it is; true again resumes from it, with no pay for the time it was off. Items already bought stay where they hang." },
+          "help": "Whether the knight earns, keeps a purse and shops. false turns the realm off: no tally and no lectern on the walls, no earning, no shop and no counting of creatures or towards trophies, and the realm file is left as it is; true again resumes from it, with no pay for the time it was off. Items already bought stay where they hang." },
         { "key": "open", "type": "boolean", "default": false, "scope": "household",
           "gui": { "admin": { "section": "Realm", "label": "Every item free to place" } }, "editable": true,
           "help": "Whether every item is free to place. true opens the stores: the knight does not shop and nothing is bought, while earning and renown go on." }

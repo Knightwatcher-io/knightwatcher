@@ -512,7 +512,7 @@ hundred pixels on the ground under the headline, so a difference there alone is 
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.15.0 are both
+from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.15.1 are both
 signed. A page of either kind refuses a pack whose signature fails, so a pack changed after
 signing draws the medieval world from code, with no decorations and no tally, until its next signing
 run. To shoot a changed pack before it is signed, copy `web/` outside the repository, take the signature off the copy's medieval pack with

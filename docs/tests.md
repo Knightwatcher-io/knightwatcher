@@ -65,7 +65,7 @@ shorter commands below leave the wrapper out.
 | `tests/tools/sign-pack.test.js` | the signing tool, and the shipped packs' signatures |
 | `tests/site/build.test.mjs` | the website's build: every page with its nav and footer and the demo (no `admin/` or `data/`, stamped with the commit, never `dev`, the stamp the same as `server/stamp.py`'s), the home page's demo buttons and highlights, the legal pages against `legal/`, the Web Analytics snippet on every page but the demo and the 404 page, `_headers`, no outside host in the demo but the links to the source, to Open-Meteo and to its licence, and the local preview |
 | `tests/site/frame.test.mjs` | the demo's frame on the home page: it covers a small window while the demo's settings are open, opened by the button or by a press and hold, at each limit of the cramped window (900 wide, 500 tall, a finger) and past it, covers a window that narrows with them open and stays covered until they close, makes the page behind inert and lifts it again (on a reload or an unreadable frame too, leaving what was inert before), moves focus into the frame and back to the button, and stays in its place in a desktop's window |
-| `tests/site/docs.test.mjs` | the website's docs and Supported Feeds: the docs' index from `docs/README.md` and the build stopping on an index it cannot read, a page for every doc, a file of `docs/` the list leaves out under More, every link between the site's pages and every anchor landing, every link to the repository naming a file that is there, and the services read from the provider files |
+| `tests/site/docs.test.mjs` | the website's docs and Supported Services: the docs' index from `docs/README.md` and the build stopping on an index it cannot read, a page for every doc, a file of `docs/` the list leaves out under More, every link between the site's pages and every anchor landing, every link to the repository naming a file that is there, and the services read from the provider files |
 | `tests/site/markdown.test.mjs` | the markdown renderer of the docs and the legal pages: escaping, links, GitHub's heading ids, nested and numbered lists, tables and their escaped pipes, fenced code, comments left out, and everything outside its subset refused |
 | `tests/site/worker.test.mjs` | the website's Worker, the redirect from `www` and the headers it sets, and `wrangler.jsonc` |
 | `tests/collector/test_cli.py` | `--check-config`, its warnings of old settings read in today's terms, `--once` and `--health`; `--once` writing the realm's section from its file and no realm file, with the shipped pack's wish list, and the realm off |
@@ -736,7 +736,7 @@ line by line, and that ten kinds of broken or missing index each stop the build,
 with the last build left in place; that every doc has its page, with every doc at its side, and the
 index none of its own; that a file of `docs/` the index leaves out appears under More; that every link between the site's
 pages lands and every anchor names a heading that is there, and every link to the repository on
-GitHub names a file or folder that is there; that Supported Feeds lists every provider file by
+GitHub names a file or folder that is there; that Supported Services lists every provider file by
 kind, with the `_basic` variants shown with their base, that a new provider file shows up and one
 of an unknown kind stops the build; and that the docs' pages hold no inline script or style.
 `tests/site/markdown.test.mjs` holds the renderer to its subset, its escaping and GitHub's heading
@@ -995,7 +995,7 @@ rings before the devices), the bed and the screen, the keyframes' tracks, the re
 and the pegs, format 1.3's quench, bellows and `pump` (read in 1.3 alone, refused by name in 1.1
 and 1.2, `pump` only in a moving or over layer of a scene with bellows, its coefficient on eighths),
 and that what the compiler does not build yet is refused by name. It holds the pack to version
-0.15.0 at format 1.9 and under nine tenths of 1 MiB, with the costs of its starter set, the preset's
+0.15.1 at format 1.9 and under nine tenths of 1 MiB, with the costs of its starter set, the preset's
 `keep`, owning all eight, and each scene's decor places, trophy places, tally and lectern with their
 reserve in its counts.
 
