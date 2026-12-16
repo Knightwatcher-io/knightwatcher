@@ -248,7 +248,7 @@ class CollectorAgreesTest(unittest.TestCase):
             set(config.CONDITION_DEFAULTS), {"priority", "clear_after_s", *config.CONDITION_IDS}
         )
         self.assertEqual(config.DEFAULT_TABLES, ("look", "display", "quiet", "scenes", "economy"))
-        self.assertEqual(config.REALM_DEFAULTS, {"enabled": True, "open": False})
+        self.assertEqual(config.REALM_DEFAULTS, {"enabled": True, "open": False, "report": True})
         for key, values in config.LOOK_CHOICES.items():
             self.assertEqual(list(values), schema.setting("look", key)["values"])
         c = config.build({})

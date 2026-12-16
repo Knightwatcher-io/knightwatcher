@@ -2,7 +2,8 @@
 
 It holds the purse, renown, the items owned and the knight's own placements, what earn.py keeps
 between polls (the day on watch, what the bounties compare, the day's tallies) and what bestiary.py
-keeps (the creatures met, its counts and streaks, the trophies), at version 1:
+keeps (the creatures met, its counts and streaks, the trophies) and diary.py's open day, night and
+closed days not yet in the chronicle (collector/realm/chronicle.py), at version 1:
 
     {"v": 1, "created": "2026-12-20T18:00:04Z", "purse": {"crowns": 412, "carry": 377315},
      "earned": 1532, "renown": {"days": 3, "fixes": 2},
@@ -10,19 +11,22 @@ keeps (the creatures met, its counts and streaks, the trophies), at version 1:
      "knight": {"medieval": {"camp": {"decor2": "kw.medieval/tankard"}}},
      "watch": {...}, "track": {...}, "today": {...},
      "answered": [{"id": "<32 hex>", "result": "bought", "at": "2026-12-21T09:12:40Z"}],
-     "admin": null, "bestiary": {...}}
+     "admin": null, "bestiary": {...}, "diary": {...}}
 
 Money is whole numbers: the purse's crowns, and its carry in millionths of a crown. Keys this
 version does not know are kept as they are, so a later piece's sections survive a downgrade. A file
-with no `bestiary`, such as one written by 0.7.0, is whole: the next poll starts the section.
+with no `bestiary` or no `diary`, such as one written by 0.7.0, is whole: the next poll starts the
+section. The name the owner gave a check of [[sources.json]] is never written: in `track`, which
+only the running collector compares, its id is `check`.
 
 read() takes a file in one of three ways. One that reads is used, each field out of range mended
 to its empty value (an entry of a list dropped alone) and named in the problems it returns. One of
 a newer version is left as it is, and the caller earns and writes nothing while it stands. One
 that cannot be read (not JSON, not an object, a field of the wrong type, larger than MAX_FILE) is
 damaged: load() sets it aside as realm.damaged-<time>.json and starts from the day's copy,
-realm.yesterday.json, when that reads, or else from an empty realm. A `bestiary` of the wrong form
-never makes a file damaged: it is mended, or starts again, and the purse stands. The watch matters
+realm.yesterday.json, when that reads, or else from an empty realm. A `bestiary` or a `diary` of
+the wrong form never makes a file damaged: it is mended, or starts again, and the purse stands. The
+watch matters
 more than the purse, so nothing here ever stops the collector.
 
 check() is every problem of a realm, mended or not, for the bundled server's restore, which takes
@@ -53,7 +57,7 @@ from typing import Any
 
 from collector import text
 from collector.config import LONG_NAME
-from collector.realm import bestiary, earn
+from collector.realm import bestiary, diary, earn
 from collector.store import read_small
 
 FILE = "realm.json"
@@ -117,7 +121,8 @@ def _ts(value: Any) -> bool:
 
 
 # What each field must be for the file to read at all: its JSON type, or None for null as well.
-# `bestiary` is not among them: a broken one is no reason to set the purse aside (_mend).
+# `bestiary` and `diary` are not among them: a broken one is no reason to set the purse aside
+# (_mend).
 _TYPES: dict[str, tuple[type, ...]] = {
     "v": (int,),
     "created": (str,),
@@ -157,9 +162,10 @@ def _type_problems(realm: Any) -> list[str]:
 def _mend(realm: dict[str, Any], now: dt.datetime) -> tuple[dict[str, Any], list[str]]:
     """A realm whose fields have their types, with each field out of range mended: a number to
     0, an entry of a list or a placement dropped alone, earn.py's own sections dropped whole (so
-    the day on watch starts again, not clean), the bestiary as bestiary.mend puts it right. Returns
-    the realm and what was mended."""
-    out = copy.deepcopy({key: value for key, value in realm.items() if key != "bestiary"})
+    the day on watch starts again, not clean), the bestiary and the diary as their own mend() puts
+    them right. Returns the realm and what was mended."""
+    kept = {"bestiary": bestiary.mend, "diary": diary.mend}
+    out = copy.deepcopy({key: value for key, value in realm.items() if key not in kept})
     said: list[str] = []
     base = empty(now)
     for key in ("purse", "earned", "renown", "owned", "knight", "answered", "admin", "created"):
@@ -246,11 +252,12 @@ def _mend(realm: dict[str, Any], now: dt.datetime) -> tuple[dict[str, Any], list
         if key in out and not ok(out[key]):
             said.append(f"{key} is not as earning keeps it, so it starts again")
             del out[key]
-    if "bestiary" in realm:
-        book, lines = bestiary.mend(realm["bestiary"])
-        if book is not None:
-            out["bestiary"] = book
-        said += lines
+    for key, mend in kept.items():
+        if key in realm:
+            section, lines = mend(realm[key])
+            if section is not None:
+                out[key] = section
+            said += lines
     return out, said
 
 
@@ -335,7 +342,11 @@ def read(path: str, now: dt.datetime) -> tuple[dict[str, Any] | None, str, list[
 
 
 def dump(realm: dict[str, Any]) -> bytes:
-    """The bytes of a realm file."""
+    """The bytes of a realm file, the checks' names left out of `track`."""
+    track = realm.get("track")
+    if isinstance(track, dict) and isinstance(track.get("faults"), list):
+        ids = [f.partition(":")[0] if isinstance(f, str) else f for f in track["faults"]]
+        realm = {**realm, "track": {**track, "faults": ids}}
     return (json.dumps(realm, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
 
 

@@ -1363,15 +1363,17 @@ class LoadTest(unittest.TestCase):
                 },
             },
         )
-        self.assertEqual(c.realm, {"enabled": True, "open": False})
+        self.assertEqual(c.realm, {"enabled": True, "open": False, "report": True})
 
 
 class RealmConfigTest(unittest.TestCase):
     def test_the_realms_switches_and_rates(self):
         c = build({})
-        self.assertEqual((c.realm, c.defaults["economy"]), ({"enabled": True, "open": False}, {}))
+        self.assertEqual(
+            (c.realm, c.defaults["economy"]), ({"enabled": True, "open": False, "report": True}, {})
+        )
         c = build({"realm": {"enabled": False}, "economy": {"sleep_times": 0, "day_bonus": 75.5}})
-        self.assertEqual(c.realm, {"enabled": False, "open": False})
+        self.assertEqual(c.realm, {"enabled": False, "open": False, "report": True})
         self.assertEqual(c.defaults["economy"], {"sleep_times": 0, "day_bonus": 75.5})
 
     def test_a_rate_out_of_range_or_a_switch_of_the_wrong_type_is_refused(self):

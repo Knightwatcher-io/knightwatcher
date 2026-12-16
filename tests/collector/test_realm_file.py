@@ -111,6 +111,14 @@ class ReadTest(Folder):
         self.assertEqual(got["trophies"], {"wall": ["kw.medieval/goblin-ear"]})
         self.assertEqual(got["purse"]["gems"], 3)
 
+    def test_a_checks_name_is_not_written(self):
+        faults = ["check:heron", "disk_full"]
+        kept = realm(track={"updating": False, "streams": 1, "faults": faults})
+        self.assertNotIn(b"heron", realm_file.dump(kept))
+        self.assertEqual(kept["track"]["faults"], faults, "the collector's own stands")
+        got = json.loads(realm_file.dump(kept))
+        self.assertEqual(got, realm(track={**kept["track"], "faults": ["check", "disk_full"]}))
+
     def test_a_new_realm_is_whole_and_reads(self):
         new = realm_file.empty(T0)
         self.assertEqual(realm_file.check(new), [])

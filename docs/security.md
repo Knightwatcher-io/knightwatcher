@@ -38,17 +38,27 @@ tools/check-private.sh --history
 ## The collector's privileges
 
 The collector reads and never writes, except for its output folder (`state.json`,
-`credentials.json` and `realm.json`, a copy of the realm file for the admin page's download) and
+`credentials.json`, `realm.json`, a copy of the realm file for the admin page's download, and
+`chronicle.json`, a copy of the chronicle for the walls) and
 its memory folder (`memory.json`, its lock, `install.json`, the usage counts' install id, made only
 when they are on, and the realm file, `realm.json`, with `realm.yesterday.json`, the day's copy,
 `realm.previous.json`, the file as it stood before the admin page's last restore or reset, and a
-damaged file set aside as `realm.damaged-<time>.json`). The realm file holds crowns, counts, item
-names and when each was bought, which creatures were met, when first and how often, and the
-milestones reached with their dates, and nothing private. Those dates say when the household was
-first attacked or first lost its line. `state.json` gives them in its `realm` too, to anyone who can
-open the wall. The copy in the output folder may therefore be served by a web server of the owner's
-own; the bundled server serves it to the admin page alone, signed in. The packs in the output
-folder's `packs/` are put there by the operator: the collector leaves them alone.
+damaged file set aside as `realm.damaged-<time>.json`; and the chronicle, `chronicle.json`, with
+`chronicle.previous.json` and `chronicle.damaged-<time>.json` in the same way). The realm file holds
+crowns, counts, item names and when each was bought, which creatures were met, when first and how
+often, and the milestones reached with their dates, and the counts and the faults of the last day
+and night, with no name, address or title. Those dates say when the household was first attacked or
+first lost its line. `state.json` gives them in its `realm` too, to anyone who can open the wall.
+The copy in the output folder may therefore be served by a web server of the owner's own; the
+bundled server serves it to the admin page alone, signed in. The packs in the output folder's
+`packs/` are put there by the operator: the collector leaves them alone.
+
+The chronicle holds counts, dates, condition ids, levels and times: a year of days, then a line a
+month. It has no headline or detail of a condition, no name of a device, a container or a check, no
+address and no title. It does say when the line was down, when a disk was full and how many streams
+ended on which day, and the bundled server gives it at `/data/chronicle.json` to anyone who can open
+the wall, as it gives `state.json`. A reset of the realm on the admin page starts another, and
+`[realm] enabled = false` adds nothing more to it.
 
 - It has no Docker socket. Container state comes from a Docker API proxy that allows read calls
   alone. [Installing](./install.md#a-docker-api-proxy-for-the-containers) has a recipe for one,
@@ -247,8 +257,9 @@ port, so it gets less than the collector:
   that way.
 - No other site may frame the admin page or its API (`frame-ancestors 'none'` and
   `X-Frame-Options: DENY`), so it cannot be clickjacked.
-- It serves the page's files from memory, looked up by name, and two kinds of file from the
-  output folder, so no address reaches anything else; the tests try the usual ways.
+- It serves the page's files from memory, looked up by name, and from the output folder
+  `state.json`, `chronicle.json` and the packs alone, so no address reaches anything else; the tests
+  try the usual ways.
 - A display's post to `api/displays` is an id of 32 hex characters in a body of at most 256
   bytes, under the same origin check. It records the id as seen and nothing else; the store keeps
   at most 1,000 ids, is written at most once a minute, is never served, and no post is logged.
@@ -262,11 +273,11 @@ port, so it gets less than the collector:
 - Spending the realm's crowns from a wall needs no password, as changing the look needs none: an
   order to `api/realm/buy` is an id of 32 hex characters and an item's long name, in a body of at
   most 256 bytes, under the same origin check, and anyone who reaches the server can send one, as
-  anyone can change the rates. The realm holds no real money, and its two switches, the realm on
-  and everything open, are set in `config.toml` or on the admin page, never from a wall. The
-  server checks an order's form alone and appends it to `orders.json` in its folder; at most 16
-  wait, each dropped once the state file answers it or after ten minutes, and a refused order is
-  not logged.
+  anyone can change the rates. The realm holds no real money, and its switches, the realm on,
+  everything open and the night's report, are set in `config.toml` or on the admin page, never from
+  a wall. The server checks an order's form alone and appends it to `orders.json` in its folder; at
+  most 16 wait, each dropped once the state file answers it or after ten minutes, and a refused
+  order is not logged.
 - The server writes two files the collector reads for the realm: `orders.json`, the walls' orders,
   and `realm-admin.json`, a restore or a reset sent from the admin page, signed in. A restore is
   taken only when the collector's own check of the realm file finds no problem; a reset only as

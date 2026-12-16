@@ -385,7 +385,7 @@
     display: 'How every display shows the words. The same settings as each wall\'s settings screen.',
     quiet: 'The scenes that take turns while all is quiet, for every display. The same settings as each wall\'s settings screen.',
     scenes: 'Where the knight acts out the conditions that more than one scene can play. The same settings as each wall\'s settings screen.',
-    realm: 'The knight\'s purse and shop. The knight earns crowns by keeping watch and buys from the wish list; the owner buys from a wall. The two switches are the collector\'s, set in config.toml or here and never on a wall. The rates are shared settings, saved for the whole household as the household look is, and the collector earns at them from its next poll.',
+    realm: 'The knight\'s purse and shop. The knight earns crowns by keeping watch and buys from the wish list; the owner buys from a wall. The three switches are the collector\'s, set in config.toml or here and never on a wall. The rates are shared settings, saved for the whole household as the household look is, and the collector earns at them from its next poll.',
     env: 'What .env holds, by name. Its values never reach this page: the credentials go to the collector alone, and the admin page is told only whether each is there. Change .env beside compose.yaml, then run docker compose up -d.'
   };
 

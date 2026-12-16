@@ -5,8 +5,9 @@ It serves six things and nothing else:
   - the page, the files of web/ as the image holds them (stamped with their version by
     server/stamp.py), read into memory once at start, so that an address is looked up by name and
     can never reach a file outside them;
-  - the collector's output, from its folder mounted read-only: data/state.json, and the packs put
-    in its packs folder, served at data/packs/, each by a plain name;
+  - the collector's output, from its folder mounted read-only: data/state.json, the realm's closed
+    days at data/chronicle.json, and the packs put in its packs folder, served at data/packs/,
+    each by a plain name;
   - the shared settings at api/settings: GET gives them, PUT replaces one or more sections (see
     server/store.py);
   - the admin page's API under api/admin/, behind the admin password (see server/admin.py); the
@@ -68,6 +69,8 @@ PORT = 8080
 
 API = "/api/settings"
 MAX_BODY = 16 * 1024
+# The realm's closed days, which a page asks for when its chronicle is opened.
+CHRONICLE = "/data/chronicle.json"
 # Where a page posts its display id: POST alone.
 DISPLAYS = "/api/displays"
 # Where a wall's Shop tab posts the owner's order: POST alone.
@@ -174,11 +177,11 @@ def load_web(folder: str) -> dict[str, tuple[bytes, str, str]]:
 
 
 def read_data(out: str, address: str) -> tuple[bytes, str] | None:
-    """A file of the collector's output for an address under /data/, or None. Only state.json and
-    a .json file by a plain name in packs/ are served; a link, a folder or a file larger than
-    MAX_DATA is not."""
-    if address == "/data/state.json":
-        path = os.path.join(out, "state.json")
+    """A file of the collector's output for an address under /data/, or None. Only state.json,
+    chronicle.json and a .json file by a plain name in packs/ are served; a link, a folder or a file
+    larger than MAX_DATA is not."""
+    if address in ("/data/state.json", CHRONICLE):
+        path = os.path.join(out, address[len("/data/") :])
     elif address.startswith("/data/packs/"):
         name = address[len("/data/packs/") :]
         if not _PACK_NAME.fullmatch(name) or not name.endswith(".json"):
@@ -413,6 +416,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             found = read_data(self.server.out, address)
             if found is None:
                 self._not_found()
+            elif address == CHRONICLE:
+                # A year of the household's days is kept by no cache.
+                self._send(200, found[0], found[1], {"Cache-Control": "no-store"})
             else:
                 self._file(found[0], found[1], "no-cache")
                 if address == "/data/state.json":
