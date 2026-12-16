@@ -6,14 +6,16 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 486 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
-| `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 486 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
 | `site` | writes the website's pictures, `site/img/`, from the 27 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
 
 `take`, `worlds` and `site` need `CHROME`, the path of a headless Chromium, and `PAGE` names another
-copy of the page for `take` to shoot, such as one kept outside the repository. `HASH_EXTRA`, when
+copy of the page for `take` to shoot, such as one kept outside the repository; `take` shoots a copy of
+that page's folder with `tools/shots-clock.js` put before its scripts, and a page with no
+`js/draw.js` script line to put it before is shot as it is, with the real clock. `HASH_EXTRA`, when
 set, is added to the end of every address `take` opens, such as `&dc=none` for the set with nothing
 placed in the scenes' decor places ([The decorations](#the-decorations)). The comparison needs
 `python3`, and `site` needs `node`. The script runs itself inside the ceiling of `tools/capped.sh`
@@ -30,7 +32,9 @@ another size.
 
 The regression screenshots, with `CHROME` pointing at a headless Chromium. Take a reference set
 before a change and a result set after it, both outside the repository, then compare them. The
-comparison leaves the clock out, since its digits change with the minute.
+comparison counts every pixel: `take` stops the page's clock, so the digits do not change with the
+minute. A reference taken before that, with the real clock, is compared with `CLOCK_MASK=1`, and the
+clock is then left out ([Against an older reference](#against-an-older-reference)).
 
 ```bash
 CHROME=/path/to/chrome-headless-shell tools/shots.sh take /tmp/kw-ref
@@ -87,9 +91,9 @@ The eleven settings shots, after the `look-` shots, show the settings. `settings
 (`set=`) on each page over the battlement; `settings-hold` shows the hold's cue; `settings-look` the
 knight's page with a look of the hooks', the sword and shield, tan skin, blonde curls, a forest
 tabard and a gold plume; `settings-tablet` the knight's page at the tablet's 1480 by 924 (an entry
-may name a size after a second `|`, and the comparison scales the clock's mask with the shot);
+may name a size after a second `|`, and the comparison with `CLOCK_MASK=1` scales the clock's mask with the shot);
 `settings-monarch-skin` the monarch's page with monarch B in the deep skin; `clock-12` the 12-hour
-clock (`ck=12`), whose digits the comparison leaves out with the rest of the clock; and `mon-skin`
+clock (`ck=12`), whose digits are as stopped as the rest of the clock's; and `mon-skin`
 the court with monarch C in the brown skin (`ms=brown`). Against a reference from before the
 settings these eleven are missing and the rest compare as usual.
 
@@ -97,8 +101,7 @@ The twenty-one `read-` shots, between `clock-12` and `mon-skin`, show the readin
 under the clock and rain on the way, from the demo's hooks (`tc=` the temperature in degrees
 Celsius, `rn=` rain on the way, `rd=` the household's readings, `tu=` the unit, `fl=` the
 sources that have failed). They are taken at
-640 by 400 unless they name a size; the clock's mask, scaled with the shot, covers only part of
-the readout, and the rest of it is compared.
+640 by 400 unless they name a size.
 
 | Shot | Shows |
 |---|---|
@@ -212,9 +215,9 @@ struck, its straw flying (`ref-yard-struck`); each monarch in each skin no shot 
 scene (`ref-devices-up-` and `ref-devices-gone-`); and every scene at 1400 by 600 (`ref-wide-`) and
 at 960 by 720, a 4:3 screen (`ref-43-`), the only shots of a scene out to edges beyond the grid's.
 Against a reference from before them they are missing. At 4:3 the clock is larger for the width, and
-the left edge of its first digit, from x 728, lies outside the comparison's mask, which starts at
-740; so a reference and a result taken either side of 10:00, 20:00 or midnight differ in the
-`ref-43-` shots there.
+the left edge of its first digit, from x 728, lies outside the mask of `CLOCK_MASK=1`, which starts
+at 740; so a masked comparison of a reference taken with the real clock and a result taken either
+side of 10:00, 20:00 or midnight differs in the `ref-43-` shots there.
 
 The 34 `free-` shots after them show the base pack's free items of 1.4.0, chosen with `arm=`
 (`longsword`, `mace_and_shield`) and the gear's hooks (`sh=`, `hm=`, `ps=`, `bo=`, `so=`, `am=`,
@@ -434,8 +437,7 @@ tools/shots.sh compare /tmp/kw-ref /tmp/kw-none
 Against a reference this script takes from a copy of the page from before the decorations
 (`PAGE=`), the eleven `decor-` shots differ, since their own `dc=` comes first in the address and
 the first is the one read, and so do `settings-status` and `settings-status-world`, which name the
-medieval world's pack's version and whether it is signed. Nothing else differs, but `read-bar`'s
-clock when the two sets show different minutes (below).
+medieval world's pack's version and whether it is signed. Nothing else differs.
 
 ### The realm
 
@@ -505,9 +507,11 @@ Headless Chromium paints few animation frames, and how many depends on how busy 
 Freeze time with `t=` for screenshots, and never make the first frame wait on elapsed time or fade
 in. With time frozen the events and the swat start before the first frame and nothing advances from
 one frame to the next, so every shot depends only on its address: two takes of the same tree come
-out byte for byte the same, on a busy machine too, apart from the clock when the minute turns.
-One shot is known to vary between takes: `cat-camp-goblin-pounce` sometimes differs by a few
-hundred pixels on the ground under the headline, so a difference there alone is not a change.
+out byte for byte the same, on a busy machine too, at any time of day: `take` stops the clock
+([Taking and comparing them](#taking-and-comparing-them)). The one input left is the machine's time
+zone, which the page reads for the dates it shows, such as the day a creature was met in the
+bestiary, so keep both sets to one zone.
+No shot is known to vary between takes, so a single DIFF is a real difference.
 
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
@@ -537,12 +541,14 @@ node tools/sign-pack.js --unsign /tmp/kw-code/packs/base.pack.json
 CHROME=/path/to/chrome-headless-shell PAGE=/tmp/kw-code/index.html tools/shots.sh take /tmp/kw-ref-code
 ```
 
-The comparison prints `identical bytes` only when both sets show the same minute on the clock;
-otherwise `pixels equal outside the clock` is the same result. A set of 445 takes long enough that the two
-sets seldom show the same minute, and `pixels equal outside the clock` is the usual result.
-`read-bar` is the exception: the review bar above the scene moves the clock below the corner the
-comparison leaves out, so the shot differs in the clock's digits whenever the two sets show
-different minutes.
+A reference taken before `take` stopped the clock shows the minute it was taken in, so it is compared
+with `CLOCK_MASK=1`, which leaves the top right corner out. That mask reaches neither the clock in
+`read-bar`, where the review bar above the scene moves the clock down to y 300, nor the clock drawn
+large and faint behind the settings panel of a tall window (`free-settings-knight`,
+`free-settings-coif-cloak`, `free-settings-bd-b`, `free-settings-bd-c`, `free-crossbow-settings`,
+`settings-realm-bestiary-none` and `settings-realm-bestiary-all`), nor the clock at the top left of a
+phone's screen (`settings-realm-bestiary-phone` and `settings-realm-wall-phone`), so those differ in a
+masked comparison whenever the two sets show different minutes.
 
 ## The website's pictures
 
@@ -556,7 +562,7 @@ CHROME=/path/to/chrome-headless-shell tools/shots.sh site
 Each picture is a line of `SITE_SHOTS`, by the name the website uses. The step copies `web/`
 to a folder of its own outside the repository and puts `tools/shots-clock.js` before the page's
 scripts there, which stops the clock at the address's `tod=`, read as the page reads the hook, or
-at 22:46 without it: `t=` freezes the scene but not the clock, which reads the time of day. It takes each shot at three device pixels to the page's pixel
+at 22:46 without it, as `take` does for every shot: `t=` freezes the scene but not the clock, which reads the time of day. It takes each shot at three device pixels to the page's pixel
 (`--force-device-scale-factor=3`) in a fresh browser profile of its own, so that a picture of 640
 by 400 has its scene drawn at a whole scale with no smoothing, and `tools/shot-scale.js` shrinks
 it to its size, each pixel the rounded mean of a block of 3 by 3, written as an RGB PNG with
@@ -729,9 +735,8 @@ and now show memory under strain in `cpu_hot`'s scene, the knight training bloat
 `NAS MEMORY 93%` (`on-swap`, `bd-b-on-swap`, `bd-c-on-swap`, `ref-camp-swap`, `ref-house-swap`,
 `ref-yard-swap`, `free-swap-cuirass` and `orbit-swap`). `on-many` is the same, since the attack
 leads it. The tall settings shots of the knight's page (`free-settings-`, `free-crossbow-settings`)
-show the clock where the comparison's mask, scaled for the shape of the screen, does not reach, so
-they differ when the hour changes between the two takes, and `cat-camp-goblin-pounce` can differ
-from one take to the next; both are the same in takes of the two trees made together.
+show the clock where the mask of `CLOCK_MASK=1`, scaled for the shape of the screen, does not
+reach, so a masked comparison with them differs when the minute changes between the two takes.
 
 Against a reference from before the choices' even grid on the settings screen, every settings shot that
 shows choices differs (the grid, the framing of the monarch and of the devices, and the rings at the
@@ -756,8 +761,7 @@ page (`cat-settings-` and `worldmix-cast`) the new goblin; `settings-status` and
 `settings-scenes-tablet` the knight's crop in the house's and the smithy's thumbnails. The test
 world's Wire tuft is written from the base pack's close crop, so the Orbit shots that show the Unit
 bare-headed differ too (`orbit-devices-bridge`, `orbit-ssh`, `orbit-update`, the `orbit-drone-`
-shots, and the head on the pillow in `orbit-sick` and `orbit-night`). `cat-yard-crate-pounce` and
-`cat-camp-goblin-pounce` change with the time of day the set is taken, against the same tree too.
+shots, and the head on the pillow in `orbit-sick` and `orbit-night`).
 
 Against a reference from before the patrol, the television and the devices at rest (`kw.medieval`
 0.10.0, format 1.4), 294 of the 298 shots the reference has differ, the 23 shots of the patrol, the
@@ -806,7 +810,9 @@ Against a reference from before the decorations (`kw.medieval` 0.11.0, format 1.
   the pack's version;
 - the eleven `decor-` shots, which show the bare scenes in the reference, since its page does not
   read `dc=`;
-- `read-bar`'s clock, when the two sets show different minutes.
+- nothing else, with the clock stopped in both sets: a reference taken before `take` stopped the clock
+  also differs in the clock's digits, by the minute, in every shot, and is compared with
+  `CLOCK_MASK=1` ([Against an older reference](#against-an-older-reference)).
 
 Against a reference from before the Decorate page, taken by this script from a copy of that page
 (`PAGE=`), the nine `settings-decorate` shots show the knight's page, since that page does not

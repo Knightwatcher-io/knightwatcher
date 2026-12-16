@@ -8,17 +8,22 @@
 #   CHROME=/path/to/chrome-headless-shell tools/shots.sh site
 #
 # take opens web/index.html from disk once per entry in SHOTS, with time frozen by the address's
-# t= hook, and writes DIR/<name>.png at 960 by 600, or at the size an entry names after a second |.
-# Given patterns, such as 'read-*', it takes only the shots whose names match one of them.
-# It exits 1, naming each shot, when the browser wrote no file for one. PAGE names another copy of
-# the page to shoot, such as an older version kept outside the repository, and HASH_EXTRA is added
-# to the end of every shot's address, such as '&dc=none' for the set with nothing placed in the
-# scenes' decor places. compare decodes each pair of PNGs and counts the pixels that differ outside
-# the clock, whose digits change with the minute. It exits 1 when any pair differs or is missing.
-# Keep both directories outside the repository.
+# t= hook and the page's clock stopped, and writes DIR/<name>.png at 960 by 600, or at the size an
+# entry names after a second |. The clock is stopped by tools/shots-clock.js, put before the page's
+# scripts in a copy of the page's folder outside the repository, which is removed afterwards: at the
+# address's tod=, and at 22:46 without one. Given patterns, such as 'read-*', it takes only the shots
+# whose names match one of them. It exits 1, naming each shot, when the browser wrote no file for one.
+# PAGE names another copy of the page to shoot, such as an older version kept outside the
+# repository, and HASH_EXTRA is added to the end of every shot's address, such as '&dc=none' for the
+# set with nothing placed in the scenes' decor places. A page with no js/draw.js line to put the
+# script before is shot as it is, with the real clock. compare decodes each pair of PNGs and counts
+# the pixels that differ. It exits 1 when any pair differs or is missing. CLOCK_MASK=1 leaves the
+# top right corner out of it, for a set taken with the real clock, whose digits show the minute it
+# was taken in. Keep both directories outside the repository.
 #
-# With time frozen each shot depends only on its address, however many frames the browser paints,
-# so a single DIFF is a real difference.
+# With time frozen and the clock stopped each shot depends only on its address, however many frames
+# the browser paints and whatever the time, so a single DIFF is a real difference. The dates the
+# page shows are read in the machine's time zone, so take both sets in one.
 #
 # worlds takes the shots of WORLD_SHOTS, with the test world, test.orbit, loaded beside the
 # medieval one: the settings screen (worldmix-), and the wall in the test world, in a mix of the two
@@ -834,7 +839,18 @@ take() {
     echo "shots: set CHROME to a headless Chromium binary" >&2
     exit 2
   fi
-  local page="${PAGE:-$root/web/index.html}"
+  local page="${PAGE:-$root/web/index.html}" copy=""
+  # The page's clock is stopped, as the website's pictures have it, so that two takes of the same
+  # tree agree whatever the time: a copy of the page's folder outside the repository gets
+  # tools/shots-clock.js before the page's own scripts. A page that has the script already (site's
+  # copy), or has no js/draw.js line to put it before (an older page), is shot as it is.
+  if ! grep -q 'js/shots-clock.js' "$page" 2>/dev/null && grep -q '<script src="js/draw.js"></script>' "$page" 2>/dev/null; then
+    copy="$(mktemp -d)"
+    cp -r "$(dirname "$page")/." "$copy/"
+    cp "$root/tools/shots-clock.js" "$copy/js/shots-clock.js"
+    sed -i 's#<script src="js/draw.js"></script>#<script src="js/shots-clock.js"></script>\n&#' "$copy/$(basename "$page")"
+    page="$copy/$(basename "$page")"
+  fi
   mkdir -p "$dir"
   local entry name hash size missed=() profile=()
   for entry in "${list[@]}"; do
@@ -851,6 +867,7 @@ take() {
       --screenshot="$dir/$name.png" "file://$page#$hash${HASH_EXTRA:-}" </dev/null >/dev/null 2>&1 || true
     if [[ -s "$dir/$name.png" ]]; then echo "took $name"; else echo "shots: the browser wrote no screenshot for $name" >&2; missed+=("$name"); fi
   done
+  [[ -z "$copy" ]] || rm -rf "$copy"
   if [[ ${#missed[@]} -gt 0 ]]; then
     echo "shots: ${#missed[@]} of ${#list[@]} shots were not written: ${missed[*]}" >&2
     exit 1
@@ -909,13 +926,17 @@ compare() {
   [[ "${WHICH:-}" == worlds ]] && list=("${WORLD_SHOTS[@]}" "${FIRE_SHOTS[@]}")
   for entry in "${list[@]}"; do names+=("${entry%%|*}"); done
   python3 -I - "$1" "$2" "${names[@]}" <<'PY'
-import struct, sys, zlib
+import os, struct, sys, zlib
 
-# The clock sits in the top right corner. Its region is left out of the comparison. At 960 by 600
-# its ink reaches x 752 and y 20 to 85 at the widest hour, one starting with 2, so the mask starts
-# 12 pixels further left to leave room for a scene that lays the text out a pixel differently. The
-# words are sized to the window, so a shot of another size of the same shape, such as the tablet's
-# 1480 by 924, has its mask scaled with it.
+# Every pixel is compared, since take stops the page's clock. A set taken before it did, whose clock
+# shows the minute it was taken in, is compared with CLOCK_MASK=1, which leaves out the top right
+# corner, where the clock sits. At 960 by 600 its ink reaches x 752 and y 20 to 85 at the widest
+# hour, one starting with 2, so the mask starts 12 pixels further left to leave room for a scene
+# that lays the text out a pixel differently. The words are sized to the window, so a shot of
+# another size of the same shape, such as the tablet's 1480 by 924, has its mask scaled with it.
+# The clock is drawn larger and fainter behind the settings panel of a tall window, which the mask
+# does not reach, so a masked comparison of those shots differs by the minute.
+MASK = os.environ.get("CLOCK_MASK") == "1"
 MASK_X0, MASK_Y1 = 740, 110
 
 def decode(path):
@@ -970,12 +991,12 @@ for name in names:
     for y in range(ha):
         if ra[y] == rb[y]: continue
         for x in range(wa):
-            if y < MASK_Y1 * ha / 600 and x >= MASK_X0 * wa / 960: continue
+            if MASK and y < MASK_Y1 * ha / 600 and x >= MASK_X0 * wa / 960: continue
             if ra[y][x * pa:x * pa + 3] != rb[y][x * pb:x * pb + 3]: diff += 1
     if diff:
-        print(f"DIFF   {name}: {diff} pixels differ outside the clock"); bad += 1
+        print(f"DIFF   {name}: {diff} pixels differ" + (" outside the clock" if MASK else "")); bad += 1
     else:
-        print(f"same   {name} (pixels equal outside the clock)")
+        print(f"same   {name} (pixels equal" + (" outside the clock)" if MASK else ")"))
 print(f"{len(names) - bad} of {len(names)} match")
 sys.exit(1 if bad else 0)
 PY
