@@ -73,7 +73,8 @@ function memoryStorage(seed) {
 const refusing = { getItem() { throw new Error('refused'); }, setItem() { throw new Error('refused'); }, removeItem() { throw new Error('refused'); } };
 
 /* Starts the demo in a sandbox. o: { hash: the address's demo settings, dv: the dv= hook's text,
-   readings: the readings' hooks as KW.state.readingsHooks reads them, storage }. Returns the
+   readings: the readings' hooks as KW.state.readingsHooks reads them, review: whether a tap may
+   bring the review bar back (true without it), storage }. Returns the
    sandbox's parts and what was sent. */
 function start(o = {}) {
   const doc = makeDocument(), sent = [], shown = [], hashes = [];
@@ -100,7 +101,7 @@ function start(o = {}) {
   KW.opts = Object.assign({ on: '', is: 'auto', h: 'auto', hs: 'm', bar: '1', demo: '0' }, o.hash || {});
   KW.OPTS = {};
   KW.hooks = { hv: () => undefined, frozen: true, t: 0, dv: o.dv == null ? null : KW.state.listFromHook(o.dv), fixed: new Set(),
-    readings: o.readings || { temp: null, rain: null, texts: null, rg: null } };
+    review: o.review !== false, readings: o.readings || { temp: null, rain: null, texts: null, rg: null } };
   KW.engine = engine;
   KW.ui = { extras: () => ({}), show: t => shown.push(t), quietText() {} };
   // rain on the way in the page's words (KW.world.rainWords), the first rain, snow or sleet part
@@ -527,6 +528,24 @@ test('bar=dev shows the review bar\'s Devices row alone, at load or on a change 
   live.D.stop();
   live.hashTo('#bar=dev');
   assert.equal(live.KW.opts.bar, '0');
+});
+
+test('a tap brings back a hidden review bar, but on the website\'s copy only once bar=1 was asked for', () => {
+  const tap = s => { s.doc.byId.surface.fire('click'); return s.KW.opts.bar; };
+  assert.equal(tap(start({ hash: { bar: '0' } })), '1');
+  const s = start({ hash: { bar: '0', demo: '1' }, review: false });
+  assert.deepEqual([tap(s), tap(s), s.doc.body.className], ['0', '0', 'nobar']);
+  // Your devices shows its row and a tap neither adds to it nor brings the bar once it is put away
+  s.hashTo('#bar=dev');
+  assert.deepEqual([tap(s), s.rows()], ['dev', ['devs']]);
+  s.hashTo('#bar=0');
+  assert.equal(tap(s), '0');
+  // a developer's bar=1, in the hash, gives the bar and its tap
+  s.hashTo('#bar=1');
+  assert.deepEqual([s.KW.opts.bar, s.doc.body.className], ['1', '']);
+  s.doc.byId.hide.click();
+  assert.equal(s.KW.opts.bar, '0');
+  assert.equal(tap(s), '1');
 });
 
 // ---- The Sky row, and the demo loop's skies --------------------------------------------------------

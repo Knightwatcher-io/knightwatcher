@@ -1,5 +1,5 @@
 /* Knightwatcher: the display. The scene fills the screen and the words lie over it. The review bar
-   above it is shown in the demo alone. */
+   above it is shown in the demo alone, and on the website's copy only with bar=1 in the address. */
 @font-face { font-family: "VT323"; src: url("../fonts/VT323-Regular.ttf") format("truetype"); font-display: swap; }
 
 html, body { margin: 0; height: 100%; background: #000; }
@@ -74,3 +74,21 @@ body.nobar { cursor: none; }
 #read.on { display: block; }
 #cap { position: absolute; left: 2.6cqw; bottom: 2.6cqh; font-size: 7cqh; line-height: 1; color: var(--fg); background: var(--kw-caption, rgba(0,0,0,.66)); padding: 0.8cqh 1.4cqw 0.4cqh; opacity: 0; transition: opacity .5s; white-space: nowrap; }
 #cap.on { opacity: 1; }
+/* An upright window, where the headline and the clock do not fit side by side: the headline or the
+   quiet line, the detail, the badges and then the clock with its readout, one below the other from
+   the left, sized by the width. main.js's fit() gives the headline the whole width there. */
+@container (orientation: portrait) {
+  .ov { display: flex; flex-direction: column; align-items: flex-start; gap: 1.6cqw; padding: 4cqw; --ol: 0.5cqw; }
+  .hrow { display: contents; }
+  .htxt { flex: none; width: 100%; }
+  #hl { font-size: calc(var(--hs) * 1cqw); }
+  #sub { order: 1; width: 100%; margin: 0; font-size: 6.4cqw; white-space: normal; }
+  #quiet { font-size: 6.4cqw; }
+  #more { order: 1; margin: 0; font-size: 7cqw; padding: 0.6cqw 1.6cqw 0; }
+  #streams { order: 1; margin: 0; font-size: calc(var(--hs) * 0.4cqw); padding: 0.6cqw 1.4cqw 0; border-width: 0.4cqw; }
+  #streams.after { margin-left: 0; }
+  #corner { order: 2; align-items: flex-start; margin-top: 1.6cqw; }
+  #clock { font-size: 17cqw; }
+  #read { font-size: 6.4cqw; margin-top: 1.4cqw; }
+  #cap { left: 4cqw; right: 4cqw; width: fit-content; font-size: 6.4cqw; white-space: normal; }
+}

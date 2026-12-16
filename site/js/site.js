@@ -54,13 +54,61 @@
    Full screen puts the frame itself in full screen. Open the settings sets the frame's hash to one
    with set=knight, and Your devices to one with bar=dev, or bar=0 again, which the page's own
    listeners take up without a reload (docs/display.md): the settings screen opens, or the review
-   bar shows its Devices row alone, or hides. */
+   bar shows its Devices row alone, or hides.
+   In a small window or under a finger the settings cannot be used at the frame's scale, so while
+   they are open, by the button or by a press and hold on the demo, the frame covers the window at
+   its own size (.over in site.css), and goes back as they close. A window that becomes small with
+   the settings open is covered then, and once covered the frame stays so until they close. The
+   page behind it is inert while it covers, focus moves into the frame, and as the settings close
+   after the button opened them focus goes back to the button. */
 (function () {
   const screen = document.getElementById('screen'), frame = document.getElementById('demoframe');
   if (!screen || !frame) return;
   function fit() { frame.style.transform = 'scale(' + (screen.clientWidth / 1280) + ')'; }
   fit();
   if (window.ResizeObserver) new ResizeObserver(fit).observe(screen); else addEventListener('resize', fit);
+
+  const CRAMPED = '(max-width: 900px), (max-height: 500px), (pointer: coarse)';
+  const cramped = matchMedia(CRAMPED);
+  let settings = null;   // the settings screen's element in the frame's own document
+  let was = false;       // whether the settings were open when cover() last ran
+  let opener = null;     // the button that opened them, to give focus back to as they close
+  let sheltered = [];    // what cover() made inert, and no other element
+  /* While the frame covers the window the page behind it cannot be reached: everything outside
+     the frame and its ancestors, the siblings of each on the way up to the body, is inert, except
+     what was inert already, which is left as it was. */
+  function shelter(on) {
+    if (!on) { for (const el of sheltered) el.removeAttribute('inert'); sheltered = []; return; }
+    if (sheltered.length) return;
+    for (let node = frame; node && node.parentNode && node !== document.body; node = node.parentNode) {
+      for (const el of node.parentNode.children) {
+        if (el !== node && !el.hasAttribute('inert')) { el.setAttribute('inert', ''); sheltered.push(el); }
+      }
+    }
+  }
+  function cover() {
+    const open = !!settings && !settings.hidden, over = frame.classList.contains('over');
+    const on = open && (over || cramped.matches);
+    frame.classList.toggle('over', on);
+    document.documentElement.classList.toggle('covered', on);
+    shelter(on);
+    if (on && !over) frame.focus();
+    if (was && !open && opener) opener.focus();
+    if (!open) opener = null;
+    was = open;
+  }
+  // a window narrowed or turned with the settings open is covered then, not at the next open
+  if (cramped.addEventListener) cramped.addEventListener('change', cover); else if (cramped.addListener) cramped.addListener(cover);
+  /* Watches the settings of the page in the frame. The page reloads itself as its settings close
+     after a change, so it is looked up again at each load. */
+  const watch = window.MutationObserver ? new MutationObserver(cover) : null;
+  function meet() {
+    try { settings = frame.contentDocument.getElementById('kws'); } catch (e) { settings = null; }
+    if (watch) { watch.disconnect(); if (settings) watch.observe(settings, { attributes: true, attributeFilter: ['hidden'] }); }
+    cover();
+  }
+  frame.addEventListener('load', meet);
+  meet();
 
   document.getElementById('b-full').addEventListener('click', () => {
     const f = frame.requestFullscreen || frame.webkitRequestFullscreen;
@@ -78,9 +126,11 @@
     w.location.hash = rest.concat(key + '=' + value).join('&');
   }
 
-  document.getElementById('b-set').addEventListener('click', () => {
+  const set = document.getElementById('b-set');
+  set.addEventListener('click', () => {
     const w = frameHash();
     if (!w) return;
+    opener = set;
     setHash(w, 'set', 'knight');
     frame.focus();
   });

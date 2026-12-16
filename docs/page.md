@@ -16,11 +16,11 @@ world rule, the shared settings and the screen.
 
 | File | Holds |
 |---|---|
-| `index.html` | the markup: the page's version in the `kw-version` meta tag, the review bar, the display surface with the clock's corner (`#corner`: the clock, and under it the readout, `#read`), the script tags in load order |
+| `index.html` | the markup: the page's version in the `kw-version` meta tag (the website's copy has `kw-visitors` beside it, which hides the review bar), the review bar, the display surface with the clock's corner (`#corner`: the clock, and under it the readout, `#read`), the script tags in load order |
 | `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | the page's icons, linked from `index.html`. The SVG changes its outline with the browser's light or dark theme, and the ICO serves browsers that take no SVG |
 | `logo.svg`, `logo-dark.svg`, `logo-mono.svg`, `icon-192.png`, `icon-512.png` | the logo and the app icons. The page itself does not use them; see [development.md](./development.md#the-logo-and-the-icons) |
 | `css/display.css` | the display, the text colours by status, the review bar. The colours and the font of the words over the scene are read through CSS custom properties that the world's overlay sets, with today's values as their fallback; see [The words over the scene](#the-words-over-the-scene) |
-| `css/settings.css` | the settings screen and the cue of the hold that opens it |
+| `css/settings.css` | the settings screen, with its layouts for a small window and a phone, and the cue of the hold that opens it |
 | `fonts/` | the VT323 typeface and its licence |
 | `js/draw.js` | `KW.view` (the grid and the canvas's real edges), the palette, the drawing primitives. `glow` draws one smooth sprite of its colour, as strong as the three discs of falling strength it replaced, at the strength `glowScale(k)` sets for the glows after it (the phase's `fire` outdoors; the devices' lamps always at full) |
 | `js/sprites.js` | small symbols drawn by code: `mark`, `heart`, `zed`, `drum`, `spark`, `stroke` |
@@ -517,9 +517,14 @@ condition at `ok`, `info` or `sleep`, and nothing at `warn` or `crit`. The tempe
 clock, and its words `KW.state.temperature(c, unit)`: the nearest whole degree, a half away from
 zero, in Celsius or Fahrenheit, `7°`, `-4°`, never `-0°`. It is the one number the page formats,
 since its unit is each display's choice (`display.temperature`). `#corner` holds the clock and the
-readout, right-aligned, and `fit()` gives the headline the row's width less the corner's, so a
-readout wider than the clock narrows the headline's room. The readout is in the detail's size,
-6.4 `cqh`, and colour, `--fg2`.
+readout, right-aligned, and `fit()` gives the headline, where the clock stands beside it, the
+row's width less the corner's, so a readout wider than the clock narrows the headline's room. The
+readout is in the detail's size, 6.4 `cqh`, and colour, `--fg2`.
+
+In an upright window the headline and the clock do not fit side by side. `display.css` then stacks
+the words from the left (`@container (orientation: portrait)`), the headline, the detail, the badges
+and the clock with its readout, sized in `cqw`, and `fit()` gives the headline the whole width. The
+scene keeps its own shape at the foot of the window.
 
 The colours come from the world's overlay, `overlay.phosphor`. At start-up `main.js` sets the
 custom properties in `KW.world.overlay.props` on `#surface`: `--kw-ok` to `--kw-sleep` and

@@ -16,7 +16,8 @@
    - privacy/, art-licence/ and name-and-logo/, rendered from legal/, so they never drift from it;
    - demo/, a copy of web/ without admin/ or data/, stamped as tools/deploy.sh stamps a deployed
      copy but with the version of the commit built: the kw-version meta tag, ?v= on each local
-     script and stylesheet, and version.json. A page that is not 'dev' draws only signed packs;
+     script and stylesheet, and version.json. A page that is not 'dev' draws only signed packs. It
+     also carries the kw-visitors meta tag, with which the page keeps its review bar to itself;
    - _headers, from headers.mjs;
    - the Cloudflare Web Analytics snippet on every page but demo/ and the 404 page, and only while
      site.json holds a token.
@@ -138,6 +139,15 @@ export function stampIndex(text, version) {
   const left = UNSTAMPED.exec(stamped);
   if (left) throw new Error(`build: a local address was left unstamped: ${left[0]}`);
   return stamped;
+}
+
+/** The demo's index.html marked as the website's, with the kw-visitors meta tag after its version:
+ *  web/js/main.js then keeps the review bar, a developer's panel, from whoever does not ask for it
+ *  with bar=1 in the address. Throws when there is no version tag to put it after. */
+export function forVisitors(text) {
+  const out = text.replace(/^(<meta name="kw-version" content="[^"]*">)$/m, '$1\n<meta name="kw-visitors" content="1">');
+  if (out === text) throw new Error('build: the demo has no kw-version line to put kw-visitors after');
+  return out;
 }
 
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
@@ -353,7 +363,7 @@ export function build({ out = path.join(SITE, 'dist'), version = resolveVersion(
   // the demo: web/ without admin/ and data/, stamped with the commit
   const demo = path.join(outReal, 'demo');
   fs.cpSync(web, demo, { recursive: true, filter: src => !DEMO_LEAVES_OUT.has(path.relative(web, src).split(path.sep)[0]) || path.relative(web, src) === '' });
-  write(path.join(demo, 'index.html'), stampIndex(read(web, 'index.html'), version));
+  write(path.join(demo, 'index.html'), forVisitors(stampIndex(read(web, 'index.html'), version)));
   write(path.join(demo, 'version.json'), `{"version": "${version}"}\n`);
 
   write(path.join(outReal, '_headers'), headersFile(token));

@@ -88,14 +88,18 @@ page edit. A file of a kind `FEED_KINDS` has no heading for stops the build, nam
 ## The demo
 
 The demo is the real page, framed at `/demo/?demo#demo=1&bar=0` near the top of the home page,
-drawn at 1280 by 800 and scaled to the frame, so it keeps its own layout at every width and is
-letterboxed on an upright phone.
+drawn at 1280 by 800 and scaled to the frame, so it keeps its own layout at every width. At a
+phone's width its settings would be too small to use, so in a window up to 900 wide or 500 tall, or
+under a finger, the frame covers the whole window at its own size while the demo's settings are
+open, and goes back as they close (`site.js`, and `.over` in `site.css`). This asks the browser for
+nothing, so it works on an iPhone, which refuses full screen to a frame.
 
 - **The stamp.** The build stamps `demo/` as `tools/deploy.sh` stamps a deployed copy: the
   `kw-version` meta tag, `?v=` on every local script and stylesheet, and `version.json`. The
   version is the first 12 characters of the commit, from `WORKERS_CI_COMMIT_SHA`, which Workers
   Builds sets, or from `git rev-parse HEAD`; with neither the build fails rather than ship a `dev`
-  page. A page that is not `dev` draws only signed packs, so the demo shows what a deployed display
+  page. The build also adds a `kw-visitors` meta tag, which a deployed copy does not have (The
+  review bar, below). A page that is not `dev` draws only signed packs, so the demo shows what a deployed display
   shows. Its check of `version.json` works on the site as at home: an open demo reloads onto each
   new deploy within about five minutes.
 - **No server.** `?demo` forces the demo, which asks the display's server nothing: no state file,
@@ -108,8 +112,10 @@ letterboxed on an upright phone.
   reload ([The address](../docs/display.md#the-address)). Your devices sets `bar=dev` in the
   frame's hash, which shows the review bar's Devices row alone (add, name, set down or remove the
   demo's stand-in devices), and a second press sets `bar=0` to hide it again; the button reads the
-  frame's hash each time, so it follows whatever the demo did since. A tap on the demo still brings
-  back its whole review bar.
+  frame's hash each time, so it follows whatever the demo did since.
+- **The review bar.** It is a developer's panel, so a visitor never meets it: with the `kw-visitors`
+  tag the page hides it and a tap does not bring it, in the frame or at `/demo/?demo`. Add `#bar=1`
+  to the address, `/demo/?demo#bar=1`, to have it.
 
 ## The docs
 

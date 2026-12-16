@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { spawnSync } from 'node:child_process';
-import { build, stampIndex, resolveVersion, readToken, analyticsSnippet, LEGAL, NAV, ROOT } from '../../site/build.mjs';
+import { build, stampIndex, forVisitors, resolveVersion, readToken, analyticsSnippet, LEGAL, NAV, ROOT } from '../../site/build.mjs';
 import { siteCsp, DEMO_CSP } from '../../site/headers.mjs';
 import { handler } from '../../site/preview.mjs';
 
@@ -101,6 +101,11 @@ test('the demo is stamped with the commit, never dev, as tools/deploy.sh stamps 
   const local = [...html.matchAll(/<script[^>]* src="([^"]+)"|<link[^>]* rel="stylesheet"[^>]* href="([^"]+)"/g)].map(m => m[1] || m[2]);
   assert.ok(local.length > 20);
   for (const a of local) assert.match(a, new RegExp(`\\?v=${VERSION}$`), a);
+  // the website's mark, which keeps the review bar from visitors, is the demo's alone: never web/'s,
+  // which the server stamps and serves
+  assert.equal(html.match(/<meta name="kw-visitors" content="1">/g).length, 1);
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8'), /kw-visitors/);
+  assert.throws(() => forVisitors('<html></html>'), /no kw-version line/);
   assert.throws(() => stampIndex('<html></html>', VERSION), /no <meta name="kw-version"/);
   assert.throws(() => stampIndex(html, 'dev'), /not a version/);
 });

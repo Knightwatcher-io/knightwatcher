@@ -1802,6 +1802,14 @@
     }
     return best;
   }
+  /* The screen's layouts, by the window: settings.css's queries, word for word. PHONE is the phone's,
+     one column with the sections above it, and FLAT that of a phone on its side, with the sections
+     in a column at the left; SMALL is the small window's, full size the rest. layoutOf gives the
+     name of the one that applies, is(query) saying whether the window matches. */
+  const LAYOUTS = { small: '(max-width: 1200px), (max-height: 760px)', phone: '(max-width: 780px), (max-height: 450px)', flat: '(max-height: 450px)' };
+  const layoutOf = is => ['flat', 'phone', 'small'].find(k => is(LAYOUTS[k])) || 'full';
+  /* The tray's tile, its chip and the gap between two, in CSS pixels, as settings.css has them. */
+  const TRAY = { full: { tile: 132, chip: 88, gap: 10 }, small: { tile: 116, chip: 64, gap: 8 }, phone: { tile: 106, chip: 64, gap: 6 } };
   /* The tray's tiles a page shows: as many tiles of width tile, gap apart, as avail holds, or with
      more than that, as many as it holds beside the two arrows, each arrow wide. At least one. */
   function trayPer(n, avail, tile, gap, arrow) {
@@ -1871,7 +1879,7 @@
   }
   api.screen = { DEVICE_KINDS, partKeys, changedParts, partLabel, valueName, chosenLine, deviceRows, devicesAfter, fallbackLines,
     slotOf, drawnValue, worldOfValue, roleLabels, grouped, changedLine, knightRows, patronRows, castRows, sceneRows, quietGroups, noFoeLine, hostsFoe,
-    DECOR_ORDER, TOUCH, decorLayout, decorWhere, decorStores, decorate, decorSceneBack, decorRoom, decorScenes, placeBox, touchArea, snapPlace, trayPer, decorKinds, sceneTitle, decorLines, keepLines };
+    DECOR_ORDER, TOUCH, LAYOUTS, TRAY, layoutOf, decorLayout, decorWhere, decorStores, decorate, decorSceneBack, decorRoom, decorScenes, placeBox, touchArea, snapPlace, trayPer, decorKinds, sceneTitle, decorLines, keepLines };
 
   function mount(o) {
     const store = o.store, K = KW.knight, D = KW.draw, V = KW.view, P = KW.props, U = V.U;
@@ -2403,7 +2411,7 @@
     const keepHook = isObj(o.keep) ? o.keep : null;
     const dc = { scene: null, pick: null, drag: null, press: null, page: 0, note: '', noteAt: 0, ask: '', from: '', hooks: isObj(o.decorate) ? o.decorate : null, P: null, renders: 0 };
     const ghost = el('canvas', 'kdc-ghost'); ghost.hidden = true; kws.appendChild(ghost);
-    const smallWindow = () => !!(window.matchMedia && window.matchMedia('(max-width: 1200px), (max-height: 760px)').matches);
+    const layoutNow = () => layoutOf(q => !!(window.matchMedia && window.matchMedia(q).matches)), onPhone = () => ['phone', 'flat'].includes(layoutNow());
     const decOf = d => (KW.world && KW.world.decorationOf ? KW.world.decorationOf(d) : null);
     /* The world in use's decorations: { world, pack, free, layout, knight, own, fits } (see
        decorate). free is what the world owns, what the realm bought first, newest first; own is the
@@ -2552,11 +2560,12 @@
         tl.appendChild(el('b', null, 'IN THE STORES'));
         tl.appendChild(document.createTextNode(stores.length ? stores.length + (stores.length === 1 ? ' item' : ' items') : 'empty'));
       }
-      const sm = smallWindow(), chip = sm ? 64 : 88, per = trayPer(stores.length, tiles.getBoundingClientRect().width, sm ? 116 : 132, sm ? 8 : 10, TOUCH);
+      // on a phone the arrows stand in the label's line, which leaves the tiles the tray's whole width
+      const phone = onPhone(), { tile, chip, gap } = TRAY[phone ? 'phone' : layoutNow()], per = trayPer(stores.length, tiles.getBoundingClientRect().width, tile, gap, phone ? -gap : TOUCH), arrows = phone ? tl : tiles;
       const pages = Math.max(1, Math.ceil(stores.length / per));
       dc.page = Math.max(0, Math.min(dc.page, pages - 1));
       const arrow = (text, focus, label, d, off) => { const b = button('kws-btn kdc-page', text, focus, label); b.disabled = off; b.addEventListener('click', () => { dc.page += d; render(); }); return b; };
-      if (pages > 1) tiles.appendChild(arrow('◀', 'less', 'The items before', -1, dc.page === 0));
+      if (pages > 1) arrows.appendChild(arrow('◀', 'less', 'The items before', -1, dc.page === 0));
       // everything up: said only of a world that owns something
       if (!stores.length && w.free.length) tiles.appendChild(el('p', 'kws-line', decorLines.empty));
       const tileEls = {};
@@ -2571,7 +2580,7 @@
         t.addEventListener('click', e => { if (e.detail === 0) tap({ id: d, from: null }); });
         tiles.appendChild(t); tileEls[d] = { t, c };
       }
-      if (pages > 1) tiles.appendChild(arrow('▶', 'more', 'The next items', 1, dc.page === pages - 1));
+      if (pages > 1) arrows.appendChild(arrow('▶', 'more', 'The next items', 1, dc.page === pages - 1));
       dc.P = { scene, title, places, lay, btns, tiles: tileEls, tray, pic, cv, note, said, undoB, world: w.world, s, chip, stores: stores.length, helmet: r.values.display.helmet_indoors, fits: w.fits };
       // dg= holds an item at a point of the grid, as a drag would: one up in this scene, lifted from
       // its place, or one in the stores; a point off the grid is off the scene
@@ -3364,6 +3373,9 @@
       let prev = null;
       if (st.page === 'knight' || st.page === 'monarch' || st.page === 'pet') { prev = el('div', 'kws-prev'); main.appendChild(prev); }
       page.build(list, prev, r);
+      // a phone on its side has no height for a preview over the options: it scrolls with them, first
+      st.layout = layoutNow();
+      if (prev && st.layout === 'flat') list.prepend(prev);
       if (same) list.scrollTop = top;
       // a failed save says so until the next one succeeds; otherwise where choices are kept
       const own = typeof page.scope === 'function' ? page.scope() : page.scope;
@@ -3405,7 +3417,9 @@
     // a change of the keep alone (moved false) is applied in place, and needs no reload; while an
     // item is pressed the page waits, and is built again as it is let go
     store.on(moved => { if (st.open) { if (moved !== false) changed = true; if (!dc.press) render(); } });
-    window.addEventListener('resize', () => { if (st.open && decorOn() && !dc.press) render(); });
+    // built again for the window's new size where the page is measured, and for a new layout, as when a
+    // phone is turned or the website gives the demo the whole window
+    window.addEventListener('resize', () => { if (st.open && !dc.press && !rl.held && (decorOn() || st.layout !== layoutNow())) render(); });
 
     /* ---- Opening, closing, the idle close */
     let idleTimer = 0;

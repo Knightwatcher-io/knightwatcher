@@ -54,6 +54,8 @@ under `api/` (no shared settings, no writes and no display check-in), so the cho
 screen stay in the browser, as from disk ([This browser's own choices](#this-browsers-own-choices)).
 It still fetches the static files beside it: the downloaded packs in `data/packs/` and, on a
 deployed copy, `version.json`. The website's demo runs this way, from `/demo/?demo` in its frame.
+The website's copy also carries a `kw-visitors` meta tag, which its build adds: there the review
+bar is hidden and a tap does not bring it, unless the address has `bar=1` (The address, below).
 Browsers refuse to fetch from disk, so from disk the page does not try.
 
 **Waiting.** Served without `?demo`, the page shows the plain idle scene, with no devices and no
@@ -649,7 +651,18 @@ too. With only the medieval world loaded each row has its one group and reads as
 keeps running behind, dimmed, and shows each choice as it is made. Every choice applies at once,
 with no Save button. On a window up to 1200 wide or 760 tall the screen is drawn a little tighter,
 with labels above their choices, the rail's entries 48 pixels tall and 2 apart, with 6 above and
-below, so that all nine fit at 960 by 600, and the house's preview left out; every touch target stays at least 48 pixels tall.
+below, so that all nine fit at 960 by 600, and the house's preview left out; every touch target
+stays at least 48 pixels tall, except on a phone (below). A preview beside the options shrinks to the height the window leaves it.
+
+On a window up to 780 wide or 450 tall, a phone or a small tablet upright, the screen is one column
+over the whole window: the sections three to a row, the preview 150 pixels tall, and the options
+under it, which scroll alone. On one up to 450 tall, a phone on its side, the sections stand in a
+column at the left and the preview scrolls with the options, the first of them; on the Decorate page
+the bar stands beside the scene. Touch targets are 40 pixels or more there, the main ones 44 to 48,
+except on a window from 600 wide and over 450 tall, a small tablet upright, where every one is at
+least 48. The queries are in
+`settings.css` and, word for word, in `KW.settings.screen.LAYOUTS`; turning the phone builds the
+page again for its new layout.
 
 **The choices' grid.** The choices of a row sit in an even grid, aligned row by row
 (`web/css/settings.css`). Choices in words (the build, the weapon, the hair style, each piece of
@@ -1100,7 +1113,8 @@ down is used.
 | `is=` | the quiet scene: `auto` for the rotation the settings choose, or `battlement`, `camp`, `house`, `yard`, `smithy` to keep one; in each the knight patrols its stops, and in the smithy it quenches a blade at one of them. The cellar and the court come from conditions, and so does the smithy's anvil and its bellows |
 | `h=` | the helmet: `auto` (off in the house and the smithy), `on`, `off`. Without it the settings' helmet indoors chooses between `auto` and `on` |
 | `hs=` | the headline size: `s`, `m`, `l`. Without it the settings' headline size |
-| `bar=0` | hides the review bar |
+| `bar=0` | hides the review bar. A tap on the display brings it back, but not on the website's copy |
+| `bar=1` | shows the review bar. Only the website's copy needs it, since every other copy shows the bar without `bar=`; with it a tap brings the bar back there too |
 | `bar=dev` | shows the review bar's Devices row alone, the rest of the bar hidden; the website's Your devices button sets its demo frame's hash so. `bar=` is also read on a change of the hash, as `0`, `1` (the whole bar) or `dev` |
 | `demo=1` | runs the demo loop |
 | `t=` | freezes time at that many ms, `t=0` included, for screenshots |

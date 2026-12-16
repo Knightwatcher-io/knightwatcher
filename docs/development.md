@@ -77,7 +77,8 @@ tests/
                      tools/pack-carrier.js, tools/sign-pack.js, tools/settings-schema.js,
                      tools/cat-stamps.js, tools/check-private.sh and tools/shot-scale.js
   site/              node tests for the website's build, its docs and Supported Feeds
-                     (docs.test.mjs), its markdown renderer and its Worker
+                     (docs.test.mjs), its markdown renderer, its Worker and the demo's frame
+                     (frame.test.mjs)
 tools/
   check.sh           runs the checks a pull request must pass, by subset (see Checks)
   deploy.sh          copies web/ to a served folder and stamps the copy with a version
