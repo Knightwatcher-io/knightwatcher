@@ -778,16 +778,19 @@ day's turn it is also copied to `realm.yesterday.json` beside it. Each write als
 `realm.json` in the output folder, mode 644, for the admin page's download; it holds no name,
 address or credential.
 
-**A file that cannot be used.** At start the file is read and checked (`collector/realm/file.py`).
-A field out of its range, such as crowns earned below 0, is mended, that field alone, and logged as
-`realm: realm file mended: earned is below 0`. The bestiary is mended part by part in the same way,
-and one that cannot be used at all starts again by itself: whatever is wrong with it, the purse
-stands. A file that is not JSON, not an object, has a
-field of the wrong type or is larger than 1 MiB is damaged: it is renamed aside as
-`realm.damaged-<UTC time>.json`, kept, and the day's copy is used in its place, or a new realm
-when that will not do either. A file of a later version than this collector knows is left exactly
-as it is, and nothing is earned or bought until it is replaced. Each says so in `realm.problem`
-([state.md](./state.md#fields)) for the admin page and the Status page.
+**A file that cannot be used.** At start the file is read and checked (`collector/realm/file.py`). A
+field out of its range, such as crowns earned below 0, is mended, that field alone, and logged as
+`realm: realm file mended: earned is below 0`. A time or a day has to be one the calendar has:
+`2026-13-45T99:99:99Z` is mended as a field that is no time at all is. So an item owned or an answer
+with such a time is dropped, and a day on watch or a day's earnings with one starts again. The
+bestiary is mended part by part in the same way, and one that cannot be used at all starts again by
+itself: whatever is wrong with it, the purse stands. A JSON escape that UTF-8 cannot hold, such as a
+lone `\ud800` in a key this version does not know, is written back as the same escape. A file that
+is not JSON, not an object, has a field of the wrong type or is larger than 1 MiB is damaged: it is
+renamed aside as `realm.damaged-<UTC time>.json`, kept, and the day's copy is used in its place, or
+a new realm when that will not do either. A file of a later version than this collector knows is
+left exactly as it is, and nothing is earned or bought until it is replaced. Each says so in
+`realm.problem` ([state.md](./state.md#fields)) for the admin page and the Status page.
 
 **Earning** follows the conditions and events of each poll (`collector/realm/earn.py`):
 
@@ -805,6 +808,17 @@ as it is, and nothing is earned or bought until it is replaced. Each says so in 
 - a day bonus for each full local day the collector ran without a gap between polls longer than
   five minutes or three intervals, whichever is longer, paid at the first poll after the midnight
   that ends it, which also adds ten to the renown. The day the collector starts on never pays.
+
+**A clock put back** keeps the day it had, with its caps and its day on watch, since a box with no
+clock battery starts in the past for some minutes. Once the polls have given an earlier date for an
+hour on end, the collector takes that date, so a clock that was once far ahead does not hold the
+days still until its date comes. The hour is time watched: a gap of the kind that ends a day on
+watch starts it again, a poll at the day kept or later ends it, and a restart shorter than such a gap
+does neither, as the realm file keeps the seconds in `behind_s`, left out while there are none. With
+the date taken, the day's earnings and caps start again from nothing. That day pays no bonus, as the
+collector did not watch it from its start, and the next whole day does. A date the clock gives twice
+in this way can therefore pay twice, each time for hours that were watched. The realm file is written
+at once, with its copy `realm.yesterday.json`, so that the copy does not bring the wrong date back.
 
 The rates are the household's, as the walls' Economy tab shows them: the shared settings' `economy`
 in the bundled server's `settings.json`, over `config.toml`'s `[economy]`, over the page's own
@@ -892,7 +906,10 @@ bring it has `reach` false, and what it has counted stays.
 **The streaks** count whole days: local days the collector ran through from their start without a
 gap between polls longer than five minutes or three intervals, whichever is longer, as for the day
 bonus. A day is judged at the first poll of the next one, and the day the collector starts on never
-counts. The nights the clocks change are one day each, and a clock put back judges no day twice.
+counts. The nights the clocks change are one day each. A clock put back keeps the day it had, and
+after an hour of polls at an earlier date that date is taken, by the rule for the day on watch
+([The realm](#the-realm)), with the seconds counted in the bestiary's own `behind_s`. The streaks
+stay as they are, the date taken is not a whole day and adds to none, and the next whole day counts.
 
 - `watch.100`: a gap puts it to 0 at once.
 - `calm.month`: a critical condition puts it to 0 at once, and that day does not count at its own
@@ -951,6 +968,7 @@ realm: order 6f1c0b9e2d4a47e88a3e1c5d7b9f0a12 for kw.medieval/birdcage: bought
 realm: the knight bought kw.medieval/tankard for 40; placed in camp decor2
 realm: kw.medieval/tankard in camp decor2 taken by the owner; to the stores
 realm: a new day, 2026-12-24; renown 33
+realm: the clock went back; the day is now 2026-12-23
 realm: met the ghost for the first time
 realm: trophy earned: ghost.1
 realm: reset from the admin page applied (c03e5a71f9d24b6c8e0a2b4d6f8a1c3e); the file before is in realm.previous.json

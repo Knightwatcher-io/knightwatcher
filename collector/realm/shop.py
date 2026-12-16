@@ -32,7 +32,8 @@ open = true) earning and the milestones go on, the knight does not shop, and an 
 `open`. The realm file is written at most once a minute while only wages and counts accrue, and at
 once after a purchase, an order answered, a placement dropped, a creature met for the first time, a
 trophy earned and the local day's turn, which also writes the day's copy; and on a clean stop
-(close()). A crash loses at most a minute of wages and counts.
+(close()). A crash loses at most a minute of wages and counts. An earlier date taken after the clock
+went back (earn.put_back) is a turn too, so the day's copy never holds a date that was given up.
 
 Only the loop earns. With once (the command line's --once) the section is written from the file as
 it stands: nothing is earned, bought, answered or written.
@@ -652,7 +653,9 @@ class Keeper:
         self._say_inputs(poll)
         realm, _pay = earn.step(realm, poll, r)
         turned = before is not None and realm["today"]["day"] != before
-        if turned:
+        if turned and day < before:
+            log.info("realm: the clock went back; the day is now %s", day)
+        elif turned:
             log.info("realm: a new day, %s; renown %d", day, earn.renown(realm))
         changed = self._keep_bestiary(realm, state, poll, config)
 

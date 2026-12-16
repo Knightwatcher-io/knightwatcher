@@ -137,6 +137,68 @@ class ReadTest(Folder):
         self.assertEqual(len(mended), 8, mended)
         self.assertEqual(realm_file.check(r), mended)
 
+    def test_a_time_or_a_day_that_never_was_is_mended_as_one_of_the_wrong_shape(self):
+        def put(*path):
+            def change(r, value):
+                for key in path[:-1]:
+                    r = r[key]
+                r[path[-1]] = value
+
+            return change
+
+        starts = "is not as earning keeps it, so it starts again"
+        time, day = ("2026-13-45T99:99:99Z", "soon"), ("2026-02-30", "soon")
+        for change, values, line in (
+            (put("created"), time, "created is not a UTC timestamp"),
+            (put("owned", 0, "at"), time, "owned[0] is not an item, when and by whom"),
+            (put("answered", 0, "at"), time, "answered[0] is not an order's id, result and time"),
+            (put("watch", "last"), time, f"watch {starts}"),
+            (put("watch", "since"), time, f"watch {starts}"),
+            (put("watch", "day"), day, f"watch {starts}"),
+            (put("today", "day"), day, f"today {starts}"),
+        ):
+            with self.subTest(line=line):
+                got = []
+                for value in values:
+                    r = realm(knight={})
+                    change(r, value)
+                    got.append(realm_file.parse(realm_file.dump(r), T0))
+                self.assertEqual(got[0], got[1])
+                self.assertEqual(got[0][1:], ("ok", [line]))
+
+    def test_the_time_an_earlier_date_has_been_given_is_kept_and_a_bad_one_is_dropped(self):
+        for seconds in (10, 3599):
+            r = realm(bestiary={**BESTIARY, "behind_s": seconds})
+            r["watch"]["behind_s"] = seconds
+            self.assertEqual(realm_file.parse(realm_file.dump(r), T0), (r, "ok", []))
+        whole = realm(bestiary=BESTIARY)
+        for bad in (-1, 3600, 1.5, True, None, "10", []):
+            r = realm(bestiary={**BESTIARY, "behind_s": bad})
+            r["watch"]["behind_s"] = bad
+            line = "behind_s is not a whole number of seconds below 3600"
+            self.assertEqual(
+                realm_file.parse(realm_file.dump(r), T0),
+                (whole, "ok", [f"watch.{line}", f"bestiary.{line}"]),
+                bad,
+            )
+
+    def test_half_a_surrogate_pair_is_written_as_the_escape_it_was_read_from(self):
+        r = realm(bestiary={**BESTIARY, "wolves": "\ud800"}, **{"\udfff": ["a\\\ud83d é 🙂 \x7f"]})
+        data = realm_file.dump(r)
+        self.assertIn(b'"\\udfff"', data)
+        self.assertIn('a\\\\\\ud83d é 🙂 \x7f"'.encode(), data)
+        self.assertEqual(realm_file.parse(data, T0), (r, "ok", []))
+        oid = "c03e5a71f9d24b6c8e0a2b4d6f8a1c3e"
+        self.assertEqual(
+            realm_file.admin_parse(realm_file.admin_dump(oid, "restore", r)),
+            ({"id": oid, "do": "restore", "realm": r}, None),
+        )
+        # and what is said of one, for the log, state.json and the admin page, is UTF-8
+        self.assertEqual(
+            realm_file.check(realm(knight={"\ud800": 1})),
+            ["knight.\\ud800 is not a world of placements"],
+        )
+
     def test_a_file_that_cannot_be_read_is_damaged(self):
         for data, why in (
             (b"{not json", "not JSON"),
@@ -288,8 +350,6 @@ class BestiaryTest(Folder):
             {**BESTIARY, "last": "yesterday"},
             {**BESTIARY, "last": "2026-02-30T10:00:00Z"},
             # what could not be written again, and would keep the purse from the disk
-            {**BESTIARY, "wolves": "\ud800"},
-            {**BESTIARY, "\ud800": 1},
             {**BESTIARY, "wolves": deep},
         ):
             self.assertEqual(

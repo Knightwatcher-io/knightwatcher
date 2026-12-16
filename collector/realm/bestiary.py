@@ -34,6 +34,9 @@ earn.MAX_POLLS intervals, and it is judged at the first poll of a later day.
 
 A day that is not whole, or that nothing could judge, leaves calm and backup as they are. A day
 with a fault in it does not count at its own midnight, so the count goes on from the day after.
+
+A clock that goes back keeps the day it had until earn.put_back() takes the earlier date, counted in
+the section's own `behind_s`. That day is then not whole and judges nothing, and the streaks stand.
 """
 
 from __future__ import annotations
@@ -129,14 +132,16 @@ def step(book: Mapping[str, Any] | None, look: Look) -> tuple[dict[str, Any], li
 
     # The day being watched, and the streaks of days.
     day, streaks = book.get("day"), dict(book["streaks"])
-    if day is None or look.day > day["day"]:
-        if day is not None and day["whole"] and not broken:
+    earlier = day is not None and look.day < day["day"]
+    behind, back = earn.put_back(book, earlier, gap, broken)
+    if day is None or back or look.day > day["day"]:
+        if day is not None and not back and day["whole"] and not broken:
             _add(streaks, "watch", 1)
             if day["able"] and day["calm"]:
                 _add(streaks, "calm", 1)
             if day["backup"] and not day["overdue"]:
                 _add(streaks, "backup", 1)
-        whole = day is not None and not broken
+        whole = day is not None and not back and not broken
         day = {
             "day": look.day,
             "whole": whole,
@@ -206,6 +211,9 @@ def step(book: Mapping[str, Any] | None, look: Look) -> tuple[dict[str, Any], li
         "streaks": streaks,
         "day": day,
     }
+    out.pop("behind_s", None)
+    if behind:
+        out["behind_s"] = behind
     reached = _reached({**out, "streaks": judged})
     if look.streams:
         reached["stream.1"] = 1
@@ -253,9 +261,9 @@ def mend(value: Any) -> tuple[dict[str, Any] | None, list[str]]:
     not whole."""
     if (
         not isinstance(value, dict)
-        or not _ts(value.get("since"))
-        or not _ts(value.get("last"))
-        or not _writable(value)
+        or not is_time(value.get("since"))
+        or not is_time(value.get("last"))
+        or not _shallow(value)
     ):
         return None, [STARTS_AGAIN]
     out, said = dict(value), []
@@ -288,6 +296,10 @@ def mend(value: Any) -> tuple[dict[str, Any] | None, list[str]]:
         said.append("bestiary.day is not a day watched")
         out.pop("day", None)
 
+    if "behind_s" in value and not _whole(value["behind_s"], 0, earn.BEHIND_S - 1):
+        said.append(f"bestiary.behind_s is not a whole number of seconds below {earn.BEHIND_S}")
+        del out["behind_s"]
+
     given, had = value.get("trophies"), set()
     if not isinstance(given, list):
         said.append("bestiary.trophies is not a list")
@@ -295,7 +307,7 @@ def mend(value: Any) -> tuple[dict[str, Any] | None, list[str]]:
     out["trophies"] = []
     for i, entry in enumerate(given):
         mid = entry.get("id") if isinstance(entry, dict) else None
-        if not is_milestone(mid) or mid in had or not _ts(entry.get("at")):
+        if not is_milestone(mid) or mid in had or not is_time(entry.get("at")):
             said.append(f"bestiary.trophies[{i}] is not a milestone and when")
         else:
             had.add(mid)
@@ -342,7 +354,7 @@ def _whole(value: Any, low: int = 0, high: int = MOST) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
 
 
-def _ts(value: Any) -> bool:
+def is_time(value: Any) -> bool:
     """A UTC timestamp as text.iso writes one, of a moment there is."""
     try:
         return isinstance(value, str) and text.iso(text.parse_iso(value)) == value
@@ -350,7 +362,8 @@ def _ts(value: Any) -> bool:
         return False
 
 
-def _date(value: Any) -> bool:
+def is_date(value: Any) -> bool:
+    """A local day as the realm keeps one, YYYY-MM-DD, of the calendar."""
     try:
         return isinstance(value, str) and dt.date.fromisoformat(value).isoformat() == value
     except ValueError:
@@ -358,7 +371,7 @@ def _date(value: Any) -> bool:
 
 
 def _met_ok(creature: str, entry: Any) -> bool:
-    if not isinstance(entry, dict) or not _ts(entry.get("first")):
+    if not isinstance(entry, dict) or not is_time(entry.get("first")):
         return False
     if not _whole(entry.get("count"), 1):
         return False
@@ -370,22 +383,16 @@ def _met_ok(creature: str, entry: Any) -> bool:
 def _day_ok(day: Any) -> bool:
     return (
         isinstance(day, dict)
-        and _date(day.get("day"))
+        and is_date(day.get("day"))
         and all(isinstance(day.get(flag), bool) for flag in DAY_FLAGS)
     )
 
 
-def _writable(value: Any, depth: int = _DEPTH) -> bool:
-    """Whether a value read from JSON can be written again: its text is UTF-8, and it is nested no
-    deeper than depth. The realm file is written whole, so one part that cannot be would keep the
-    purse from the disk."""
-    if isinstance(value, str):
-        try:
-            value.encode("utf-8")
-        except UnicodeEncodeError:
-            return False
-    elif isinstance(value, dict):
-        return depth > 0 and all(_writable(k) and _writable(v, depth - 1) for k, v in value.items())
-    elif isinstance(value, list):
-        return depth > 0 and all(_writable(v, depth - 1) for v in value)
-    return True
+def _shallow(value: Any, depth: int = _DEPTH) -> bool:
+    """Whether a value read from JSON is nested no deeper than depth, and so can be written again.
+    The realm file is written whole, so one part that cannot be would keep the purse from the
+    disk."""
+    if not isinstance(value, dict | list):
+        return True
+    parts = value.values() if isinstance(value, dict) else value
+    return depth > 0 and all(_shallow(v, depth - 1) for v in parts)
