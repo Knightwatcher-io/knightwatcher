@@ -701,8 +701,9 @@ It goes in a place of the kind `trophy` and nowhere else:
 The page hangs the first six a household earns by itself, in the order they were earned, and the
 owner's `keep` may place or put away any of them
 ([world-loading.md](./world-loading.md#the-trophies)). The medieval world has all thirteen, and their
-six places in the house ([worlds.md](./worlds.md#the-trophies)). The Decorate page does not offer the
-trophies or their places yet.
+six places in the house ([worlds.md](./worlds.md#the-trophies)). The Decorate page has one button,
+TROPHY WALL, which opens the trophy wall, where the owner hangs, moves and puts away the trophies
+([display.md](./display.md#the-realm)); its stores and its places hold none.
 
 - `milestone` is one of thirteen, the list the collector counts by (`MILESTONES` in `pack.js`, held
   to `collector/realm/bestiary.py` by a test): `goblin.1`, `stream.1`, `rats.1`, `ghost.1`,

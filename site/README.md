@@ -66,9 +66,10 @@ legal page under Licence). On a phone the links wrap onto a row of their own und
 GitHub button.
 
 - **Home** (`/`): the hero, the live demo and four highlights (a ban, an import, a stream and a
-  machine under strain), each a link to its card in Features.
+  machine under strain), each a link to its card in Features, and a line on the creatures and the
+  trophies that links to their section.
 - **Features** (`/features/`): everything the display shows, each card with an id (`#ev-goblin`,
-  `#ev-strain` and so on), the weather and the time of day (with the temperature and rain on the way under the clock), the decorations and the Decorate page, and the knight and the world.
+  `#ev-strain` and so on), the weather and the time of day (with the temperature and rain on the way under the clock), the decorations and the Decorate page, the realm (its Shop and Economy tabs), the creatures and the trophies (`#bestiary`), and the knight and the world.
 - **Supported Feeds** (`/feeds/`): the services, built from `collector/providers/builtin/*.toml`
   (below), what the collector reads itself, and the requirements and supported systems.
 - **Install** (`/install/`): the quick start, and what leaves your network.

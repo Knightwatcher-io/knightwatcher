@@ -362,7 +362,7 @@ ignore_sources = []
 # day_bonus = 50              # each full local day on watch, 0 to 10000
 # knight_shops = true         # false: the knight only saves; the owner buys from the Shop tab
 
-# The realm: the knight's purse and shop.
+# The realm: the knight's purse and shop, and the household's book of creatures and its trophies.
 # [realm]
 # enabled = true              # false turns the realm off: no tally on the wall, no earning, no shop
 # open = false                # true makes every item free to place; nothing is bought
