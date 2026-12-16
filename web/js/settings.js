@@ -1937,7 +1937,7 @@
     unsaved: 'That could not be saved.',
     back: 'Put back as it was.',
     everySame: 'Every scene is already as the world sets it.',
-    empty: 'Everything you own is up. Drag an item off the scene to put it away.',
+    empty: 'Everything you own is up. Drag an item here to put it away.',
     code: 'The medieval pack could not be used, so the scenes have no decorations (see Status).',
     bare: 'This world\'s scenes have no places for decorations.',
     hook: 'Set by the address: not saved.'
@@ -1959,7 +1959,7 @@
     const cueBar = cue.querySelector('.kws-cue-bar');
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; };
     for (let i = 0; i < BLOCKS; i++) cueBar.appendChild(el('i'));
-    const st = { open: false, page: 'knight', lastTouch: 0, notes: {}, unsaved: '', undos: {}, finger: false, scrollAt: -1e9, due: false };
+    const st = { open: false, page: 'knight', lastTouch: 0, notes: {}, unsaved: '', undos: {}, fingers: new Map(), scrollAt: -1e9, due: false };
 
     /* ---- Undoing a reset
        Each reset keeps what it changed for UNDO_MS, under a key of its own: { text, the message;
@@ -2482,7 +2482,10 @@
        address's ds=, dp= and dg=, taken the first time the page is built. */
     const DRAG_PX = 8, NOTE_MS = 4000;
     const keepHook = isObj(o.keep) ? o.keep : null;
-    const dc = { scene: null, wall: false, key: '', pick: null, drag: null, press: null, page: 0, note: '', noteAt: 0, ask: '', from: '', hooks: isObj(o.decorate) ? o.decorate : null, P: null, renders: 0 };
+    // show asks the tray for the page that has what is in hand; by says what of the Bestiary tab opened
+    // the trophy wall, { key, top }, and is null when the scene's door did; pressed holds the pointers
+    // down on an item or a place, and handledAt is when the last was lifted
+    const dc = { scene: null, wall: false, by: null, key: '', pick: null, show: false, drag: null, press: null, pressed: new Set(), handledAt: -1e9, page: 0, note: '', noteAt: 0, ask: '', from: '', hooks: isObj(o.decorate) ? o.decorate : null, P: null, renders: 0 };
     const ghost = el('canvas', 'kdc-ghost'); ghost.hidden = true; kws.appendChild(ghost);
     const layoutNow = () => layoutOf(q => !!(window.matchMedia && window.matchMedia(q).matches)), onPhone = () => ['phone', 'flat'].includes(layoutNow());
     const decOf = d => (KW.world && KW.world.decorationOf ? KW.world.decorationOf(d) : null);
@@ -2561,7 +2564,7 @@
       const w = decorWorld(), was = entryOf(w.world), P = dc.P, left = decorate(was, { earned: true }, w), T = KW.bestiaryPage.WORDS;
       const next = keepHook ? joined(left || { placed: {}, away: [] }, { placed: w.first, away: [] }) : left, then = w.first[P.scene] || {};
       dc.from = 'dc|earned';
-      if (same(Object.assign({}, then, P.lay), then) && Object.keys(P.lay).length === Object.keys(then).length && same(was || null, next)) { dc.pick = null; dropNote(T.earnedSame); render(); return; }
+      if (same(Object.assign({}, then, P.lay), then) && Object.keys(P.lay).length === Object.keys(then).length && same(was || null, next)) { dc.pick = null; dropNote(undoOf(keepKey(w.world)) ? '' : T.earnedSame); render(); return; }
       decorReset(next, T.earned(Object.keys(then).length));
     }
     /* Every scene as the world sets it, with dc=, and the trophies as earned. */
@@ -2594,7 +2597,7 @@
       if (!W || !W.status || !W.status.pack || !W.keep || typeof W.decorPlaces !== 'function') { box.appendChild(el('p', 'kws-line', decorLines.code)); return; }
       const scenes = decorScenes(Object.keys(KW.scenes), n => W.decorPlaces(n)), walled = hasWall();
       // the trophy wall: the scene's trophy places closer to, with the trophies alone in the tray
-      if (dc.wall && !walled) { dc.wall = false; dc.pick = null; }
+      if (!walled) leaveWall();
       const wall = dc.wall, BP = KW.bestiaryPage, won = wall || walled ? W.keep.trophies : null;
       if (!scenes.length && !wall) { box.appendChild(el('p', 'kws-line', decorLines.bare)); return; }
       const hooks = dc.hooks, w = decorWorld(), long = id => (typeof id === 'string' && id.indexOf('/') < 0 ? w.pack + '/' + id : id);
@@ -2611,13 +2614,16 @@
       const stores = (wall ? won.stores : W.keep.stores).filter(d => decOf(d)), at = d => ids.find(p => lay[p] === d) || null;
       dc.key = keepNow();
       // what is in hand, where it is now: another display may have moved it
-      if (dc.pick) { const from = at(dc.pick.id); if (from || stores.includes(dc.pick.id)) dc.pick.from = from; else { dc.pick = null; dc.note = ''; } }
       const nameOf = d => decOf(d).name;
-      // dp= chooses an item, as a tap would: one in the stores, or one up in this scene
-      if (hooks && typeof hooks.pick === 'string') {
-        const d = long(hooks.pick), from = at(d);
-        if (from || stores.includes(d)) { dc.pick = { id: d, from }; dropNote(wall ? (from ? BP.WORDS.picked(nameOf(d), stores.length > 0) : BP.WORDS.chosen(nameOf(d))) : from ? decorLines.picked(decOf(d), stores.length > 0) : decorHand(decOf(d), title, places, lay)); }
+      // the line for the item d in hand, from the place from or from the stores
+      const handLine = (d, from) => (wall ? (from ? BP.WORDS.picked(nameOf(d), stores.length > 0) : BP.WORDS.chosen(nameOf(d))) : from ? decorLines.picked(decOf(d), stores.length > 0) : decorHand(decOf(d), title, places, lay));
+      const take = (d, from) => { dc.pick = { id: d, from }; dc.show = true; dropNote(handLine(d, from)); };
+      if (dc.pick) {
+        const from = at(dc.pick.id);
+        if (!from && !stores.includes(dc.pick.id)) { dc.pick = null; dc.note = ''; } else if (from !== dc.pick.from) take(dc.pick.id, from);
       }
+      // dp= chooses an item, as a tap would: one in the stores, or one up in this scene
+      if (hooks && typeof hooks.pick === 'string') { const d = long(hooks.pick), from = at(d); if (from || stores.includes(d)) take(d, from); }
       // over the scene, beside the realm's tabs where there are any, the line that says what to do or
       // what was done, so that it covers no place; its row is there whether or not it says anything
       if (!head) { head = el('div', 'kdc-head'); box.appendChild(head); }
@@ -2638,8 +2644,8 @@
       const name = el('div', 'kdc-name');
       name.appendChild(el('span', null, wall ? 'TROPHY WALL' : title.toUpperCase()));
       name.appendChild(el('small', null, ids.filter(p => !has(lay, p)).length + ' of ' + ids.length + ' free'));
-      const back = button('kws-btn kbs-back', '◀ BACK', 'back', 'Back to ' + lower(sceneTitle(scene, store.catalogue())));
-      back.addEventListener('click', () => { leaveWall(); render(); });
+      const back = button('kws-btn kbs-back', '◀ BACK', 'back', 'Back to ' + (dc.by ? 'the bestiary' : lower(sceneTitle(scene, store.catalogue()))));
+      back.addEventListener('click', backFromWall);
       if (wall) row.append(back, name); else row.append(before, name, after);
       const resets = el('div', 'kdc-resets'), one = button('kws-btn kdc-reset', 'AS THE WORLD SETS IT', 'reset', title + ' as the world sets it'), every = button('kws-btn kdc-reset kdc-every', 'EVERY SCENE', 'every', 'Every scene as the world sets it');
       one.addEventListener('click', decorScene); every.addEventListener('click', decorAsk);
@@ -2661,7 +2667,7 @@
         b.appendChild(ring);
         const what = () => (lay[p] ? { id: lay[p], from: p } : { place: p });
         b.addEventListener('pointerdown', e => press(e, what()));
-        b.addEventListener('click', e => { if (e.detail === 0) tap(what()); });
+        b.addEventListener('click', () => tap(what()));
         pic.appendChild(b); btns[p] = { b, i, pl };
       });
       if (walled && !wall && scene === won.scene) pic.appendChild(wallDoor(inScene, s, button));
@@ -2679,6 +2685,9 @@
       // on a phone the arrows stand in the label's line, which leaves the tiles the tray's whole width
       const phone = onPhone(), { tile, chip, gap } = TRAY[phone ? 'phone' : layoutNow()], per = trayPer(stores.length, tiles.getBoundingClientRect().width, tile, gap, phone ? -gap : TOUCH), arrows = phone ? tl : tiles;
       const pages = Math.max(1, Math.ceil(stores.length / per));
+      // what has just been taken in hand from elsewhere is on the page shown
+      if (dc.show && dc.pick && !dc.pick.from) dc.page = Math.floor(stores.indexOf(dc.pick.id) / per);
+      dc.show = false;
       dc.page = Math.max(0, Math.min(dc.page, pages - 1));
       const arrow = (text, focus, label, d, off) => { const b = button('kws-btn kdc-page', text, focus, label); b.disabled = off; b.addEventListener('click', () => { dc.page += d; render(); }); return b; };
       if (pages > 1) arrows.appendChild(arrow('◀', 'less', 'The items before', -1, dc.page === 0));
@@ -2694,11 +2703,11 @@
         // with a placed item in hand, a tap on a tile swaps the two: one its place does not take is dimmed
         if (dc.pick && dc.pick.from && !w.fits(d, scene, dc.pick.from)) t.classList.add('nofit');
         t.addEventListener('pointerdown', e => press(e, { id: d, from: null }));
-        t.addEventListener('click', e => { if (e.detail === 0) tap({ id: d, from: null }); });
+        t.addEventListener('click', () => tap({ id: d, from: null }));
         tiles.appendChild(t); tileEls[d] = { t, c };
       }
       if (pages > 1) arrows.appendChild(arrow('▶', 'more', 'The next items', 1, dc.page === pages - 1));
-      dc.P = { wall, view, scene, title, places, lay, others, btns, tiles: tileEls, tray, pic, cv, note, said, undoB, world: w.world, s, chip, stores: stores.length, helmet: r.values.display.helmet_indoors, fits: w.fits };
+      dc.P = { wall, view, scene, title, places, lay, others, btns, tiles: tileEls, tray, pic, cv, note, said, undoB, world: w.world, s, chip, handLine, helmet: r.values.display.helmet_indoors, fits: w.fits };
       // dg= holds an item at a point of the grid, as a drag would: one up in this scene, lifted from
       // its place, or one in the stores; a point off the grid is off the scene
       if (hooks && isObj(hooks.drag)) {
@@ -2716,12 +2725,28 @@
       const R = realmIn(), k = KW.world && KW.world.keep;
       return !!(KW.bestiaryPage && k && k.trophies && k.trophies.scene && R && (R.bestiary || (R.trophies || []).length));
     };
-    /* Back from the wall to the page itself, with nothing in hand. */
-    function leaveWall() { if (dc.wall) { dc.wall = false; dc.pick = null; dc.page = 0; dc.note = ''; } }
-    /* Opens the Decorate page on the trophy wall, with the trophy d in hand or none. */
-    function openWall(d) {
+    /* Leaves the wall for the page itself, with nothing in hand. */
+    function leaveWall() { if (dc.wall) { dc.wall = false; dc.by = null; dc.pick = null; dc.page = 0; dc.note = ''; } }
+    /* BACK: to the Bestiary tab where that opened the wall, as it was scrolled and on the button that
+       did, and else to the scene. */
+    function backFromWall() {
+      const by = realmOn() ? dc.by : null;
+      leaveWall();
+      if (by) rl.tab = 'bestiary';
+      render();
+      if (!by) return;
+      const list = main.querySelector('.kws-list');
+      if (list) list.scrollTop = by.top;
+      focusFirst([by.key, 'bs|wall']);
+    }
+    /* Opens the Decorate page on the trophy wall, with the trophy d in hand or none; from says whether
+       the Bestiary tab did. */
+    function openWall(d, from) {
+      const list = main.querySelector('.kws-list'), mile = d ? (decOf(d) || {}).milestone : null;
+      dc.by = from ? { key: 'bs|' + (mile || 'wall'), top: list ? list.scrollTop : 0 } : null;
       rl.tab = 'decorate'; dc.wall = true; dc.hooks = d ? { pick: d } : null; dc.pick = null; dc.page = 0; dc.ask = ''; dc.note = '';
       render();
+      if (d) focusFirst(['dc|tile.' + d]);
     }
     /* The one button over the scene's trophy places, which are too small and too close together there
        for a finger: the way to the trophy wall. */
@@ -2754,33 +2779,43 @@
     }
     /* ---- Pressing, dragging and tapping. A press becomes a drag past DRAG_PX; lifted before, it is
        a tap. The pointer is followed on the window, so that the press's own button may be built
-       again under it. */
+       again under it. A second finger is ignored while the first is down. The browser's click comes
+       after a press was handled and the page built again, so it would land on whatever is there by
+       then: it is stopped (handled, and the window's click listener below). A click with no press
+       before it, a keyboard's or a screen reader's, reaches its button and is a tap. */
+    const HANDLED_MS = 500;
+    const handled = e => e.detail !== 0 && performance.now() - dc.handledAt < HANDLED_MS;
     function press(e, what) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
+      dc.pressed.add(e.pointerId);
+      if (dc.press && dc.press.pid !== e.pointerId && st.fingers.has(dc.press.pid)) return;
       dc.press = Object.assign({ x: e.clientX, y: e.clientY, pid: e.pointerId }, what);
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* capture is a nicety */ }
     }
     /* The drag's item at the point (x, y) of the window: the nearest free place that takes it, from
        the middle of the item as it would stand there, anywhere on the scene; off the scene, 'away';
        on the scene with no place that takes it, null. On the trophy wall the nearest place, free or
-       full. */
+       full. On a phone, where a swipe to scroll the page may begin on an item, only the tray puts it
+       away, and anywhere else off the scene is 'back', which leaves it where it was. */
+    const within = (box, x, y) => { const q = box.getBoundingClientRect(); return x >= q.left && x < q.right && y >= q.top && y < q.bottom; };
     function dragTo(x, y) {
       const P = dc.P, g = dc.drag;
       if (!P || !g) return;
       g.x = x; g.y = y;
       const rc = P.pic.getBoundingClientRect(), gx = P.view.x + (x - rc.left) / P.s, gy = P.view.y + (y - rc.top) / P.s, dec = decOf(g.id), v = P.view;
-      const t = gx >= v.x && gy >= v.y && gx < v.x + v.w && gy < v.y + v.h ? snapPlace(P.places, dec.box, [gx, gy], p => (P.wall || !P.lay[p] || p === g.from) && P.fits(g.id, P.scene, p)) : 'away';
+      const t = gx >= v.x && gy >= v.y && gx < v.x + v.w && gy < v.y + v.h ? snapPlace(P.places, dec.box, [gx, gy], p => (P.wall || !P.lay[p] || p === g.from) && P.fits(g.id, P.scene, p)) : !onPhone() || within(P.tray, x, y) ? 'away' : 'back';
       if (t !== g.target) { g.target = t; decorClasses(); }
     }
     window.addEventListener('pointermove', e => {
       const pr = dc.press;
       if (!pr || e.pointerId !== pr.pid) return;
-      if (!dc.drag && pr.id && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > DRAG_PX) { dc.drag = { id: pr.id, from: pr.from, target: undefined }; dc.pick = null; }
+      if (!dc.drag && pr.id && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > DRAG_PX) { dc.drag = { id: pr.id, from: pr.from, target: undefined }; dc.pick = null; dc.note = ''; }
       if (dc.drag) { touch(); dragTo(e.clientX, e.clientY); }
     });
     function letUp(e) {
       const pr = dc.press;
+      if (dc.pressed.delete(e.pointerId)) dc.handledAt = performance.now();
       if (!pr || e.pointerId !== pr.pid) return;
       dc.press = null;
       if (e.type === 'pointercancel') { dc.drag = null; render(); return; }
@@ -2791,6 +2826,7 @@
     function drop() {
       const g = dc.drag, P = dc.P, dec = decOf(g.id);
       dc.drag = null;
+      if (g.target === 'back') { render(); return; }
       if (g.target === 'away') { if (g.from) { decorWrite({ away: g.id }, P.wall ? KW.bestiaryPage.WORDS.away(dec.name) : decorLines.away(dec)); return; } }
       else if (P.wall) { if (g.target && g.target !== g.from) { hangAt(g, g.target); return; } }
       else if (g.target) { if (g.target !== g.from) { decorWrite({ place: [P.scene, g.target, g.id] }, decorLines.up(dec, P.title, P.scene)); return; } }
@@ -2817,7 +2853,7 @@
         if (P.fits(pr.id, P.scene, at)) { const was = decOf(dc.pick.id); dc.pick = null; decorWrite({ place: [P.scene, at, pr.id] }, decorLines.swapped(dec, was, P.title, P.scene)); return; }
         dropNote(decorLines.refused(dec, P.places[at]));
       } else if (dc.pick && dc.pick.id === pr.id && dc.pick.from === pr.from) { dc.pick = null; dc.note = ''; }
-      else { dc.pick = { id: pr.id, from: pr.from }; dropNote(pr.from ? decorLines.picked(decOf(pr.id), P.stores > 0) : decorHand(decOf(pr.id), P.title, P.places, P.lay)); }
+      else { dc.pick = { id: pr.id, from: pr.from }; dropNote(P.handLine(pr.id, pr.from)); }
       render();
     }
     /* Hangs the trophy in hand, { id, from }, in the place p of the wall, and says where each went: what
@@ -2830,10 +2866,10 @@
        has it; with a hanging one in hand a trophy of the tray takes its place. The same one again is
        put down. */
     function tapWall(pr) {
-      const P = dc.P, T = KW.bestiaryPage.WORDS, at = pr.from || pr.place || null, hand = dc.pick;
+      const P = dc.P, at = pr.from || pr.place || null, hand = dc.pick;
       if (at ? hand && hand.from !== at : hand && hand.from) { dc.pick = null; if (at) hangAt(hand, at); else hangAt({ id: pr.id, from: null }, hand.from); return; }
       if (hand && (hand.from === at && (at || hand.id === pr.id))) { dc.pick = null; dc.note = ''; }
-      else if (pr.id) { dc.pick = { id: pr.id, from: pr.from }; dropNote(pr.from ? T.picked(decOf(pr.id).name, P.stores > 0) : T.chosen(decOf(pr.id).name)); }
+      else if (pr.id) { dc.pick = { id: pr.id, from: pr.from }; dropNote(P.handLine(pr.id, pr.from)); }
       render();
     }
     /* Lets go of what is in hand: the drag, the item chosen, or the question asked. Returns whether
@@ -2860,10 +2896,10 @@
       return scratch;
     }
     /* The line: the question, what is said of the item in hand for as long as it is held, what was
-       done for NOTE_MS, and else the last reset's, with its UNDO. */
+       done for NOTE_MS, and else the last reset's, with its UNDO; nothing while an item is dragged. */
     function sayDecor() {
       const P = dc.P;
-      const note = dc.ask ? (dc.askWon ? decorLines.everyAskWon : decorLines.everyAsk) : dc.note && (dc.pick || performance.now() - dc.noteAt < NOTE_MS) ? dc.note : '', u = note ? null : undoOf(keepKey(P.world)), text = note || (u ? u.text : '');
+      const note = dc.ask ? (dc.askWon ? decorLines.everyAskWon : decorLines.everyAsk) : dc.note && (dc.pick || performance.now() - dc.noteAt < NOTE_MS) ? dc.note : '', u = note || dc.drag ? null : undoOf(keepKey(P.world)), text = note || (u ? u.text : '');
       if (P.said.textContent !== text) { P.said.textContent = text; P.note.classList.toggle('on', !!text); }
       if (P.undoB.hidden !== !u) {
         P.undoB.hidden = !u;
@@ -2890,7 +2926,7 @@
           const o2 = KW.pack.decorOrigin(dec, P.places[p]);
           try { drawItem(dec, o2[0], o2[1], t); } catch (e) { /* as above */ }
         }
-        if (g && g.target && g.target !== 'away') {
+        if (g && has(P.places, g.target)) {
           const dec = decOf(g.id), o2 = KW.pack.decorOrigin(dec, P.places[g.target]);
           D.alpha(0.6);
           try { drawItem(dec, o2[0], o2[1], t); } catch (e) { /* as above */ } finally { D.alpha(1); }
@@ -3026,7 +3062,7 @@
     const SCROLL_MS = 300;
     function redraw() {
       if (!st.open || st.page !== 'decorate') return;
-      if (!st.finger && !dc.press && !rl.held && !rl.step && performance.now() - st.scrollAt >= SCROLL_MS) { render(); return; }
+      if (!st.fingers.size && !dc.press && !rl.held && !rl.step && performance.now() - st.scrollAt >= SCROLL_MS) { render(); return; }
       if (!st.due) { st.due = true; setTimeout(() => { st.due = false; redraw(); }, SCROLL_MS); }
     }
     function realmTabs(box) {
@@ -3144,7 +3180,7 @@
         foe: named('look', 'foe', look.foe), critter: named('look', 'critter', look.critter), foePicture: foePicture(look.foe), critterPicture: critterPicture(look.critter), own: id => BP.ownOf(pack, id),
         kept(key, make) { const kk = key + '|' + look.foe + '|' + look.critter; if (!pics.has(kk)) pics.set(kk, make()); return pics.get(kk); },
         lectern(cv) { let there = false; onGrid(cv.getContext('2d'), () => { there = !!(W && W.drawLectern && W.drawLectern(4, 4)); }); return there; },
-        wall: openWall
+        wall: d => openWall(d, true)
       });
     }
     /* The Decorate tab with d in hand, on the scene shown when a free place there takes d, or else on
@@ -3558,13 +3594,15 @@
     function render() {
       // a rate held down is drawn by the hold alone, and the page built again as it is let go
       if (rl.step) return;
-      const r = store.now(), page = PAGES[st.page], old = main.querySelector('.kws-list'), top = old ? old.scrollTop : 0, same = main.dataset.page === st.page;
+      // what scrolls keeps its place while the same page, tab or wall is built again
+      const r = store.now(), page = PAGES[st.page], view = [st.page, st.page === 'decorate' ? realmTab() : '', decorOn() && dc.wall ? 'wall' : ''].join('|'), same = main.dataset.view === view;
+      const scrolls = () => ['.kws-list', '.kdc', '.kdc-bar'].map(q => main.querySelector(q)), tops = scrolls().map(e => (e ? e.scrollTop : 0));
       const focus = document.activeElement && main.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
       // the pictures are painted again when the look changes, and when what the world draws does
       // (KW.world.changes: it started again with the downloaded packs, or a part gave way to code)
       const pk = JSON.stringify(knightLook(r)) + '|' + r.values.display.helmet_indoors + '|' + (KW.world ? KW.world.changes : 0);
       if (pk !== picKey) { picKey = pk; pics.clear(); }
-      main.textContent = ''; main.dataset.page = st.page; dc.renders++;
+      main.textContent = ''; main.dataset.page = st.page; main.dataset.view = view; dc.renders++;
       const whole = typeof page.whole === 'function' ? page.whole() : page.whole;
       if (!decorOn()) dc.P = null;
       // the question is of the page and the world it was asked in
@@ -3577,7 +3615,7 @@
       // a phone on its side has no height for a preview over the options: it scrolls with them, first
       st.layout = layoutNow();
       if (prev && st.layout === 'flat') list.prepend(prev);
-      if (same) list.scrollTop = top;
+      if (same) scrolls().forEach((e, i) => { if (e && tops[i]) e.scrollTop = tops[i]; });
       // a failed save says so until the next one succeeds; otherwise where choices are kept
       const own = typeof page.scope === 'function' ? page.scope() : page.scope;
       scope.textContent = own || (st.unsaved || SCOPE[store.mode()]);
@@ -3633,7 +3671,8 @@
       if (page === 'shop' || page === 'economy' || (page === 'bestiary' && KW.bestiaryPage)) { st.page = 'decorate'; rl.tab = page; }
       else if (page === 'wall') { st.page = 'decorate'; rl.tab = 'decorate'; } else if (page && PAGES[page]) st.page = page;
       // the Decorate page opens on the scene shown, nothing in hand
-      Object.assign(dc, { scene: null, wall: page === 'wall', pick: null, drag: null, press: null, page: 0, note: '', ask: false });
+      Object.assign(dc, { scene: null, wall: page === 'wall', by: null, pick: null, drag: null, press: null, page: 0, note: '', ask: false });
+      st.fingers.clear(); dc.pressed.clear();
       st.notes = {}; st.undos = {}; st.open = true; changed = false; covered(true); kws.hidden = false; hideCue(); touch(); render();
       // once opened on this display, a tap no longer says how to reach the screen (main.js)
       markOpened(() => window.localStorage);
@@ -3642,7 +3681,7 @@
       kws.querySelector('.kws-panel').focus({ preventScroll: true });
     }
     function close() {
-      letStep(); dc.drag = null; dc.press = null; ghost.hidden = true;
+      letStep(); dc.drag = null; dc.press = null; ghost.hidden = true; st.fingers.clear(); dc.pressed.clear();
       st.open = false; kws.hidden = true; covered(false); clearInterval(idleTimer); if (kws.contains(document.activeElement)) document.activeElement.blur();
       if (changed) { changed = false; location.reload(); }
     }
@@ -3661,10 +3700,13 @@
     kws.addEventListener('scroll', () => { touch(); st.scrollAt = performance.now(); }, true);
     // whether a finger or the mouse's button is down on the screen (redraw): a finger that scrolls has
     // its pointer taken by the browser and is lifted with its touch
-    kws.addEventListener('pointerdown', () => { st.finger = true; }, true);
-    window.addEventListener('pointerup', () => { st.finger = false; });
-    window.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') st.finger = false; });
-    for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (!e.touches || !e.touches.length) st.finger = false; });
+    // (st.fingers, each pointer by its id with its type, so that one finger lifted leaves the other). A
+    // first finger means that no other is down, whatever became of the last one's pointerup
+    const noTouch = () => { for (const [id, type] of st.fingers) if (type === 'touch') st.fingers.delete(id); };
+    kws.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.isPrimary) noTouch(); st.fingers.set(e.pointerId, e.pointerType); }, true);
+    window.addEventListener('pointerup', e => { st.fingers.delete(e.pointerId); });
+    window.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') st.fingers.delete(e.pointerId); });
+    for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (!e.touches || !e.touches.length) noTouch(); });
     // Escape lets go of an item in hand on the Decorate page, and else closes the screen
     document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !(decorOn() && letGo())) close(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (st.open) render(); });
@@ -3693,8 +3735,9 @@
       requestAnimationFrame(holdTick);
     }
     const surface = o.surface;
-    window.addEventListener('pointerdown', () => { swallow = false; }, true);
-    window.addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    window.addEventListener('pointerdown', () => { swallow = false; dc.handledAt = -1e9; }, true);
+    // and so is the click of a press the Decorate page has handled already (handled, above)
+    window.addEventListener('click', e => { if (swallow || handled(e)) { swallow = false; dc.handledAt = -1e9; e.stopPropagation(); e.preventDefault(); } }, true);
     surface.addEventListener('pointerdown', e => {
       if (st.open || hold || (e.pointerType === 'mouse' && e.button !== 0)) return;
       hold = { id: e.pointerId, t0: performance.now(), x: e.clientX, y: e.clientY, moved: false, done: false };

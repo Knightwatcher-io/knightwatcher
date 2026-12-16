@@ -225,6 +225,9 @@ test('several new at once are hung one after another; one with no place, and one
   const L = p.run(12000);
   assert.deepEqual([...new Set(moved(L).map(f => f.what))], ORDER.slice(0, 3));
   assert.deepEqual(ups(L), [0, 1, 2, 3]);
+  // each starts HANG.gap after the one before has glinted out, to a frame of 40 ms
+  const H = p.kw.world.HANG, from = ORDER.slice(0, 3).map(id => moved(L).find(f => f.what === id).t);
+  for (const i of [1, 2]) assert.ok(Math.abs(from[i] - from[i - 1] - H.end - H.gap) <= 80, from.join(' '));
   // the seventh goes to the stores, and nothing moves
   p.earn(6); p.run(20000); p.earn(7);
   assert.deepEqual([moved(p.run(24000)).length, p.seen.at(-1).up], [0, 6]);
@@ -234,6 +237,14 @@ test('several new at once are hung one after another; one with no place, and one
   // the realm unheard of for a while, with the collector's file left alone, makes none new
   p.earn(null); p.kw.world.useKeep('medieval', null, false, { on: true, open: false, problem: 'left alone', purse: null }); p.run(28500); p.earn(1);
   assert.equal(moved(p.run(32000)).length, 0);
+});
+
+test('a trophy on its way down when the world is started again is drawn no more', () => {
+  const p = page();
+  p.earn(0); p.earn(1); p.run(600 + 200);
+  assert.ok(moved(p.seen).length);
+  p.kw.world.start([MEDIEVAL], true);
+  assert.equal(moved(p.run(1000)).length, 0);
 });
 
 test('a frozen page and a browser that asks for less motion show it hung, and tn= holds the last that hangs at its moment', () => {

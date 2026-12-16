@@ -887,9 +887,9 @@ A trophy that comes into the realm after the page's first state, and that hangs 
 owner's entry, is hung on the wall in front of whoever is there (`world.js`, `HANG`; what it looks
 like is in [display.md](./display.md#the-realm)). `useKeep` keeps the ids it has heard of, so the
 first state a page reads hangs at once, and puts each new one in a queue. While one waits the scene
-is drawn without it, backdrop and key alike. The scene's `draw` hangs the first of the queue once
-four things hold: the scene has finished fading in (`s.fading`), no warning or critical condition is
-up, the settings screen is shut (`KW.world.covered`, which `settings.js` sets), and 600 ms have
+with the trophy places, the house in the medieval world, is drawn without it, backdrop and key
+alike. Its `draw` hangs the first of the queue once four things hold: the scene has finished fading
+in (`s.fading`), no warning or critical condition is up, the settings screen is shut (`KW.world.covered`, which `settings.js` sets), and 600 ms have
 passed like that. The trophy is drawn as a moving part until it has landed and then joins the
 backdrop, so the page pays for it only while it moves. With `t=` frozen or less motion asked for
 (`s.still`) the queue is emptied at once. `tn=` holds the last trophy that hangs at one moment of it.

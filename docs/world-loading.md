@@ -39,6 +39,7 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `skyFell(name, e)` | what `sky.js` calls when the sky of the scene `name` throws while drawing ([When a part throws](#when-a-part-throws)) |
 | `useKeep(world, entry, only, realm)`, `keep` | put in use the decorations' layout of the world the settings choose, `'medieval'` or a preset's long name, from that world's entry of the shared keep or `null` and the realm in use or `null`, and say what it is: `{ world, free, placed, knight, stores, ignored }`, or `null` before the first call; `useKeep` returns whether the layout changed ([Decorations](#decorations)) |
 | `useRealm(r)`, `realm` | put in use the realm's two figures as they are written, `{ total, rate }`, or `null` for the realm off, and say what the tally shows: `{ shown: { total, rate }, set }`, `set` the prop set its drawing is from, or `null` with the realm off; `useRealm` returns whether the figures shown changed ([The tally](#the-tally)) |
+| `covered`, `drawLectern(x, y)`, `HANG` | whether the settings screen is open over the page, which `settings.js` sets and a trophy waiting to be hung heeds; the lectern drawn as it stands, for the Bestiary tab; and the moment a trophy is hung, in milliseconds and pixels ([page.md](./page.md#a-trophy-being-hung)) |
 | `priced()` | the long name of every priced decoration (format 1.7) of the packs the last `start` loaded, the base world's first: what the realm's shop sells |
 | `tallyOf(set)` | one prop set's tally compiled, `{ art, why }`: its drawing, or `null` and the reason it cannot give one |
 | `decorPlaces(scene)` | the decor places of a scene as `KW.scenes` names it, from its compiled scene, or `null` where it draws no decorations: a code scene, a scene of a pack before 1.6 or one with no places |
@@ -305,7 +306,9 @@ place, decoration }`), `stores` (the owned names placed nowhere: what the realm 
 then `free`'s in its order), `ignored` and `trophies`
 ([The trophies](#the-trophies)); `placed` holds the trophies that hang, and `stores` lists none.
 `useKeep` returns whether what is drawn changed. The engine needs no word of it, since
-each scene's key holds its placements and a new key paints the backdrop again.
+each scene's key holds its placements and a new key paints the backdrop again. A trophy earned while
+the page is open is in `placed` at once and is drawn once it has been hung in front of the household
+([page.md](./page.md#a-trophy-being-hung)).
 
 `only` true takes `placed` as the whole layout, with no default under it, and lets a decoration be
 placed in more than one place. The address's `dc=` passes it, so that a screenshot can show any set

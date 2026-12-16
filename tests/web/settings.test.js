@@ -1373,7 +1373,7 @@ class El {
   // the focus is the page's, one element at a time, kept only while it is still in the document
   // in the page while its top is the screen
   get isConnected() { let e = this; while (e.parent) e = e.parent; return !!e.mounted; }
-  focus() { El.active = this; }
+  focus(o) { El.active = this; El.scrolled = !(o && o.preventScroll); }
   blur() { if (El.active === this) El.active = null; }
   contains(e) { for (; e; e = e.parent) if (e === this) return true; return false; }
   getContext() { return this.ctx; }
@@ -1975,7 +1975,7 @@ test('a milestone out of reach says why, one line for each, and so does the crea
 test('the Bestiary tab with a collector that keeps no bestiary, with the realm\'s file left alone, and with the realm off', () => {
   const given = { now: Object.assign({}, ON, { bestiary: null, trophies: [] }) }, m = mounted(given), lines = () => text(m.main, '.kws-line');
   m.screen.open('bestiary');
-  assert.deepEqual(lines(), ['The collector does not keep a bestiary yet; update it to the release with the bestiary.']);
+  assert.deepEqual(lines(), ['This collector keeps no bestiary yet. Update it to see one here.']);
   given.now = { on: true, open: false, problem: 'The realm file is of a later release and is left alone.', admin: null, purse: null };
   m.lay(); m.screen.open('bestiary');
   assert.deepEqual(lines(), ['The realm file is of a later release and is left alone.']);
@@ -2031,6 +2031,10 @@ test('the trophy wall by taps and by keys: one hung from the stores, two changed
   m.press('undo|keep|medieval');
   assert.deepEqual(m.keep(), was);
   m.press('dc|earned'); m.press('dc|earned');
+  // pressed again, it leaves the UNDO in sight, and says so once that has gone
+  assert.equal(lineOf(m), 'The first six earned are up again.');
+  assert.ok(m.focus('undo|keep|medieval'));
+  m.wait(21000); m.press('dc|earned');
   assert.equal(lineOf(m), 'The wall is already as earned.');
   assert.deepEqual(m.keep(), entry);
   m.focus('dc|back').focus(); m.press('dc|back'); m.frame();
@@ -2085,6 +2089,178 @@ test('HANG IT opens the wall with that trophy in hand; another display\'s change
   m.press('dc|place.trophy1'); m.press('dc|away'); m.frame();
   assert.equal(lineOf(m), 'That could not be saved.');
   assert.deepEqual(m.keep(), was);
+});
+
+/* Fingers on the mounted screen: down(id, focus, x, y), move and up, as the browser sends them, and
+   click(el, detail), which returns whether the click reached the element. */
+function fingers(m) {
+  const ev = (id, x, y, el, type = 'touch') => ({ pointerId: id, pointerType: type, isPrimary: id === 1, button: 0, clientX: x, clientY: y, preventDefault() {}, stopPropagation() {}, target: el, currentTarget: el });
+  const down = (id, focus, x = 5, y = 5) => { const el = m.focus(focus), e = ev(id, x, y, el); m.send('pointerdown', e); m.send('pointerdown', e, m.kws); m.send('pointerdown', e, el); };
+  const move = (id, x, y) => m.send('pointermove', ev(id, x, y)), up = (id, x = 5, y = 5) => m.send('pointerup', ev(id, x, y));
+  const click = (el, detail) => { let on = true; const e = { detail, preventDefault() {}, stopPropagation() { on = false; }, target: el }; m.send('click', e); if (on) m.send('click', e, el); return on; };
+  const drag = (focus, x, y) => { down(1, focus); move(1, 40, 40); move(1, x, y); up(1, x, y); };
+  return { down, move, up, click, drag, tap: f => { down(1, f); up(1); } };
+}
+const phoneSize = { matchMedia: q => ({ matches: matches(390, 664)(q) }) };
+
+test('a tap on an item keeps the page where it was scrolled, and the click that follows it presses nothing; a click with no press before it is a tap', () => {
+  for (const [page, item, below] of [['wall', 'dc|tile.' + T('goblin.1'), 'dc|earned'], ['decorate', 'dc|tile.' + D('tankard'), 'dc|reset']]) {
+    const entry = page === 'wall' ? { away: [T('goblin.1')] } : { placed: { house: { decor1: D('candle') } } };
+    const m = mounted({ now: Object.assign(beasts(4, 7), { owned: [D('tankard')] }), saved: { keep: { medieval: entry } } }), F = fingers(m), was = m.keep(), box = () => m.main.querySelector('.kdc');
+    m.screen.open(page); if (page === 'decorate') steps(m, 'THE HOUSE');
+    if (!m.focus(item)) m.press('dc|more');
+    box().scrollTop = 140; const old = box();
+    F.tap(item);
+    assert.notEqual(box(), old, 'the page was built again');
+    assert.equal(box().scrollTop, 140, page);
+    assert.ok(m.focus(item).classes.includes('on'), page);
+    // the browser's click, on the button that is there now
+    assert.equal(F.click(m.focus(below), 1), false, page);
+    assert.deepEqual(m.keep(), was);
+    // the next one is not stopped: after a press of its own, or later, or a key's
+    F.tap(item); assert.equal(F.click(m.focus('dc|back') || m.focus('dc|after'), 0), true);
+    m.screen.open(page); if (page === 'decorate') steps(m, 'THE HOUSE');
+    if (!m.focus(item)) m.press('dc|more');
+    F.tap(item); m.wait(600);
+    // a screen reader's click says it is a first click, with no press before it
+    assert.equal(F.click(m.focus(item), 1), true);
+    assert.ok(!m.focus(item).classes.includes('on'), 'and taps the item: here it is let go');
+    // the wall and the scenes are two pages, and each starts at its top
+    if (page === 'wall') { box().scrollTop = 140; m.press('dc|back'); assert.ok(m.focus('dc|after') && !box().scrollTop); }
+  }
+});
+
+test('HANG IT shows the page of the tray that has the trophy, the focus on it and nothing scrolled; BACK returns to where the wall was opened', () => {
+  const m = mounted({ now: beasts(4, 13) });
+  m.screen.open('bestiary');
+  // the tray lists the newest first, so the seventh earned is on its last page
+  const id = T(WON_AT[6][0]);
+  m.main.querySelector('.kws-list').scrollTop = 300;
+  m.press('bs|' + WON_AT[6][0]);
+  assert.ok(m.focus('dc|tile.' + id).classes.includes('on'));
+  assert.equal(m.focus('dc|more').disabled, true);
+  assert.deepEqual([m.active(), El.scrolled], ['dc|tile.' + id, false]);
+  m.press('dc|back');
+  assert.deepEqual([m.main.querySelectorAll('.kbs-entry').length, m.main.querySelector('.kws-list').scrollTop, m.active()], [6, 300, 'bs|' + WON_AT[6][0]]);
+  m.press('bs|wall');
+  assert.equal(m.focus('dc|back').attrs['aria-label'], 'Back to the bestiary');
+  m.press('dc|back');
+  assert.ok(m.focus('bs|wall'));
+  // opened by the house's own door, it goes back to the house
+  m.press('rt|decorate'); steps(m, 'THE HOUSE'); m.press('dc|wall');
+  assert.equal(m.focus('dc|back').attrs['aria-label'], 'Back to the house');
+  m.press('dc|back');
+  assert.ok(m.focus('dc|wall'));
+  // a change of tab or of page leaves the wall, with nothing in hand
+  for (const away of [['rt|shop', 'rt|decorate'], ['rail|knight', 'rail|decorate']]) {
+    m.press('dc|wall'); m.press('dc|place.trophy1');
+    const go = f => (f.startsWith('rail|') ? m.rail.children.find(b => b.dataset.focus === f || b.dataset.page === f.slice(5)) : m.focus(f)).click();
+    go(away[0]); go(away[1]);
+    assert.ok(m.focus('dc|wall') || m.main.querySelector('.kdc-name').textContent, away[0]);
+    assert.equal(m.focus('dc|back'), null, away[0]);
+    assert.equal(m.focus('dc|away'), null, away[0]);
+    steps(m, 'THE HOUSE');
+  }
+});
+
+test('on a phone only the tray puts an item away: a swipe that began on one leaves it, on the wall and in a scene', () => {
+  for (const [globals, puts] of [[phoneSize, false], [undefined, true]]) for (const [page, place, item] of [['wall', 'dc|place.trophy1', T('goblin.1')], ['decorate', 'dc|place.decor1', D('shield')]]) {
+    const m = mounted({ now: beasts(4, 2) }, null, globals), F = fingers(m), says = page + (puts ? ' wide' : ' phone');
+    const up = () => Object.assign({}, hungNow(m), plain(m.W.keep.placed).house), key = place.split('.')[1];
+    m.screen.open(page); if (page === 'decorate') steps(m, 'THE HOUSE');
+    // the line of the change before is not told during a drag
+    F.tap(place); assert.notEqual(lineOf(m), '', says);
+    F.down(1, place); F.move(1, 40, 40); F.move(1, 30, -300); m.frame();
+    assert.equal(lineOf(m), '', says);
+    F.up(1, 30, -300);
+    assert.equal(up()[key] === item, !puts, says);
+    if (puts) continue;
+    m.frame(); assert.equal(lineOf(m), '', says);
+    // every box is the stage's here, so the tray is put under it
+    const tray = m.main.querySelector('.kdc-tray'); tray.getBoundingClientRect = () => ({ left: 0, right: 960, top: 700, bottom: 800, width: 960, height: 100 });
+    F.down(1, place); F.move(1, 40, 40);
+    m.main.querySelector('.kdc-tray').getBoundingClientRect = tray.getBoundingClientRect;
+    F.move(1, 30, 750); F.up(1, 30, 750);
+    assert.notEqual(up()[key], item, says + ' on the tray');
+  }
+});
+
+test('one finger lifted leaves the page unbuilt under another, a second one takes nothing over, and opening or closing the screen forgets them all', () => {
+  const given = { now: beasts(4, 2) }, m = mounted(given), F = fingers(m), row = () => m.main.querySelector('.kbs-entry');
+  let n = 2; const heard = () => { given.now = beasts(4, ++n); m.lay(); m.screen.realm(); m.wait(400); };
+  m.screen.open('bestiary'); m.wait(400);
+  const finger = (id, primary) => m.send('pointerdown', { pointerId: id, pointerType: 'touch', isPrimary: primary }, m.kws);
+  const first = row(); finger(1, true); finger(2, false);
+  m.send('pointerup', { pointerId: 1, pointerType: 'touch' }); heard();
+  assert.equal(row(), first);
+  m.send('pointerup', { pointerId: 2, pointerType: 'touch' }); m.wait(400);
+  assert.notEqual(row(), first);
+  // a finger whose pointerup never came: the screen closed and opened again is free of it, and so is
+  // one that a new first finger is put down on
+  finger(3, true); m.screen.close(); m.screen.open('bestiary'); m.wait(400);
+  const second = row(); heard();
+  assert.notEqual(row(), second);
+  finger(4, true); finger(5, true); m.send('pointerup', { pointerId: 5, pointerType: 'touch' });
+  const third = row(); heard();
+  assert.notEqual(row(), third);
+  // a drag and a second finger on another trophy
+  m.press('bs|wall');
+  const was = hungNow(m);
+  F.down(1, 'dc|place.trophy1'); F.move(1, 40, 40); F.down(2, 'dc|place.trophy2'); F.move(2, -50, -50); F.up(2, -50, -50);
+  assert.deepEqual(hungNow(m), was);
+  F.move(1, -50, -50); F.up(1, -50, -50);
+  assert.deepEqual(Object.values(hungNow(m)).includes(was.trophy1), false);
+  assert.equal(hungNow(m).trophy2, was.trophy2);
+});
+
+test('what is in hand when another display moves it: the line follows, and goes with the hand', () => {
+  const given = { now: beasts(4, 7) }, m = mounted(given), id = T('goblin.100'), set = e => { m.store.setKeep('medieval', e); m.wait(400); }, says = nameOf(m, id);
+  m.screen.open('wall'); m.press('dc|tile.' + id);
+  assert.equal(lineOf(m), says + ': tap a place to hang it, or drag it there.');
+  set({ placed: { house: { trophy1: id } }, away: [T('goblin.1')] });
+  assert.equal(lineOf(m), says + ': tap another place, or one below to swap.');
+  assert.ok(m.focus('dc|place.trophy1').classes.includes('picked'));
+  set({ away: [id] });
+  assert.equal(lineOf(m), says + ': tap a place to hang it, or drag it there.');
+  given.now = beasts(4, 6); m.lay(); m.screen.realm(); m.wait(400);
+  assert.equal(lineOf(m), '');
+});
+
+test('the page is not built again while it is scrolled, nor when nothing it shows has changed', () => {
+  const given = { now: beasts(4, 2) }, m = mounted(given), row = () => m.main.querySelector('.kbs-entry');
+  m.screen.open('bestiary'); m.wait(1000);
+  const first = row();
+  m.send('scroll', {}, m.kws);
+  given.now = beasts(4, 3); m.lay(); m.screen.realm(); m.wait(200);
+  assert.equal(row(), first);
+  m.wait(400);
+  assert.notEqual(row(), first);
+  m.press('rt|decorate'); steps(m, 'THE HOUSE');
+  const place = m.focus('dc|place.decor1');
+  m.lay(); m.screen.realm(); m.wait(1000);
+  assert.equal(m.focus('dc|place.decor1'), place);
+});
+
+test('a world with no places for the trophies has no wall: no button, no HANG IT, and an open wall closes when the world becomes one', () => {
+  const m = mounted({ now: beasts(4, 7) });
+  m.screen.open('wall');
+  assert.ok(m.focus('dc|back'));
+  const house = m.KW.scenes.house;
+  house.decor = Object.fromEntries(Object.entries(house.decor).filter(([, p]) => p.kind !== 'trophy'));
+  m.lay(); m.screen.realm(); m.wait(400);
+  assert.deepEqual([m.focus('dc|back'), m.focus('dc|wall')], [null, null]);
+  assert.ok(m.main.querySelector('.kdc-name'));
+  m.press('rt|bestiary');
+  assert.deepEqual([m.focus('bs|wall'), text(m.main, '.krl-place').includes('HANG IT')], [null, false]);
+});
+
+test('the page behind is told that the settings cover it, for as long as they do', () => {
+  const m = mounted({ now: beasts(4, 2) });
+  assert.equal(m.W.covered, false);
+  m.screen.open('wall');
+  assert.equal(m.W.covered, true);
+  m.screen.close();
+  assert.equal(m.W.covered, false);
 });
 
 test('the Decorate page\'s own resets and the trophies: by scene they stay, and every scene asks first and puts them back as earned', () => {

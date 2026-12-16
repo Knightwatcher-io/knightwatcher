@@ -43,7 +43,7 @@
   });
   const WORDS = Object.freeze({
     scope: 'Met and earned by the household, in every world.',
-    old: 'The collector does not keep a bestiary yet; update it to the release with the bestiary.',
+    old: 'This collector keeps no bestiary yet. Update it to see one here.',
     unmet: 'Not met yet',
     none: 'None yet. The first will hang itself in the house, beside the sword.',
     noneElse: 'None yet. The first will hang itself.',
@@ -57,7 +57,7 @@
     picked: (name, stores) => name + (stores ? ': tap another place, or one below to swap.' : ': tap another place, or put it away.'),
     earned: n => (n === 1 ? 'The first trophy earned is up again.' : 'The first ' + (['', '', 'two', 'three', 'four', 'five', 'six'][n] || n) + ' earned are up again.'),
     earnedSame: 'The wall is already as earned.',
-    empty: 'Every trophy earned is up. Drag one off the wall to put it away.',
+    empty: 'Every trophy earned is up. Drag one here to put it away.',
     nothing: 'No trophy yet. The first will hang itself here.'
   });
   const lower = s => s.charAt(0).toLowerCase() + s.slice(1);
