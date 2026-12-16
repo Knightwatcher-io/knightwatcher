@@ -809,7 +809,7 @@ test('the realm section: as the example gives it, off, a collector with no purse
   const v = ST.map(EXAMPLE, Date.parse(EXAMPLE.generated_at));
   assert.equal(v.ok, true);
   assert.deepEqual(v.realm, {
-    on: true, open: false, purse: 412, earned: 1532, rate: 8, ledger: { total: '412', rate: '+8/h' }, renown: { score: 32, days: 3, fixes: 2 },
+    on: true, open: false, purse: 412, earned: 1532, rate: 8, ledger: { rate: '+8/h' }, renown: { score: 32, days: 3, fixes: 2 },
     owned: ['kw.medieval/tankard', 'kw.medieval/birdcage', 'kw.medieval/pennant'],
     knight: { medieval: { camp: { decor2: 'kw.medieval/tankard' }, court: { decor1: 'kw.medieval/pennant' } } },
     wish: { item: 'kw.medieval/hourglass', price: 600 }, today: { crowns: 131, wages: 118 },
@@ -826,15 +826,15 @@ test('the realm section: as the example gives it, off, a collector with no purse
   assert.deepEqual(ST.realmOf({ on: true, purse: null, problem: 'the realm file is not valid JSON' }), { on: true, open: false, problem: 'the realm file is not valid JSON', admin: null, purse: null });
   // ledger text the font cannot draw, a knight's placement that is not a name, and an order id that
   // is not 32 hex digits are each left out
-  const r = ST.realmOf(Object.assign({}, EXAMPLE.realm, { ledger: { total: '<b>', rate: '+8/h' }, knight: { medieval: { camp: { decor2: 7, decor1: 'kw.medieval/horn' } } },
+  const r = ST.realmOf(Object.assign({}, EXAMPLE.realm, { ledger: { total: '412', rate: '<b>' }, knight: { medieval: { camp: { decor2: 7, decor1: 'kw.medieval/horn' } } },
     orders: [{ id: 'x', result: 'bought' }, { id: 'a'.repeat(32), result: 'short' }] }));
-  assert.deepEqual([r.ledger, r.knight, r.orders], [{ total: '', rate: '+8/h' }, { medieval: { camp: { decor1: 'kw.medieval/horn' } } }, [{ id: 'a'.repeat(32), result: 'short' }]]);
+  assert.deepEqual([r.ledger, r.knight, r.orders], [{ rate: '' }, { medieval: { camp: { decor1: 'kw.medieval/horn' } } }, [{ id: 'a'.repeat(32), result: 'short' }]]);
 });
 
-test('the ledger\'s figures are the collector\'s: short_count and ledger_rate, value for value', () => {
-  // the collector's own answers (collector/text.py short_count, collector/realm/shop.py ledger_rate)
-  const COUNTS = [[0, '0'], [7, '7'], [999, '999'], [1000, '1,000'], [4812, '4,812'], [9999, '9,999'], [10000, '10.0k'], [11340, '11.3k'], [99949, '99.9k'], [99950, '100k'],
-    [240000, '240k'], [999950, '999k'], [1000000, '1.0M'], [1400000, '1.4M'], [99950000, '100M'], [9999999999, '9999M']];
-  for (const [n, want] of COUNTS) assert.equal(ST.shortCount(n), want, String(n));
+test('the tally\'s figures: the purse in full up to 99,999 and in short above, at most six characters; the rate as the collector writes it, value for value', () => {
+  const COUNTS = [[0, '0'], [7, '7'], [999, '999'], [1000, '1,000'], [4812, '4,812'], [9999, '9,999'], [10000, '10,000'], [12480, '12,480'], [99950, '99,950'], [99999, '99,999'],
+    [100000, '100k'], [240000, '240k'], [999999, '999k'], [1000000, '1.0M'], [1400000, '1.4M'], [99949999, '99.9M'], [99950000, '100M'], [9999999999, '9999M']];
+  for (const [n, want] of COUNTS) { assert.equal(ST.tallyCount(n), want, String(n)); assert.ok(want.length <= 6); }
+  // the collector's own answers (collector/realm/shop.py ledger_rate)
   for (const [n, want] of [[0, '+0/h'], [14, '+14/h'], [999, '+999/h'], [1000, '+1k/h'], [25000, '+25k/h']]) assert.equal(ST.ledgerRate(n), want, String(n));
 });

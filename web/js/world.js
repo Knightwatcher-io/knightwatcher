@@ -949,10 +949,10 @@
     if (skyPart) sc.sky = skyPart;
     if (lightPart) sc.light = lightPart;
     if (groundPart) sc.ground = groundPart;
+    // the tally (format 1.8), under the decorations: a counting corner of 1.7 is read and not drawn
+    if (pack.format[1] >= 8 && has(v, 'realm')) hangTally(sc, pack.id === MEDIEVAL ? id : pack.id + '/' + id, v.realm.tally);
     // the decor places (format 1.6), and what the layout in use places in them
     if (pack.format[1] >= 6 && has(v, 'decor')) decorate(sc, pack.id === MEDIEVAL ? id : pack.id + '/' + id, v.decor);
-    // the counting corner (format 1.7), where the ledger and the coffer stand
-    if (pack.format[1] >= 7 && has(v, 'realm')) corner(sc, pack.id === MEDIEVAL ? id : pack.id + '/' + id, v.realm);
     return sc;
   }
 
@@ -1507,9 +1507,9 @@
     // a set that gives none, or cannot, leaves the base world's in place: a television is optional
     KW.tv = tv.tv || baseTv;
     if (api.tv) api.tv.set = tv.tv ? most : BASE;
-    // the counting corner's drawings, from the same set, or the base world's where it gives none
-    const art = cornerOf(most);
-    cornerArt = art.art || cornerOf(BASE).art;
+    // the tally's drawing, from the same set, or the base world's where it gives none
+    const board = tallyOf(most);
+    tallyArt = board.art || tallyOf(BASE).art;
     publish();
     return st;
   }
@@ -1796,7 +1796,7 @@
     restore(); restoreKinds(); restoreCast(); medieval = null; others.clear(); built.clear(); otherWords.clear(); otherOverlays.clear(); wordKeys.clear();
     gen++; api.changes++; wordsKey = null;
     // nothing placed until useKeep() says what is, and every decoration drawn again
-    placedIn.clear(); fallen.clear(); layoutKey = ''; api.keep = null; cornerArt = null; cornerFallen = '';
+    placedIn.clear(); fallen.clear(); layoutKey = ''; api.keep = null; tallyArt = null; tallyFallen = '';
     const status = api.status = { source: 'code', pack: null, refused: null, scenes: {}, faults: [], note: '' };
     const props = api.props = { source: 'code', set: null, kinds: {}, faults: [] };
     // the television: whether the base world's is the medieval prop set's or the code's, and why
@@ -1950,7 +1950,7 @@
           return throwLine(what, msg);
         } };
         try {
-          const sc = guard(compile(pack, id), part, ['paint', 'paintLayer', 'paintTop', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']);
+          const sc = guard(compile(pack, id), part, ['paint', 'paintLayer', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']);
           KW.scenes[id] = sc;
           Object.defineProperty(KW.scenes, long, { value: sc, enumerable: false, configurable: true, writable: false });
           LONG.push(long);
@@ -2015,7 +2015,7 @@
         if (remembered(long, what, tk)) continue;
         const part = { key: tk, gen, bad: false, code: () => null, fall: msg => { if (KW.scenes[long] === held) delete KW.scenes[long]; return gone(long, what, msg); } };
         let held = null;
-        try { held = guard(compile(p, id), part, ['paint', 'paintLayer', 'paintTop', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']); } catch (e) { failed(long, what, e); continue; }
+        try { held = guard(compile(p, id), part, ['paint', 'paintLayer', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']); } catch (e) { failed(long, what, e); continue; }
         hide(KW.scenes, long, held); OTHER.push(long); st.parts[long] = 'pack';
       }
       for (const id of Object.keys(isObj(d.cast) ? d.cast : {})) {
@@ -2302,169 +2302,109 @@
     try { return fn(); } finally { bare = was; }
   }
 
-  /* ---- The counting corner -------------------------------------------------------------------
-     A scene of format 1.7 may give its counting corner, realm { ledger, coffer }, the foot of each
-     on the grid (docs/scenes.md, The counting corner). There the engine stands the ledger, 128 by 60,
-     with the purse and its rate written on it, and the coffer, 54 by 40, which a coin drops into as
-     the purse grows. Their drawings are pack data, a prop set's ledger and coffer (docs/cast.md),
-     each drawn from its box's top left: the set the television comes from (useKinds), or the base
-     world's where that set gives none. The figures are the engine's, in D.font: the total at 4 times
-     and the rate under it at 3 times, each centred on the ledger, in its ink, the darkest colour its
-     drawing paints.
+  /* ---- The tally ------------------------------------------------------------------------------
+     A scene of format 1.8 may give its tally's nail, realm { tally: { x, y } }, the top middle of
+     the tally's box on the grid (docs/scenes.md, The tally). There the engine hangs a small board, in
+     a box of 84 by 54, with the purse written on it and the hourly rate under it. The board's drawing
+     is pack data, a prop set's tally (docs/cast.md), drawn from the box's top left: that of the set
+     the television comes from (useKinds), or the base world's where that set gives none. The figures
+     are the engine's, in D.font at twice its size, each centred on the board: the purse in chalk, the
+     rate in a fainter chalk.
 
-     While the realm is on (useRealm), such a scene's key gains '|r:', the figures shown and the
-     drawings' origin; its paint paints the corner after everything else, and so does its paintTop,
-     which sky.js calls after the haze and without the grade so that the ink keeps its contrast by
-     day; its paintLayer never paints it. Its draw draws the falling coins after the scene's own, and
-     its cost takes in the coin's. With the realm off, or no realm section, it keys, paints and draws
-     exactly as before.
+     The board is painted into the backdrop after the scene's own still layers and before its
+     decorations, so it takes the scene's grade, weather and light, and everything that moves or
+     stands in the scene is drawn over it. While the realm is on (useRealm) and there is a drawing, the
+     scene's key gains '|r:', the figures shown and the drawing's origin, and its paint, and its
+     paintLayer with the last still layer, paint the board. Its draw only keeps the time, so the
+     scene's cost is its own. With the realm off a scene keys, paints and draws exactly as without one.
 
-     The figures follow the purse with a coin, at most once a minute, changing as the coin lands; a
-     fall in the purse changes them at once with no coin. While a warning or a critical condition
-     shows (lv 3 or more) nothing moves and the figures hold; when the last clears they change at
-     once and three coins drop, 250 ms apart. A frozen shot (t=) shows the figures at once, and with
-     rc=1 one coin caught mid-drop. */
-  const LEDGER = KW.pack.REALM.box.ledger, COFFER = KW.pack.REALM.box.coffer;
-  const FIG = Object.freeze({ k: 4, rateK: 3, top: 4, gap: 4 });
-  const COIN = Object.freeze({ ms: 400, glint: 180, every: 60000, fall: 24, mouth: 12, apart: 250, frozenMs: 200 });
-  let cornerArt = null, cornerFallen = '';
-  const realm = { on: false, purse: 0, total: '', rate: '', shown: null, latest: null, coins: [], last: -Infinity, pending: null, alert: false, t: -Infinity, coinHook: false };
-  /* The corner's drawings of the prop set name: { art, why }, art { ledger, coffer, ink, from } or
-     null with why saying why the set gives none. */
-  function cornerOf(name) {
+     The figures change at most once in TALLY_EVERY, so that the backdrop is not painted again at
+     every poll, and hold while a warning or a critical condition shows (lv 3 or more), catching up
+     after it. A frozen shot (t=) shows them at once. */
+  const BOARD = KW.pack.TALLY.box, TALLY_EVERY = 60000;
+  const FIG = Object.freeze({ k: 2, top: 15, gap: 4, total: '#c3c9d3', rate: '#9aa1ad' });
+  let tallyArt = null, tallyFallen = '';
+  // latest is the figures last given, shown those on the board, last when they changed, null until
+  // the first frame after they came on, and t the last frame's time
+  const realm = { on: false, shown: null, latest: null, last: null, t: -Infinity };
+  /* The tally's drawing of the prop set name: { art, why }, art { shapes, from } or null with why
+     saying why the set gives none. */
+  function tallyOf(name) {
     const s = setOf(name);
     if (!s) return { art: null, why: 'the prop set ' + name + ' is not loaded' };
     const v = s.pack.data.props[s.set];
-    if (!isObj(v.ledger) || !isObj(v.coffer)) return { art: null, why: 'the prop set ' + name + ' gives no counting corner' };
-    const key = s.pack.id + '/' + s.set + '|corner';
+    if (!isObj(v.tally)) return { art: null, why: 'the prop set ' + name + ' gives no tally' };
+    const key = s.pack.id + '/' + s.set + '|tally';
     if (!built.has(key)) {
       try {
-        const env = placedEnv(s.pack, 'a prop'), path = 'props.' + s.set, out = { from: s.pack.id + '/' + s.set };
-        for (const k of ['ledger', 'coffer']) out[k] = freeze(v[k].shapes.map((t, i) => shape(t, idx(at(at(path, k), 'shapes'), i), env)));
-        // the ink: the darkest colour the ledger's drawing paints
-        let ink = null;
-        const look = (c, p) => { const f = fill(c, p, env); for (const x of Array.isArray(f) ? f.map(b => b[1]) : [f]) if (typeof x === 'string' && x[0] === '#' && (ink === null || lum(x) < lum(ink))) ink = x; };
-        v.ledger.shapes.forEach((t, i) => { for (const k of ['fill', 'c']) if (has(t, k)) look(t[k], at(idx(at(at(path, 'ledger'), 'shapes'), i), k)); });
-        out.ink = ink || D.C.K;
-        built.set(key, freeze(out));
+        const env = placedEnv(s.pack, 'a prop'), p = at(at('props.' + s.set, 'tally'), 'shapes');
+        built.set(key, freeze({ from: s.pack.id + '/' + s.set, shapes: freeze(v.tally.shapes.map((t, i) => shape(t, idx(p, i), env))) }));
       } catch (e) { built.set(key, new Error(message(e))); }
     }
     const b = built.get(key);
     return b instanceof Error ? { art: null, why: b.message } : { art: b, why: '' };
   }
-  /* The figures as the ledger shows them now. */
-  const shownKey = () => (realm.on && realm.shown ? '|r:' + realm.shown.total + ':' + realm.shown.rate + (cornerArt ? ':' + cornerArt.from : '') : '');
-  /* Puts the realm r in use: null, or the realm off, for none; otherwise { purse, total, rate }, the
-     purse in whole crowns and the ledger's two figures as the collector writes them (state.json's
-     realm.ledger). Returns whether what the ledger shows changed. */
+  /* The figures as the tally shows them now, with the drawing's origin. */
+  const shownKey = () => (realm.on && tallyArt ? '|r:' + realm.shown.total + ':' + realm.shown.rate + ':' + tallyArt.from : '');
+  /* Puts the realm r in use: null, or the realm off, for none; otherwise { total, rate }, the two
+     figures as the tally writes them (KW.state.tallyCount and state.json's realm.ledger.rate). The
+     first figures show at once and later ones when tallyTick finds them due. Returns whether what the
+     tally shows changed. */
   function useRealm(r) {
     const was = shownKey();
-    if (!isObj(r) || r.on === false || !Number.isFinite(r.purse) || typeof r.total !== 'string' || typeof r.rate !== 'string') {
-      realm.on = false; realm.shown = realm.latest = realm.pending = null; realm.coins = [];
+    if (!isObj(r) || r.on === false || typeof r.total !== 'string' || typeof r.rate !== 'string') {
+      realm.on = false; realm.shown = realm.latest = realm.last = null;
     } else {
-      const next = freeze({ total: r.total, rate: r.rate }), first = !realm.on;
-      realm.coinHook = r.coin === true;
-      if (first || KW.hooks && KW.hooks.frozen) { realm.shown = next; realm.pending = null; }
-      else if (!realm.alert) {
-        // a rise waits for its coin; a fall, or the rate alone, shows at once
-        if (r.purse > realm.purse) realm.pending = next;
-        else { realm.shown = next; realm.pending = null; }
-      }
-      realm.on = true; realm.purse = r.purse; realm.latest = next;
+      realm.latest = freeze({ total: r.total, rate: r.rate });
+      if (!realm.on || (KW.hooks && KW.hooks.frozen)) { realm.shown = realm.latest; realm.last = null; }
+      realm.on = true;
     }
     publish();
     return shownKey() !== was;
   }
-  /* KW.world.realm: what the ledger shows now, { shown, set }, or null with the realm off. */
-  function publish() { api.realm = realm.on ? freeze({ shown: realm.shown, set: cornerArt ? cornerArt.from : null }) : null; }
-  /* Each frame of a scene with a corner, at the page's time t, in the state s: starts what is due. */
-  function realmTick(t, s) {
-    if (!realm.on || KW.hooks && KW.hooks.frozen || t < realm.t) return;
+  /* KW.world.realm: what the tally shows now, { shown, set }, or null with the realm off. */
+  function publish() { api.realm = realm.on ? freeze({ shown: realm.shown, set: tallyArt ? tallyArt.from : null }) : null; }
+  /* Each frame of a scene with a tally, at the page's time t, in the state s: shows the latest
+     figures once they are due. */
+  function tallyTick(t, s) {
+    if (!realm.on || (KW.hooks && KW.hooks.frozen) || t < realm.t) return;
     realm.t = t;
-    const alert = !!(s && s.w && s.w.lv >= 3);
-    if (alert) { realm.alert = true; return; }
-    const was = realm.shown;
-    if (realm.alert) {
-      // the last alert cleared: the figures at once, and three coins
-      realm.alert = false; realm.shown = realm.latest; realm.pending = null;
-      for (let i = 0; i < 3; i++) realm.coins.push({ t0: t + i * COIN.apart, dx: [-6, 4, -1][i], to: null });
-      realm.last = t;
-    } else if (realm.pending && t - realm.last >= COIN.every) {
-      realm.coins.push({ t0: t, dx: (Math.round(t / 997) % 9) - 4, to: realm.pending });
-      realm.pending = null; realm.last = t;
-    }
-    for (const c of realm.coins) if (c.to && t - c.t0 >= COIN.ms) { realm.shown = c.to; c.to = null; }
-    while (realm.coins.length && t - realm.coins[0].t0 > COIN.ms + COIN.glint) realm.coins.shift();
-    if (realm.shown !== was) publish();
+    if (realm.last === null) realm.last = t;
+    if ((s && s.w && s.w.lv >= 3) || t - realm.last < TALLY_EVERY) return;
+    if (realm.shown.total === realm.latest.total && realm.shown.rate === realm.latest.rate) return;
+    realm.shown = realm.latest; realm.last = t;
+    publish();
   }
-  /* A coin ms into its drop over the mouth at (cx, mouth): a 6 by 6 disc in gold falling 24 pixels,
-     then a glint as it lands. Draws nothing before its start or after its glint. */
-  function coinAt(cx, mouth, ms) {
-    if (ms < 0) return;
-    if (ms < COIN.ms) {
-      const q = ms / COIN.ms, y = Math.round(mouth - COIN.fall + COIN.fall * q * q) - 6;
-      D.ell(cx, y + 3, 3.5, 3.5, D.C.K);
-      D.ell(cx, y + 3, 2.5, 2.5, [[0.35, D.C.G0], [0.75, D.C.G1], [1, D.C.G2]]);
-      D.Rh(cx - 1, y + 1, 1, 1, D.C.W);
-    } else if (ms < COIN.ms + COIN.glint) {
-      const a = ms - COIN.ms < COIN.glint / 2 ? 2 : 1;
-      D.Rh(cx - a, mouth - 2, 2 * a + 1, 1, '#fff6cf'); D.Rh(cx, mouth - 2 - a, 1, 2 * a + 1, '#fff6cf'); D.Rh(cx, mouth - 2, 1, 1, D.C.W);
-    }
-  }
-  /* The corner's drawings and figures, the ledger's box at L and the coffer's at C (top lefts),
-     outside the scene's guard: a corner that throws is not drawn again until the world starts. */
-  function paintCorner(name, L, C) {
-    if (!realm.on || !realm.shown || cornerFallen) return;
+  /* The board and its figures from the box's top left at (x, y), outside the scene's guard: a tally
+     that throws is not drawn again until the world starts. */
+  function paintTally(name, x, y) {
+    if (!realm.on || !tallyArt || tallyFallen) return;
     const was = cur;
     cur = null;
     try {
-      const E = named(0, null), art = cornerArt, ink = art ? art.ink : D.C.K, F = D.font, f = realm.shown;
-      if (art) { for (const c of art.ledger) drawShape(c, E, L[0], L[1]); for (const c of art.coffer) drawShape(c, E, C[0], C[1]); }
-      F.text(f.total, L[0] + Math.round((LEDGER[0] - F.textW(f.total, FIG.k)) / 2), L[1] + FIG.top, FIG.k, ink);
-      F.text(f.rate, L[0] + Math.round((LEDGER[0] - F.textW(f.rate, FIG.rateK)) / 2), L[1] + FIG.top + F.h * FIG.k + FIG.gap, FIG.rateK, ink);
+      const E = named(0, null), F = D.font, f = realm.shown, mid = s => x + Math.round((BOARD[0] - F.textW(s, FIG.k)) / 2);
+      for (const c of tallyArt.shapes) drawShape(c, E, x, y);
+      F.text(f.total, mid(f.total), y + FIG.top, FIG.k, FIG.total);
+      F.text(f.rate, mid(f.rate), y + FIG.top + F.h * FIG.k + FIG.gap, FIG.k, FIG.rate);
     } catch (e) {
       try { D.alpha(1); } catch (e2) { /* a context that refuses it keeps its own */ }
-      const msg = cutTo(message(e), 120), ln = 'knightwatcher: the counting corner is not drawn: it threw while drawing: ' + msg;
-      cornerFallen = msg; api.changes++;
-      if (api.status) { api.status.faults.push({ scene: name, reason: 'the counting corner threw while drawing: ' + msg, step: 'corner' }); api.status.note = ln; }
+      const msg = cutTo(message(e), 120), ln = 'knightwatcher: the tally is not drawn: it threw while drawing: ' + msg;
+      tallyFallen = msg; api.changes++;
+      if (api.status) { api.status.faults.push({ scene: name, reason: 'the tally threw while drawing: ' + msg, step: 'tally' }); api.status.note = ln; }
       say('warn', ln);
     } finally { cur = was; }
   }
-  /* Draws the corner's drawing k ('ledger' or 'coffer') in use from its box's top left at (x, y), as
-     the settings screen's Shop shows the coffer. Returns false, drawing nothing, where there is none. */
-  function drawCornerPart(k, x, y) {
-    const art = cornerArt;
-    if (!art || !Array.isArray(art[k])) return false;
-    const E = named(0, null);
-    for (const c of art[k]) drawShape(c, E, x, y);
-    return true;
-  }
-  /* Gives the compiled scene sc, named name, its counting corner at, the pack's realm section. */
-  function corner(sc, name, at) {
-    const L = freeze([at.ledger.x - LEDGER[0] / 2, at.ledger.y - LEDGER[1]]), C = freeze([at.coffer.x - COFFER[0] / 2, at.coffer.y - COFFER[1]]);
-    const mouth = C[1] + COIN.mouth, cx = at.coffer.x;
-    sc.realm = freeze({ ledger: freeze([L[0], L[1], LEDGER[0], LEDGER[1]]), coffer: freeze([C[0], C[1], COFFER[0], COFFER[1]]) });
-    const key = sc.key, paint = sc.paint, draw = sc.draw;
-    // the backdrop's slices for the sky leave the corner to paintTop: a scene with no still layer
-    // of its own gets one that paints what it had
-    if (typeof sc.paintLayer !== 'function') { sc.stillLayers = 1; sc.paintLayer = s => { if (paint) paint(s); }; }
+  /* Hangs the tally of the compiled scene sc, named name, from its nail, the pack's realm.tally. */
+  function hangTally(sc, name, nail) {
+    const x = nail.x - BOARD[0] / 2, y = nail.y, key = sc.key, paint = sc.paint, layer = sc.paintLayer, n = sc.stillLayers, draw = sc.draw;
+    sc.tally = freeze([x, y, BOARD[0], BOARD[1]]);
     sc.key = s => key(s) + shownKey();
-    sc.paint = s => { if (paint) paint(s); paintCorner(name, L, C); };
-    sc.paintTop = () => paintCorner(name, L, C);
-    sc.draw = (t, s) => {
-      draw(t, s);
-      if (!realm.on || cornerFallen) return;
-      if (KW.hooks && KW.hooks.frozen) { if (realm.coinHook && !(s && s.w && s.w.lv >= 3)) coinAt(cx, mouth, COIN.frozenMs); return; }
-      realmTick(t, s);
-      for (const c of realm.coins) coinAt(cx + c.dx, mouth, t - c.t0);
-    };
-    if (Number.isFinite(sc.cost)) {
-      const d = Object.getOwnPropertyDescriptor(sc, 'cost'), base = d.get ? d.get : () => d.value;
-      Object.defineProperty(sc, 'cost', { get: () => base() + (realm.on ? KW.pack.REALM.reserve.frame.cost : 0), enumerable: true, configurable: true });
-    }
+    sc.paint = s => { if (paint) paint(s); paintTally(name, x, y); };
+    if (layer) sc.paintLayer = (s, i) => { layer(s, i); if (i === n - 1) paintTally(name, x, y); };
+    sc.draw = (t, s) => { draw(t, s); tallyTick(t, s); };
   }
 
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, decorationOf, withoutDecor, useRealm, cornerOf, coinAt, priced, drawCornerPart,
+    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, priced,
     status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, realm: null, changes: 0 };
 })(window.KW);

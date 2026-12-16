@@ -1,11 +1,12 @@
 """Where the knight puts what it buys (collector/realm/place.py): the quiet scenes first, a free
 place, the owner's taking it, `away`, a trophy place left to the trophies, and the same answers as
-the page's fitsPlace on the medieval pack's places.
+the page's fitsPlace on the kinds and sizes of the medieval pack's places.
 
-tests/collector/fixtures/places.json holds the medieval pack's decor places, a set of decorations'
-boxes and the names web/js/pack.js's fitsPlace says fit each place, written from the page; a change
-to either side's rule fails here. The worlds come from the priced fixture pack of
-tests/collector/fixtures/realm/, whose places are the medieval pack's. Every name is invented.
+tests/collector/fixtures/places.json holds the medieval pack's decor places by kind and size, not
+where they hang, a set of decorations' boxes and the names web/js/pack.js's fitsPlace says fit each
+place, written from the page; a change to either side's rule fails here. The worlds come from the
+priced fixture pack of tests/collector/fixtures/realm/, whose places have the medieval pack's kinds
+and sizes. Every name is invented.
 """
 
 import json

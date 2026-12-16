@@ -916,7 +916,7 @@
   function purseCard() {
     const c = card('The purse', null, 'What the collector last wrote in the state file: the purse, every crown earned, renown and the items owned.'), r = realmNow();
     if (!r) { c.appendChild(rich('p', 'ghelp', 'The collector has not written a realm yet: it has not run since it was updated, or it is from before the realm.')); return c; }
-    if (r.on === false) { c.appendChild(rich('p', 'ghelp', 'The realm is off: nothing is earned or bought. What is owned stays where it hangs, and the walls show no coffer or ledger.')); return c; }
+    if (r.on === false) { c.appendChild(rich('p', 'ghelp', 'The realm is off: nothing is earned or bought. What is owned stays where it hangs, and the walls show no tally.')); return c; }
     if (r.problem) { const m = el('div', 'msg trouble inset'); m.setAttribute('role', 'status'); m.appendChild(el('div', '', r.problem)); c.appendChild(m); }
     if (typeof r.purse !== 'number') return c;
     const g = el('div', 'figs');

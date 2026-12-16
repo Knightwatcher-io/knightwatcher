@@ -175,13 +175,14 @@
   const hsh = (a, b) => hash(Math.round(a) * 7919 + b * 104729 + 13);
   function dith(x, y, w, h, c) { ctx.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let j = 0; j < h; j += 2) for (let i = (j / 2 % 2) * 2; i < w; i += 4) ctx.fillRect(x + i, y + j, 2, 2); }
 
-  /* The ledger's figures (docs/scenes.md, The counting corner): a 5 by 7 font of the seventeen
-     glyphs the purse and its rate need, digits, comma, point, k, M, plus, slash and h, each a row of
-     five bits a line, the zero slashed so that it is never read as a letter. A glyph is drawn as its
-     runs, [row, first column, length], one fillRect a run, at k times its size with a gap of one
-     pixel (k at that size) between glyphs; a character the font lacks is a space. */
+  /* The tally's figures (docs/scenes.md, The tally): a 5 by 7 font of the seventeen glyphs the purse
+     and its rate need, digits, comma, point, k, M, plus, slash and h, each a row of five bits a line.
+     The zero is open, with nothing inside it and its corners filled, so that from across a room it
+     reads as a ring and an 8 as two. A glyph is drawn as its runs, [row, first column, length], one
+     fillRect a run, at k times its size with a gap of one pixel (k at that size) between glyphs; a
+     character the font lacks is a space. */
   const FONT = Object.freeze({
-    '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+    '0': ['01110', '11011', '10001', '10001', '10001', '11011', '01110'],
     '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
     '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
     '3': ['11111', '00010', '00100', '00010', '00001', '10001', '01110'],

@@ -30,8 +30,8 @@ renown are paid at the first poll after the midnight that ends it, into the new 
 day the collector was not running at the start of earns nothing, so the first day never does. A
 clock that goes back keeps the day it had, so no day is paid twice.
 
-Gold earned during an alert is earned as at any other level: holding the coffer still is the
-page's. alert() says whether a condition at warning or critical is active, which is when the
+Gold earned during an alert is earned as at any other level: holding the tally's figures still is
+the page's. alert() says whether a condition at warning or critical is active, which is when the
 knight does not shop.
 """
 

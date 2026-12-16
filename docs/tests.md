@@ -22,7 +22,8 @@ shorter commands below leave the wrapper out.
 | `tests/web/foe-fires.test.js` | a foe that fires: its pose `aim` compiled and played in place of the taunt, its shot at 1 350 missing over the head group or stopped at the shield, the foe on the right, and the flinch |
 | `tests/web/format-1.1.test.js` | the world sections of format 1.1: one refused copy of the world fixture for each rule |
 | `tests/web/format-1.5.test.js` | format 1.5: the sky sets, a preset's sky, a scene's sky, light and ground, the sky mark and the predicates, refused by name before 1.5; one refused copy of its fixture for each rule, each count at its edge, and the weather's costs ([The pack library's tests](#the-pack-librarys-tests)) |
-| `tests/web/format-1.7.test.js` | format 1.7: the shipped pack's realm part read clean; a price's range and never on an item its own world gives away; the currency's words; the counting corner on the grid and clear; the ledger and the coffer together within their boxes and caps; older packs and pages; the figures' font; a scene with the realm off and on; the figures, the coin, the alert and the frozen shot; the knight's placements under the owner's; and what was bought still drawn with the realm off ([The pack library's tests](#the-pack-librarys-tests)) |
+| `tests/web/format-1.8.test.js` | format 1.8: the tally's nail on the grid and clear of the decor places; its drawing within its box and caps; 1.7's corner refused in 1.8 and the tally in 1.7; the room it keeps in a scene's counts; a library of 1.7 refusing 1.8; a scene with the realm off and on; the board under the decorations; the figures' widths, their minute, their hold through an alert and the frozen shot; the figures' font, its zero apart from its 8; a tally that throws; and the contrast of the total and the rate in each phase and weather ([The pack library's tests](#the-pack-librarys-tests)) |
+| `tests/web/format-1.7.test.js` | format 1.7: the shipped pack's realm part read clean; a price's range and never on an item its own world gives away; the currency's words; a pack of 1.7 with a counting corner read by 1.7's rules and drawn without it; the ledger and the coffer together within their boxes and caps; older packs and pages; the knight's placements under the owner's; and what was bought still drawn with the realm off ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.6.test.js` | format 1.6: the decor places anchored, of an even width, on the grid and apart; a decoration held to its box with its moving part last and its colours its own; a preset's `keep` at each step; each place's reserve in its scene's counts; a 1.5 pack's decor and decorations read and unused; and `drawDecoration` and `decorOrigin` against a recording context ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/knight.test.js` | the knight call by call against the stored record, the arm and blade checks, the gear at rest, the training pose bloated under strain short of memory |
 | `tests/web/knight-free-classic.test.js`, `knight-free-broad.test.js`, `knight-free-slim.test.js` | the free items' checks of `knight.test.js`, one build each in a process of its own |
@@ -32,6 +33,7 @@ shorter commands below leave the wrapper out.
 | `tests/web/pack.test.js` | the pack library and format 1.0 |
 | `tests/web/patrol.test.js` | the knight's patrol: the side-step walk and the rig's gait, the plan of stops from the time alone and `pt=`, the yard's training and the smithy's quench at their stops, the visits to the television, a warning holding and resuming, an act walking the knight to its place, an event pausing it; the set in every scene, from the pack as from code, the goblin and the crate coming as with it off and drawn in front of it; and the night with a stream |
 | `tests/web/pet.test.js` | the mouser cat from the pack against the code, and the engine's catch |
+| `tests/web/decor-places.test.js` | every decoration that fits a decor place of the medieval world's pack hangs or stands on the wall, trunk or edge named for it, with no furniture behind it, and the scene's moving layers, the devices, the television and the gear at rest stay out of it; and the same of each scene's tally, with every shield and weapon, and clear of the words at the largest headline |
 | `tests/web/places.test.js` | what stands in every scene's places stays on the grid and clear of the others |
 | `tests/web/props.test.js` | the devices inside their places, gone against up, only what moves drawn each frame |
 | `tests/web/scenes.test.js` | every scene's paint and draw against the stored records, from code and from the pack |
@@ -680,7 +682,7 @@ checks what the settings screen is given: the Decorate page's hooks, `ds=` the s
 chosen and `dg=<decoration>:<x>,<y>` the item held mid-drag, a `dg=` of another form holding
 nothing; no keep hook without `dc=`, and under it one whose changes lay the scenes out again from
 the entry it is given, for that world alone, the saved keep untouched. Given a live file whose realm
-is on and then off, it checks that the ledger's figures go, that `useKeep` is called again when what
+is on and then off, it checks that the tally's figures go, that `useKeep` is called again when what
 is owned or placed changes with the realm off and not when it is the same, and that `rp=off` gives
 the off form of the realm in use with what it owns.
 
@@ -1054,28 +1056,44 @@ decorations the rules keep at twelve moments and holds every pixel to its box, a
 `decorOrigin` on each kind of place.
 
 `tests/web/format-1.7.test.js` checks format 1.7 ([worlds.md](./worlds.md#format-17)) on the shipped
-medieval pack, unsigned in memory. It reads the pack's realm part clean: ten priced decorations, the
-currency, a corner in every scene and the prop set's two drawings. It refuses a price of 0, below 0,
-of a fraction, of a string and of `true` at `fields`, and one of 1 000 000 at `json`, which takes no
-number of a million or more, and reads 999 999; it refuses a price on an item its own preset gives in `keep.free`,
-and a price, a currency, a corner or a drawing in a pack of 1.6 by name at `fields`; a currency word
-empty or over 16 characters; a corner off the grid, its coffer over its ledger and either over a
-decor place; one drawing without the other, a shape painting outside its box, and a drawing over
-its caps. It reads a pack of 1.6 as before, with none of it, and holds a library of 1.6 to refusing
-a pack of 1.7 at the format. It checks the font's glyphs and that a figure is one rectangle a run.
-In a compiled scene it checks that with the realm off the key, the calls of `paint`, `draw` and
-`paintLayer` and the cost are what they were, and with it on that the key names the figures and
-`paint` and `paintTop` add the corner while `paintLayer` does not. Against a stepped clock it checks
-the figures: the first shown at once, a rise waiting for its coin, at most one a minute, a fall at
-once, nothing moving during an alert, and three coins when it clears; a frozen shot showing the
-figures at once and `rc=1`'s coin. Last, it checks `useKeep`'s knight step: the knight's placements
-under the owner's, skipped as `under owner` where the owner placed or put the item away or took the
-place, the world's default after both, and what the realm owns placeable as the world's own. With
-the realm off the layout, the stores and the scenes' keys are those with it on, an item that was only
-open is not placed, and a realm that says nothing of what is owned places nothing bought.
+medieval pack, unsigned in memory, and on the same made a pack of 1.7, with the counting corner of
+`tests/web/fixtures/worlds/corner-1.7.json` in every scene and in its prop set. It reads the realm's
+part clean: ten priced decorations and the currency, and in the pack of 1.7 a corner in every scene.
+It refuses a price of 0, below 0, of a fraction, of a string and of `true` at `fields`, and one of
+1 000 000 at `json`, which takes no number of a million or more, and reads 999 999; it refuses a
+price on an item its own preset gives in `keep.free`, and a price, a currency, a corner or a drawing
+in a pack of 1.6 by name at `fields`; a currency word empty or over 16 characters; a corner off the
+grid, its coffer over its ledger and either over a decor place; one drawing without the other, a
+shape painting outside its box, and a drawing over its caps. It reads a pack of 1.6 as before, with
+none of it, and holds a library of 1.6 to refusing a pack of 1.7 at the format. It checks that every scene of the pack of 1.7 keys,
+paints, draws and costs with the realm on as with it off. Last, it checks `useKeep`'s knight step:
+the knight's placements under the owner's, skipped as `under owner` where the owner placed or put
+the item away or took the place, the world's default after both, and what the realm owns placeable
+as the world's own. With the realm off the layout, the stores and the scenes' keys are those with it
+on, an item that was only open is not placed, and a realm that says nothing of what is owned places
+nothing bought.
+
+`tests/web/format-1.8.test.js` checks format 1.8 ([worlds.md](./worlds.md#format-18)) on the shipped
+medieval pack, unsigned in memory. It reads a tally in every scene and one drawing for them all. It
+refuses a nail missing, of a fraction or with a field more, a box off the grid or over a decor
+place, a drawing of 33 shapes, outside its box or over its cost, 1.7's ledger and coffer in a pack
+of 1.8 and a tally in one of 1.7, and a scene whose still layers leave no room for it; and it holds
+a library of 1.7 to refusing a pack of 1.8 at the format. In a compiled scene it checks that with
+the realm off the key and the calls of `paint`, `paintLayer` and `draw` are what they were, and that
+with it on the key names the figures, the board ends the last still layer, before what is placed in
+the scene, and no frame and no cost changes. Against a stepped clock it checks the figures: the
+first at once, then at most one change a minute, up or down, none while a warning or a critical
+condition shows, and the latest once it clears; and a frozen shot showing each figure as it is
+given. It checks the figures' font: its seventeen glyphs, the width of a figure, one rectangle a
+run, nothing drawn for a character it lacks, and an open zero at least 8 of whose 35 pixels differ
+from the 8's. It checks that every figure fits the slate and that a tally that throws is left out
+and said once. Last, it grades the two inks and the slate as the sky does, at night with no grade
+for the phase and half the weather's, and holds their contrast at every phase to a floor for each
+weather, the total's and the rate's: 4.5 and 4.3 to 1 clear and cloudy, 4.5 and 3.5 overcast, 4.3
+and 3.3 in rain, 4.4 and 3.5 in snow.
 
 `tests/web/fire.test.js` checks format 1.2. On the library: the test world's copy of 1.2 is its
-generator's and reads on `dev` terms; formats 1.0 to 1.7 read and 1.8 is refused at the format;
+generator's and reads on `dev` terms; formats 1.0 to 1.8 read and 1.9 is refused at the format;
 each field 1.2 adds on a `main` item, and a foe's `fires` and `aim`, is refused at `fields` in a
 pack of 1.0 or 1.1; each rule of `use` (what a weapon that fires or is both must give, what a swung
 one may not, the muzzle on the barrel), each field's range and kind, a stowed view's anchors, a foe

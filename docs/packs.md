@@ -8,7 +8,7 @@ The engine draws a pack's shapes with the primitives of `draw.js` (`Rh`, `Rv`, `
 This page is for anyone making a pack. It describes format 1.0 as the library implements it: the
 file, the pack's fields, colours, builds, the rig the items hang on, the slots, items and
 decorations; then the checks every pack passes and how a pack is signed, which hold for formats
-1.1 to 1.7 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
+1.1 to 1.8 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
 scenes in [scenes.md](./scenes.md) and the cast and the devices in [cast.md](./cast.md). The fields
 format 1.2 adds to a weapon are in [Weapons that fire](#weapons-that-fire), and what else 1.2 adds
 in [Format 1.2](./worlds.md#format-12). Format 1.3 adds a scene's quench and bellows
@@ -23,6 +23,8 @@ room in each scene's counts for its places, and adds a preset's `keep`
 Format 1.7 adds the realm's part: a decoration's `price`, a word set's `currency`, a scene's
 counting corner and a prop set's ledger and coffer
 ([The realm in format 1.7](#the-realm-in-format-17), [Format 1.7](./worlds.md#format-17)).
+Format 1.8 takes the counting corner out and gives a scene and a prop set the tally
+([The tally in format 1.8](#the-tally-in-format-18), [Format 1.8](./worlds.md#format-18)).
 
 `web/js/pack.js` is the library that reads packs. It checks a pack's text whole and either returns
 the pack or refuses it with the step and the field at fault, turns a look into flat lists of
@@ -67,7 +69,7 @@ A pack file is UTF-8 JSON holding an envelope:
 | `id` | string | `^[a-z][a-z0-9-]{1,31}(\.[a-z0-9-]{1,31}){0,3}$`, such as `kw.base` |
 | `name` | string | 1 to 48 characters, one line |
 | `version` | string | `major.minor.patch`, each 0 to 999, no leading zeros |
-| `format` | `[1, minor]` | the minor no higher than the engine's, which is 7: `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]` or `[1, 7]` |
+| `format` | `[1, minor]` | the minor no higher than the engine's, which is 8: `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]`, `[1, 7]` or `[1, 8]` |
 | `licence` | string | 1 to 200 characters, one line |
 | `provides` | array | each of `builds`, `items`, `palettes`, `swatches`, `decorations` (and in 1.1 `scenes`, `cast`, `props`, `words`, `overlays`, `worlds`, `sounds`, `stamps`, and in 1.5 `skies`) at most once: exactly the sections that are present and not empty |
 | `palettes` | object | the pack's own colour sets |
@@ -629,9 +631,11 @@ A decoration a preset of its own pack gives away, in its `keep.free`, may not ha
 compiled decoration. A `price` in a pack before 1.7 is an unknown key at `fields`.
 
 The rest of 1.7's part is world data: a word set's `currency`, the money's name
-([worlds.md](./worlds.md#format-17)), a scene's `realm`, where its counting corner stands
-([scenes.md](./scenes.md#the-counting-corner)), and a prop set's `ledger` and `coffer`, the
-corner's two drawings ([cast.md](./cast.md#the-counting-corner)). Their checks and reasons:
+([worlds.md](./worlds.md#format-17)), a scene's `realm`, where its counting corner stands, and a
+prop set's `ledger` and `coffer`, the corner's two drawings
+([cast.md](./cast.md#the-counting-corner)). The page still reads a corner in a pack of 1.7 and draws
+none of it: format 1.8 has [the tally](#the-tally-in-format-18) in its place. Their checks and
+reasons:
 
 | Step | Rule | A reason |
 |---|---|---|
@@ -645,15 +649,36 @@ corner's two drawings ([cast.md](./cast.md#the-counting-corner)). Their checks a
 | `rules` | no priced decoration in its own pack's `keep.free` | `pack.decorations.tankard: is priced and free in world.medieval` |
 | `counts` | a ledger at most 8000 to paint, a coffer at most 3000 | |
 
-Each scene that gives a `realm` keeps room in its counts for the corner, whatever its drawings
-cost: 192 shapes and 13,300 in its still part, for the two drawings and the figures written on the
-ledger, and 8 shapes and 200 in each frame, for the coin that drops into the coffer
+Each scene of a pack of 1.7 that gives a `realm` keeps room in its counts for the corner, whatever
+its drawings cost: 192 shapes and 13,300 in its still part, and 8 shapes and 200 in each frame
 ([Format 1.7](./worlds.md#format-17)). The counts give them as `world.scenes[name].realm`, and a
 prop set's two drawings as `world.props[set].ledger` and `.coffer`, each `{ n, cost }`.
 
 A page of format 1.6 or before refuses a pack of 1.7 at `format`, as every format's step does; a
-pack of 1.6 or before reads on this page exactly as before, with no prices, no currency and no
-counting corner.
+pack of 1.6 or before reads on this page exactly as before, with no prices and no currency.
+
+### The tally in format 1.8
+
+Format 1.8 keeps 1.7's prices and currency, takes its counting corner out and adds the tally: a
+scene's `realm`, `{ "tally": { "x", "y" } }`, the nail it hangs from
+([scenes.md](./scenes.md#the-tally)), and a prop set's `tally`, `{ "shapes": [...] }`, its drawing
+([cast.md](./cast.md#the-tallys-drawing)). The checks and reasons:
+
+| Step | Rule | A reason |
+|---|---|---|
+| `fields` | a scene's `realm` gives `tally`, `{ x, y }` in whole numbers | `pack.scenes.camp.realm.tally: is missing` |
+| `fields` | a prop set's `tally` is `{ shapes }`, 1 to 32 shapes | `pack.props["props.medieval"].tally.shapes: must hold 1 to 32 entries, not 33` |
+| `fields` | no `ledger` and no `coffer`, in a scene or a prop set | `pack.scenes.camp.realm.ledger: is not a field here` |
+| `rules` | the tally's box on the grid and clear of every decor place | `pack.scenes.camp.realm.tally: overlaps decor1` |
+| `rules` | every pixel of the drawing inside its box | `pack.props["props.medieval"].tally.shapes[12]: paints 80 50 86 56, outside the tally's box, 0 0 84 54, from its top left` |
+| `counts` | a tally at most 5000 to paint | `pack.props["props.medieval"].tally: costs up to 5259 fills, more than 5000` |
+
+Each scene that gives a `realm` keeps 164 shapes and 5132 of its still part for the tally, whatever
+its drawing costs ([The tally's reserve](./worlds.md#the-tallys-reserve)). The counts give it as
+`world.scenes[name].realm`, and the drawing as `world.props[set].tally`, `{ n, cost }`.
+
+A page of format 1.7 or before refuses a pack of 1.8 at `format`. A pack of 1.7 reads here by 1.7's
+rules, its counting corner checked and not drawn; a `tally` in it is an unknown key at `fields`.
 
 ## The checks
 
@@ -667,10 +692,10 @@ sections, as [Format 1.1](./worlds.md#format-11) sets out, and `compile` compile
 | `json` | nesting no deeper than 12 and no key twice in one object, checked on the raw text before parsing; then `JSON.parse`; then every number finite, below 1,000,000 in size and with at most 3 decimals, every string and key free of unpaired surrogates, and no key `__proto__`, `constructor` or `prototype` anywhere, `ext` and `companions` included |
 | `envelope` | the file holds a JSON object; `kwpack` is 1 and `pack` an object, both present; `sig`, when present, is an object; no other key |
 | `signature` | the signature, against the key named by `kid` |
-| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]` or `[1, 7]` |
+| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]`, `[1, 7]` or `[1, 8]` |
 | `fields` | every field against its table, with no unknown keys outside `ext` and `companions`: types, ranges, multiples of 1/8, id patterns, text lengths, rising band fractions, and the counts the tables give |
 | `references` | every `@set.entry` exists and is the right kind, every anchor is one the slot allows (a stowed view's one of `neck`, `hipL`, `hipR` and `hip`), every named value is on the list and allowed where it is, `dir: "frame"` appears only in a part of a `main` item, every `g` is a declared group, every palette track names a hex entry of the pack's own palettes, each build's head item exists with slot `head`, every default exists, and a decoration of format 1.6 names no colour of the user's sets |
-| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing; and in format 1.6 each decoration's box is of an even width, holds every pixel its shapes paint and has its moving shapes last, at most 16 of them costing at most 400 ([Decorations in format 1.6](#decorations-in-format-16)); and in format 1.7 the counting corner on the grid and clear of the decor places, its drawings inside their boxes, and no priced decoration given away ([The realm in format 1.7](#the-realm-in-format-17)) |
+| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing; and in format 1.6 each decoration's box is of an even width, holds every pixel its shapes paint and has its moving shapes last, at most 16 of them costing at most 400 ([Decorations in format 1.6](#decorations-in-format-16)); and in format 1.7 the counting corner on the grid and clear of the decor places, its drawings inside their boxes, and no priced decoration given away ([The realm in format 1.7](#the-realm-in-format-17)); and in format 1.8 the same of the tally and its drawing ([The tally in format 1.8](#the-tally-in-format-18)) |
 | `counts` | the per-pack counts and costs below; that the base pack's default look, with each of its builds, draws at most 1200 shapes and costs at most 40 000; and that its default plume fits its default helmet |
 | `compile` | every item and decoration compiles |
 
@@ -704,7 +729,8 @@ text, and a page must show it as text, never as markup.
 | decorations | 64 per pack; 64 shapes, 8 groups, 16 tracks and 32 keys each |
 | a decoration's moving part, from format 1.6 | 16 shapes, a cost of 400 |
 | a decoration's price, from format 1.7 | a whole number from 1 to 999,999 |
-| the counting corner's drawings, from format 1.7 | the ledger 32 shapes and a cost of 8000; the coffer 32 shapes and a cost of 3000 |
+| the counting corner's drawings, in format 1.7 alone | the ledger 32 shapes and a cost of 8000; the coffer 32 shapes and a cost of 3000 |
+| the tally's drawing, from format 1.8 | 32 shapes and a cost of 5000 |
 | keyframe period | 0.2 to 600 seconds |
 | rest view | 64 shapes, a box of 240 by 240 |
 | one frame of the knight | 1200 shapes, counted when a look is compiled |

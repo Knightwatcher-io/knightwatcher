@@ -121,7 +121,7 @@ test('the prop set props.medieval reads clean, gives the five kinds with their m
   assert.equal(set.kinds.pi.gone.moving, undefined);
   // the costs the counts step found, still and moving (the moving part with the lamp of the kind's
   // own), against limits of 4 000 and 600: the ground kinds with their rests and shadows; the
-  // television's set (on its dearer stand, the table) and picture; and the counting corner's drawings
+  // television's set (on its dearer stand, the table) and picture; and the tally's drawing
   assert.deepEqual(plain(r.world.props['props.medieval']), {
     pi: { up: { still: 3308, moving: 411 }, gone: { still: 633, moving: 0 } },
     camera: { up: { still: 539, moving: 32 }, gone: { still: 664, moving: 0 } },
@@ -129,9 +129,8 @@ test('the prop set props.medieval reads clean, gives the five kinds with their m
     vm: { up: { still: 564, moving: 92 }, gone: { still: 527, moving: 0 } },
     box: { up: { still: 314, moving: 64 }, gone: { still: 416, moving: 0 } },
     tv: { still: 590, moving: 121 },
-    // the counting corner (format 1.7): the ledger and the coffer, each against 32 shapes, and
-    // against 8 000 fills and 3 000
-    ledger: { n: 20, cost: 372 }, coffer: { n: 25, cost: 254 }
+    // the tally (format 1.8), against 32 shapes and 5 000 fills
+    tally: { n: 12, cost: 75 }
   });
 });
 

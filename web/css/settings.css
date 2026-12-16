@@ -365,7 +365,6 @@
 
 /* The Shop */
 .krl-purse { display: flex; align-items: center; gap: 20px; padding: 4px 0 12px; border-bottom: 2px solid #221c2c; }
-.krl-coffer { width: 108px; height: 80px; image-rendering: pixelated; flex: none; }
 .krl-figs { flex: 1; min-width: 0; }
 .krl-total { font-size: calc(var(--t-title) + 6px); line-height: .9; color: #ffe28a; letter-spacing: 1px; }
 .krl-saving { margin-top: 4px; font-size: var(--t-body); line-height: 1.05; color: #d8e0ea; }
@@ -417,7 +416,6 @@
 
 @media (max-width: 1200px), (max-height: 760px) {
   .kws .krl-tab { min-width: 0; padding: 6px 14px 4px; min-height: 48px; }
-  .krl-coffer { width: 54px; height: 40px; }
   .krl-item { gap: 8px; grid-template-columns: auto auto 1fr; }
   .krl-grip { width: 28px; }
   .krl-item .chip { width: 64px; height: 64px; }

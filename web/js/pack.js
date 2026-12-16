@@ -9,7 +9,7 @@
 
   /* ---- The format's constants -------------------------------------------------------------- */
 
-  /* The newest format this library reads. It reads [1, 0] to [1, 6]: 1.1 adds the world sections
+  /* The newest format this library reads. It reads [1, 0] to [1, 8]: 1.1 adds the world sections
      (docs/worlds.md, Format 1.1), which are checked and kept as data; the scene compiler, world.js,
      draws from them. 1.2 adds the fields of a weapon that fires, on a main item, and of a foe that
      fires (docs/packs.md, Weapons that fire). 1.3 adds a scene's quench and bellows, and the named
@@ -23,8 +23,10 @@
      and adds a preset's keep: the decorations a household owns from the start, and where they go
      (docs/packs.md, Decorations). 1.7 gives a decoration a price, a word set its currency, a scene
      its counting corner (where the ledger and the coffer stand) and a prop set the two drawings,
-     and keeps room in each scene's counts for the corner (docs/packs.md, The realm). */
-  const FORMAT = Object.freeze([1, 7]);
+     and keeps room in each scene's counts for the corner (docs/packs.md, The realm). 1.8 takes the
+     corner and its two drawings out and gives a scene a tally, the board with the purse on it that
+     hangs in its still layers, and a prop set the tally's drawing (docs/scenes.md, The tally). */
+  const FORMAT = Object.freeze([1, 8]);
   /* Signed ahead of the pack's canonical form, so that a signature made for anything else cannot
      pass as a pack's. */
   const PREFIX = 'knightwatcher pack v1\n';
@@ -45,18 +47,23 @@
     frame: Object.freeze({ n: DECOR_LIMITS.movingShapes, cost: DECOR_LIMITS.movingCost }) });
   /* Format 1.7's realm: a decoration's price, whole crowns from 1 to 999,999 (the json step takes
      no number of a million or more); the currency's two
-     words, each 1 to 16 characters; the boxes of the ledger and the coffer, fixed by the engine, w by
-     h, each standing on its foot, the bottom middle, as a floor place does; their drawings in a
-     prop set, at most so many shapes and fills, painted once into the backdrop; and what a scene
-     with a counting corner keeps room for in its counts: the ledger, its figures (a run of pixels a
-     shape, at most 11 characters, drawn by the engine) and the coffer in the still part, and the
-     falling coin in each frame. */
+     words, each 1 to 16 characters; and, for a pack of 1.7 alone, the boxes of the ledger and the
+     coffer, w by h, each standing on its foot, the bottom middle, as a floor place does; their
+     drawings in a prop set, at most so many shapes and fills; and what a scene with a counting corner
+     keeps room for in its counts. The page reads them and draws neither. */
   const REALM = Object.freeze({
     price: Object.freeze([1, 999999]), currency: 16,
     box: Object.freeze({ ledger: Object.freeze([128, 60]), coffer: Object.freeze([54, 40]) }),
     drawing: Object.freeze({ ledger: Object.freeze({ shapes: 32, cost: 8000 }), coffer: Object.freeze({ shapes: 32, cost: 3000 }) }),
     reserve: Object.freeze({ still: Object.freeze({ n: 192, cost: 13300 }), frame: Object.freeze({ n: 8, cost: 200 }) })
   });
+  /* Format 1.8's tally: its box, fixed by the engine, w by h, hanging from its nail, the box's top
+     middle, as a hang place does; its drawing in a prop set, at most so many shapes and fills,
+     painted once into the backdrop; and what a scene with a tally keeps room for in the counts of its
+     still layers: the drawing, and the two figures the engine writes on it, at most 132 runs of
+     pixels, a shape and a fill each. Nothing of it is drawn in a frame. */
+  const TALLY = Object.freeze({ box: Object.freeze([84, 54]), drawing: Object.freeze({ shapes: 32, cost: 5000 }),
+    reserve: Object.freeze({ still: Object.freeze({ n: 164, cost: 5132 }) }) });
   /* The farthest apart two anchors of one frame may lie, which the cost of a shape spanning two
      anchors assumes. The rig in knight.js keeps them within 273 of each other in every pose. */
   const ANCHOR_SPAN = 400;
@@ -639,6 +646,9 @@
   /* Whether a pack is of format 1.7, which adds a decoration's price, a word set's currency, a
      scene's counting corner and a prop set's ledger and coffer. */
   const is17 = pack => pack.format[1] >= 7;
+  /* Whether a pack is of format 1.8, which has a scene's tally and a prop set's drawing of it in
+     place of 1.7's counting corner. */
+  const is18 = pack => pack.format[1] >= 8;
   /* The sections a pack may provide, by its format. */
   const providable = pack => (is15(pack) ? PROVIDES_15 : is11(pack) ? PROVIDES_11 : PROVIDES);
   function fields(pack) {
@@ -1748,19 +1758,22 @@
   /* The parts of a scene format 1.5 adds: where its sky shows, what lights it and casts shadows,
      and where the weather lands. */
   const SCENE_KEYS_15 = ['sky', 'light', 'ground'];
-  /* The part of a scene format 1.7 adds: its counting corner, where the ledger and the coffer stand. */
+  /* The part of a scene format 1.7 adds: the realm's, which holds its counting corner in 1.7, where
+     the ledger and the coffer stand, and its tally's nail from 1.8. */
   const SCENE_KEYS_17 = ['realm'];
   /* A scene. minor is the pack's minor format: 1.3 or later alone takes the parts of SCENE_KEYS_13,
-     1.4 SCENE_KEYS_14 and the round act quench, 1.5 SCENE_KEYS_15 and 1.7 SCENE_KEYS_17. */
+     1.4 SCENE_KEYS_14 and the round act quench, 1.5 SCENE_KEYS_15 and 1.7 SCENE_KEYS_17,
+     whose realm is the tally's nail from 1.8. */
   function scene(v, path, minor) {
     const m4 = minor >= 4;
     obj(v, path, SCENE_KEYS.concat(minor >= 3 ? SCENE_KEYS_13 : [], m4 ? SCENE_KEYS_14 : [], minor >= 5 ? SCENE_KEYS_15 : [], minor >= 7 ? SCENE_KEYS_17 : []), SCENE_REQ);
     const f = k => key(path, k);
     if (has(v, 'realm')) {
-      // the foot of each, its bottom middle on the grid, as a floor place's (format 1.7)
-      const p = f('realm');
-      obj(v.realm, p, ['ledger', 'coffer'], ['ledger', 'coffer']);
-      for (const k of ['ledger', 'coffer']) {
+      // format 1.8: the tally's nail, the top middle of its box on the grid, as a hang place's; 1.7:
+      // the foot of each of the corner's two, its bottom middle, as a floor place's
+      const p = f('realm'), ks = minor >= 8 ? ['tally'] : ['ledger', 'coffer'];
+      obj(v.realm, p, ks, ks);
+      for (const k of ks) {
         const q = key(p, k);
         obj(v.realm[k], q, ['x', 'y'], ['x', 'y']);
         int(v.realm[k].x, key(q, 'x'), 0, 960); int(v.realm[k].y, key(q, 'y'), 0, 600);
@@ -2252,20 +2265,25 @@
     id(v.lamp.lit, key(lp, 'lit'), LOCAL_ID); id(v.lamp.dark, key(lp, 'dark'), LOCAL_ID);
     if (has(v.lamp, 'light') && (typeof v.lamp.light !== 'string' || !HEX.test(v.lamp.light))) fail(key(lp, 'light'), 'must be a hex colour');
   }
+  /* The drawings of the realm a prop set may give, tally from format 1.8 and ledger and coffer in 1.7;
+     and each one's box and its drawing's limits. */
+  const PANELS = ['tally', 'ledger', 'coffer'];
+  const panel = k => (k === 'tally' ? TALLY : { box: REALM.box[k], drawing: REALM.drawing[k] });
   /* A prop set. m4 is whether the pack is of format 1.4, which alone takes the television, tv:
      { name, still, moving, stands }, the set's drawing from the middle of its foot, its picture in
      moving, and stands, each of table and crate { h, still }, the stand's drawing from the middle
-     of its foot on the floor and h, how high above the floor it holds the set's foot. m7 is whether
-     it is of format 1.7, which alone takes the counting corner's two drawings, ledger and coffer,
-     each { shapes } in its box (REALM.box) from the box's top left; a set gives both or neither. */
-  function propSet(v, path, m4, m7) {
-    obj(v, path, ['name', 'kinds'].concat(m4 ? ['tv'] : [], m7 ? ['ledger', 'coffer'] : []), ['name', 'kinds']);
+     of its foot on the floor and h, how high above the floor it holds the set's foot. m8 is whether
+     it is of format 1.8, which takes the tally's drawing, tally, { shapes } in its box (TALLY.box)
+     from the box's top left; m7 is whether it is of 1.7, which alone takes the counting corner's two,
+     ledger and coffer, each { shapes } in its box (REALM.box); a set gives both or neither. */
+  function propSet(v, path, m4, m7, m8) {
+    obj(v, path, ['name', 'kinds'].concat(m4 ? ['tv'] : [], m8 ? ['tally'] : m7 ? ['ledger', 'coffer'] : []), ['name', 'kinds']);
     text(v.name, key(path, 'name'), 1, 48);
-    for (const k of ['ledger', 'coffer']) {
+    for (const k of PANELS) {
       if (!has(v, k)) continue;
       const q = key(path, k);
       obj(v[k], q, ['shapes'], ['shapes']);
-      shapeList(v[k].shapes, key(q, 'shapes'), 1, REALM.drawing[k].shapes, { where: 'prop' });
+      shapeList(v[k].shapes, key(q, 'shapes'), 1, panel(k).drawing.shapes, { where: 'prop' });
     }
     if (has(v, 'ledger') !== has(v, 'coffer')) fail(key(path, has(v, 'ledger') ? 'ledger' : 'coffer'), 'is given without the ' + (has(v, 'ledger') ? 'coffer' : 'ledger') + ': a prop set gives the counting corner\'s two drawings together');
     if (has(v, 'tv')) {
@@ -2385,7 +2403,7 @@
     sec('skies', skySet, 'sky sets');
     sec('scenes', (v, p) => scene(v, p, pack.format[1]), 'scenes');
     sec('cast', (v, p) => castMember(v, p, is12(pack)), 'members');
-    sec('props', (v, p) => propSet(v, p, is14(pack), is17(pack)), 'prop sets');
+    sec('props', (v, p) => propSet(v, p, is14(pack), is17(pack), is18(pack)), 'prop sets');
     sec('words', (v, p) => wordsSet(v, p, is17(pack)), 'word sets');
     sec('overlays', overlay, 'overlays');
     sec('worlds', (v, p) => preset(v, p, is15(pack), is16(pack)), 'worlds');
@@ -2435,8 +2453,8 @@
       if (v.moving) list(v.moving, key(p, 'moving'), { where: 'prop', kind: 'tv' });
       for (const k of TV_STANDS) list(v.stands[k].still, key(key(key(p, 'stands'), k), 'still'), { where: 'prop', kind: 'tv' });
     }
-    // the counting corner's drawings (format 1.7)
-    for (const n of Object.keys(pack.props || {})) for (const k of ['ledger', 'coffer']) {
+    // the tally's drawing (format 1.8), or the counting corner's two (1.7)
+    for (const n of Object.keys(pack.props || {})) for (const k of PANELS) {
       const v = pack.props[n][k];
       if (v) list(v.shapes, key(key(key(key(P, 'props'), n), k), 'shapes'), { where: 'prop', kind: k });
     }
@@ -2868,6 +2886,13 @@
   /* The box of the counting corner's ledger or coffer (format 1.7) standing on its foot { x, y },
      [x0, y0, x1, y1] on the grid, its size the engine's (REALM.box). */
   const realmBox = (k, at) => { const [w, h] = REALM.box[k]; return [at.x - w / 2, at.y - h, at.x + w / 2, at.y]; };
+  /* A scene's tally under format 1.8: its box on the grid, over no decor place. */
+  function tallyRules(sc, sp) {
+    if (!sc.realm) return;
+    const p = key(key(sp, 'realm'), 'tally'), t = sc.realm.tally, [w, h] = TALLY.box, b = [t.x - w / 2, t.y, t.x + w / 2, t.y + h];
+    if (b[0] < 0 || b[1] < 0 || b[2] > 960 || b[3] > 600) fail(p, 'lies outside the grid');
+    for (const d of Object.keys(sc.decor || {})) if (overlaps(b, placeBox(sc.decor[d]))) fail(p, 'overlaps ' + d);
+  }
   /* A scene's counting corner under format 1.7: the ledger's box and the coffer's on the grid,
      apart, and over no decor place. */
   function realmRules(sc, sp) {
@@ -3066,7 +3091,7 @@
       sceneRules(pack.scenes[n], key(key(P, 'scenes'), n), is14(pack));
       partRules(pack.scenes[n], key(key(P, 'scenes'), n));
       if (is16(pack)) decorPlaceRules(pack.scenes[n], key(key(P, 'scenes'), n));
-      if (is17(pack)) realmRules(pack.scenes[n], key(key(P, 'scenes'), n));
+      if (is17(pack)) (is18(pack) ? tallyRules : realmRules)(pack.scenes[n], key(key(P, 'scenes'), n));
     }
     for (const n of Object.keys(pack.cast || {})) {
       const v = pack.cast[n], cp = key(key(P, 'cast'), n);
@@ -3088,10 +3113,11 @@
       }
     }
     for (const n of Object.keys(pack.props || {})) propRules(pack, pack.props[n], key(key(P, 'props'), n), is14(pack));
-    // format 1.7: the counting corner's drawings lie in their boxes, from the box's top left; and
-    // what a world gives away is not for sale, so a priced decoration is in no keep.free
-    for (const n of Object.keys(pack.props || {})) for (const k of ['ledger', 'coffer']) {
-      const v = pack.props[n][k], [w, h] = REALM.box[k], p = key(key(key(P, 'props'), n), k);
+    // the tally's drawing (format 1.8), or the counting corner's two (1.7), lie in their boxes, from
+    // the box's top left; and what a world gives away is not for sale, so a priced decoration is in no
+    // keep.free (1.7)
+    for (const n of Object.keys(pack.props || {})) for (const k of PANELS) {
+      const v = pack.props[n][k], [w, h] = panel(k).box, p = key(key(key(P, 'props'), n), k);
       if (v) v.shapes.forEach((s, i) => {
         const e = wextent(pack, s);
         if (e && (e[0] < 0 || e[1] < 0 || e[2] > w || e[3] > h)) fail(idx(key(p, 'shapes'), i), 'paints ' + e.join(' ') + ', outside the ' + k + '\'s box, 0 0 ' + w + ' ' + h + ', from its top left');
@@ -3242,12 +3268,12 @@
       if (is16(pack)) {
         // format 1.6: each decor place keeps room for the largest decoration the format allows, its
         // still part in the backdrop and its moving part in every frame, the weather's counted too;
-        // and from 1.7 a scene with a counting corner keeps room for the ledger, its figures and the
-        // coffer in the backdrop and the coin in every frame
-        const k = Object.keys(v.decor || {}).length, R = DECOR_RESERVE, corner = is17(pack) && !!v.realm, C = REALM.reserve;
+        // from 1.8 a scene with a tally keeps room for its drawing and its figures in the backdrop;
+        // and in 1.7 one with a counting corner kept room for that, in the backdrop and every frame
+        const k = Object.keys(v.decor || {}).length, R = DECOR_RESERVE, m8 = is18(pack), corner = is17(pack) && !!v.realm, C = m8 ? TALLY.reserve : REALM.reserve;
         const rs = { n: k * R.still.n, cost: k * R.still.cost }, rf = { n: k * R.frame.n, cost: k * R.frame.cost };
-        const cs = corner ? C.still : { n: 0, cost: 0 }, cf = corner ? C.frame : { n: 0, cost: 0 };
-        const by = (k ? 'its decor places\' reserve' : '') + (k && corner ? ' and ' : '') + (corner ? 'the counting corner\'s' : '');
+        const cs = corner ? C.still : { n: 0, cost: 0 }, cf = corner && C.frame ? C.frame : { n: 0, cost: 0 };
+        const by = (k ? 'its decor places\' reserve' : '') + (k && corner ? ' and ' : '') + (corner ? (m8 ? 'the tally\'s' : 'the counting corner\'s') : '');
         if (k || corner) {
           cap(key(sp, 'still'), still.n + rs.n + cs.n, L.stillShapes, 'draws', 'shapes with ' + by + ', tiles and stamps counted out');
           cap(key(sp, 'still'), still.cost + (wx ? wx.still : 0) + rs.cost + cs.cost, L.stillCost, 'costs up to', 'fills with ' + (wx ? 'the weather\'s and ' : '') + by);
@@ -3255,7 +3281,7 @@
           cap(sp, frame.cost + (wx ? wx.fills : 0) + rf.cost + cf.cost, L.frameCost, 'costs up to', 'fills in one frame of its moving and over layers' + (wx ? ', the weather and ' : ' and ') + by);
         }
         out.scenes[n].decor = { places: k, still: rs, frame: rf };
-        if (corner) out.scenes[n].realm = { still: { n: cs.n, cost: cs.cost }, frame: { n: cf.n, cost: cf.cost } };
+        if (corner) out.scenes[n].realm = m8 ? { still: { n: cs.n, cost: cs.cost } } : { still: { n: cs.n, cost: cs.cost }, frame: { n: cf.n, cost: cf.cost } };
       }
     }
     for (const n of Object.keys(pack.cast || {})) {
@@ -3314,13 +3340,13 @@
         cap(key(tp, 'moving'), moving, L.kindMoving, 'costs up to', 'fills');
         out.props[n].tv = { still: set, moving };
       }
-      // the counting corner's two drawings (format 1.7), each painted once into the backdrop
-      for (const k of ['ledger', 'coffer']) {
+      // the tally's drawing (format 1.8), painted once into the backdrop, or the counting corner's two (1.7)
+      for (const k of PANELS) {
         const x = pack.props[n][k];
         if (!x) continue;
         const kp = key(key(key(P, 'props'), n), k), cost = listCost(pack, x.shapes, { where: 'prop', kind: k });
-        cap(kp, cost.n, REALM.drawing[k].shapes, 'draws', 'shapes, tiles and stamps counted out');
-        cap(kp, cost.cost, REALM.drawing[k].cost, 'costs up to', 'fills');
+        cap(kp, cost.n, panel(k).drawing.shapes, 'draws', 'shapes, tiles and stamps counted out');
+        cap(kp, cost.cost, panel(k).drawing.cost, 'costs up to', 'fills');
         out.props[n][k] = { n: cost.n, cost: cost.cost };
       }
     }
@@ -4017,9 +4043,10 @@
     // room each decor place keeps in its scene's counts, where a decoration goes in a place, and
     // drawing its still or moving part
     DECOR_LIMITS, DECOR_RESERVE, decorOrigin, drawDecoration,
-    // format 1.7's realm: the price's range, the currency's length, the sizes of the ledger and the
-    // coffer and their drawings' limits, and the counting corner's reserve in a scene's counts
-    REALM,
+    // format 1.7's realm: the price's range, the currency's length, and, for a pack of 1.7, the sizes
+    // of the ledger and the coffer, their drawings' limits and the counting corner's reserve in a
+    // scene's counts; and format 1.8's tally: its size, its drawing's limits and its reserve
+    REALM, TALLY,
     // the box a scene's shape paints, [x0, y0, x1, y1], at the ends of its values: for a pack's data
     // and a shape of it (the scene compiler takes the middle of a target's group from it)
     shapeBox: wextent };

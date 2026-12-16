@@ -1,12 +1,12 @@
-// Tests for format 1.7, the realm's part of a pack (docs/packs.md, The realm; docs/scenes.md, The
-// counting corner): a decoration's price, a word set's currency, a scene's counting corner and a prop
-// set's ledger and coffer, each checked and refused at its step, and the room a corner keeps in its
-// scene's counts; then the engine's side in world.js and draw.js: the figures' font, the corner keyed,
-// painted and drawn only while the realm is on, the coins that follow the purse, and the knight's
-// placements under the owner's. Run with: node --test tests/web/format-1.7.test.js
+// Tests for format 1.7, the realm's part of a pack (docs/packs.md, The realm): a decoration's price and
+// a word set's currency; then the counting corner a pack of 1.7 may still give, a scene's ledger and
+// coffer and a prop set's drawings of them, each checked and refused at its step and none of them
+// drawn; and the knight's placements under the owner's. Format 1.8's tally, which took the corner's
+// place, is format-1.8.test.js's. Run with: node --test tests/web/format-1.7.test.js
 // The pack is the medieval world's as it ships, with any signature taken off (a 'dev' page reads it
-// unsigned), and every refusal test changes one thing in a copy of it and reads it back. The realm's
-// figures are invented.
+// unsigned); CORNER is the same made a pack of 1.7, with the corner and the drawings of
+// fixtures/worlds/corner-1.7.json, those of kw.medieval 0.13.0, in place of its tally. Every refusal
+// test changes one thing in a copy and reads it back. The realm's figures are invented.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,22 +20,36 @@ const WEB = path.join(__dirname, '../../web');
 const MEDIEVAL = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'));
 const plain = v => JSON.parse(JSON.stringify(v));
 const M = d => 'kw.medieval/' + d;
+const CORNER = (() => {
+  const env = JSON.parse(MEDIEVAL), p = env.pack, old = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/worlds/corner-1.7.json'), 'utf8')), set = p.props['props.medieval'];
+  p.format = [1, 7];
+  for (const n of Object.keys(p.scenes)) p.scenes[n].realm = old.realm[n];
+  delete set.tally; set.ledger = old.ledger; set.coffer = old.coffer;
+  return JSON.stringify(env);
+})();
 const read = env => PK.read(JSON.stringify(env), { allowUnsigned: true });
-function edited(edit) { const env = JSON.parse(MEDIEVAL); edit(env.pack); return env; }
-function refused(edit, step, reason) {
-  const r = read(edited(edit));
+const edited = (edit, text) => { const env = JSON.parse(text || MEDIEVAL); edit(env.pack); return env; };
+function refused(edit, step, reason, text) {
+  const r = read(edited(edit, text));
   assert.deepEqual([r.ok, r.step, r.reason], [false, step, reason]);
 }
+/* The same over the pack of 1.7 with its corner. */
+const refused17 = (edit, step, reason) => refused(edit, step, reason, CORNER);
 const PRICED = { tankard: 40, horseshoe: 80, pennant: 150, birdcage: 300, hourglass: 600, antlers: 1200, swords: 2500, candelabrum: 5000, dragon: 10000, crown: 20000 };
 
 // ---- The pack ----------------------------------------------------------------------------------------
 
-test('the realm\'s part of the shipped pack reads clean: ten priced decorations, the currency, a corner in every scene and the drawings', () => {
+test('the realm\'s part of the shipped pack reads clean: ten priced decorations and the currency', () => {
   const r = read(JSON.parse(MEDIEVAL));
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual(plain(r.data.format), [1, 7]);
   assert.deepEqual(Object.fromEntries(Object.entries(r.decorations).filter(([, d]) => d.price).map(([k, d]) => [k, d.price])), PRICED);
   assert.deepEqual(plain(r.data.words['words.medieval'].currency), { one: 'crown', many: 'crowns' });
+});
+
+test('a pack of 1.7 with a counting corner in every scene and its two drawings is read by 1.7\'s rules', () => {
+  const r = read(JSON.parse(CORNER));
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(plain(r.data.format), [1, 7]);
   for (const [n, sc] of Object.entries(r.data.scenes)) assert.deepEqual(Object.keys(sc.realm), ['ledger', 'coffer'], n);
   // every scene with a corner keeps the corner's room, still and each frame, whatever it draws
   for (const n of Object.keys(r.data.scenes)) assert.deepEqual(plain(r.world.scenes[n].realm), { still: { n: 192, cost: 13300 }, frame: { n: 8, cost: 200 } }, n);
@@ -62,46 +76,47 @@ test('a word set\'s currency is one and many, each 1 to 16 characters, at format
 
 test('a scene\'s counting corner stands on the grid, the ledger and the coffer clear of each other and of every decor place', () => {
   const R = p => p.scenes.camp.realm;
-  refused(p => { R(p).ledger.x = 20; }, 'rules', 'pack.scenes.camp.realm: lies outside the grid');
-  refused(p => { R(p).coffer = Object.assign({}, R(p).ledger); }, 'rules', 'pack.scenes.camp.realm.coffer: overlaps the ledger');
-  refused(p => { R(p).ledger = { x: 884, y: 470 }; }, 'rules', 'pack.scenes.camp.realm.ledger: overlaps decor2');
-  refused(p => { R(p).coffer = { x: 884, y: 470 }; }, 'rules', 'pack.scenes.camp.realm.coffer: overlaps decor2');
-  refused(p => { delete R(p).coffer; }, 'fields', 'pack.scenes.camp.realm.coffer: is missing');
+  refused17(p => { R(p).ledger.x = 20; }, 'rules', 'pack.scenes.camp.realm: lies outside the grid');
+  refused17(p => { R(p).coffer = Object.assign({}, R(p).ledger); }, 'rules', 'pack.scenes.camp.realm.coffer: overlaps the ledger');
+  refused17(p => { R(p).ledger = { x: 884, y: 470 }; }, 'rules', 'pack.scenes.camp.realm.ledger: overlaps decor2');
+  refused17(p => { R(p).coffer = { x: 884, y: 470 }; }, 'rules', 'pack.scenes.camp.realm.coffer: overlaps decor2');
+  refused17(p => { delete R(p).coffer; }, 'fields', 'pack.scenes.camp.realm.coffer: is missing');
   // a scene with no corner reads, and keeps no room for one
-  const r = read(edited(p => { delete p.scenes.camp.realm; }));
+  const r = read(edited(p => { delete p.scenes.camp.realm; }, CORNER));
   assert.equal(r.ok, true, r.reason);
   assert.equal(r.world.scenes.camp.realm, undefined);
 });
 
 test('a prop set gives the ledger and the coffer together, each within its box and its caps, and costs what the docs say', () => {
   const S = p => p.props['props.medieval'];
-  refused(p => { delete S(p).coffer; }, 'fields', 'pack.props["props.medieval"].ledger: is given without the coffer: a prop set gives the counting corner\'s two drawings together');
-  refused(p => { delete S(p).ledger; }, 'fields', 'pack.props["props.medieval"].coffer: is given without the ledger: a prop set gives the counting corner\'s two drawings together');
-  refused(p => { S(p).ledger.shapes.push({ k: 'rect', p: [120, 50], w: 20, h: 20, fill: '@base.k' }); }, 'rules',
+  refused17(p => { delete S(p).coffer; }, 'fields', 'pack.props["props.medieval"].ledger: is given without the coffer: a prop set gives the counting corner\'s two drawings together');
+  refused17(p => { delete S(p).ledger; }, 'fields', 'pack.props["props.medieval"].coffer: is given without the ledger: a prop set gives the counting corner\'s two drawings together');
+  refused17(p => { S(p).ledger.shapes.push({ k: 'rect', p: [120, 50], w: 20, h: 20, fill: '@base.k' }); }, 'rules',
     'pack.props["props.medieval"].ledger.shapes[20]: paints 120 50 140 70, outside the ledger\'s box, 0 0 128 60, from its top left');
-  refused(p => { const s = S(p).ledger.shapes; while (s.length < 33) s.push({ k: 'rect', p: [0, 0], w: 1, h: 1, fill: '@base.k' }); }, 'fields',
+  refused17(p => { const s = S(p).ledger.shapes; while (s.length < 33) s.push({ k: 'rect', p: [0, 0], w: 1, h: 1, fill: '@base.k' }); }, 'fields',
     'pack.props["props.medieval"].ledger.shapes: must hold 1 to 32 entries, not 33');
-  const r = read(JSON.parse(MEDIEVAL));
+  const r = read(JSON.parse(CORNER));
   assert.deepEqual([plain(r.world.props['props.medieval'].ledger), plain(r.world.props['props.medieval'].coffer)], [{ n: 20, cost: 372 }, { n: 25, cost: 254 }]);
 });
 
 test('older packs and older pages: a pack of 1.6 has none of it, and a library of 1.6 refuses a pack of 1.7 at format', () => {
-  refused(p => { p.format = [1, 6]; for (const d of Object.values(p.decorations)) delete d.price; }, 'fields', 'pack.scenes.battlement.realm: is not a field here');
-  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 7]);', 'const FORMAT = Object.freeze([1, 6]);');
+  refused17(p => { p.format = [1, 6]; for (const d of Object.values(p.decorations)) delete d.price; }, 'fields', 'pack.scenes.battlement.realm: is not a field here');
+  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 8]);', 'const FORMAT = Object.freeze([1, 6]);');
   assert.notEqual(old, src);
   const box = vm.createContext({ window: {} });
   vm.runInContext(old, box);
-  const r = box.window.KW.pack.read(MEDIEVAL, { allowUnsigned: true });
-  assert.deepEqual([r.ok, r.step], [false, 'format']);
+  const r = box.window.KW.pack.read(CORNER, { allowUnsigned: true });
+  assert.deepEqual([r.ok, r.step, r.reason], [false, 'format', 'pack.format: is 1.7, newer than this engine\'s 1.6']);
 });
 
 // ---- The engine ----------------------------------------------------------------------------------
 
 /* The page's scripts drawing into a context that writes one line per call, the world started from
-   the shipped pack as a 'dev' page starts it; calls(fn) gives the calls fn makes, one a line. */
+   the pack in text, the shipped one when left out, as a 'dev' page starts it; calls(fn) gives the
+   calls fn makes, one a line. */
 const PAGE = ['js/draw.js', 'js/sprites.js', 'js/effects.js', 'js/props.js', 'js/knight.js', 'js/scenes/battlement.js', 'js/scenes/camp.js', 'js/scenes/house.js',
   'js/scenes/yard.js', 'js/scenes/cellar.js', 'js/scenes/smithy.js', 'js/scenes/court.js', 'js/ed25519.js', 'js/pack.js', 'js/world.js', 'packs/base.pack.js', 'js/state.js', 'js/engine.js'];
-function load() {
+function load(text) {
   const log = [];
   const ctx = new Proxy({}, {
     set(_, k, v) { log.push(String(k) + ' ' + v); return true; },
@@ -111,7 +126,7 @@ function load() {
   for (const f of PAGE) { if (box.window.KW) box.KW = box.window.KW; vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f }); }
   const KW = box.window.KW;
   KW.knight.start([], false);
-  KW.world.start([MEDIEVAL], true);
+  KW.world.start([text || MEDIEVAL], true);
   KW.world.useKinds('kw.medieval/props.medieval');
   KW.knight.swing = () => {};
   KW.devices.draw = () => {};
@@ -119,90 +134,24 @@ function load() {
   const calls = fn => { log.length = 0; fn(); return log.slice(); };
   return { KW, W: KW.world, calls };
 }
-const quiet = { w: { id: 'idle', lv: 0 } }, alarmed = { w: { id: 'container_unhealthy', lv: 3 } };
-const ON = (purse, total, rate) => ({ purse, total, rate });
+const quiet = { w: { id: 'idle', lv: 0 } };
 
-test('the figures\' font: 5 by 7 glyphs at whole sizes, one rectangle a run, and nothing for a character it lacks', () => {
-  const m = load(), F = m.KW.draw.font;
-  assert.equal(F.h, 7);
-  assert.deepEqual(Object.keys(F.FONT).sort(), '+,./0123456789Mhk'.split('').sort());
-  // each glyph 5 columns and a column between, at k times
-  assert.deepEqual([F.textW('4,812', 4), F.textW('+14/h', 3), F.textW('', 4)], [5 * 6 * 4 - 4, 5 * 6 * 3 - 3, 0]);
-  const runs = m.calls(() => F.text('0', 0, 0, 1, '#000'));
-  assert.ok(runs.length > 0 && runs.every(l => /^(fillStyle|fillRect) /.test(l)), runs.join('\n'));
-  assert.equal(m.calls(() => F.text('?', 0, 0, 1, '#000')).filter(l => l.startsWith('fillRect')).length, 0);
-});
-
-test('with the realm off a scene keys, paints, draws and costs as before; on, its key names the figures, and its paint and paintTop add the corner', () => {
-  const m = load(), sc = m.KW.scenes.camp, cost = sc.cost;
+test('a counting corner is not drawn: with the realm on, every scene of a pack of 1.7 keys, paints, draws and costs as with it off', () => {
+  const m = load(CORNER);
+  assert.deepEqual([m.W.status.source, plain(m.W.status.pack)], ['pack', { id: 'kw.medieval', version: '0.14.0', signed: false }]);
   // each asked for twice and the second kept, since a glow's first call makes the canvas it keeps
   const twice = fn => { m.calls(fn); return m.calls(fn); };
-  const before = { key: sc.key(quiet), paint: twice(() => sc.paint(quiet)), draw: twice(() => sc.draw(0, quiet)) };
-  assert.equal(m.W.useRealm(null), false);
-  assert.equal(m.calls(() => sc.paintTop(quiet)).length, 0, 'nothing on top with the realm off');
-  assert.equal(m.W.useRealm(ON(4812, '4,812', '+14/h')), true);
-  assert.match(sc.key(quiet), /\|r:4,812:\+14\/h:kw\.medieval\/props\.medieval$/);
-  assert.equal(sc.key(quiet).replace(/\|r:.*$/, ''), before.key);
-  const paint = m.calls(() => sc.paint(quiet)), top = m.calls(() => sc.paintTop(quiet));
-  assert.deepEqual(paint.slice(0, before.paint.length), before.paint);
-  assert.deepEqual(paint.slice(before.paint.length), top, 'paint ends with what paintTop paints');
-  assert.ok(top.length > 40);
-  assert.equal(sc.cost, cost + 200);
-  assert.deepEqual(plain(sc.realm), { ledger: [446, 538, 128, 60], coffer: [608, 556, 54, 40] });
-  assert.deepEqual(plain(m.W.realm), { shown: { total: '4,812', rate: '+14/h' }, set: 'kw.medieval/props.medieval' });
-  // and off again: as before, call for call
-  assert.equal(m.W.useRealm({ on: false }), true);
-  assert.deepEqual({ key: sc.key(quiet), paint: twice(() => sc.paint(quiet)), draw: twice(() => sc.draw(0, quiet)) }, before);
-  assert.equal(sc.cost, cost);
-});
-
-test('the figures follow the purse with a coin, at most one a minute; a fall shows at once; an alert holds them, and its end drops three coins', () => {
-  const m = load(), sc = m.KW.scenes.yard, shown = () => plain(m.W.realm.shown);
-  m.W.useRealm(ON(400, '400', '+14/h'));
-  assert.deepEqual(shown(), { total: '400', rate: '+14/h' }, 'the first figures show at once');
-  // a rise waits for its coin, which lands 400 ms after it starts
-  assert.equal(m.W.useRealm(ON(412, '412', '+14/h')), false);
-  sc.draw(1000, quiet);
-  assert.equal(shown().total, '400');
-  const falling = m.calls(() => sc.draw(1200, quiet));
-  assert.ok(falling.some(l => l.startsWith('ellipse') || l.startsWith('fillRect')));
-  sc.draw(1400, quiet);
-  assert.equal(shown().total, '412');
-  // a second rise within the minute waits for the minute
-  m.W.useRealm(ON(426, '426', '+14/h'));
-  sc.draw(30000, quiet);
-  assert.equal(shown().total, '412');
-  sc.draw(61000, quiet); sc.draw(61500, quiet);
-  assert.equal(shown().total, '426');
-  // a fall changes the figures at once, with no coin
-  m.W.useRealm(ON(386, '386', '+14/h'));
-  assert.equal(shown().total, '386');
-  // at warning or critical nothing moves and the figures hold
-  sc.draw(130000, alarmed);
-  m.W.useRealm(ON(500, '500', '+14/h'));
-  for (const t of [130500, 200000, 260000]) sc.draw(t, alarmed);
-  assert.equal(shown().total, '386');
-  // the alert clears: the figures at once, and three coins 250 ms apart
-  sc.draw(300000, quiet);
-  assert.equal(shown().total, '500');
-  // against a twin whose realm has just come on, so drops no coin, drawn at the same times
-  const twin = load();
-  twin.W.useRealm(ON(500, '500', '+14/h'));
-  const n = (x, t) => { x.calls(() => x.KW.scenes.yard.draw(t, quiet)); return x.calls(() => x.KW.scenes.yard.draw(t, quiet)).length; };
-  assert.ok(n(m, 300600) > n(twin, 300600), 'coins fall');
-  assert.equal(n(m, 301200), n(twin, 301200), 'and are gone after the last glint');
-});
-
-test('a frozen shot shows the figures at once, and with rc=1 one coin caught mid-drop, but none under an alert', () => {
-  const m = load(), sc = m.KW.scenes.house;
-  m.KW.hooks = { frozen: true };
-  m.W.useRealm(ON(400, '400', '+14/h'));
-  m.W.useRealm(ON(4812, '4,812', '+14/h'));
-  assert.equal(m.W.realm.shown.total, '4,812');
-  const none = m.calls(() => sc.draw(0, quiet)).length;
-  m.W.useRealm(Object.assign(ON(4812, '4,812', '+14/h'), { coin: true }));
-  assert.ok(m.calls(() => sc.draw(0, quiet)).length > none);
-  assert.equal(m.calls(() => sc.draw(0, alarmed)).length, m.calls(() => { m.W.useRealm(ON(4812, '4,812', '+14/h')); sc.draw(0, alarmed); }).length);
+  const drawn = () => Object.fromEntries(Object.keys(PK.read(CORNER, { allowUnsigned: true }).data.scenes).map(n => {
+    const sc = m.KW.scenes[n], s = Object.assign({ o: {}, spot: 400, kx: 400, patron: { id: 'a', skin: null, hair: null, robe: null } }, quiet);
+    return [n, { key: sc.key(s), paint: twice(() => sc.paint(s)), draw: twice(() => sc.draw(0, s)), cost: sc.cost, tally: sc.tally }];
+  }));
+  const off = drawn();
+  m.W.useRealm({ total: '12,480', rate: '+24/h' });
+  assert.deepEqual(drawn(), off);
+  assert.equal(off.camp.tally, undefined);
+  // its prop set gives no tally's drawing
+  assert.deepEqual(plain(m.W.realm), { shown: { total: '12,480', rate: '+24/h' }, set: null });
+  assert.deepEqual(plain(m.W.tallyOf('kw.medieval/props.medieval')), { art: null, why: 'the prop set kw.medieval/props.medieval gives no tally' });
 });
 
 test('the knight\'s placements go under the owner\'s, over the world\'s default, and what the realm owns is the world\'s too', () => {

@@ -466,9 +466,9 @@ if (MODE === 'write') {
       // room for; a code scene gives none
       // and paintLayer and stillLayers, the still layers one at a time for the sky's backdrop; and
       // decor, the decor places (format 1.6), which a code scene has none of, since decorations are
-      // drawn from pack data alone; and realm and paintTop, the counting corner's boxes and the
-      // layer that draws it above the sky (format 1.7), which a code scene has none of either
-      const known = DATA.concat(['paint', 'draw', 'act', 'over', 'wallAt', 'key', 'drawn', 'struck', 'cost', 'paintLayer', 'stillLayers', 'decor', 'realm', 'paintTop']);
+      // drawn from pack data alone; and tally, the tally's box (format 1.8), which a code scene has
+      // none of either
+      const known = DATA.concat(['paint', 'draw', 'act', 'over', 'wallAt', 'key', 'drawn', 'struck', 'cost', 'paintLayer', 'stillLayers', 'decor', 'tally']);
       assert.deepEqual(Object.keys(pack).filter(k => !known.includes(k)), [], 'the compiled scene has no field the interface lacks');
     });
 

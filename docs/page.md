@@ -360,9 +360,8 @@ sixths, the snow in eighths, the screen's shape and `KW.world.changes`.
 Painting is spread over frames, so a new state never makes a frame hitch. A canvas is a job that
 paints in slices and stops once a frame has given it 4 ms (`SLICE_MS`): the sky a few rows at a
 time, the backdrop a still layer at a time for a compiled scene (`paintLayer`), or a code scene's
-`paint` whole, then the haze, the wet ground, the snow on sixteen ledges at a time, a compiled
-scene's counting corner (`paintTop`, format 1.7), without the grade so that its ink keeps its
-contrast by day, and the light pass. The state the clock reaches next is painted ahead, and swapped in when it comes due. A change
+`paint` whole, then the haze, the wet ground, the snow on sixteen ledges at a time and the
+light pass. The tally and the decorations are part of a compiled scene's last still layer. The state the clock reaches next is painted ahead, and swapped in when it comes due. A change
 nobody could foresee, new weather from the file or a choice on the settings screen, leaves the old
 canvas on screen while the new one is painted, and the fade starts when it is ready. The first
 frame of a scene, and every frame with time frozen, paints what it needs at once. A new scene

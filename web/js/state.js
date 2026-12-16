@@ -458,10 +458,11 @@
      is not an object with on; { on: false, owned, knight } while the realm is off, since what is
      owned stays where it hangs, each empty when the file does not give it; { on: true, open,
      problem, admin, purse: null } while the collector keeps a realm it cannot read; and otherwise
-     { on, open, purse, earned, rate, ledger: { total, rate }, renown: { score, days, fixes }, owned,
+     { on, open, purse, earned, rate, ledger: { rate }, renown: { score, days, fixes }, owned,
      knight, wish, today: { crowns, wages }, orders, admin, problem }. A field of the wrong type is put right
-     as nothing: a ledger figure that is not 1 to 6 of the font's characters is '', and the corner
-     is then not drawn. */
+     as nothing: a rate in words that is not 1 to 6 of the font's characters is '', and the tally
+     is then not drawn. The file's ledger.total is not read: the tally writes the purse in its own
+     words (tallyCount). */
   const LEDGER_TEXT = /^[0-9,.kM+\/h]{1,6}$/, ORDER_ID = /^[0-9a-f]{32}$/;
   const whole = v => (Number.isInteger(v) && v >= 0 ? v : 0);
   /* What is owned, the long names in the order bought, and where the knight placed it, by world,
@@ -488,7 +489,7 @@
     const L = isObj(r.ledger) ? r.ledger : {}, rn = isObj(r.renown) ? r.renown : {}, td = isObj(r.today) ? r.today : {};
     return {
       on: true, open, purse: whole(r.purse), earned: whole(r.earned), rate: whole(r.rate),
-      ledger: { total: typeof L.total === 'string' && LEDGER_TEXT.test(L.total) ? L.total : '', rate: typeof L.rate === 'string' && LEDGER_TEXT.test(L.rate) ? L.rate : '' },
+      ledger: { rate: typeof L.rate === 'string' && LEDGER_TEXT.test(L.rate) ? L.rate : '' },
       renown: { score: whole(rn.score), days: whole(rn.days), fixes: whole(rn.fixes) },
       owned: own.owned, knight: own.knight,
       wish: isObj(r.wish) && typeof r.wish.item === 'string' && Number.isInteger(r.wish.price) ? { item: r.wish.item, price: r.wish.price } : null,
@@ -497,12 +498,16 @@
       admin, problem
     };
   }
-  /* The ledger's figures as the collector writes them, for the page's own hooks and the demo: the
-     purse in at most five characters (collector/text.py short_count: 4,812, 11.3k, 240k, 1.4M, a
-     figure that rounds up to 100.0 taking the next form, so 99,950 is 100k), and the hourly rate
-     (collector/realm/shop.py ledger_rate: +14/h up to +999/h, then +1k/h). */
-  const tenths = (x, unit) => { const f = x.toFixed(1); return Number(f) < 100 ? f + unit : Math.max(Math.floor(x), 100) + unit; };
-  const shortCount = n => (n < 1e4 ? Math.floor(n).toLocaleString('en-GB') : n < 1e6 ? tenths(n / 1e3, 'k') : tenths(n / 1e6, 'M'));
+  /* The tally's two figures (docs/scenes.md, The tally): the purse in full up to 99,999, then in
+     short, 240k and 1.4M, at most six characters, a figure that rounds up to 100.0M being 100M; and
+     the hourly rate as the collector writes it (collector/realm/shop.py ledger_rate: +14/h up to
+     +999/h, then +1k/h), for the page's own hooks. */
+  const tallyCount = n => {
+    if (n < 1e5) return Math.floor(n).toLocaleString('en-GB');
+    if (n < 1e6) return Math.floor(n / 1e3) + 'k';
+    const f = (n / 1e6).toFixed(1);
+    return (Number(f) < 100 ? f : Math.max(Math.floor(n / 1e6), 100)) + 'M';
+  };
   const ledgerRate = n => (n < 1000 ? '+' + n + '/h' : '+' + Math.floor(n / 1000) + 'k/h');
   function map(file, nowMs) {
     if (!isObj(file)) return { ok: false, problem: 'malformed', generatedAt: null };
@@ -711,7 +716,7 @@
 
   const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, WAITING, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
     SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput,
-    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, shortCount, ledgerRate };
+    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, tallyCount, ledgerRate };
   KW.state = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? (window.KW = window.KW || {}) : {});

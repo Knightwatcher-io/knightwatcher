@@ -554,14 +554,14 @@ function realmCalls(href) {
   return { figures, realms, warned: rec.warned, mounted: rec.mounted };
 }
 
-test('rp= sets the purse and the ledger from it, ro= what is owned, rk= the knight\'s placements and rc=1 a coin mid-drop; rp=off turns the realm off', () => {
-  const got = realmCalls('http://192.0.2.5:8080/#t=0&rp=4812&ro=tankard,kw.example/urn&rk=camp:decor2:birdcage,battlement:decor1:kw.medieval/tankard&rc=1');
-  assert.deepEqual(got.figures.pop(), { purse: 4812, total: '4,812', rate: '+14/h', coin: true });
+test('rp= sets the purse and the tally from it, ro= what is owned and rk= the knight\'s placements; rp=off turns the realm off', () => {
+  const got = realmCalls('http://192.0.2.5:8080/#t=0&rp=12480&ro=tankard,kw.example/urn&rk=camp:decor2:birdcage,battlement:decor1:kw.medieval/tankard');
+  assert.deepEqual(got.figures.pop(), { total: '12,480', rate: '+14/h' });
   const r = got.realms.pop();
-  assert.deepEqual([r.on, r.purse, r.owned, r.knight], [true, 4812, ['kw.medieval/tankard', 'kw.example/urn'],
+  assert.deepEqual([r.on, r.purse, r.owned, r.knight], [true, 12480, ['kw.medieval/tankard', 'kw.example/urn'],
     { medieval: { camp: { decor2: 'kw.medieval/birdcage' }, battlement: { decor1: 'kw.medieval/tankard' } } }]);
   assert.deepEqual(got.warned, []);
-  // a purse past five figures is written short, as the collector writes it
+  // a purse past five figures is written short
   assert.equal(realmCalls('http://192.0.2.5:8080/#rp=240000').figures.pop().total, '240k');
   // off: no figures, and a realm the keep reads as off, which owns nothing with no realm under it,
   // whatever ro= says
@@ -587,7 +587,7 @@ test('with the realm off in a live state file the keep hears what is owned and p
   state.realm = { on: false, owned, knight };
   realms.push('before');
   const off = await poll();
-  // the same items in the same places: the keep is not told again, and the corner goes
+  // the same items in the same places: the keep is not told again, and the tally goes
   assert.deepEqual(off, [null, 'before']);
   assert.deepEqual(JSON.parse(JSON.stringify(rec.mounted.realm())), { on: false, owned, knight });
   state.realm = { on: false, owned: owned.slice(0, 1), knight: {} };

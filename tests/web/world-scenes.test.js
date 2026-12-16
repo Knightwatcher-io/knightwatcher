@@ -427,15 +427,15 @@ for (const name of ACTED.filter(n => ACTS.includes(PART(READ.data.scenes[n])))) 
 // withoutDecor, and that what is placed is drawn as pack.js's drawDecoration draws it, where its
 // place puts it, and nowhere else.
 
-/* The decor places of the seven scenes, as the layout (plan/layout/places.json) gives them. */
+/* The decor places of the seven scenes. What stands behind each is decor-places.test.js's. */
 const DECOR = {
-  battlement: { decor1: { kind: 'floor', x: 40, y: 464, w: 64, h: 48 } },
-  camp: { decor1: { kind: 'hang', x: 54, y: 330, w: 64, h: 80 }, decor2: { kind: 'hang', x: 884, y: 410, w: 64, h: 64 } },
-  yard: { decor1: { kind: 'hang', x: 118, y: 200, w: 64, h: 80 }, decor2: { kind: 'hang', x: 854, y: 272, w: 56, h: 96 } },
-  cellar: { decor1: { kind: 'hang', x: 47, y: 196, w: 64, h: 80 }, decor2: { kind: 'surface', x: 250, y: 255, w: 48, h: 56 } },
-  smithy: { decor1: { kind: 'hang', x: 228, y: 150, w: 64, h: 80 } },
+  battlement: { decor1: { kind: 'floor', x: 80, y: 464, w: 64, h: 48 } },
+  camp: { decor1: { kind: 'hang', x: 54, y: 330, w: 64, h: 80 }, decor2: { kind: 'hang', x: 872, y: 420, w: 64, h: 64 } },
+  yard: { decor1: { kind: 'hang', x: 126, y: 200, w: 64, h: 80 }, decor2: { kind: 'hang', x: 726, y: 194, w: 56, h: 96 } },
+  cellar: { decor1: { kind: 'hang', x: 700, y: 168, w: 64, h: 80 }, decor2: { kind: 'surface', x: 402, y: 260, w: 48, h: 56 } },
+  smithy: { decor1: { kind: 'hang', x: 536, y: 168, w: 64, h: 80 } },
   house: { decor1: { kind: 'hang', x: 140, y: 194, w: 48, h: 48 } },
-  court: { decor1: { kind: 'hang', x: 227, y: 352, w: 64, h: 80 }, decor2: { kind: 'hang', x: 44, y: 340, w: 64, h: 80 } }
+  court: { decor1: { kind: 'hang', x: 227, y: 352, w: 64, h: 80 }, decor2: { kind: 'hang', x: 75, y: 349, w: 64, h: 80 } }
 };
 const M = d => 'kw.medieval/' + d;
 /* The world's default layout, one item in each quiet scene, and the full set the shot sheet places. */
@@ -447,12 +447,12 @@ const OWNED = ['banner', 'shield', 'horn', 'lantern', 'herbs', 'candle', 'cask',
 const URN = JSON.stringify({ kwpack: 1, pack: { id: 'kw.example', version: '1.0.0', name: 'Example', licence: 'CC BY-SA 4.0', format: [1, 6], provides: ['decorations'],
   decorations: { urn: { name: 'Urn', fits: ['floor', 'surface'], box: [20, 30], shapes: [{ k: 'rect', p: [-10, 0], w: 20, h: 30, fill: '@base.k' }] } } } });
 /* The medieval pack as format 1.5 had it: no decorations, no decor places and no keep, and none of
-   1.7's parts, the currency, the counting corners and their drawings. */
+   1.7's and 1.8's parts, the currency, the tallies and their drawing. */
 function before16() {
   const env = JSON.parse(MEDIEVAL), p = env.pack;
   p.format = [1, 5]; delete p.decorations; delete p.palettes.decor; p.provides = p.provides.filter(k => k !== 'decorations');
   for (const w of Object.values(p.words)) delete w.currency;
-  for (const x of Object.values(p.props)) { delete x.ledger; delete x.coffer; }
+  for (const x of Object.values(p.props)) delete x.tally;
   for (const sc of Object.values(p.scenes)) { delete sc.decor; delete sc.realm; }
   for (const w of Object.values(p.worlds)) delete w.keep;
   return JSON.stringify(env);
@@ -493,7 +493,7 @@ function sceneOut(m, name, id, t) {
 const RUNS_DECOR = [['idle', 0], ['idle', 650], ['night', 2300], ['streaming', 1300]];
 const label = (n, id, t) => n + ', ' + id + ' at ' + t;
 
-test('the pack\'s decor places are the layout\'s, and its world owns the eight items, one placed in each quiet scene by default', () => {
+test('the pack\'s decor places are the ones listed here, and its world owns the eight items, one placed in each quiet scene by default', () => {
   assert.deepEqual(plain(Object.fromEntries(GIVEN.map(n => [n, READ.data.scenes[n].decor]))), DECOR);
   assert.deepEqual(plain(READ.data.worlds['world.medieval'].keep), {
     free: ['banner', 'shield', 'horn', 'lantern', 'herbs', 'candle', 'cask', 'hanging'],
@@ -566,8 +566,8 @@ test('a placed decoration is drawn where its place puts it: its still part after
   assert.notEqual(m.calls(() => m.KW.scenes.cellar.draw(0, s)), m.calls(() => m.KW.scenes.cellar.draw(350, s)));
   assert.deepEqual([m.KW.scenes.cellar.cost, m.KW.scenes.battlement.cost], [120 + 67 + 33, 171]);
   // a hang place puts the box's top middle on its nail, any other its bottom middle on the place's foot
-  assert.deepEqual(plain(lib.decorOrigin(R.decorations.lantern, DECOR.cellar.decor1)), [47, 196]);
-  assert.deepEqual(plain(lib.decorOrigin(R.decorations.candle, DECOR.cellar.decor2)), [250, 255 - 40]);
+  assert.deepEqual(plain(lib.decorOrigin(R.decorations.lantern, DECOR.cellar.decor1)), [700, 168]);
+  assert.deepEqual(plain(lib.decorOrigin(R.decorations.candle, DECOR.cellar.decor2)), [402, 260 - 40]);
 });
 
 test('the layout: the owner\'s placements first, each item once, then the world\'s default in each place left empty, but what was put away', () => {
