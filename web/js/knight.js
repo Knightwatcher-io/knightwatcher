@@ -749,8 +749,11 @@
     st.base = null; st.fallbacks = [];
     if (!lib) { st.refused = PK.extra.concat(PK.faults); st.source = 'code'; st.note = 'knightwatcher: the knight is drawn from code: the pack library is not loaded'; return; }
     const g = lib.gather(PK.entries.filter(e => !PK.bad.has(e.result)).map(e => e.result));
+    // two files of one text share one result, so each entry answers for one refusal alone
+    const told = new Set();
     st.refused = g.rejected.map(r => {
-      const e = PK.entries.find(x => x.result === r) || PK.entries.find(x => x.result.ok && r && x.result.id === r.id && g.packs.get(r.id) !== x.result);
+      const e = PK.entries.find(x => x.result === r && !told.has(x)) || PK.entries.find(x => x.result.ok && r && x.result.id === r.id && g.packs.get(r.id) !== x.result);
+      told.add(e);
       return refusal(r, e && e.file);
     }).concat(PK.extra, PK.faults);
     const look = lib.resolve(g.packs, PK.wanted);
@@ -815,7 +818,7 @@
      every pack turned away, fallbacks lists what of the look took the base pack's default, and note
      is the line for the console. */
   function start(texts, allowUnsigned, opts) {
-    const o = isObj(opts) ? opts : {}, lib = KW.pack && typeof KW.pack.read === 'function' ? KW.pack : null;
+    const o = isObj(opts) ? opts : {}, lib = KW.pack && typeof KW.pack.readOnce === 'function' ? KW.pack : null;
     const st = { source: 'code', base: null, refused: [], fallbacks: [], note: '' };
     Object.assign(PK, { lib, look: null, packs: null, cur: null, st, wanted: isObj(o.look) ? o.look : {}, readOpts: { allowUnsigned: allowUnsigned === true },
       entries: [], extra: [], faults: [], bad: new Set(), logged: new Set(), lastNote: '' });

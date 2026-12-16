@@ -29,9 +29,9 @@ For people running it:
 For people making packs:
 
 - [Packs](packs.md): format 1.0, the rig items hang on, weapons that fire, the checks every pack passes, and signing
-- [Worlds](worlds.md): formats 1.1 to 1.8 (the sky sets, the decorations, the realm's prices and the tally among them), the words, the overlay, presets, and parts of different worlds together
+- [Worlds](worlds.md): formats 1.1 to 1.9 (the sky sets, the decorations, the realm's prices, the tally, the creatures and the trophies among them), the words, the overlay, presets, and parts of different worlds together
 - [Scenes as data](scenes.md): shapes and terms, the fields of a scene (its sky, light and ground among them), and how a scene compiles and acts
-- [The cast and the devices](cast.md): the patron, foes, critters and pets, and the drawings of the devices
+- [The cast and the devices](cast.md): the patron, foes, critters, pets and creatures, and the drawings of the devices
 
 For contributors:
 

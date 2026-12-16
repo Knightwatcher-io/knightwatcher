@@ -569,7 +569,7 @@ test('a start reads each shipped text once for the knight and the world together
   assert.deepEqual([reads.slice(4), s.W.status.source], [['kw.medieval'], 'code']);
 });
 
-test('readOnce gives read()\'s own result, frozen, refusals too, and keeps the last 32 texts', () => {
+test('readOnce gives read()\'s own result, frozen, refusals too, and keeps the last 40 texts', () => {
   const { KW } = sandbox(), real = KW.pack, o = { allowUnsigned: true };
   let reads = 0;
   const lib = KW.pack = Object.assign({}, real, { read(t, opts) { reads++; return real.read(t, opts); } });
@@ -586,12 +586,25 @@ test('readOnce gives read()\'s own result, frozen, refusals too, and keeps the l
   lib.readOnce(TEXT, { allowUnsigned: true, verify: () => true });
   lib.readOnce(TEXT, { allowUnsigned: true, keys: {} });
   assert.equal(reads, 6);
-  for (let i = 0; i < lib.LIMITS.packs; i++) lib.readOnce('no ' + i, o);
-  assert.equal(reads, 38);
-  lib.readOnce('no 0', o);
-  assert.equal(reads, 38);
+  // another sky library is another set of terms, and a text too long to read is not kept
+  const sky = KW.sky;
+  KW.sky = Object.assign({}, sky);
   lib.readOnce(TEXT, o);
-  assert.equal(reads, 39);
+  KW.sky = sky;
+  assert.equal(reads, 7);
+  const long = ' '.repeat(lib.LIMITS.text + 1);
+  assert.deepEqual([lib.readOnce(long, o).step, lib.readOnce(long, o).step, reads], ['size', 'size', 9]);
+  // the 32 files an index may name, and the packs that ship with the page beside them
+  lib.readOnce(TEXT, o);
+  assert.equal(reads, 9);
+  const fresh = lib.readOnce('first', o);
+  for (let i = 1; i < 40; i++) lib.readOnce('no ' + i, o);
+  assert.equal(reads, 49);
+  assert.equal(lib.readOnce('first', o), fresh);
+  assert.equal(reads, 49);
+  lib.readOnce('no 40', o);
+  lib.readOnce('first', o);
+  assert.equal(reads, 51);
 });
 
 // ---- The admin page ------------------------------------------------------------------------------------

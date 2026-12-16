@@ -17,7 +17,7 @@ stages, trophies and the lectern, all of them checked and none drawn yet. Format
 | Part | Section | Described in |
 |---|---|---|
 | scenes | `scenes`, with `stamps` for shapes they share | [scenes.md](./scenes.md) |
-| the patron, foes, critters and pets | `cast` | [cast.md](./cast.md#the-cast) |
+| the patron, foes, critters, pets and creatures | `cast` | [cast.md](./cast.md#the-cast) |
 | the devices' drawings | `props` | [cast.md](./cast.md#the-devices) |
 | the quiet line's and the captions' words, the settings screen's labels | `words` | [below](#words-and-the-overlay) |
 | the colours and the font of the words over the scene | `overlays` | [below](#words-and-the-overlay) |
@@ -91,7 +91,7 @@ What 1.1 changes for the sections 1.0 has:
 |---|---|---|
 | `stamps` | named lists of shapes, drawn where a `use` shape puts them | 64 per pack, 64 shapes each |
 | `scenes` | backdrops, moving parts, places, what each scene can act | 16 per pack |
-| `cast` | patrons, foes, critters and pets | 16 per pack |
+| `cast` | patrons, foes, critters, pets and creatures | 16 per pack |
 | `props` | prop sets: a drawing for each kind of device | 8 per pack |
 | `words` | flavour lines and the settings screen's labels | 8 per pack |
 | `overlays` | the overlay's colours and font | 8 per pack |
@@ -539,8 +539,9 @@ What 1.9 adds:
 - **The lectern**: a scene's `realm.lectern`, beside its tally, and a prop set's `lectern`
   ([scenes.md](./scenes.md#the-lectern), [cast.md](./cast.md#the-lecterns-drawing)).
 
-As before, a pack of an older format that gives any of them is refused at `fields` by name, a pack of
-1.1 to 1.8 reads exactly as before, and a page of 1.8 refuses a pack of 1.9 at the `format` step. A
+As before, a pack of an older format that gives any of them is refused at `fields`: the role and the
+place kind by name, as of format 1.9, and a field as one that is not there. A pack of 1.1 to 1.8
+reads exactly as before, and a page of 1.8 refuses a pack of 1.9 at the `format` step. A
 page of 1.8 also takes at most 512 KiB, where this one takes 1 MiB, so it refuses a larger pack at
 `size` before it reads the format. `tests/web/format-1.9.test.js` checks every rule of the format.
 
