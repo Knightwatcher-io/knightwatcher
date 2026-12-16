@@ -20,6 +20,7 @@ const vm = require('node:vm');
 const { once } = require('./fixtures/once.js');
 const PK = require('../../web/js/pack.js');
 const SIGN = require('../../tools/sign-pack.js');
+const { off } = require('./fixtures/before-1.9.js');
 
 const WEB = path.join(__dirname, '../../web');
 /* The pack as it ships, signed after its signing run, and an unsigned copy of it (any sig taken off),
@@ -58,9 +59,10 @@ function sandbox() {
   return { box, KW, W: KW.world, log, lines, code: Object.assign({}, KW.scenes) };
 }
 
-/* The pack's parts of formats 1.7 and 1.8 taken off, for a pack of an older format: each
-   decoration's price, the words' currency, each scene's tally and the prop set's drawing of it. */
+/* The pack's parts of formats 1.7 to 1.9 taken off, for a pack of an older format: each
+   decoration's price, the words' currency, each scene's tally and the prop set's drawing of it, and what 1.9 added (fixtures/before-1.9.js). */
 function before17(p) {
+  off(p);
   for (const d of Object.values(p.decorations || {})) delete d.price;
   for (const w of Object.values(p.words || {})) delete w.currency;
   for (const sc of Object.values(p.scenes || {})) delete sc.realm;
@@ -69,7 +71,7 @@ function before17(p) {
 }
 /* The pack's parts of format 1.5 taken off, for a pack of an older format: the sky set and the
    preset's sky, each scene's sky, light and ground, the sky mark, and the predicates 1.5 adds; and
-   those of 1.7 and 1.8 (before17). */
+   those of 1.7 to 1.9 (before17). */
 function before15(p) {
   before17(p);
   delete p.skies; p.provides = p.provides.filter(k => k !== 'skies');
@@ -104,10 +106,10 @@ const CODE = 'knightwatcher: the scenes of kw.medieval are drawn from code: ';
 
 // ---- The pack ---------------------------------------------------------------------------------------
 
-test('the medieval world\'s pack reads clean: kw.medieval 0.14.0, format 1.8, the battlement, the camp, the yard, the cellar, the smithy, the house, the court and their stamps, the words, the overlay, the preset and its decorations', () => {
+test('the medieval world\'s pack reads clean: kw.medieval 0.15.0, format 1.9, the battlement, the camp, the yard, the cellar, the smithy, the house, the court and their stamps, the words, the overlay, the preset and its decorations', () => {
   const r = PK.read(TEXT, { allowUnsigned: true });
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual([r.id, r.version, plain(r.format), r.signed], ['kw.medieval', '0.14.0', [1, 8], false]);
+  assert.deepEqual([r.id, r.version, plain(r.format), r.signed], ['kw.medieval', '0.15.0', [1, 9], false]);
   assert.deepEqual(plain(r.provides), ['palettes', 'decorations', 'scenes', 'cast', 'props', 'words', 'overlays', 'stamps', 'worlds', 'skies']);
   assert.deepEqual(Object.keys(r.data.skies), ['sky.medieval']);
   assert.equal(r.data.worlds['world.medieval'].sky, 'sky.medieval');
@@ -118,7 +120,10 @@ test('the medieval world\'s pack reads clean: kw.medieval 0.14.0, format 1.8, th
   assert.deepEqual(Object.keys(r.data.stamps), ['sconce', 'barrel', 'barrel.tall', 'peg', 'pie.up.dark', 'pie.up.lit',
     'owl.up.dark', 'owl.up.lit', 'crystal.up.lit', 'crystal.up.dark', 'flask.up.lit', 'flask.up.dark',
     'chest.up.lit', 'chest.up.dark'].concat(['calico', 'ginger'].flatMap(c => ['rest', 'settle', 'alert0', 'alert1', 'stalk0', 'stalk1', 'pounce', 'land', 'pleased', 'walk0', 'walk1'].map(n => 'cat.' + c + '.' + n))));
-  assert.deepEqual(plain(r.data.palettes), { house: { screen: '#7fe9ff' }, decor: { glass: '#ffc95a', flame: '#ffd75e', eye: '#ff7a1f' } });
+  // the creatures' and the trophies' own bands of colour, named where more than one shape has them
+  const { bestiary, ...palettes } = plain(r.data.palettes);
+  assert.equal(Object.keys(bestiary).length, 28);
+  assert.deepEqual(palettes, { house: { screen: '#7fe9ff' }, decor: { glass: '#ffc95a', flame: '#ffd75e', eye: '#ff7a1f' } });
   // from format 1.6, the starter set of decorations, each scene's decor places and the world's keep
   // (tests/web/world-scenes.test.js holds the places and the keep): each decoration's name, its
   // fill cost, and its moving part's shapes and fill cost, which the lantern's and the candle's
@@ -142,12 +147,26 @@ test('the medieval world\'s pack reads clean: kw.medieval 0.14.0, format 1.8, th
     swords: ['Crossed swords', ['hang'], [60, 72], 1238, 26, 0, 0],
     candelabrum: ['Candelabrum', ['surface', 'floor'], [44, 48], 648, 32, 12, 57],
     dragon: ['Dragon\'s head', ['hang'], [64, 64], 751, 30, 2, 6],
-    crown: ['Royal crown', ['hang'], [56, 64], 681, 45, 6, 6] });
+    crown: ['Royal crown', ['hang'], [56, 64], 681, 45, 6, 6],
+    // and from format 1.9 a trophy for each of the thirteen milestones, which none may buy
+    'trophy.goblin.1': ['Goblin\'s pot', ['trophy'], [32, 40], 237, 13, 0, 0],
+    'trophy.stream.1': ['Player\'s mask', ['trophy'], [32, 40], 458, 18, 0, 0],
+    'trophy.rats.1': ['Nibbled cheese', ['trophy'], [32, 40], 167, 16, 0, 0],
+    'trophy.watch.100': ['Watcher\'s eye', ['trophy'], [32, 40], 209, 12, 0, 0],
+    'trophy.ghost.1': ['Ghost\'s sheet', ['trophy'], [32, 40], 252, 17, 0, 0],
+    'trophy.calm.month': ['Quiet sun', ['trophy'], [32, 40], 234, 25, 0, 0],
+    'trophy.goblin.100': ['Golden goblin', ['trophy'], [32, 40], 328, 20, 0, 0],
+    'trophy.troll.1': ['Troll\'s club', ['trophy'], [32, 40], 326, 17, 0, 0],
+    'trophy.crates.1000': ['Gilded crate', ['trophy'], [32, 40], 302, 21, 0, 0],
+    'trophy.crow.1': ['Crow\'s feather', ['trophy'], [32, 40], 217, 17, 0, 0],
+    'trophy.backups.500': ['Sealed roll', ['trophy'], [32, 40], 291, 17, 0, 0],
+    'trophy.flies.1m': ['Framed fly', ['trophy'], [32, 40], 265, 18, 0, 0],
+    'trophy.backups.year': ['Laurel and key', ['trophy'], [32, 40], 625, 51, 0, 0] });
   // the starter set is free and sells nothing; each of the ten has its price
   const priced = Object.keys(r.decorations).filter(d => r.decorations[d].price);
   assert.deepEqual(priced.map(d => r.decorations[d].price), [40, 80, 150, 300, 600, 1200, 2500, 5000, 10000, 20000]);
   assert.ok(priced.every(d => r.decorations[d].name.length <= 14));
-  assert.deepEqual(plain(r.data.worlds['world.medieval'].keep.free).sort(), Object.keys(r.decorations).filter(d => !r.decorations[d].price).sort());
+  assert.deepEqual(plain(r.data.worlds['world.medieval'].keep.free).sort(), Object.keys(r.decorations).filter(d => !r.decorations[d].price && !r.decorations[d].milestone).sort());
   assert.deepEqual(Object.keys(r.data.scenes).filter(n => r.data.scenes[n].decor), ['battlement', 'camp', 'yard', 'cellar', 'smithy', 'house', 'court']);
   // the costs the counts step found, at the widest screen the checks assume
   // and, from format 1.5, the weather over each scene with a sky or a light: its worst frame of
@@ -160,16 +179,21 @@ test('the medieval world\'s pack reads clean: kw.medieval 0.14.0, format 1.8, th
   // the tally's reserve (format 1.8): what its drawing and its figures may cost in the still layers,
   // kept in every scene that gives a realm whatever its drawing costs
   const REALM = { still: { n: 164, cost: 5132 } };
-  assert.deepEqual(plain(r.world.scenes.battlement), { still: { n: 342, cost: 9741, weather: 1080 }, frame: { n: 6, cost: 171, glows: 1, weather: { cost: 13330, glows: 1 }, blits: 64, visits: 3149821 }, decor: decor(1), realm: REALM });
+  // and, from format 1.9, the creatures a stage draws in one frame at its fullest, one shape each, and
+  // the blits with the glow a ghost has; a trophy place keeps a decor place's still room and no
+  // frame's, and the lectern 64 shapes and 2000 fills beside the tally
+  const stages = (n, blits, glows) => ({ n, blits, glows });
+  assert.deepEqual(plain(r.world.scenes.battlement), { still: { n: 342, cost: 9741, weather: 1080 }, frame: { n: 6, cost: 171, glows: 1, weather: { cost: 13330, glows: 1 }, blits: 64, visits: 3149821 }, decor: decor(1), realm: REALM, stages: stages(3, 3, 0) });
   assert.deepEqual(plain(r.world.scenes.camp), { still: { n: 56, cost: 41210, weather: 1081 }, frame: { n: 7, cost: 718, glows: 8, weather: { cost: 13164, glows: 1 }, blits: 195, visits: 3314822 }, decor: decor(2), realm: REALM });
   assert.deepEqual(plain(r.world.scenes.yard), { still: { n: 297, cost: 13186, weather: 1115 }, frame: { n: 44, cost: 2086, glows: 1, weather: { cost: 11926, glows: 1 }, blits: 64, visits: 2176740 }, decor: decor(2), realm: REALM });
-  assert.deepEqual(plain(r.world.scenes.cellar), { still: { n: 440, cost: 76769, weather: 0 }, frame: indoors(3, 120, 1, 33), decor: decor(2), realm: REALM });
+  assert.deepEqual(plain(r.world.scenes.cellar), { still: { n: 440, cost: 76769, weather: 0 }, frame: indoors(3, 120, 1, 33), decor: decor(2), realm: REALM, stages: stages(5, 5, 0) });
   assert.deepEqual(plain(r.world.scenes.smithy), { still: { n: 339, cost: 15300, weather: 0 }, frame: indoors(54, 2053, 4, 36), decor: decor(1), realm: REALM });
-  assert.deepEqual(plain(r.world.scenes.house), { still: { n: 358, cost: 71163, weather: 0 }, frame: { n: 52, cost: 2146, glows: 9, weather: { cost: 1474, glows: 2 }, blits: 47, visits: 1076109 }, decor: decor(1), realm: REALM });
+  assert.deepEqual(plain(r.world.scenes.house), { still: { n: 358, cost: 71163, weather: 0 }, frame: { n: 52, cost: 2146, glows: 9, weather: { cost: 1474, glows: 2 }, blits: 47, visits: 1076109 },
+    decor: { places: 7, still: decor(7).still, frame: decor(1).frame }, realm: { still: { n: 164 + 64, cost: 5132 + 2000 } }, stages: stages(1, 2, 1) });
   assert.deepEqual(plain(r.world.scenes.court), { still: { n: 413, cost: 50743, weather: 0 }, frame: indoors(19, 904, 8, 40), decor: decor(2), realm: REALM });
-  // the whole file, against the 1 MiB a pack may weigh: 457 000 bytes, with the cat's stamps, the sky
-  // set of format 1.5, the decorations of 1.6 and 1.7 and the tally of 1.8. The line it must stay
-  // under is nine tenths of the limit
+  // the whole file, against the 1 MiB a pack may weigh: 669 000 bytes, with the cat's stamps, the sky
+  // set of format 1.5, the decorations of 1.6 and 1.7, the tally of 1.8 and the creatures, the
+  // trophies and the lectern of 1.9. The line it must stay under is nine tenths of the limit
   assert.ok(Buffer.byteLength(SHIPPED) < 1024 * 1024 * 0.9, Buffer.byteLength(SHIPPED) + ' bytes');
   // a deployed page refuses it unsigned
   assert.deepEqual([PK.read(TEXT).ok, PK.read(TEXT).step, PK.read(TEXT).reason], [false, 'signature', MISSING]);
@@ -178,7 +202,7 @@ test('the medieval world\'s pack reads clean: kw.medieval 0.14.0, format 1.8, th
 test('the pack as it ships: signed, a deployed page draws its scenes from it; unsigned, from code', () => {
   const s = sandbox(), st = s.W.start([SHIPPED], false);
   if (Object.prototype.hasOwnProperty.call(JSON.parse(SHIPPED), 'sig')) {
-    assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.14.0', signed: true }, st.note);
+    assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.15.0', signed: true }, st.note);
     assert.deepEqual(plain(st.scenes), { battlement: 'pack', camp: 'pack', yard: 'pack', cellar: 'pack', smithy: 'pack', house: 'pack', court: 'pack' });
   } else {
     assert.deepEqual([st.source, st.refused.step], ['code', 'signature']);
@@ -206,9 +230,9 @@ test('a dev page draws every scene, the court among them, from kw.medieval unsig
   const s = sandbox(), before = Object.keys(s.KW.scenes);
   const st = s.W.start([TEXT], true);
   assert.equal(s.W.status, st);
-  assert.deepEqual(plain(st), { source: 'pack', pack: { id: 'kw.medieval', version: '0.14.0', signed: false }, refused: null,
+  assert.deepEqual(plain(st), { source: 'pack', pack: { id: 'kw.medieval', version: '0.15.0', signed: false }, refused: null,
     scenes: { battlement: 'pack', camp: 'pack', yard: 'pack', cellar: 'pack', smithy: 'pack', house: 'pack', court: 'pack' }, faults: [],
-    note: 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.14.0, unsigned' });
+    note: 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.15.0, unsigned' });
   assert.deepEqual(s.lines, [['info', st.note]]);
   for (const n of GIVEN) {
     const sc = s.KW.scenes[n];
@@ -234,8 +258,8 @@ test('a deployed page refuses kw.medieval unsigned and draws its scenes from cod
 test('a deployed page draws every scene from kw.medieval once it is signed with a key it knows', () => {
   const s = sandbox(), st = s.W.start([signedText(TEXT)], false, { keys: keysIn(s) });
   assert.equal(st.source, 'pack', st.note);
-  assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.14.0', signed: true });
-  assert.equal(st.note, 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.14.0, signed');
+  assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.15.0', signed: true });
+  assert.equal(st.note, 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn from the pack kw.medieval 0.15.0, signed');
   for (const n of GIVEN) assert.notEqual(s.KW.scenes[n], s.code[n], n);
   // a signature that does not verify is refused, as for any pack
   const bad = s.W.start([signedText(TEXT).replace('"Cellar"', '"Cellars"')], false, { keys: keysIn(s) });
@@ -252,11 +276,11 @@ test('a compile that throws leaves that scene the code scene, with the reason in
   s.KW.pack = Object.assign({}, lib, { read: () => Object.assign({}, real, { data: broken }) });
   const st = s.W.start([TEXT], true);
   assert.equal(st.source, 'pack', 'the other scenes are still drawn from the pack');
-  assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.14.0', signed: false });
+  assert.deepEqual(plain(st.pack), { id: 'kw.medieval', version: '0.15.0', signed: false });
   assert.deepEqual(plain(st.scenes), { battlement: 'pack', camp: 'pack', yard: 'pack', cellar: 'code', smithy: 'pack', house: 'pack', court: 'pack' });
   assert.deepEqual(plain(st.faults), [{ scene: 'cellar', reason: 'scenes.cellar.still[0].shapes[3].k: the shape kind "zz" is not built in this engine yet' }]);
   assert.deepEqual(s.lines, [['warn', 'knightwatcher: the scene cellar is drawn from code: it could not be compiled: ' + st.faults[0].reason],
-    ['info', 'knightwatcher: the scenes battlement, camp, yard, smithy, house and court are drawn from the pack kw.medieval 0.14.0, unsigned']]);
+    ['info', 'knightwatcher: the scenes battlement, camp, yard, smithy, house and court are drawn from the pack kw.medieval 0.15.0, unsigned']]);
   assert.equal(s.KW.scenes.cellar, s.code.cellar);
   assert.equal(s.KW.scenes['kw.medieval/cellar'], undefined);
   assert.notEqual(s.KW.scenes.camp, s.code.camp);
@@ -302,9 +326,9 @@ test('starting again puts the code scenes back first, and of two copies of kw.me
     assert.equal(s.KW.scenes[n], s.code[n], n);
     assert.equal(s.KW.scenes['kw.medieval/' + n], undefined, n);
   }
-  const newer = edited(p => { p.version = '0.14.0'; });
+  const newer = edited(p => { p.version = '0.15.0'; });
   const st = s.W.start([TEXT, newer], true);
-  assert.equal(st.pack.version, '0.14.0');
+  assert.equal(st.pack.version, '0.15.0');
 });
 
 // ---- What the compiler builds ------------------------------------------------------------------------

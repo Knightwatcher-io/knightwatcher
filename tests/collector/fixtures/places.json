@@ -56,6 +56,36 @@
     "kind": "hang",
     "w": 48,
     "h": 48
+   },
+   "trophy1": {
+    "kind": "trophy",
+    "w": 32,
+    "h": 40
+   },
+   "trophy2": {
+    "kind": "trophy",
+    "w": 32,
+    "h": 40
+   },
+   "trophy3": {
+    "kind": "trophy",
+    "w": 32,
+    "h": 40
+   },
+   "trophy4": {
+    "kind": "trophy",
+    "w": 32,
+    "h": 40
+   },
+   "trophy5": {
+    "kind": "trophy",
+    "w": 32,
+    "h": 40
+   },
+   "trophy6": {
+    "kind": "trophy",
+    "w": 32,
+    "h": 40
    }
   },
   "court": {
@@ -315,7 +345,13 @@
     "kw.medieval/lantern",
     "kw.medieval/herbs",
     "kw.test/any-small"
-   ]
+   ],
+   "trophy1": [],
+   "trophy2": [],
+   "trophy3": [],
+   "trophy4": [],
+   "trophy5": [],
+   "trophy6": []
   },
   "court": {
    "decor1": [

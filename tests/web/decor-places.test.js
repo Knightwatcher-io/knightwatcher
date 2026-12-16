@@ -6,7 +6,7 @@
 //
 // Each shape of a scene's still layers is compiled in a scene of its own and drawn under Node into
 // a context that marks each pixel painted, as each decoration is, so what is compared is pixels and
-// not boxes. The places' boxes, their sizes and the reserve they take are format-1.6.test.js's.
+// not boxes. A trophy place (format 1.9) is held to the same. The places' boxes, their sizes and the reserve they take are format-1.6.test.js's.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,6 +22,8 @@ const TEXT = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack
 const W = 960, H = 600;
 const clone = o => JSON.parse(JSON.stringify(o));
 
+/* The house's wall and its posts, and the dark under the roof, behind its beam. */
+const HOUSE_WALL = ['0.0 rect', '0.1 rafters', '0.2 rect', '0.3 planks', '0.4 tile'];
 /* What each place may have behind it, each shape of the scene's still layers as '<layer>.<shape>
    <kind>', and on, those of them the decoration hangs on or stands on: for a hang place its nail lies
    on one, and for any other the row under its foot does. least is the smallest share, in per cent, of
@@ -38,18 +40,26 @@ const PLACES = {
   'cellar.decor2': { on: ['0.3 rect'], behind: ['0.0 bricks'] },
   'smithy.decor1': { on: ['0.0 bricks'], behind: [], least: 100 },
   'house.decor1': { on: ['0.2 rect', '0.3 planks'], behind: [], least: 100 },
+  // three trophies hang from the beam over the sword, and three on the wall and its post under it
+  'house.trophy1': { on: ['0.5 rrect', '0.6 rect'], behind: HOUSE_WALL, least: 60 },
+  'house.trophy2': { on: ['0.5 rrect', '0.6 rect'], behind: HOUSE_WALL, least: 60 },
+  'house.trophy3': { on: ['0.5 rrect', '0.6 rect'], behind: HOUSE_WALL, least: 60 },
+  'house.trophy4': { on: ['0.2 rect', '0.3 planks', '0.4 tile'], behind: [], least: 100 },
+  'house.trophy5': { on: ['0.2 rect', '0.3 planks', '0.4 tile'], behind: [], least: 100 },
+  'house.trophy6': { on: ['0.2 rect', '0.3 planks', '0.4 tile'], behind: [], least: 100 },
   'court.decor1': { on: ['0.0 bricks'], behind: [], least: 100 },
   'court.decor2': { on: ['0.1 tile'], behind: ['0.0 bricks'], least: 80 }
 };
 /* The same for each scene's tally, whose nail lies on one of on. The tree of the camp is narrower than
-   the board, which shows against the pines at each side of it. */
+   the board, which shows against the pines at each side of it. The house's hangs from the beam, over the
+   post left of the sword. */
 const TALLIES = {
   battlement: { on: ['3.3 tile'], behind: ['3.0 bricks', '3.1 rect', '3.2 rect', '0.1 ridge', '0.2 ridge'] },
   camp: { on: ['0.5 tree'], behind: ['0.1 pines'] },
   yard: { on: ['0.1 tile', '0.2 bricks'], behind: ['0.3 rect', '0.4 rect'] },
   cellar: { on: ['0.0 bricks'], behind: ['0.6 shelf'] },
   smithy: { on: ['0.0 bricks'], behind: [] },
-  house: { on: ['0.2 rect', '0.3 planks'], behind: ['0.4 tile'] },
+  house: { on: ['0.5 rrect', '0.6 rect'], behind: HOUSE_WALL },
   court: { on: ['0.0 bricks'], behind: [] }
 };
 
@@ -82,7 +92,7 @@ function load() {
 }
 const M = load(), { KW, R, paint } = M, LIB = KW.pack, SCENES = JSON.parse(TEXT).pack.scenes;
 const places = Object.keys(SCENES).flatMap(s => Object.keys(SCENES[s].decor).map(p => [s, p, SCENES[s].decor[p]]));
-const boxOf = p => [p.x - p.w / 2, p.kind === 'hang' ? p.y : p.y - p.h, p.x + p.w / 2, p.kind === 'hang' ? p.y + p.h : p.y];
+const boxOf = p => [p.x - p.w / 2, LIB.hangs(p.kind) ? p.y : p.y - p.h, p.x + p.w / 2, LIB.hangs(p.kind) ? p.y + p.h : p.y];
 const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /* A scene compiled from v, a scene's data changed for the test. */
@@ -154,7 +164,7 @@ test('a hanging decoration\'s nail is on what its place hangs on, with the most 
   for (const [s, p, pl] of places) {
     const key = s + '.' + p, want = PLACES[key], g = new Uint8Array(W * H);
     for (const [name, q] of still(s)) if (want.on.includes(name)) for (let i = 0; i < g.length; i++) g[i] |= q[i];
-    if (pl.kind === 'hang') {
+    if (LIB.hangs(pl.kind)) {
       if (!g[pl.y * W + pl.x]) bad.push(`${key}: its nail at ${pl.x}, ${pl.y} is on nothing`);
       for (const [id, item] of fitting(pl)) { const share = 100 * count(item, g) / item.length; if (share < want.least) bad.push(`${key}: ${share.toFixed(1)} per cent of ${id} is on what it hangs on`); }
     } else {
@@ -235,9 +245,34 @@ test('no device, pole, television or gear at rest covers a decoration in its pla
   assert.deepEqual([...marks], MARKED);
 });
 
-test('every hang place is clear of the words over the scene, at the largest headline', () => {
-  // the line under the headline ends at 166 on the grid with the headline large (hs=l), on a 960 by 600 wall
-  for (const [s, p, pl] of places) assert.ok(boxOf(pl)[1] >= 166, `${s}.${p}: its top at ${boxOf(pl)[1]}`);
+test('every hang place is clear of the words over the scene, at the largest headline, and the trophies over the sword at the default', () => {
+  // the line under the headline ends at 166 on the grid with the headline large (hs=l), on a 960 by 600 wall,
+  // and at 147 at the default size; three trophies hang from the house's beam, whose top is at 152
+  for (const [s, p, pl] of places) assert.ok(boxOf(pl)[1] >= (pl.kind === 'trophy' ? 147 : 166), `${s}.${p}: its top at ${boxOf(pl)[1]}`);
+});
+
+/* The foot of a peg under a weapon on the house's wall reaches behind the cord of the trophy below it:
+   the pixels of the place's box it takes. The weapon itself is clear. */
+const PEGGED = { 'kw.base/main.arming': { trophy5: 82 }, 'kw.base/main.longsword': { trophy6: 35 }, 'kw.base/main.mace': { trophy4: 82 }, 'kw.base/main.crossbow': { trophy4: 82 } };
+test('the gear at rest on the house\'s wall clears the trophies, the tally and the lectern, whichever weapon is put away, but for the foot of a peg behind a trophy\'s cord', () => {
+  const K = KW.knight, texts = [fs.readFileSync(path.join(WEB, 'packs/base.pack.json'), 'utf8')], sc = KW.scenes.house, [tx, ty, tw, th] = sc.tally, [lx, ly, lw, lh] = sc.lectern;
+  const at = places.filter(q => q[0] === 'house').map(([, p, pl]) => [p, boxOf(pl)]).concat([['the tally', [tx, ty, tx + tw, ty + th]], ['the lectern', [lx, ly, lx + lw, ly + lh]]]);
+  // the house with nothing in it but what it shows of the gear
+  const v = clone(SCENES.house), only = l => ({ shapes: [{ k: 'rect', p: [-9, -9], w: 1, h: 1, fill: '#000000' }, ...l.flatMap(q => q.shapes.filter(x => x.k === 'rest'))] });
+  for (const k of ['screen', 'bed', 'decor', 'realm', 'stages']) delete v[k];
+  Object.assign(v, { still: [only(v.still.concat(v.moving, v.over || []))], moving: [], over: [] });
+  const gear = compiled(v);
+  const inside = (g, b) => { let n = 0; for (let y = b[1]; y < b[3]; y++) for (let x = b[0]; x < b[2]; x++) n += g[y * W + x]; return n; };
+  const over = [];
+  try {
+    for (const items of [undefined, { main: 'kw.base/main.arming', off: 'kw.base/off.heater' }, { main: 'kw.base/main.longsword' }, { main: 'kw.base/main.mace', off: 'kw.base/off.round' }, { main: 'kw.base/main.crossbow' }]) {
+      K.start(texts, true, { look: items ? { items } : {} });
+      const g = paint(() => gear.paint(frameAt('house', 'idle', 0, 'night'))), name = items ? items.main : 'the greatsword';
+      assert.ok(inside(g, [540, 150, 900, 310]) > 400, name + ' is on the wall');
+      for (const [p, b] of at) { const n = inside(g, b); if (n > ((PEGGED[name] || {})[p] || 0)) over.push(`${name} over ${p}: ${n}`); }
+    }
+  } finally { K.start([], false); }
+  assert.deepEqual(over, []);
 });
 
 // ---- The tally -----------------------------------------------------------------------------------------

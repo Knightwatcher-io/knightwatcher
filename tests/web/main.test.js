@@ -15,6 +15,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const WEB = path.join(__dirname, '../../web');
+const PACK = require('../../web/js/pack.js');
 const STATE = fs.readFileSync(path.join(WEB, 'js/state.js'), 'utf8');
 const MAIN = fs.readFileSync(path.join(WEB, 'js/main.js'), 'utf8');
 
@@ -51,14 +52,14 @@ const FROZEN = new Date(2026, 11, 3, 22).getTime();
    page's once-a-second interval. */
 function run(href, version = 'dev', o = {}) {
   const u = new URL(href);
-  const rec = { fetched: [], timers: [], listeners: {}, opened: [], connected: 0, replaced: [], warned: [], frames: [], intervals: [], wall: o.now || Date.UTC(2026, 11, 3, 14, 5), perf: 0, reloads: 0 };
+  const rec = { KW: null, fetched: [], timers: [], listeners: {}, opened: [], connected: 0, replaced: [], warned: [], frames: [], intervals: [], wall: o.now || Date.UTC(2026, 11, 3, 14, 5), perf: 0, reloads: 0 };
   class Clock extends Date { static now() { return rec.wall; } }
   const engine = withOwn({ input: {} });
   const location = { protocol: u.protocol, search: u.search, pathname: u.pathname, hash: u.hash, reload() { rec.reloads += 1; } };
   const screen = { open: page => rec.opened.push(page), isOpen: () => false, note() {}, cue() {} };
   const own = o.display ? withOwn({ now: () => withOwn(Object.assign({ values: withOwn({ display: withOwn(o.display) }) }, o.store || {})) }) : null;
   const KW = {
-    view: anything(), engine, demo: o.demo ? withOwn(o.demo) : anything(), world: o.world ? withOwn(o.world) : anything(), draw: anything(), sky: { frozenClock: () => FROZEN },
+    view: anything(), engine, demo: o.demo ? withOwn(o.demo) : anything(), world: o.world ? withOwn(o.world) : anything(), draw: anything(), sky: { frozenClock: () => FROZEN }, pack: PACK,
     knight: withOwn({ fetchPacks: f => { f('data/packs/index.json', {}); return anything(); } }),
     settings: withOwn({
       isLong: () => false,
@@ -68,6 +69,7 @@ function run(href, version = 'dev', o = {}) {
       connect: o => { rec.connected += 1; return { poll: () => o.request('GET') }; }
     })
   };
+  rec.KW = KW;
   const ctx = {
     KW, location, console: { warn: line => rec.warned.push(line), info() {}, log() {}, error() {} },
     history: { replaceState: (s, t, url) => { rec.replaced.push(url); location.hash = new URL(url, href).hash; } },
@@ -573,17 +575,17 @@ test('the Decorate page\'s hooks: ds= its scene, dp= the item chosen, dg=<decora
 
 /* Runs main.js at href, and returns what it gave KW.world.useRealm and the realm it gave useKeep,
    with the console's warnings and what it gave the settings screen. */
-function realmCalls(href) {
+function realmCalls(href, demo) {
   const figures = [], realms = [];
-  const rec = run(href, 'dev', { display: { clock: 24 }, store: { world: { id: 'medieval' } }, world: {
+  const rec = run(href, 'dev', { demo, display: { clock: 24 }, store: { world: { id: 'medieval' } }, world: {
     useRealm: r => { figures.push(JSON.parse(JSON.stringify(r))); return false; },
     useKeep: (w, e, only, realm) => { realms.push(realm === undefined ? undefined : JSON.parse(JSON.stringify(realm))); return false; } } });
-  return { figures, realms, warned: rec.warned, mounted: rec.mounted };
+  return { figures, realms, warned: rec.warned, mounted: rec.mounted, hooks: rec.KW.hooks };
 }
 
 test('rp= sets the purse and the tally from it, ro= what is owned and rk= the knight\'s placements; rp=off turns the realm off', () => {
   const got = realmCalls('http://192.0.2.5:8080/#t=0&rp=12480&ro=tankard,kw.example/urn&rk=camp:decor2:birdcage,battlement:decor1:kw.medieval/tankard');
-  assert.deepEqual(got.figures.pop(), { total: '12,480', rate: '+14/h' });
+  assert.deepEqual(got.figures.pop(), { total: '12,480', rate: '+14/h', met: null });
   const r = got.realms.pop();
   assert.deepEqual([r.on, r.purse, r.owned, r.knight], [true, 12480, ['kw.medieval/tankard', 'kw.example/urn'],
     { medieval: { camp: { decor2: 'kw.medieval/birdcage' }, battlement: { decor1: 'kw.medieval/tankard' } } }]);
@@ -593,13 +595,13 @@ test('rp= sets the purse and the tally from it, ro= what is owned and rk= the kn
   // off: no figures, and a realm the keep reads as off, which owns nothing with no realm under it,
   // whatever ro= says
   const off = realmCalls('http://192.0.2.5:8080/#rp=off&ro=tankard');
-  assert.deepEqual([off.figures.pop(), off.realms.pop()], [null, { on: false, owned: [], knight: {} }]);
+  assert.deepEqual([off.figures.pop(), off.realms.pop()], [null, { on: false, owned: [], knight: {}, trophies: [] }]);
   // without a hook and with no state file yet, no realm at all
   const none = realmCalls('http://192.0.2.5:8080/');
   assert.deepEqual([none.figures.pop(), none.realms.pop()], [null, null]);
 });
 
-test('with the realm off in a live state file the keep hears what is owned and placed, at once as it goes off and on each change, and no figures; rp=off does the same to a realm that is on', async () => {
+test('with the realm off in a live state file the keep hears what is owned, earned and placed, at once as it goes off and on each change, and no figures; rp=off does the same to a realm that is on', async () => {
   const wall = Date.UTC(2026, 11, 3, 14, 5), state = liveState(wall, [], PARTS), figures = [], realms = [];
   const world = Object.assign(WORLD([]), { useRealm: r => { figures.push(r === null ? null : r.total); return false; },
     useKeep: (w, e, only, realm) => { realms.push(realm ? JSON.parse(JSON.stringify(realm)) : realm); return false; } });
@@ -608,28 +610,73 @@ test('with the realm off in a live state file the keep hears what is owned and p
   // the state file as it stands, read again
   const poll = async () => { for (const [f] of rec.timers.splice(0)) { try { f(); } catch (e) { /* a stand-in may refuse */ } } await settled(); return [figures.at(-1), realms.at(-1)]; };
   await settled();
-  const { owned, knight } = state.realm;
-  assert.ok(owned.length && Object.keys(knight).length);
+  const { owned, knight, trophies } = state.realm;
+  assert.ok(owned.length && Object.keys(knight).length && trophies.length);
   assert.deepEqual([figures.at(-1), realms.at(-1).on, realms.at(-1).owned], ['412', true, owned]);
-  state.realm = { on: false, owned, knight };
+  state.realm = { on: false, owned, knight, trophies };
   realms.push('before');
   const off = await poll();
   // the same items in the same places: the keep is not told again, and the tally goes
   assert.deepEqual(off, [null, 'before']);
-  assert.deepEqual(JSON.parse(JSON.stringify(rec.mounted.realm())), { on: false, owned, knight });
-  state.realm = { on: false, owned: owned.slice(0, 1), knight: {} };
-  assert.deepEqual(await poll(), [null, { on: false, owned: owned.slice(0, 1), knight: {} }]);
-  // a collector that says nothing of what is owned: nothing bought is drawn
+  assert.deepEqual(JSON.parse(JSON.stringify(rec.mounted.realm())), { on: false, owned, knight, trophies });
+  state.realm = { on: false, owned: owned.slice(0, 1), knight: {}, trophies };
+  assert.deepEqual(await poll(), [null, { on: false, owned: owned.slice(0, 1), knight: {}, trophies }]);
+  // one trophy fewer, and the same items: the keep is told
+  state.realm = { on: false, owned: owned.slice(0, 1), knight: {}, trophies: trophies.slice(1) };
+  assert.deepEqual(await poll(), [null, { on: false, owned: owned.slice(0, 1), knight: {}, trophies: trophies.slice(1) }]);
+  // a collector that says nothing of what is owned or earned: nothing bought or earned is drawn
   state.realm = { on: false };
-  assert.deepEqual(await poll(), [null, { on: false, owned: [], knight: {} }]);
+  assert.deepEqual(await poll(), [null, { on: false, owned: [], knight: {}, trophies: [] }]);
   // a page opened with the realm off already
-  state.realm = { on: false, owned, knight };
+  state.realm = { on: false, owned, knight, trophies };
   run('http://192.0.2.5:8080/', 'dev', o); await settled();
-  assert.deepEqual([figures.at(-1), realms.at(-1)], [null, { on: false, owned, knight }]);
+  assert.deepEqual([figures.at(-1), realms.at(-1)], [null, { on: false, owned, knight, trophies }]);
   // rp=off over a realm that is on
   state.realm = liveState(wall, [], PARTS).realm;
   run('http://192.0.2.5:8080/#rp=off', 'dev', o); await settled();
-  assert.deepEqual([figures.at(-1), realms.at(-1)], [null, { on: false, owned, knight }]);
+  assert.deepEqual([figures.at(-1), realms.at(-1)], [null, { on: false, owned, knight, trophies }]);
+});
+
+test('bm= and bt= say how many creatures are met and trophies earned and turn the realm on, cp= and rl= hold the creatures; a value that cannot be read is ignored with a line', () => {
+  // the demo's order, as demo.js gives it
+  const demo = { bestiary: (met, earned) => ({ since: null, met: ['goblin', 'fly', 'rat', 'ghost', 'troll', 'crow'].slice(0, met).map(id => ({ id })), ahead: PACK.MILESTONES.slice(earned).map(id => ({ id })) }),
+    trophies: n => PACK.MILESTONES.slice(0, n).map(id => ({ id })) };
+  const got = realmCalls('http://192.0.2.5:8080/#t=0&bm=3&bt=2&cp=off:750&rl=4', demo);
+  assert.deepEqual(got.figures.pop().met, 3);
+  const r = got.realms.pop();
+  assert.equal(r.on, true);
+  assert.deepEqual([r.bestiary.met.map(e => e.id), r.trophies.map(e => e.id), r.bestiary.ahead.length], [['goblin', 'fly', 'rat'], ['goblin.1', 'stream.1'], 11]);
+  assert.deepEqual(JSON.parse(JSON.stringify([got.hooks.stage, got.hooks.rats])), [{ phase: 'off', ms: 750 }, 4]);
+  assert.deepEqual(got.warned, []);
+  const bad = realmCalls('http://192.0.2.5:8080/#t=0&bm=7&bt=14&cp=loop&rl=9');
+  assert.deepEqual(bad.warned, ['knightwatcher: cp=loop is ignored: it is not <on, loop or off>:<ms>', 'knightwatcher: rl=9 is ignored: it is not a whole number from 1 to 5',
+    'knightwatcher: bm=7 is ignored: it is not a whole number from 0 to 6', 'knightwatcher: bt=14 is ignored: it is not a whole number from 0 to 13']);
+  assert.deepEqual([bad.figures.pop(), bad.realms.pop(), bad.hooks.stage, bad.hooks.rats], [null, null, null, null]);
+  // a whole number alone, and nothing after the ms
+  const odd = realmCalls('http://192.0.2.5:8080/#t=0&cp=loop:700x&rl=2.5');
+  assert.deepEqual(odd.warned, ['knightwatcher: cp=loop:700x is ignored: it is not <on, loop or off>:<ms>', 'knightwatcher: rl=2.5 is ignored: it is not a whole number from 1 to 5']);
+  assert.deepEqual([odd.hooks.stage, odd.hooks.rats], [null, null]);
+  // rp=off stays off, whatever they say
+  assert.equal(realmCalls('http://192.0.2.5:8080/#rp=off&bm=3&bt=2', demo).realms.pop().on, false);
+});
+
+test('over a live realm bm= and bt= each keep the other\'s count, and the engine is told every condition that is up', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5), M = PACK.MILESTONES, CREATURES = ['goblin', 'fly', 'rat', 'ghost', 'troll', 'crow'];
+  const demo = { bestiary: (met, earned) => ({ since: null, met: CREATURES.slice(0, met).map(id => ({ id })), ahead: M.slice(earned).map(id => ({ id })) }), trophies: n => M.slice(0, n).map(id => ({ id })) };
+  const up = (id, level) => ({ id, level, since: '2026-12-03T13:00:00Z', headline: id, detail: '' });
+  const state = liveState(wall, [up('attack', 'critical'), up('disk_full', 'warning'), up('ssh_session', 'work')], PARTS), { bestiary, trophies } = state.realm;
+  assert.ok(bestiary.met.length > 0 && trophies.length > 0);
+  const live = async hash => {
+    const realms = [], world = Object.assign(WORLD([]), { useRealm: () => false, useKeep: (w, e, only, realm) => { realms.push(realm ? JSON.parse(JSON.stringify(realm)) : realm); return false; } });
+    const rec = run('http://192.0.2.5:8080/' + hash, 'dev', { now: wall, state, els: readEls(), world, demo, display: { clock: 24 }, store: { world: { id: 'medieval' } } });
+    await settled();
+    const r = JSON.parse(JSON.stringify(rec.mounted.realm()));
+    return { met: r.bestiary.met.length, trophies: r.trophies.length, ahead: r.bestiary.ahead.length, acting: JSON.parse(JSON.stringify(rec.KW.engine.input.acting)) };
+  };
+  const same = { met: bestiary.met.length, trophies: trophies.length, ahead: M.length - trophies.length }, acting = ['attack', 'disk_full', 'ssh_session'];
+  for (const n of [0, 5]) assert.deepEqual(await live('#bm=' + n), Object.assign({}, same, { met: n, acting }));
+  for (const n of [0, 5]) assert.deepEqual(await live('#bt=' + n), Object.assign({}, same, { trophies: n, ahead: M.length - n, acting }));
+  assert.deepEqual(await live('#bm=2&bt=4'), { met: 2, trophies: 4, ahead: M.length - 4, acting });
 });
 
 test('an rp= or rk= the page cannot read is ignored with a line; the settings screen is given the realm, whether it is served and the order', () => {

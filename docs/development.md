@@ -139,9 +139,11 @@ README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example 
   `tests/web/sky.test.js` holds equal value for value. The mouser cat is written
   into the pack by a tool: after a change to `web/js/cat.js`, run `node tools/cat-stamps.js` and
   then `node tools/pack-carrier.js`, and `node --test 'tests/tools/**/*.test.js'` fails while the pack and the
-  code differ. Decorations and the tally are the exceptions: they are pack data
+  code differ. The decorations, the trophies, the tally, the lectern and the creatures with their
+  stages are the exceptions: they are pack data
   only, with no code copy, so each is changed in the pack alone
-  ([world-loading.md](./world-loading.md#decorations), [cast.md](./cast.md#the-tallys-drawing)).
+  ([world-loading.md](./world-loading.md#decorations), [cast.md](./cast.md#the-tallys-drawing),
+  [worlds.md](./worlds.md#the-creatures)).
 - **A setting starts in the schema.** Every setting of `config.toml` and every variable of `.env`
   is described in `collector/settings-schema.json`. A new or changed one is written there first,
   then in `config.example.toml` or `.env.example`; then run `node tools/settings-schema.js`, which
@@ -469,7 +471,8 @@ world's pack, which moves it to format `[1, 6]` for the decorations, was signed 
 world's pack, which moves it to format `[1, 7]` for the realm, was signed on 15 December as well;
 the base pack is unchanged. Version 0.14.0 of the medieval world's pack, which moves it to format
 `[1, 8]` for the tally, was signed on 16 December, from its branch's commit before it merged; the
-base pack is unchanged. A signed version is drawn from by a deployed
+base pack is unchanged. Version 0.15.0 of the medieval world's pack, which moves it to format `[1, 9]`
+for the creatures, the trophies and the lectern, awaits its signature; the base pack is unchanged. A signed version is drawn from by a deployed
 page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
 overlay; a version changed after signing ships unsigned until its next run, and meanwhile a deployed
 page draws every scene from code and shows the collector's own words ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The page's tests hold in either state, so carrying a signature

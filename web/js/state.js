@@ -353,12 +353,15 @@
      the streams' detail. A retired id is acted as the condition RETIRED names, its file id kept.
      mem is whether Under strain is short of memory, so that the knight is bloated as it trains:
      from the entry's machines, or memory_tight from a collector from before; never for a check,
-     whichever it borrows. */
+     whichever it borrows. What is acted as disk_full also has fifths, 1 to 5, how far the fullest
+     disk has come from the threshold to full, and 1 where the entry does not say. */
   function condition(c) {
     const check = isCheck(c), named = check ? c.as : c.id, old = has(RETIRED, named) ? RETIRED[named] : null;
     const id = old ? old.id : named, k = CONDITIONS[id], level = has(LEVELS, c.level) ? c.level : k.level;
     const mem = !check && (old ? old.mem : id === 'cpu_hot' && shortOfMemory(c.machines));
-    return { id, file: c.id, lv: k.lv, level, st: LEVELS[level], scene: k.scene, hl: str(c.headline), sub: str(c.detail), mem };
+    const w = { id, file: c.id, lv: k.lv, level, st: LEVELS[level], scene: k.scene, hl: str(c.headline), sub: str(c.detail), mem };
+    if (id === 'disk_full') w.fifths = Number.isInteger(c.fifths) && c.fifths >= 1 && c.fifths <= 5 ? c.fifths : 1;
+    return w;
   }
 
   /* The class of place a kind stands in: the first Pi's pie has its own place, a camera is
@@ -427,6 +430,8 @@
                   night
        more       { n, crit }: the other known conditions at warning or critical, and whether any
                   of them is critical
+       acting     the id every known condition is acted as, in the file's order, which is how the
+                  creatures tell one that has cleared from one that another covers (stages.js)
        active     every known condition, in the file's order, highest first, for the settings
                   screen's status page: { file, id, level, st, hl, since }, hl the file's headline
                   ('' when it has none) and since when it began in ms, or null when the file does
@@ -455,11 +460,14 @@
        realm      the knight's purse and shop as realmOf reads it, or null when the file has no
                   realm section (a collector from before the realm) */
   /* The realm section of state.json (docs/collector.md, The realm): null when there is none or it
-     is not an object with on; { on: false, owned, knight } while the realm is off, since what is
-     owned stays where it hangs, each empty when the file does not give it; { on: true, open,
+     is not an object with on; { on: false, owned, knight, trophies } while the realm is off, since
+     what is owned or earned stays where it hangs, each empty when the file does not give it; { on: true, open,
      problem, admin, purse: null } while the collector keeps a realm it cannot read; and otherwise
      { on, open, purse, earned, rate, ledger: { rate }, renown: { score, days, fixes }, owned,
-     knight, wish, today: { crowns, wages }, orders, admin, problem }. A field of the wrong type is put right
+     knight, wish, today: { crowns, wages }, orders, admin, problem, bestiary, trophies }. bestiary is
+     { since, met: [{ id, first, count }], ahead: [{ id, have, of, reach }] }, or null from a
+     collector that keeps none, and trophies the milestones earned, [{ id, at }], oldest first; each
+     leaves out an entry of an id the page does not know or of a wrong type. A field of the wrong type is put right
      as nothing: a rate in words that is not 1 to 6 of the font's characters is '', and the tally
      is then not drawn. The file's ledger.total is not read: the tally writes the purse in its own
      words (tallyCount). */
@@ -479,10 +487,28 @@
     }
     return { owned: Array.isArray(r.owned) ? r.owned.filter(x => typeof x === 'string') : [], knight };
   }
+  /* The bestiary and the trophies, as realmOf gives them. The milestones are the pack library's
+     (KW.pack.MILESTONES), since a pack names one for each trophy, and the creatures are named here,
+     in the collector's order. */
+  const CREATURES = Object.freeze(['goblin', 'fly', 'rat', 'ghost', 'troll', 'crow']);
+  const when = v => typeof v === 'string' && Number.isFinite(Date.parse(v));
+  const milestones = () => (KW.pack || (typeof require === 'function' ? require('./pack.js') : {})).MILESTONES || [];
+  const once = list => list.filter((e, i) => list.findIndex(x => x.id === e.id) === i);
+  function trophiesOf(v) {
+    const known = milestones();
+    return once((Array.isArray(v) ? v : []).filter(e => isObj(e) && known.includes(e.id) && when(e.at)).map(e => ({ id: e.id, at: e.at })));
+  }
+  function bestiaryOf(b) {
+    if (!isObj(b) || !Array.isArray(b.met)) return null;
+    const known = milestones(), n = v => Number.isInteger(v) && v >= 0;
+    return { since: when(b.since) ? b.since : null,
+      met: once(b.met.filter(e => isObj(e) && CREATURES.includes(e.id) && when(e.first) && n(e.count) && e.count >= 1).map(e => ({ id: e.id, first: e.first, count: e.count }))),
+      ahead: once((Array.isArray(b.ahead) ? b.ahead : []).filter(e => isObj(e) && known.includes(e.id) && n(e.have) && n(e.of) && typeof e.reach === 'boolean').map(e => ({ id: e.id, have: e.have, of: e.of, reach: e.reach }))) };
+  }
   function realmOf(r) {
     if (!isObj(r) || typeof r.on !== 'boolean') return null;
     const own = ownedOf(r);
-    if (!r.on) return { on: false, owned: own.owned, knight: own.knight };
+    if (!r.on) return { on: false, owned: own.owned, knight: own.knight, trophies: trophiesOf(r.trophies) };
     const open = r.open === true, problem = typeof r.problem === 'string' ? r.problem : null;
     const admin = isObj(r.admin) && typeof r.admin.id === 'string' && typeof r.admin.ok === 'boolean' ? { id: r.admin.id, ok: r.admin.ok, reason: str(r.admin.reason) } : null;
     if (!Number.isInteger(r.purse)) return { on: true, open, problem, admin, purse: null };
@@ -495,7 +521,7 @@
       wish: isObj(r.wish) && typeof r.wish.item === 'string' && Number.isInteger(r.wish.price) ? { item: r.wish.item, price: r.wish.price } : null,
       today: { crowns: whole(td.crowns), wages: whole(td.wages) },
       orders: Array.isArray(r.orders) ? r.orders.filter(o => isObj(o) && typeof o.id === 'string' && ORDER_ID.test(o.id) && typeof o.result === 'string').map(o => ({ id: o.id, result: o.result })) : [],
-      admin, problem
+      admin, problem, bestiary: bestiaryOf(r.bestiary), trophies: trophiesOf(r.trophies)
     };
   }
   /* The tally's two figures (docs/scenes.md, The tally): the purse in full up to 99,999, then in
@@ -547,6 +573,7 @@
     return {
       ok: true, problem: '', generatedAt, ageS, w,
       more: { n: rest.length, crit: rest.some(c => c.level === 'critical') },
+      acting: known.map(c => c.id),
       active: known.map((c, i) => ({ file: c.file, id: c.id, level: c.level, st: c.st, hl: c.hl, since: sinceOf(raw[i].since) })),
       streams: streamsOf(facts.streams), streamsBehind: known.slice(1).some(c => c.file === 'streaming'),
       quietLine: str(file.quiet_line), quietParts: quietParts(file.quiet_parts),
@@ -714,7 +741,7 @@
     poll();
   }
 
-  const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, WAITING, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
+  const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, CREATURES, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, WAITING, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
     SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput,
     RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, tallyCount, ledgerRate };
   KW.state = api;

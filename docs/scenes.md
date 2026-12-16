@@ -123,7 +123,7 @@ loaded`).
 | `tv` | optional, format 1.4 and later: where the television stands while something streams, `{ x, stand, watch }` (below) |
 | `sky`, `light`, `ground` | optional, format 1.5: where the scene's sky shows, what lights it and casts shadows, and where weather lands ([The sky, the light and the ground](#the-sky-the-light-and-the-ground)) |
 | `realm` | optional, format 1.8: where the tally hangs, `{ tally: { x, y } }` ([The tally](#the-tally)), and from format 1.9 an optional `lectern` beside it ([The lectern](#the-lectern)) |
-| `stages` | optional, format 1.9: what creatures do in the scene while it acts a condition ([Stages](#stages)). Checked, and not played yet |
+| `stages` | optional, format 1.9: what creatures do in the scene while it acts a condition ([Stages](#stages)) |
 | `foe` | optional: where a foe may stand |
 | `crate` | optional: the stretch of floor an import's crate may land on |
 | `pole` | optional: 1 to 16 shapes |
@@ -207,8 +207,8 @@ for its places.
 
 From format 1.9 a place may have the kind `trophy`, for a trophy the household has earned
 ([packs.md](./packs.md#trophies-in-format-19)). It hangs from its nail as a `hang` place does and
-keeps the same rules. One scene of a pack may hold them, and at most six. The page checks them today
-and hangs nothing there.
+keeps the same rules. One scene of a pack may hold them, and at most six. Which trophy hangs in which
+is in [world-loading.md](./world-loading.md#the-trophies); a place with none is bare wall.
 
 ### The tally
 
@@ -234,20 +234,21 @@ draws nothing there.
 
 In a pack of format 1.9 a scene's `realm` may give `lectern` beside its `tally`,
 `{ tally: { x, y }, lectern: { x, y } }`: the foot of a reading stand, where the household's book of
-creatures is to lie. `tally` is required as before. The lectern's box is the engine's, 54 wide and
+creatures lies. `tally` is required as before. The lectern's box is the engine's, 54 wide and
 100 high, standing on the foot as a `floor` place does, so on the grid it is `[x - 27, y - 100]` to
 `[x + 27, y]`. At `rules` it lies on the grid and clear of the tally and of every decor place:
 `pack.scenes.house.realm.lectern: lies outside the grid`, `pack.scenes.house.realm.lectern: overlaps
 the tally`, `pack.scenes.house.realm.lectern: overlaps decor1`. Its drawing is the prop set's
 ([cast.md](./cast.md#the-lecterns-drawing)), and the scene's counts keep room for it
-([worlds.md](./worlds.md#what-a-scene-of-19-keeps-room-for)). **The page checks the lectern and draws
-none yet**, and no shipped scene has one.
+([worlds.md](./worlds.md#what-a-scene-of-19-keeps-room-for)). The medieval world's stands in the
+house. How it is drawn is under [How a scene compiles](#how-a-scene-compiles).
 
 ### Stages
 
 In a pack of format 1.9 a scene may give `stages`: for a condition it acts, the creatures that come
-in, what they do while the condition lasts, and how they leave. **The page checks stages and plays
-none of them yet.** No shipped scene has one, and a scene that gives one looks as it would without.
+in, what they do while the condition lasts, and how they leave. The medieval world's battlement,
+cellar and house have them ([worlds.md](./worlds.md#the-creatures)). How the page plays one is in
+[page.md](./page.md#the-creatures).
 What follows is what the format says each field is for.
 
 `stages` is an object by condition, and the conditions are `attack`, `wan_down`,
@@ -597,6 +598,8 @@ What a compiled scene gives, from the pack's fields ([page.md](./page.md#the-sce
 | `cost` | the scene's own frame cost from the counts step, in a pack of format 1.5, which the weather's fall is thinned to leave room for; in a pack of format 1.6 a getter, which adds the moving cost of each decoration placed in the scene |
 | `decor` | `decor`, each place frozen as `{ kind, x, y, w, h }`, in a pack of format 1.6 with any decor places |
 | `tally` | the tally's box on the grid, frozen as `[x, y, w, h]` from its top left, in a pack of format 1.8 with a `realm` |
+| `lectern` | the lectern's box on the grid, frozen as `[x, y, w, h]`, in a pack of format 1.9 whose `realm` gives one |
+| `stages` | in a pack of format 1.9 that gives any: each stage compiled, frozen, by its condition, with its creatures' drawings, for `KW.stages` ([page.md](./page.md#the-creatures)) |
 
 `name` and `quiet` are not read by the engine: the settings take the quiet scenes in turn from the
 world's preset. `hosts` is given as it is, and the engine plays an event only in a scene that hosts
@@ -637,6 +640,16 @@ backdrop again. Nothing is added to `draw(t, s)` or to the `cost`. With the real
 drawing of a tally in the prop sets loaded, the scene keys, paints and draws as a scene without one.
 A tally that throws while drawing is not drawn again until the world starts again, and says so in
 the status. The code scenes draw no tally: it is pack data only, like the decorations.
+
+**The lectern.** In a scene of format 1.9 whose `realm` gives a `lectern`, while the realm is on and
+the state gives a bestiary (`useRealm`'s `met`), the compiled scene draws the stand and the book for
+the number of creatures met into the backdrop, just before the tally, so it takes the scene's light
+as the furniture does. The key gains `'|b:'`, the number and the long name of the prop set the
+drawing is from, before the tally's part, so a creature met paints the backdrop again. Nothing is
+added to `draw(t, s)` or to the `cost`. With the realm off, from a collector that writes no
+bestiary, or while the tally has no figures to show, as when the realm file cannot be used, the scene
+keys and paints as one without a lectern. One that throws is left out as a tally
+is. The code scenes draw none.
 
 **Terms.** A scalar is a number, or a term object whose keys are added up in the order they are
 written: `c`, the named values `L`, `R`, `T` and `W` (the canvas's edges and width on the grid,

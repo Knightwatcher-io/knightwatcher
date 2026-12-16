@@ -166,30 +166,52 @@
     if (!scene || !place || !d) { console.warn('knightwatcher: rk=' + item + ' is ignored: it is not <scene>:<place>:<decoration>'); continue; }
     (rkPlaced[scene] = rkPlaced[scene] || {})[place] = longOf(d);
   }
+  /* A hook that is a whole number from lo to hi, or null; another value is ignored, with a line. */
+  function wholeHook(k, lo, hi) {
+    const v = rawHook(k), n = v !== undefined && /^\d{1,3}$/.test(v) ? Number(v) : NaN;
+    if (v === undefined) return null;
+    if (n >= lo && n <= hi) return n;
+    console.warn('knightwatcher: ' + k + '=' + v + ' is ignored: it is not a whole number from ' + lo + ' to ' + hi);
+    return null;
+  }
+  /* The creatures' hooks: cp=<on, loop or off>:<ms> holds the stage of the condition at that moment
+     of its way on, its loop or its way off, where t= alone holds its loop's start; and rl=<1 to 5>
+     is the number of rats, in place of the condition's fifths. KW.hooks.stage is { phase, ms } or
+     null, and KW.hooks.rats the number or null (stages.js). bm=<0 to 6> is how many creatures are
+     met, in the order of KW.state.CREATURES, and bt=<0 to 13> how many trophies are earned, in the
+     demo's order; both turn the realm on as rp= does. */
+  const cpHook = rawHook('cp'), cpIs = (cpHook || '').match(/^(on|loop|off):(\d{1,5})$/);
+  if (cpHook !== undefined && !cpIs) console.warn('knightwatcher: cp=' + cpHook + ' is ignored: it is not <on, loop or off>:<ms>');
+  KW.hooks.stage = cpIs ? { phase: cpIs[1], ms: Number(cpIs[2]) } : null;
+  KW.hooks.rats = wholeHook('rl', 1, 5);
+  const bmN = wholeHook('bm', 0, ST.CREATURES.length), btN = wholeHook('bt', 0, KW.pack ? KW.pack.MILESTONES.length : 0);
   /* The realm in use, as KW.state.realmOf gives it, or null for none: the state file's in live mode,
      the demo's in the demo, with the hooks over it. */
   function realmNow(world) {
     const base = mode === 'live' && lastGood ? lastGood.realm : mode === 'demo' && Demo.realm ? Demo.realm() : null;
-    if (rpHook === 'off') return { on: false, owned: (base && base.owned) || [], knight: (base && base.knight) || {} };
-    if (rpN === null && roHook === undefined && rkHook === undefined) return base;
+    if (rpHook === 'off') return { on: false, owned: (base && base.owned) || [], knight: (base && base.knight) || {}, trophies: (base && base.trophies) || [] };
+    if (rpN === null && roHook === undefined && rkHook === undefined && bmN === null && btN === null) return base;
     const r = base && base.on && base.purse !== null ? JSON.parse(JSON.stringify(base))
-      : { on: true, open: false, purse: 0, earned: 0, rate: 14, ledger: { rate: '+14/h' }, renown: { score: 0, days: 0, fixes: 0 }, owned: [], knight: {}, wish: null, today: { crowns: 0, wages: 0 }, orders: [], admin: null, problem: null };
+      : { on: true, open: false, purse: 0, earned: 0, rate: 14, ledger: { rate: '+14/h' }, renown: { score: 0, days: 0, fixes: 0 }, owned: [], knight: {}, wish: null, today: { crowns: 0, wages: 0 }, orders: [], admin: null, problem: null, bestiary: null, trophies: [] };
     if (rpN !== null) { r.purse = rpN; r.ledger = { rate: ST.ledgerRate(r.rate) }; }
     if (roHook !== undefined) r.owned = roHook.split(',').filter(Boolean).map(longOf);
     if (rkHook !== undefined) r.knight = { [world || 'medieval']: JSON.parse(JSON.stringify(rkPlaced)) };
+    if (bmN !== null) r.bestiary = Demo.bestiary(bmN, btN === null ? (r.trophies || []).length : btN);
+    if (btN !== null) { r.trophies = Demo.trophies(btN); if (bmN === null && r.bestiary) r.bestiary = Demo.bestiary(r.bestiary.met.length, btN); }
     return r;
   }
-  /* Puts the realm in use into the world: the tally's figures (KW.world.useRealm). Returns whether
-     what is owned or placed by the knight changed, with the realm on or off, which useKeep must
+  /* Puts the realm in use into the world: the tally's figures and how many creatures are in the
+     lectern's book (KW.world.useRealm). Returns whether what is owned, earned or placed by the knight
+     changed, with the realm on or off, which useKeep must
      hear. */
   let realmKey = '';
   function realmSync(world) {
     const r = realmNow(world);
     if (KW.world && KW.world.useRealm) {
-      const fig = r && r.on && Number.isInteger(r.purse) && r.ledger && r.ledger.rate ? { total: ST.tallyCount(r.purse), rate: r.ledger.rate } : null;
+      const fig = r && r.on && Number.isInteger(r.purse) && r.ledger && r.ledger.rate ? { total: ST.tallyCount(r.purse), rate: r.ledger.rate, met: r.bestiary ? r.bestiary.met.length : null } : null;
       KW.world.useRealm(fig);
     }
-    const k = r ? JSON.stringify([r.on && r.open, r.owned, r.knight]) : '';
+    const k = r ? JSON.stringify([r.on && r.open, r.owned, r.knight, (r.trophies || []).map(m => m.id)]) : '';
     if (k === realmKey) return false;
     realmKey = k;
     return true;
@@ -394,7 +416,7 @@
   const waitInput = () => Object.assign({ w: ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: [], tv: false, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
   /* Shows a valid view's state; its events are played separately. */
   function showLive(v) {
-    E.input = Object.assign({ w: v.w || ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: v.devices, tv: v.tv, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
+    E.input = Object.assign({ w: v.w || ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: v.devices, tv: v.tv, acting: v.acting, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
     const temp = ST.tempNow(v, Date.now()), rain = KW.world ? KW.world.rainWords(v.quietParts) : '';
     showOnce(v.w ? { st: v.w.st, hl: v.w.hl, sub: v.w.sub, quiet: '', more: v.more, id: v.w.file, streams: v.streams, behind: v.streamsBehind, temp, rain }
       : { st: 'ok', hl: '', sub: '', quiet: quietOf(v), more: { n: 0, crit: false }, temp, rain });

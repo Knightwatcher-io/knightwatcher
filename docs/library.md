@@ -435,7 +435,7 @@ base pack's items falls back on any build.
 ### The medieval world's pack
 
 `web/packs/medieval.pack.json` is the second pack the page ships with: id `kw.medieval`, format
-`[1, 8]`, version 0.14.0. Versions 0.1.0 (the cellar alone) to 0.7.0, which adds the mouser cat and
+`[1, 9]`, version 0.15.0. Versions 0.1.0 (the cellar alone) to 0.7.0, which adds the mouser cat and
 the redesigned scenes and devices, and version 0.7.1, which changes only the
 licence line, are signed with `kw1`; version 0.8.0, which gives the smithy its three acts (format
 1.3's bellows and quench) and makes it a quiet scene of the preset, is signed with `kw1` too.
@@ -450,23 +450,27 @@ for the realm, adds the shop's ten priced decorations (40 to 20,000 crowns), the
 scene's counting corner and the prop set's ledger and coffer; it was signed on 15 December.
 Version 0.14.0, which moves it to format `[1, 8]`, takes the counting corner out, adds the tally that
 hangs in every scene and its drawing, moves the decor places to bare walls, and takes the nail's dot
-off the four mounted decorations; it was signed on 16 December. The pack holds every scene as data, its sky, light and ground
+off the four mounted decorations; it was signed on 16 December. Version 0.15.0, which moves it to
+format `[1, 9]`, adds the five creatures, the stages they play in three scenes, the thirteen trophies
+with their six places in the house and the lectern, and moves the house's tally; it awaits its
+signature. The pack holds every scene as data, its sky, light and ground
 among it, the sky set `sky.medieval`, the three
 monarchs, the goblin, the fly and the mouser cat as its cast, the devices and the television as the
 prop set `props.medieval`, the word set `words.medieval`, the overlay `overlay.phosphor`, the preset
 `world.medieval`, the stamps the scenes and devices use (the sconce, the barrel and the tall barrel,
 the house's peg and the lamps of the pie, the owl, the crystal, the flask and the chest), the cat's twenty-two poses as
-stamps of pix shapes in runs, the eight decorations of the starter set and the ten for sale, the
-tally in `props.medieval`, the currency `crown` and `crowns` in
-`words.medieval`, and two palette sets: `house`, whose one entry, `screen`, is the television's
+stamps of pix shapes in runs, the eight decorations of the starter set, the ten for sale and the
+thirteen trophies, the tally and the lectern in `props.medieval`, the currency `crown` and `crowns` in
+`words.medieval`, and three palette sets: `house`, whose one entry, `screen`, is the television's
 colour, and `decor`, whose `glass` and `flame` the lantern's, the candlestick's and the
-candelabrum's keyframes drive and whose `eye` the dragon's head's. The
+candelabrum's keyframes drive and whose `eye` the dragon's head's, and `bestiary`, the gradients of
+the creatures, the trophies and the lectern. The
 page draws those scenes, devices and the cast from it, builds the quiet line and the captions in its
 words and takes the colours of the words over the scene from its overlay, on a `dev` page, and on a
 deployed page while it is signed; a copy changed after signing is refused by a deployed page, which
 shows the collector's own words in `display.css`'s colours. Its preset is the page's own level of
-the settings ([display.md](./display.md#worlds)). It weighs 457 KB of the 1 MiB a pack may, 106 KB
-of it the cat's stamps and 15 KB the lamps' stamps. [worlds.md](./worlds.md) describes it, the scene
+the settings ([display.md](./display.md#worlds)). It weighs 669 KB of the 1 MiB a pack may, 212 KB
+of it what format 1.9 added, 106 KB the cat's stamps and 15 KB the lamps' stamps. [worlds.md](./worlds.md) describes it, the scene
 compiler that reads it, and how its scenes are held equal to the code's.
 
 ### Carriers

@@ -130,7 +130,9 @@ test('the prop set props.medieval reads clean, gives the five kinds with their m
     box: { up: { still: 314, moving: 64 }, gone: { still: 416, moving: 0 } },
     tv: { still: 590, moving: 121 },
     // the tally (format 1.8), against 32 shapes and 5 000 fills
-    tally: { n: 12, cost: 75 }
+    tally: { n: 12, cost: 75 },
+    // the lectern (format 1.9), its stand with the fullest of its seven books, against 64 and 2 000
+    lectern: { n: 61, cost: 674 }
   });
 });
 

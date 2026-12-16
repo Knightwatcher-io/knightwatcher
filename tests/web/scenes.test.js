@@ -137,7 +137,8 @@ function load(src, size, from) {
   if (from === 'pack') {
     const st = KW.world.start([src.medieval], true);
     for (const n of fromPack(src)) assert.equal(st.scenes[n], 'pack', `${n} is compiled from kw.medieval: ${st.note}`);
-    for (const id of Object.keys(JSON.parse(src.medieval).pack.cast || {})) assert.equal(KW.world.cast.members[id], 'pack', `${id} is compiled from kw.medieval`);
+    // (a creature is the stages' own, and no member of the cast a world chooses)
+    for (const [id, v] of Object.entries(JSON.parse(src.medieval).pack.cast || {})) if (v.role !== 'creature') assert.equal(KW.world.cast.members[id], 'pack', `${id} is compiled from kw.medieval`);
   }
   fit(KW.view, SIZES[size] || SIZES['960x600']);
   const line = (name, a) => log.push(['knight.' + name, ...a].join(' '));
@@ -466,9 +467,9 @@ if (MODE === 'write') {
       // room for; a code scene gives none
       // and paintLayer and stillLayers, the still layers one at a time for the sky's backdrop; and
       // decor, the decor places (format 1.6), which a code scene has none of, since decorations are
-      // drawn from pack data alone; and tally, the tally's box (format 1.8), which a code scene has
-      // none of either
-      const known = DATA.concat(['paint', 'draw', 'act', 'over', 'wallAt', 'key', 'drawn', 'struck', 'cost', 'paintLayer', 'stillLayers', 'decor', 'tally']);
+      // drawn from pack data alone; tally, the tally's box (format 1.8), and lectern, the lectern's
+      // (1.9), and stages, the creatures that play in it (1.9), none of which a code scene has either
+      const known = DATA.concat(['paint', 'draw', 'act', 'over', 'wallAt', 'key', 'drawn', 'struck', 'cost', 'paintLayer', 'stillLayers', 'decor', 'tally', 'lectern', 'stages']);
       assert.deepEqual(Object.keys(pack).filter(k => !known.includes(k)), [], 'the compiled scene has no field the interface lacks');
     });
 

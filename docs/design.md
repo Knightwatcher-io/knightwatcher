@@ -287,6 +287,25 @@ and a state of the knight. Highest first:
 | `streaming` | quiet | the quiet scene of the moment | patrolling, and now and then watching the television |
 | `night` | asleep | house | in bed, screen dimmed |
 
+Four of them bring a creature, so that a household comes to know what ails it by sight:
+
+- **The siege troll** (`attack`) bangs its club on a gate that rises in the gap of the parapet, and
+  puffs between blows. The gate holds.
+- **The crow** (`wan_down`) clings to the cut rope and tugs at it, and at night sleeps there.
+- **The ghost** (`container_unhealthy`) drifts over the stool with the crate it cannot put down, fades
+  and pops back, as the container does.
+- **The rats** (`disk_full`) nibble among the stores, one for each fifth of the way from the threshold
+  to a full disk, so the cellar fills as the disk does. The cat keeps a truce with them.
+
+They are drawn as the goblin is, in its outline and its cheeks, and small enough or round enough to
+frighten nobody. None of them touches the knight, whose own act is unchanged, and no one is hurt. They
+cover no figure of the tally in their loops, and no device. Each comes on and goes off in about two
+seconds, or stands still for a browser that asks for less motion.
+
+The household keeps a record of the creatures it has met, the fly and the goblin among them. It lies
+open on a lectern in the house, a picture a creature, and thirteen milestones earn a trophy each, of
+which the first six hang round the weapon on the house's wall. Trophies are earned and never bought.
+
 That is each condition's own scene. A generic check (`check:<name>`, see [generic checks](./collector.md#generic-checks))
 is acted as the condition it borrows, in that condition's scene and colour, with the check's own
 words. While something streams, the house's television stands in
@@ -435,7 +454,8 @@ has a location to ask about (`[sources.weather]`, off by default; with it off ev
 night, clear and calm), and [page.md](./page.md#the-sky) describes how they are drawn. The
 knight is drawn from the base pack and the rest of the medieval world from its own pack, and each
 keeps a copy drawn by code, which the page falls back on when a pack
-cannot be used ([world-loading.md](./world-loading.md#two-copies-held-equal)).
+cannot be used ([world-loading.md](./world-loading.md#two-copies-held-equal)). The decorations, the
+tally, the creatures, the trophies and the lectern are drawn from the pack alone.
 
 Another world's art comes as a world pack ([worlds.md](./worlds.md#other-worlds)). A world chosen
 whole draws only its own parts, since its preset names a part of every kind and a scene for every

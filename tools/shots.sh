@@ -602,6 +602,39 @@ SHOTS=(
   "realm-figures-1400000|bar=0&t=2300&is=camp&tod=12:00&rp=1400000"
   "realm-knight|bar=0&t=2300&is=camp&tod=12:00&rp=4812&ro=birdcage,pennant&rk=camp:decor2:birdcage,yard:decor2:pennant&dc=yard.decor2:pennant"
   "realm-off|bar=0&t=2300&is=camp&$CAMS&rp=off"
+  # the creatures (format 1.9), each stage at the start of its loop but for the shots that name a
+  # moment by cp=: the cellar's rats by how full the disk is (rl=), the house's ghost, the
+  # battlement's troll at its gate, at the blow and with a stream on, and its crow, by night and by
+  # day; one moment of each way on and each way off; and the two that come from the screen's edge at
+  # 21:9. Then the trophies round the sword with one earned and with six (bt=), and the lectern with
+  # no creature met, three and all six (bm=); and the realm off, where the trophies stay and the
+  # tally and the lectern go
+  "bestiary-rats-1|bar=0&t=2300&on=disk&rl=1"
+  "bestiary-rats-3|bar=0&t=2300&on=disk&rl=3"
+  "bestiary-rats-5|bar=0&t=2300&on=disk&rl=5&$FULL"
+  "bestiary-ghost-day|bar=0&t=2300&on=sick&tod=12:00"
+  "bestiary-ghost-night|bar=0&t=2300&on=sick"
+  "bestiary-troll|bar=0&t=2300&on=attack&tod=12:00"
+  "bestiary-troll-bang|bar=0&t=2300&on=attack&cp=loop:700"
+  "bestiary-troll-streams|bar=0&t=2300&on=attack,plex"
+  "bestiary-crow-day|bar=0&t=2300&on=wan&tod=12:00"
+  "bestiary-crow-night|bar=0&t=2300&on=wan"
+  "bestiary-on-rats|bar=0&t=2300&on=disk&rl=5&cp=on:1000"
+  "bestiary-on-ghost|bar=0&t=2300&on=sick&cp=on:900"
+  "bestiary-on-troll|bar=0&t=2300&on=attack&cp=on:1250"
+  "bestiary-on-crow|bar=0&t=2300&on=wan&tod=12:00&cp=on:900"
+  "bestiary-off-rats|bar=0&t=2300&on=disk&rl=5&cp=off:750"
+  "bestiary-off-ghost|bar=0&t=2300&on=sick&cp=off:1000"
+  "bestiary-off-troll|bar=0&t=2300&on=attack&cp=off:1000"
+  "bestiary-off-crow|bar=0&t=2300&on=wan&tod=12:00&cp=off:600"
+  "bestiary-wide-rats|bar=0&t=2300&on=disk&rl=5&cp=on:0|1400,600"
+  "bestiary-wide-crow|bar=0&t=2300&on=wan&tod=12:00&cp=on:0|1400,600"
+  "bestiary-wall-1|bar=0&t=2300&is=house&bt=1&bm=1"
+  "bestiary-wall-6|bar=0&t=2300&is=house&bt=6&bm=6&$FULL"
+  "bestiary-lectern-0|bar=0&t=2300&is=house&bm=0&bt=0"
+  "bestiary-lectern-3|bar=0&t=2300&is=house&bm=3&tod=12:00"
+  "bestiary-lectern-6|bar=0&t=2300&is=house&bm=6"
+  "bestiary-realm-off|bar=0&t=2300&is=house&rp=off"
   "settings-realm-shop|bar=0&t=2300&is=camp&set=shop"
   "settings-realm-shop-tablet|bar=0&t=2300&is=camp&set=shop|1480,924"
   "settings-realm-economy|bar=0&t=2300&is=camp&set=economy"

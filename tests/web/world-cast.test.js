@@ -91,10 +91,11 @@ const POSES = ['stand', 'climb', 'taunt0', 'taunt1', 'brace', 'hit'];
 
 // ---- The cast --------------------------------------------------------------------------------------
 
-test('the cast of kw.medieval reads clean: the three patrons, the goblin, the fly and the cat', () => {
+test('the cast of kw.medieval reads clean: the three patrons, the goblin, the fly, the four creatures with the troll\'s gate, and the cat', () => {
   const r = PK.read(TEXT, { allowUnsigned: true });
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual(Object.keys(r.data.cast), ['patron.a', 'patron.b', 'patron.c', 'foe.goblin', 'critter.fly', 'pet.cat']);
+  assert.deepEqual(Object.keys(r.data.cast), ['patron.a', 'patron.b', 'patron.c', 'foe.goblin', 'critter.fly',
+    'creature.rat', 'creature.ghost', 'creature.troll', 'creature.gate', 'creature.crow', 'pet.cat']);
 });
 
 /* The base pack's swatches, as the settings hand them to the engine (settings.js, engineInput). */

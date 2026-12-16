@@ -173,6 +173,12 @@ hides the review bar and drives the display:
   muted beside "+N MORE": outlined in the night's dim green (`--kw-sleep2`), not filled, and sized
   with the headline (`hs-s`, `hs-m`, `hs-l`), so it never outshouts the warning above it. It is
   hidden while `streaming` is the condition shown, and under NO SIGNAL.
+- Four conditions bring creatures into their scene when its world has a stage for them
+  ([The creatures](./page.md#the-creatures)): in the medieval world a siege troll at a gate of the
+  battlement for `attack`, a crow at the cut rope for `wan_down`, a ghost in the house for
+  `container_unhealthy`, and rats in the cellar for `disk_full`, one for each fifth of the way from
+  the threshold to a full disk. When the condition clears, the words change at once and the scene
+  holds until the creature has gone, at most three seconds.
 - With no known condition the quiet scenes the settings choose take turns, ten minutes each
   unless the settings set another length (`LIVE_TURN_MS` in `main.js` is the ten), and the small
   line is the quiet line, built from `quiet_parts` in the world's words or `quiet_line` as it is
@@ -731,6 +737,10 @@ of 88 by 88 (64 in a small window), and its name. Tiles that do not fit go to pa
 the tray's ends; the tray never scrolls, so a drag that starts on a tile is never taken for a
 scroll.
 
+A trophy place (format 1.9) is none of the page's: the trophies that hang there are drawn in the
+picture, and the place has no button, no outline and no part in the count of free places. A scene with
+no other place is not one the arrows step to.
+
 Each decor place of the scene is a button over the picture at its box, its touch area the box
 grown to at least 48 by 48 about its middle (the house's 48-by-48 place is 22 pixels across at 960
 by 600). Its outline is dashed gold while it is free and absent while it is full, gold on hover.
@@ -814,7 +824,7 @@ the crowns in full up to 99,999 and short above, `240k` or `1.4M`, and under the
 earns, such as `+14/h`. It takes the scene's light, and the knight, the devices and the decorations
 are drawn over it. The figures change at most once a minute, with nothing that moves, and hold while
 a warning or a critical condition shows ([world-loading.md](./world-loading.md#the-tally)). The realm
-off takes the tally and the two tabs away and leaves what was bought: each item stays
+off takes the tally, the lectern and the two tabs away and leaves what was bought: each item stays
 where the knight or the owner put it, and the Decorate page still lists and moves it. While the
 realm is on and open, every priced item of the packs loaded is in the stores, free to place; one
 that was never bought comes down once the realm is off or no longer open. The money's
@@ -826,6 +836,12 @@ changes what the collector sells at its next start, while a wall shows the new p
 load. The knight's own placements, `realm.knight`, show on the wall
 under the owner's: an item the owner placed or put away, or a place the owner took, wins
 ([world-loading.md](./world-loading.md#decorations)).
+
+In the house a lectern stands by the hearth with the household's book of creatures, one picture on its
+pages for each of the six it has met: the goblin, the fly, the rat, the ghost, the troll and the crow
+([collector.md](./collector.md#the-bestiary)). The trophies it has earned hang round the weapon on the
+wall, the first six in the order earned ([world-loading.md](./world-loading.md#the-trophies)). They
+stay with the realm off, as what is bought does.
 
 **Shop.** On top, the purse, and under it what the knight saves
 for: "Saving for: Songbird cage, 300. 52 to go.", "Every item is free to place. Earning carries on."
@@ -1027,7 +1043,8 @@ the demo.". A failing source is listed under the sources, as any other is. The w
   collector's words, a part of another world not drawn because it failed to compile or threw
   ("test.orbit/deck: not drawn, so the base world's is used. The scene test.orbit/deck threw while
   drawing: ..."), a scene drawn without its sky or without a decoration, because that one threw
-  ("Camp: drawn without a decoration. The decoration kw.medieval/horn threw while drawing: ..."),
+  ("Camp: drawn without a decoration. The decoration kw.medieval/horn threw while drawing: ..."), one
+  without its tally or its lectern, or one that plays no creature for a condition, for the same reason,
   and the knight's items that fell back. "None. Every part is
   drawn from where it is set." when there are none.
 - **Decorations left out**, only when there are any: each entry of the keep the page cannot use
@@ -1098,7 +1115,7 @@ the page looks exactly as before there were settings.
 ## The address
 
 The hash holds the demo's settings and a set of test hooks. `h=`, `hs=`, `t=`, `kx=`, `pt=`, `pl=`,
-`set=`, the Decorate page's (`ds=`, `dp=` and `dg=`), `dc=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
+the creatures' (`cp=`, `rl=`, `bm=` and `bt=`), `set=`, the Decorate page's (`ds=`, `dp=` and `dg=`), `dc=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
 `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`, `pc=`,
 `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `sc=`) and the sky's (`tod=`, `wx=`, `wn=` and
 `wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=` and `rg=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
@@ -1152,6 +1169,10 @@ down is used.
 | `rp=` | the realm's purse, a whole number of crowns, which the tally writes as it writes any purse, laid over the state file's realm or the demo's and turning the realm on: `rp=48100` shows `48,100`. `rp=off` turns that realm off, with what it owns still in place, and takes no `ro=` or `rk=`. Another value is ignored, with the line `knightwatcher: rp=lots is ignored: it is not a whole number of crowns or off` ([The realm](#the-realm)) |
 | `ro=` | what the realm owns, in place of the state file's, separated by commas, each decoration by its long name or its id in `kw.medieval`: `ro=birdcage,pennant`. With `rp=` or alone it turns the realm on as `rp=` does |
 | `rk=` | what the knight has placed, in place of the state file's, in the world in use: `<scene>:<place>:<decoration>`, separated by commas, the decoration named as for `ro=`: `rk=camp:decor2:birdcage`. An item without the three is left out, with the line `knightwatcher: rk=camp:birdcage is ignored: it is not <scene>:<place>:<decoration>` |
+| `cp=` | holds the creatures of the condition shown at one moment: `<part>:<ms>`, the part `on`, `loop` or `off`, such as `on=attack&cp=loop:700` for the club on the gate, or `cp=on:600`. With `t=` alone a stage shows its loop's first moment. Another value is ignored, with the line `knightwatcher: cp=late is ignored: it is not <on, loop or off>:<ms>` |
+| `rl=` | how many rats come for `disk_full`, `1` to `5`, in place of the state file's `fifths` |
+| `bm=` | how many creatures the household has met, `0` to `6`, in the bestiary's order, which the lectern's book shows. It turns the realm on as `rp=` does |
+| `bt=` | how many trophies are earned, `0` to `13`, in the demo's order. It turns the realm on as `rp=` does |
 | `dv=` | the demo's list of devices: kinds separated by commas, each followed by `-` for down or `!` for down and alerting, placed by the filling rule. `dv=pi,camera!,camera,machine,vm-,x` fills the pie's place, two high places and three ground places, the third with the plain box. An empty item is an entry the page cannot read. Each device is named after its kind, as the Devices row names them (NAS, Cam, VM, Router, Pi, Cam 2 for a second camera), for `device_down`'s words: `dv=machine!` reads `NAS DOWN`. Without the hook the demo shows the Devices row's set ([The demo's devices](#modes)). With `device_down` on, the knight looks towards the first device that is down and alerts |
 | `wd=` | the world: `medieval`, or a loaded world by its long name, such as `wd=kw.example/world.neon`, chosen at the address's level, so that it sets every part the address leaves alone. A hook's value may hold the slash of a long name, as `bd=kw.example/body.courier` or `sk=kw.example/chrome` |
 | `bd=` | the knight's build: `a` Classic, `b` Broad or `c` Slim, the base pack's `build.<value>`, or a loaded body by its long name. A page that cannot draw from the base pack draws Classic whatever the hook says |
@@ -1179,7 +1200,7 @@ force, `tod=`, `wx=` and `wn=` while the Sky row sets them, and `rg=1` while its
 on. A sky hook's value the page does
 not know is ignored with a line in the console, `knightwatcher: sky: wx= "hail" in the address is
 ignored: not off or a weather the page knows`. `t=` alone freezes the knight's time and leaves the
-weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `dv=`, `pl=`, `set=`, `ds=`, `dp=`, `dg=`, `dc=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=`, `sm=`, and the readings' `tc=`, `rn=` and `rd=`)
+weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `cp=`, `rl=`, `bm=`, `bt=`, `dv=`, `pl=`, `set=`, `ds=`, `dp=`, `dg=`, `dc=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=`, `sm=`, and the readings' `tc=`, `rn=` and `rd=`)
 are read once when the page loads, and the rewritten hash leaves them out, so they last until the
 page is opened again. `set=` and `bar=` are also read on a change of the hash, as the table says. The
 demo rewrites the hash with `history.replaceState`, which is no such change.

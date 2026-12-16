@@ -36,6 +36,7 @@ const SET = require('../../web/js/settings.js');
 
 const WEB = path.join(__dirname, '../../web');
 const SIGN = require('../../tools/sign-pack.js');
+const { off, before19 } = require('./fixtures/before-1.9.js');
 /* The pack as it ships with any signature taken off: these tests check its scenes, and a 'dev' page
    reads it unsigned, so they hold whether or not it has had its signing run. */
 const MEDIEVAL = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'));
@@ -434,7 +435,8 @@ const DECOR = {
   yard: { decor1: { kind: 'hang', x: 126, y: 200, w: 64, h: 80 }, decor2: { kind: 'hang', x: 726, y: 194, w: 56, h: 96 } },
   cellar: { decor1: { kind: 'hang', x: 700, y: 168, w: 64, h: 80 }, decor2: { kind: 'surface', x: 402, y: 260, w: 48, h: 56 } },
   smithy: { decor1: { kind: 'hang', x: 536, y: 168, w: 64, h: 80 } },
-  house: { decor1: { kind: 'hang', x: 140, y: 194, w: 48, h: 48 } },
+  house: { decor1: { kind: 'hang', x: 140, y: 194, w: 48, h: 48 },
+    ...Object.fromEntries([[699, 152], [738, 152], [777, 152], [706, 260], [742, 260], [778, 260]].map(([x, y], i) => ['trophy' + (i + 1), { kind: 'trophy', x, y, w: 32, h: 40 }])) },
   court: { decor1: { kind: 'hang', x: 227, y: 352, w: 64, h: 80 }, decor2: { kind: 'hang', x: 75, y: 349, w: 64, h: 80 } }
 };
 const M = d => 'kw.medieval/' + d;
@@ -442,6 +444,9 @@ const M = d => 'kw.medieval/' + d;
 const DEFAULT = { battlement: { decor1: M('lantern') }, camp: { decor1: M('horn') }, yard: { decor1: M('banner') }, house: { decor1: M('shield') }, smithy: { decor1: M('herbs') } };
 const FULL = { battlement: { decor1: M('cask') }, camp: { decor1: M('horn'), decor2: M('shield') }, yard: { decor1: M('banner'), decor2: M('hanging') }, house: { decor1: M('shield') },
   smithy: { decor1: M('herbs') }, cellar: { decor1: M('lantern'), decor2: M('candle') }, court: { decor1: M('hanging'), decor2: M('banner') } };
+/* What the layout says of the trophies with none earned, of a world with places for them and of one
+   without (trophies.test.js holds the rest). */
+const TROPHIES = { scene: 'house', hung: {}, stores: [] }, NO_WALL = { scene: null, hung: {}, stores: [] };
 const OWNED = ['banner', 'shield', 'horn', 'lantern', 'herbs', 'candle', 'cask', 'hanging'].map(M);
 /* Another pack of format 1.6, giving one decoration and no world. */
 const URN = JSON.stringify({ kwpack: 1, pack: { id: 'kw.example', version: '1.0.0', name: 'Example', licence: 'CC BY-SA 4.0', format: [1, 6], provides: ['decorations'],
@@ -449,7 +454,7 @@ const URN = JSON.stringify({ kwpack: 1, pack: { id: 'kw.example', version: '1.0.
 /* The medieval pack as format 1.5 had it: no decorations, no decor places and no keep, and none of
    1.7's and 1.8's parts, the currency, the tallies and their drawing. */
 function before16() {
-  const env = JSON.parse(MEDIEVAL), p = env.pack;
+  const env = JSON.parse(MEDIEVAL), p = off(env.pack);
   p.format = [1, 5]; delete p.decorations; delete p.palettes.decor; p.provides = p.provides.filter(k => k !== 'decorations');
   for (const w of Object.values(p.words)) delete w.currency;
   for (const x of Object.values(p.props)) delete x.tally;
@@ -514,7 +519,7 @@ test('the pack\'s decor places are the ones listed here, and its world owns the 
   // nothing is placed until a layout is put in use, and then, with no keep, the default
   assert.equal(m.W.keep, null);
   assert.equal(m.W.useKeep('medieval', null, false), true);
-  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: DEFAULT, knight: [], stores: [M('candle'), M('cask'), M('hanging')], ignored: [] });
+  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: DEFAULT, knight: [], stores: [M('candle'), M('cask'), M('hanging')], ignored: [], trophies: TROPHIES });
   // the same layout again is no change
   assert.equal(m.W.useKeep('medieval', null, false), false);
   assert.equal(m.W.useKeep('medieval', { placed: {}, away: [] }, false), false);
@@ -532,7 +537,7 @@ test('with nothing placed a scene from the pack keys, paints, draws and costs as
   // the default layout changes the five quiet scenes, in every run, and nothing else
   assert.equal(differs, 5 * RUNS_DECOR.length);
   assert.equal(m.W.useKeep('medieval', { placed: {} }, true), true);
-  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: {}, knight: [], stores: OWNED, ignored: [] });
+  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: {}, knight: [], stores: OWNED, ignored: [], trophies: TROPHIES });
   for (const n of GIVEN) for (const [id, t] of RUNS_DECOR) assert.deepEqual(sceneOut(m, n, id, t), before[label(n, id, t)], label(n, id, t) + ', under dc=none');
   // withoutDecor gives what fn gives, and puts the layout back even when fn throws
   m.W.useKeep('medieval', null, false);
@@ -549,7 +554,7 @@ test('a placed decoration is drawn where its place puts it: its still part after
   assert.deepEqual(plain(m.W.keep).placed, FULL);
   assert.deepEqual(plain(m.W.keep).ignored, []);
   for (const n of GIVEN) for (const [id, t] of RUNS_DECOR) {
-    const was = bare[label(n, id, t)], now = sceneOut(m, n, id, t), places = Object.keys(DECOR[n]), L = label(n, id, t);
+    const was = bare[label(n, id, t)], now = sceneOut(m, n, id, t), places = Object.keys(FULL[n]), L = label(n, id, t);
     const dec = p => R.decorations[FULL[n][p].slice(M('').length)], at = p => lib.decorOrigin(dec(p), DECOR[n][p]);
     const part = (k, tt) => places.map(p => m.calls(() => lib.drawDecoration(dec(p), k, at(p)[0], at(p)[1], tt, P))).filter(Boolean).join('\n');
     const still = part('still', 0), moving = part('moving', t / 1000);
@@ -578,7 +583,7 @@ test('the layout: the owner\'s placements first, each item once, then the world\
   assert.equal(m.W.useKeep('medieval', entry, false), true);
   assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED,
     placed: { camp: { decor2: M('lantern'), decor1: M('horn') }, yard: { decor2: M('hanging'), decor1: M('banner') }, smithy: { decor1: M('herbs') } },
-    knight: [], stores: [M('shield'), M('candle'), M('cask')], ignored: [] });
+    knight: [], stores: [M('shield'), M('candle'), M('cask')], ignored: [], trophies: TROPHIES });
   // each scene keys its places in the order it gives them
   assert.match(m.KW.scenes.camp.key(frameAt(m.KW, 'camp', 'idle', 0)), /\|d:decor1=kw\.medieval\/horn,decor2=kw\.medieval\/lantern$/);
   assert.doesNotMatch(m.KW.scenes.battlement.key(frameAt(m.KW, 'battlement', 'idle', 0)), /\|d:/);
@@ -589,7 +594,7 @@ test('the layout: the owner\'s placements first, each item once, then the world\
   assert.deepEqual(plain(m.W.keep).stores, [M('shield'), M('candle'), M('cask'), M('hanging')]);
   // a world no pack the page has loaded gives is the base world, with no entry of its own
   m.W.useKeep('kw.gone/world.lost', entry, false);
-  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: DEFAULT, knight: [], stores: [M('candle'), M('cask'), M('hanging')], ignored: [] });
+  assert.deepEqual(plain(m.W.keep), { world: 'medieval', free: OWNED, placed: DEFAULT, knight: [], stores: [M('candle'), M('cask'), M('hanging')], ignored: [], trophies: TROPHIES });
 });
 
 test('an entry the layout cannot use is left out with its reason, and the rest placed', () => {
@@ -627,7 +632,7 @@ test('an entry the layout cannot use is left out with its reason, and the rest p
   for (const texts of [[before16()], []]) {
     const o = loadDecor(texts);
     assert.equal(o.W.useKeep('medieval', { placed: { camp: { decor2: M('lantern') } } }, false), false);
-    assert.deepEqual(plain(o.W.keep), { world: 'medieval', free: [], placed: {}, knight: [], stores: [], ignored: [{ scene: 'camp', place: 'decor2', decoration: M('lantern'), reason: 'the scene has no such place' }] });
+    assert.deepEqual(plain(o.W.keep), { world: 'medieval', free: [], placed: {}, knight: [], stores: [], ignored: [{ scene: 'camp', place: 'decor2', decoration: M('lantern'), reason: 'the scene has no such place' }], trophies: NO_WALL });
   }
 });
 
@@ -661,4 +666,76 @@ test('a decoration that throws while drawing is not drawn again in any scene unt
   assert.equal(m.W.useKeep('medieval', { placed: { battlement: { decor1: M('lantern') } } }, true), true);
   lib.drawDecoration = draw;
   assert.notEqual(m.calls(() => m.KW.scenes.battlement.draw(0, s)), m.W.withoutDecor(() => m.calls(() => m.KW.scenes.battlement.draw(0, s))));
+});
+
+// ---- What format 1.9 adds to a scene: the trophy places, the stages and the lectern ------------------
+
+const FIGURES = met => Object.assign({ total: '12,480', rate: '+24/h' }, met === undefined ? {} : { met });
+
+test('with no trophy earned and no bestiary in the state every scene keys, paints, draws and costs as the same pack without creatures, trophies and lectern does', () => {
+  const now = loadDecor(), was = loadDecor([before19(MEDIEVAL)]);
+  for (const r of [null, FIGURES()]) {
+    for (const m of [now, was]) { m.W.useRealm(r); m.W.useKeep('medieval', null, false); }
+    for (const n of GIVEN) for (const [id, t] of RUNS_DECOR.concat([['disk_full', 900], ['wan_down', 900]])) assert.deepEqual(sceneOut(now, n, id, t), sceneOut(was, n, id, t), label(n, id, t) + (r ? ', realm on' : ''));
+  }
+});
+
+test('the lectern is in the house\'s key and paint while the realm is on and a bestiary is given, its book by the number met, under the tally and no part of a frame', () => {
+  const m = loadDecor(), sc = m.KW.scenes.house, f = frameAt(m.KW, 'house', 'idle', 0), out = () => sceneOut(m, 'house', 'idle', 0);
+  const bare = out();
+  assert.deepEqual(plain(sc.lectern), [796, 498, 54, 100]);
+  assert.equal(m.W.useRealm(FIGURES()), true);
+  const board = out();
+  assert.doesNotMatch(board.key, /\|b:/);
+  const seen = new Set(), books = new Set();
+  for (let n = 0; n <= 6; n++) {
+    assert.equal(m.W.useRealm(FIGURES(n)), true, n + ' met');
+    assert.equal(m.W.useRealm(FIGURES(n)), false, n + ' met, said again');
+    assert.deepEqual([m.W.realm.met, m.W.realm.shown.total], [n, '12,480']);
+    const now = out();
+    // the key gains the number met, beside the board's own part, and the frame nothing
+    assert.equal(now.key, board.key.replace(/(\|r:)/, '|b:' + n + ':kw.medieval/props.medieval$1'));
+    assert.deepEqual([now.draw, now.cost], [bare.draw, bare.cost]);
+    // painted after the scene's still layers and before the board
+    const tally = board.paint.slice(bare.paint.length);
+    assert.ok(now.paint.startsWith(bare.paint) && now.paint.endsWith(tally) && now.paint.length > board.paint.length, n + ' met');
+    assert.deepEqual(now.layers.slice(0, -1), bare.layers.slice(0, -1));
+    assert.equal(now.layers.join('').length - board.layers.join('').length, now.paint.length - board.paint.length);
+    seen.add(now.key); books.add(now.paint);
+  }
+  assert.deepEqual([seen.size, books.size], [7, 7]);
+  // more than the book holds is the full book; what is no number, and a realm that is off, is no lectern
+  m.W.useRealm(FIGURES(9));
+  assert.equal(m.W.realm.met, 6);
+  for (const bad of ['3', -1, 2.5, null]) { m.W.useRealm(FIGURES(bad)); assert.equal(m.W.realm.met, null); assert.doesNotMatch(sc.key(f), /\|b:/); }
+  m.W.useRealm(FIGURES(4));
+  assert.equal(m.W.useRealm(Object.assign({ on: false }, FIGURES(4))), true);
+  assert.deepEqual(out(), bare);
+  assert.equal(m.W.realm, null);
+  // no other scene has one
+  m.W.useRealm(FIGURES(4));
+  for (const n of GIVEN) if (n !== 'house') { assert.equal(m.KW.scenes[n].lectern, undefined, n); assert.doesNotMatch(m.KW.scenes[n].key(frameAt(m.KW, n, 'idle', 0)), /\|b:/, n); }
+});
+
+test('a lectern that throws while drawing is not drawn again, says so once, and the house stays the pack\'s with its tally', () => {
+  const m = loadDecor(), sc = m.KW.scenes.house, f = frameAt(m.KW, 'house', 'idle', 0), twice = fn => { m.calls(fn); return m.calls(fn); };
+  m.W.useRealm(FIGURES());
+  const board = twice(() => sc.paint(f)), draw = m.KW.draw.rrect;
+  m.W.useRealm(FIGURES(3));
+  // the first shape of the stand, 7 in from the left of the lectern's box and 10 above its foot
+  let tries = 0;
+  m.KW.draw.rrect = (...a) => { if (a[0] === 803 && a[1] === 588) { tries++; throw new Error('no wood'); } return draw(...a); };
+  const changes = m.W.changes;
+  // the context's alpha is put back, and the rest painted as without a lectern
+  assert.equal(m.calls(() => sc.paint(f)).replace('\nglobalAlpha 1', ''), board.replace('\nglobalAlpha 1', ''));
+  assert.equal(m.calls(() => sc.paint(f)), board);
+  m.KW.draw.rrect = draw;
+  assert.equal(tries, 1);
+  assert.equal(m.W.changes, changes + 1);
+  assert.deepEqual(plain(m.warned), ['knightwatcher: the lectern is not drawn: it threw while drawing: no wood']);
+  assert.deepEqual(plain(m.W.status.faults), [{ scene: 'house', reason: 'the lectern threw while drawing: no wood', step: 'lectern' }]);
+  assert.equal(m.W.status.scenes.house, 'pack');
+  // the world started again draws it again
+  m.W.start([MEDIEVAL], true); m.W.useRealm(FIGURES(3));
+  assert.notEqual(twice(() => m.KW.scenes.house.paint(f)), board);
 });

@@ -2,9 +2,9 @@
 // a scene's stages (docs/scenes.md, Stages), a trophy and its place (docs/packs.md, Format 1.9) and the
 // lectern beside the tally (docs/scenes.md, The lectern). Each is checked and refused at its step, and
 // refused by name in a pack of 1.8; the counts keep room for them; and the milestones are the
-// collector's. The page draws none of it yet. Run with: node --test tests/web/format-1.9.test.js
-// The pack is the medieval world's as it ships, with any signature taken off, made a pack of 1.9 by
-// additions invented here; every refusal test changes one thing in a copy of it and reads it back.
+// collector's. Last, what the shipped pack has of it. Run with: node --test tests/web/format-1.9.test.js
+// The pack is the medieval world's without its own parts of 1.9 (fixtures/before-1.9.js), made a pack
+// of 1.9 by additions invented here; every refusal test changes one thing in a copy of it and reads it back.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,9 +13,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const PK = require('../../web/js/pack.js');
 const SIGN = require('../../tools/sign-pack.js');
+const { before19 } = require('./fixtures/before-1.9.js');
 
 const ROOT = path.join(__dirname, '../..'), WEB = path.join(ROOT, 'web');
-const MEDIEVAL = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'));
+const SHIPPED = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8')), MEDIEVAL = before19(SHIPPED);
 const plain = v => JSON.parse(JSON.stringify(v));
 const rect = (x, y, w, h, fill) => ({ k: 'rect', p: [x, y], w, h, fill: fill || '@base.k' });
 
@@ -40,7 +41,7 @@ function additions(p) {
     players: [rat({ min: 1, front: true }), rat({ min: 5, behind: [[256, 350, 433], [-300, 100, 590]], bob: [4, 3600], glow: [0, -20, 96, '@base.g0', .16] })],
     pet: { on: [[0, 'rest'], [1900, 'alert0']], loop: { period: 16000, keys: [[0, ['alert0', 'alert1', 900]], [9000, 'rest'], [16000, 'alert0']] }, off: [[0, 'pleased']] } } };
   p.scenes.battlement.stages = { wan_down: { players: [crow('day'), crow('day'), crow('night', { glow: [0, 0, 8, '#c9d4ff', 1] }), rat()] }, attack: { players: [rat()] } };
-  p.scenes.house.realm.lectern = { x: 823, y: 598 };
+  p.scenes.house.realm = { tally: { x: 750, y: 248 }, lectern: { x: 823, y: 598 } };
   for (let i = 0; i < 6; i++) p.scenes.house.decor['trophy' + i] = nail(i);
   PK.MILESTONES.forEach(m => { p.decorations['trophy.' + m] = trophy(m); });
   p.props['props.medieval'].lectern = { stand: [rect(0, 20, 54, 80)], books: Array.from({ length: 7 }, (_, i) => Array.from({ length: i + 1 }, () => rect(4, 0, 40, 20))) };
@@ -300,4 +301,24 @@ test('a scene is refused at counts when a stage, or the reserves, pass its caps'
   const glow = { k: 'glow', p: [9, 9], r: 8, colour: '@base.g0', a: .5 };
   ok(over(22, glow));
   refused(over(23, glow), 'counts', 'pack.scenes.cellar.stages: draws 25 glows in one frame with the rest of the scene, more than 24');
+});
+
+// ---- The shipped pack ----------------------------------------------------------------------------------
+
+test('the shipped pack has thirteen trophies, one a milestone, six places for them round the sword, a stage for each of four conditions and one lectern', () => {
+  const r = read(JSON.parse(SHIPPED)), p = r.data;
+  assert.equal(r.ok, true, r.reason);
+  const trophies = Object.entries(p.decorations).filter(([, d]) => d.milestone);
+  assert.deepEqual(trophies.map(([, d]) => d.milestone).sort(), plain(PK.MILESTONES).sort());
+  assert.ok(trophies.every(([id, d]) => id === 'trophy.' + d.milestone));
+  const places = Object.entries(p.scenes).flatMap(([s, v]) => Object.entries(v.decor).filter(([, pl]) => pl.kind === 'trophy').map(([n, pl]) => [s + '.' + n, pl]));
+  assert.deepEqual(places.map(([n]) => n), [1, 2, 3, 4, 5, 6].map(i => 'house.trophy' + i));
+  for (const [id] of trophies) assert.deepEqual(places.filter(([, pl]) => PK.fitsPlace(r.decorations[id], pl)).length, 6, id);
+  // no other decoration fits one, and no trophy fits another place
+  for (const [id, d] of Object.entries(r.decorations)) if (!d.milestone) assert.ok(!places.some(([, pl]) => PK.fitsPlace(d, pl)), id);
+  for (const [id] of trophies) for (const [s, v] of Object.entries(p.scenes)) for (const [n, pl] of Object.entries(v.decor)) if (pl.kind !== 'trophy') assert.ok(!PK.fitsPlace(r.decorations[id], pl), `${id} in ${s}.${n}`);
+  assert.deepEqual(Object.entries(p.scenes).flatMap(([s, v]) => Object.keys(v.stages || {}).map(c => s + ' ' + c)).sort(), ['battlement attack', 'battlement wan_down', 'cellar disk_full', 'house container_unhealthy']);
+  assert.deepEqual(Object.keys(p.cast).filter(k => p.cast[k].role === 'creature').sort(), ['creature.crow', 'creature.gate', 'creature.ghost', 'creature.rat', 'creature.troll']);
+  assert.deepEqual(Object.entries(p.scenes).filter(([, v]) => v.realm.lectern).map(([s]) => s), ['house']);
+  assert.ok(Buffer.byteLength(SHIPPED) < 0.9 * 1048576, 'room for a signature and for more');
 });

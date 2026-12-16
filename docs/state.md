@@ -395,7 +395,8 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
     With the threshold at 90 it is 1 from 90%, 2 from 92%, 3 from 94%, 4 from 96% and 5 from 98%;
     with the threshold at 100 it is 5. While the condition is held after the disk has room again, or
     through a failed read, it stands with the words. A check that borrows `disk_full` has no disk to
-    measure and carries none. Nothing on the page reads it yet.
+    measure and carries none. The page brings one rat into the cellar for each, and one where the
+    file says none ([page.md](./page.md#the-creatures)).
   - The `detail` of `streaming` is the first stream in `facts.streams.sessions` as one line,
     `Robin · The Gull Ledger S02E04 · 1 of 3`, with no `1 of 1` when one stream plays; without
     sessions it is the count, `3 streams`. A page from before the sessions shows it as it is, and
@@ -734,7 +735,12 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
       whether any source in use could bring it. `have` is always below `of`.
   - `trophies`: the milestones earned, in the order earned, each `{ "id", "at" }`, at most
     thirteen. With `ahead` they are always all thirteen. A trophy leaves only by a restore or a
-    reset. Nothing on the page reads `bestiary` or `trophies` yet.
+    reset.
+
+  The page stands the lectern in the house while a `bestiary` is there and the tally has figures to
+  show, its book filled by the number of entries in `met`, and hangs the trophies in their order
+  ([world-loading.md](./world-loading.md#the-trophies)). It reads each field alone: an entry whose id
+  it does not know is left out, and a `bestiary` or a `trophies` of the wrong type counts as none.
 
   With the realm on and its file left alone, `{ "on": true, "open": false, "problem": "The realm
   file is from a newer Knightwatcher and was left as it is.", "admin": null }`: the file is from
@@ -755,7 +761,7 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   of 0.7.0 ignores them, and a collector of 0.7.0 does not write them, so with either one the items
   bought are not drawn while the realm is off. `bestiary`, `trophies` and the `fifths` of `disk_full`
   came after 0.7.1, in the same way: a page that does not know them ignores them, and a collector
-  of 0.7.1 writes none of them and keeps the realm file's section as it finds it.
+  of 0.7.1 writes none of them, so the wall shows no lectern, no trophies and one rat, and keeps the realm file's section as it finds it.
 
 ## Under strain across versions
 

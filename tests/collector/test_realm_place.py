@@ -74,6 +74,36 @@ class TrophyTest(unittest.TestCase):
         mug = cat.decorations["kw.medieval/mug"]
         self.assertIsNone(place.place(world, mug, None, {}), "to the stores")
 
+    def test_the_shipped_pack_reads_without_a_word_and_nothing_bought_goes_on_the_trophy_wall(self):
+        # The pack as it ships, of format 1.9 with its creatures, its stages and its trophies.
+        with open(os.path.join(catalogue.PACKS, "medieval.pack.json"), encoding="utf-8") as fh:
+            pack = json.load(fh)["pack"]
+        self.assertEqual(pack["format"], [1, 9])
+        self.assertTrue(any(m["role"] == "creature" for m in pack["cast"].values()))
+        trophies = {f"kw.medieval/{n}" for n, d in pack["decorations"].items() if "milestone" in d}
+        self.assertEqual(len(trophies), 13)
+        cat, said = catalogue.read()
+        self.assertEqual(said, [])
+        self.assertEqual(trophies & set(cat.prices), set(), "none is for sale")
+        world = cat.world("medieval")
+        walls = [n for n, p in world.places["house"].items() if p.kind == "trophy"]
+        self.assertEqual(len(walls), 6)
+        # everything for sale bought in turn, then small items of every kind until nothing is free
+        knight: dict = {}
+        queue = [(n, cat.decorations[n]) for n in sorted(cat.prices)]
+        queue += [(f"kw.test/small-{n}", SMALL) for n in range(40)]
+        up = 0
+        for name, item in queue:
+            at = place.place(world, item, None, knight)
+            if at is None:
+                continue
+            scene, where = at
+            self.assertNotEqual(world.places[scene][where].kind, "trophy", name)
+            knight.setdefault(scene, {})[where] = name
+            up += 1
+        self.assertGreater(up, 5)
+        self.assertIsNone(place.place(world, SMALL, None, knight), "only trophy places are free")
+
 
 class PlaceTest(unittest.TestCase):
     def test_the_quiet_scenes_first_in_the_worlds_turns_then_the_decorate_pages_order(self):
