@@ -1195,6 +1195,8 @@
     const pr = inp.patron || {};
     if (SG) SG.light(t, sky ? sky.phase : 'night');
     const s = { w, devices, places: sc.places || null, tv: inp.tv && !(SG && SG.tvAway(scene)), set: sc.tv || null, staged: !!SG, spot: sc.spot * U, kx, o, here, inBed, helmOff: inBed || o.helmet === false, strike: false, dx: 0,
+      // whether the scene is still fading in, and whether the browser asks for less motion
+      fading: !freeze && t - fadeAt < FADE_MS, still: lessMotion(),
       phase: sky ? sky.phase : 'night', fair: sky ? sky.fair : true,
       patron: { id: pr.id || 'a', skin: pr.skin || null, hair: pr.hair || null, robe: pr.robe || null } };
     // a device down: the knight stays put and looks towards its place, or straight ahead

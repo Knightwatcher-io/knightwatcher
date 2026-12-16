@@ -737,9 +737,11 @@ of 88 by 88 (64 in a small window), and its name. Tiles that do not fit go to pa
 the tray's ends; the tray never scrolls, so a drag that starts on a tile is never taken for a
 scroll.
 
-A trophy place (format 1.9) is none of the page's: the trophies that hang there are drawn in the
-picture, and the place has no button, no outline and no part in the count of free places. A scene with
-no other place is not one the arrows step to.
+A trophy place (format 1.9) has no button of its own here, no outline and no part in the count of free
+places, and the tray lists no trophy: the trophies that hang are drawn in the picture, and one button
+over all of their places, TROPHY WALL, opens [the trophy wall](#the-realm). It is there while
+the household has a bestiary or has earned a trophy, with the realm on or off. A scene with no other
+place is not one the arrows step to.
 
 Each decor place of the scene is a button over the picture at its box, its touch area the box
 grown to at least 48 by 48 about its middle (the house's 48-by-48 place is 22 pixels across at 960
@@ -798,7 +800,10 @@ stores." An item of the scene's own that is up in another scene stays there, and
 the world's layout?" with YES and NO, and YES removes the world's entry: the world's own layout comes
 back in every scene, with what the knight has put up, everything else goes to the stores, and an
 entry the page left out ([Status](#the-settings-screen), Decorations left out) goes with it: "Every
-scene is as the world sets it, with what the knight has put up." The question puts the keyboard on
+scene is as the world sets it, with what the knight has put up." AS THE WORLD SETS IT leaves the
+trophies as they hang. EVERY SCENE takes them too, so once the owner has hung one or put one away it
+asks "Every scene back, and the trophies as earned?" and says "Every scene is as the world sets it,
+and the trophies are as earned." The question puts the keyboard on
 NO and is gone when the page, the tab or the world changes. A reset the store refuses (too many
 worlds or items in the stores) says "That could not be saved." and keeps no UNDO. Either shows
 UNDO beside its line, for the world it was made in alone ([Reset](#the-settings-screen), below).
@@ -814,8 +819,8 @@ world's own layout there, unsaved.
 
 ### The realm
 
-While the state file's `realm` is on, the rail's Decorate entry is Realm, and the page has three
-tabs over it: DECORATE, the page above, unchanged; SHOP; and ECONOMY. With the realm off, or from a
+While the state file's `realm` is on, the rail's Decorate entry is Realm, and the page has four
+tabs over it: DECORATE, the page above; SHOP; BESTIARY; and ECONOMY. With the realm off, or from a
 collector before the realm, the entry is Decorate as before. A bought item is owned in every world
 for good, and the Decorate page's stores show it beside the world's own, the newest first.
 
@@ -824,7 +829,7 @@ the crowns in full up to 99,999 and short above, `240k` or `1.4M`, and under the
 earns, such as `+14/h`. It takes the scene's light, and the knight, the devices and the decorations
 are drawn over it. The figures change at most once a minute, with nothing that moves, and hold while
 a warning or a critical condition shows ([world-loading.md](./world-loading.md#the-tally)). The realm
-off takes the tally, the lectern and the two tabs away and leaves what was bought: each item stays
+off takes the tally, the lectern and the other three tabs away and leaves what was bought: each item stays
 where the knight or the owner put it, and the Decorate page still lists and moves it. While the
 realm is on and open, every priced item of the packs loaded is in the stores, free to place; one
 that was never bought comes down once the realm is off or no longer open. The money's
@@ -842,6 +847,14 @@ pages for each of the six it has met: the goblin, the fly, the rat, the ghost, t
 ([collector.md](./collector.md#the-bestiary)). The trophies it has earned hang round the weapon on the
 wall, the first six in the order earned ([world-loading.md](./world-loading.md#the-trophies)). They
 stay with the realm off, as what is bought does.
+
+A trophy earned while a display is open is hung where the household can see it. It drops 26 grid
+pixels on to its nail in 420 ms, goes 2 past it and settles by 560, and three glints open and close
+round it until 1,300. It waits for the house to be on the wall with nothing at warning or above and
+the settings screen shut, and until then the house is drawn without it, so the first ghost's sheet
+goes up once the ghost has gone. Several new at once go up one after another. Each display plays its
+own, once; a page that loads later, a frozen one and a browser that asks for reduced motion show the
+trophy already hung.
 
 **Shop.** On top, the purse, and under it what the knight saves
 for: "Saving for: Songbird cage, 300. 52 to go.", "Every item is free to place. Earning carries on."
@@ -874,6 +887,32 @@ line under the screen's title says "Prices are the packs'. Bought is owned for g
 world." A collector from before the realm says "The collector does not keep a purse yet; update it
 to the release with the realm."
 
+**Bestiary.** What the household has met and earned, whichever world is in use (`KW.bestiaryPage`,
+`web/js/bestiary.js`). The line under the screen's title says "Met and earned by the household, in
+every world." On top the lectern as the wall draws it, "4 of 6 creatures met", "7 of 13 trophies
+earned, 6 on the wall." and TROPHY WALL, which opens [the trophy wall](#the-realm). Then, two to
+a row, or one on a phone:
+
+- The creatures, the six in the state file's order. One that has been met has its picture, its name,
+  what its visit means ("A disk nearly full. More come as it fills."), the day it was first seen and
+  how often it has come, "137 visits", or for the fly "612,430 blocked". One that has not is a
+  silhouette, "Not met yet" and a hint. The goblin and the fly are the foe and the pest chosen on the
+  cast's page, by name and picture. A world whose scenes stage a creature of its own for a condition
+  shows that creature; any other world shows the medieval one.
+- The trophies, the newest first: each with its milestone, "The 100th goblin", its own name, "Golden
+  goblin", the day it was earned, and ON THE WALL, or HANG IT, which opens the trophy wall with it in
+  hand. With none earned: "None yet. The first will hang itself in the house, beside the sword."
+- Still ahead, the milestones not reached, each a silhouette with a bar and how far it has come, "64
+  of 100 goblins", or "Comes with the first visit." for one that needs only a first time. One that no
+  source in use could ever bring is greyed, keeps its bar, and says why in place of the count, such as
+  "No backup is read, so none is counted (see [sources.backup])."; a creature that could never come
+  says the same in place of its hint.
+
+Dates are the display's local ones. From a collector before the bestiary the tab has one line, "The
+collector does not keep a bestiary yet; update it to the release with the bestiary.", and where the
+realm's file is left alone, the line that says so. A world with no trophy wall has neither TROPHY
+WALL nor HANG IT, and says "This world has no wall to hang them on."
+
 **Economy.** The rates of `[economy]`, a level of the shared settings as the look is
 ([server.md](./server.md#the-settings-api)). First "Today: 312 crowns, 288 of them wages, at +14/h
 now."; then Speed, Slow, Normal or Fast, which halves, keeps or doubles every rate; then the switch
@@ -885,6 +924,36 @@ let go. The button captures the pointer where the browser allows. A hold whose p
 whose window loses the focus or is hidden, ends as a cancelled touch does, and saves nothing. A rate whose source the collector does not read is greyed, with the reason, such as "No
 backup is watched, so none is paid for. The rate can still be set." The admin page gives the same
 rates with their names in `config.toml`.
+
+The Realm's page is built again when a new state file changes what it shows, and never under a finger:
+while the screen is pressed or is scrolling the change waits. The keyboard's focus stays on the button
+it was on.
+
+**The trophy wall.** The Decorate page closer to, on the six places about the sword, opened by TROPHY
+WALL on the Bestiary tab or over the places on the Decorate page, or by HANG IT. The stage shows 304
+by 190 grid pixels of the house from (588, 132), so at 960 by 600 a place is 48 pixels across and on
+the tablet 88. For another world's wall it shows the bounds of its trophy places with 40 pixels round
+them, in the scene's shape (`KW.bestiaryPage.viewOf`). On a phone it comes closer about the places
+until each is at least 48 pixels both ways and clear of the next. The tray holds the trophies in the
+stores and nothing else. BACK stands where the arrows were and returns to the house, and AS EARNED
+where the two resets were.
+
+- A tap on a trophy in the tray takes it in hand and lights all six places; a tap on a place hangs
+  it there, and what hung there goes to the stores: "Golden goblin is on the wall. Ghost's sheet is
+  in the stores."
+- A tap on one that hangs takes it in hand. A tap on another place then moves it, and changes the
+  two over when that place is full; a tap on one in the tray puts that in its place; and PUT AWAY
+  sends it to the stores.
+- A drag does the same: to the nearest place, free or full, or off the wall to the stores.
+- Tab, then Enter or Space as a tap, reaches all of it, as on the rest of the page.
+
+A change names the trophies it has to and no more (`KW.settings.screen.decorate`, the changes `swap`
+and `away`): the others stay on the nails they hang on, and none comes out of the stores by itself.
+It is saved in the keep as any other decoration is, so every wall has it at its next poll. A
+trophy put away stays in the stores until it is hung again, and a place emptied waits for the next
+one earned. AS EARNED clears the owner's choice of trophies, with an UNDO of 20 seconds, and leaves
+every other decoration: "The first six earned are up again." With the address's `dc=` nothing is
+saved, as on the Decorate page.
 
 **The knight.** Build, weapon, skin tone, hair colour, hair style, tabard and plume, each a row of
 choices, and under a line headed Armour ten more rows of gear: shield, helmet, plume style, body,
@@ -1115,7 +1184,7 @@ the page looks exactly as before there were settings.
 ## The address
 
 The hash holds the demo's settings and a set of test hooks. `h=`, `hs=`, `t=`, `kx=`, `pt=`, `pl=`,
-the creatures' (`cp=`, `rl=`, `bm=` and `bt=`), `set=`, the Decorate page's (`ds=`, `dp=` and `dg=`), `dc=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
+the creatures' and the trophies' (`cp=`, `rl=`, `bm=`, `bt=` and `tn=`), `set=`, the Decorate page's (`ds=`, `dp=` and `dg=`), `dc=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
 `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`, `pc=`,
 `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `sc=`) and the sky's (`tod=`, `wx=`, `wn=` and
 `wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=` and `rg=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
@@ -1161,7 +1230,7 @@ down is used.
 | `wx=` | the weather now: `off`, no weather at all, or one of `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` and `thunder`. With `tod=` or `wx=` a sky is drawn where the state file has no weather, clear and calm unless the hooks say otherwise |
 | `wn=` | the wind: `calm`, `breezy` or `strong`; calm when `wx=` comes without it |
 | `wxa=` | the weather before `wx=` and how many minutes ago it changed, `<state>:<minutes>`, decimals allowed: the slow changes and the fade worked out as if that had happened. `wx=clear&wxa=rain:5` is the ground drying under a rainbow, `wx=snow&wxa=cloud:30` snow half settled, and `wxa=rain:0.75` half way through the 90-second fade |
-| `set=` | opens the settings screen at load on a page: `world`, `decorate`, `knight`, `monarch`, `pet` (the cast), `display`, `quiet`, `scenes` or `status`, or the Realm entry at its tab, `shop` or `economy`, while the realm is on. `set=hold` instead shows the cue of the hold seven tenths of the way through, over the knight's head, and leaves it there; for screenshots. A later change of the hash to one holding `set=<page>` opens the screen at that page without a reload, and takes the `set=` out of the hash again, so the same change works each time; the website's Open the settings button sets its demo frame's hash so. `set=hold` does nothing then |
+| `set=` | opens the settings screen at load on a page: `world`, `decorate`, `knight`, `monarch`, `pet` (the cast), `display`, `quiet`, `scenes` or `status`, or the Realm entry at its tab, `shop`, `bestiary` or `economy`, while the realm is on, or at [the trophy wall](#the-realm), `wall`, where `dp=` and `dg=` work too. `set=hold` instead shows the cue of the hold seven tenths of the way through, over the knight's head, and leaves it there; for screenshots. A later change of the hash to one holding `set=<page>` opens the screen at that page without a reload, and takes the `set=` out of the hash again, so the same change works each time; the website's Open the settings button sets its demo frame's hash so. `set=hold` does nothing then |
 | `ds=` | the scene the Decorate page opens on, by the name `KW.scenes` gives it, such as `set=decorate&ds=cellar`. Without it, or for a scene with no decor places, the page opens on the scene on the wall when that scene has some, and otherwise on the first that has |
 | `dp=` | chooses an item on the Decorate page as a tap would, by its long name or its id in the pack of the world in use: an item in the stores, or one placed in the scene shown, such as `ds=camp&dp=horn`; another is ignored |
 | `dg=` | holds an item on the Decorate page mid-drag, for screenshots, `<decoration>:<x>,<y>`, the item named as for `dp=` and the point on the scene's grid of 960 by 600: `dg=horn:820,430`. An item placed in the scene shown is lifted from its place, any other from the tray; a point off the grid is off the scene, over the tray: `dg=horn:480,690` |
@@ -1173,6 +1242,7 @@ down is used.
 | `rl=` | how many rats come for `disk_full`, `1` to `5`, in place of the state file's `fifths` |
 | `bm=` | how many creatures the household has met, `0` to `6`, in the bestiary's order, which the lectern's book shows. It turns the realm on as `rp=` does |
 | `bt=` | how many trophies are earned, `0` to `13`, in the demo's order. It turns the realm on as `rp=` does |
+| `tn=` | the last of the trophies that hang, that many ms into being hung, `0` to `9999`: `is=house&tn=420` is the moment it reaches its nail. It turns the realm on as `rp=` does. Another value is ignored, with the line `knightwatcher: tn=now is ignored: it is not a whole number from 0 to 9999` |
 | `dv=` | the demo's list of devices: kinds separated by commas, each followed by `-` for down or `!` for down and alerting, placed by the filling rule. `dv=pi,camera!,camera,machine,vm-,x` fills the pie's place, two high places and three ground places, the third with the plain box. An empty item is an entry the page cannot read. Each device is named after its kind, as the Devices row names them (NAS, Cam, VM, Router, Pi, Cam 2 for a second camera), for `device_down`'s words: `dv=machine!` reads `NAS DOWN`. Without the hook the demo shows the Devices row's set ([The demo's devices](#modes)). With `device_down` on, the knight looks towards the first device that is down and alerts |
 | `wd=` | the world: `medieval`, or a loaded world by its long name, such as `wd=kw.example/world.neon`, chosen at the address's level, so that it sets every part the address leaves alone. A hook's value may hold the slash of a long name, as `bd=kw.example/body.courier` or `sk=kw.example/chrome` |
 | `bd=` | the knight's build: `a` Classic, `b` Broad or `c` Slim, the base pack's `build.<value>`, or a loaded body by its long name. A page that cannot draw from the base pack draws Classic whatever the hook says |

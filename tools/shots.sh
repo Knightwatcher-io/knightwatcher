@@ -606,7 +606,8 @@ SHOTS=(
   # moment by cp=: the cellar's rats by how full the disk is (rl=), the house's ghost, the
   # battlement's troll at its gate, at the blow and with a stream on, and its crow, by night and by
   # day; one moment of each way on and each way off; and the two that come from the screen's edge at
-  # 21:9. Then the trophies round the sword with one earned and with six (bt=), and the lectern with
+  # 21:9. Then the trophies round the sword with one earned and with six (bt=), the moment the last is
+  # hung (tn=), and the lectern with
   # no creature met, three and all six (bm=); and the realm off, where the trophies stay and the
   # tally and the lectern go
   "bestiary-rats-1|bar=0&t=2300&on=disk&rl=1"
@@ -631,6 +632,7 @@ SHOTS=(
   "bestiary-wide-crow|bar=0&t=2300&on=wan&tod=12:00&cp=on:0|1400,600"
   "bestiary-wall-1|bar=0&t=2300&is=house&bt=1&bm=1"
   "bestiary-wall-6|bar=0&t=2300&is=house&bt=6&bm=6&$FULL"
+  "bestiary-hang|bar=0&t=2300&is=house&tn=420"
   "bestiary-lectern-0|bar=0&t=2300&is=house&bm=0&bt=0"
   "bestiary-lectern-3|bar=0&t=2300&is=house&bm=3&tod=12:00"
   "bestiary-lectern-6|bar=0&t=2300&is=house&bm=6"
@@ -639,6 +641,22 @@ SHOTS=(
   "settings-realm-shop-tablet|bar=0&t=2300&is=camp&set=shop|1480,924"
   "settings-realm-economy|bar=0&t=2300&is=camp&set=economy"
   "settings-realm-economy-tablet|bar=0&t=2300&is=camp&set=economy|1480,924"
+  # the Bestiary tab with the demo's four creatures and seven trophies, at the two sizes and on a
+  # phone both ways up, and the whole of it in a window tall enough: nothing met, and everything. Then
+  # the trophy wall: at the two sizes, the second with one that hangs in hand, with nothing earned,
+  # and on a phone both ways up; and its door in the house
+  "settings-realm-bestiary|bar=0&t=2300&is=camp&set=bestiary"
+  "settings-realm-bestiary-tablet|bar=0&t=2300&is=camp&set=bestiary|1480,924"
+  "settings-realm-bestiary-phone|bar=0&t=2300&is=camp&set=bestiary|390,844"
+  "settings-realm-bestiary-side|bar=0&t=2300&is=camp&set=bestiary|844,390"
+  "settings-realm-bestiary-none|bar=0&t=2300&is=camp&set=bestiary&bm=0&bt=0|1480,2000"
+  "settings-realm-bestiary-all|bar=0&t=2300&is=camp&set=bestiary&bm=6&bt=13|1480,2000"
+  "settings-realm-wall|bar=0&t=2300&is=camp&set=wall"
+  "settings-realm-wall-tablet|bar=0&t=2300&is=camp&set=wall&dp=trophy.goblin.1|1480,924"
+  "settings-realm-wall-none|bar=0&t=2300&is=camp&set=wall&bt=0"
+  "settings-realm-wall-phone|bar=0&t=2300&is=camp&set=wall|390,844"
+  "settings-realm-wall-side|bar=0&t=2300&is=camp&set=wall|844,390"
+  "settings-realm-wall-door|bar=0&t=2300&is=camp&set=decorate&ds=house"
 )
 
 # The test world loaded (see worlds above). First the settings screen: the knight's page with the

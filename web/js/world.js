@@ -1864,7 +1864,7 @@
     restore(); restoreKinds(); restoreCast(); medieval = null; others.clear(); built.clear(); otherWords.clear(); otherOverlays.clear(); wordKeys.clear();
     gen++; api.changes++; wordsKey = null;
     // nothing placed until useKeep() says what is, and every decoration drawn again
-    placedIn.clear(); fallen.clear(); layoutKey = ''; api.keep = null; tallyArt = null; tallyFallen = ''; lecternArt = null; lecternFallen = '';
+    placedIn.clear(); shownIn.clear(); fallen.clear(); hang.list = []; layoutKey = ''; api.keep = null; tallyArt = null; tallyFallen = ''; lecternArt = null; lecternFallen = '';
     const status = api.status = { source: 'code', pack: null, refused: null, scenes: {}, faults: [], note: '' };
     const props = api.props = { source: 'code', set: null, kinds: {}, faults: [] };
     // the television: whether the base world's is the medieval prop set's or the code's, and why
@@ -2179,13 +2179,15 @@
      { <scene>: { <place>: <pack>/<id> } }, the owned names placed nowhere in free's order, and each
      entry of the keep left out as { scene, place, decoration, reason }. A scene is named as KW.scenes
      holds it: a scene of kw.medieval by its own id, any other pack's by its long name. */
-  const placedIn = new Map(), fallen = new Set(), NONE = Object.freeze([]);
+  const placedIn = new Map(), shownIn = new Map(), fallen = new Set(), NONE = Object.freeze([]);
   let layoutKey = '', bare = false;
-  /* What is drawn in the scene name: its placements, each { place, long, dec, x, y }, the box's top
-     middle at (x, y). Nothing inside withoutDecor(). */
-  const drawnIn = name => (bare ? NONE : placedIn.get(name) || NONE);
-  function decorKey(name) {
-    const L = drawnIn(name);
+  /* What is drawn in the scene name for the state s: its placements, each { place, long, dec, x, y },
+     the box's top middle at (x, y). Nothing inside withoutDecor(). On the wall a trophy whose moment
+     has not come is left out (hang, below); a picture of a scene (s.picture, the settings screen's)
+     has it. */
+  const drawnIn = (name, s) => (bare ? NONE : (s && s.picture ? placedIn : shownIn).get(name) || NONE);
+  function decorKey(name, s) {
+    const L = drawnIn(name, s);
     if (!L.length) return '';
     let k = '|d:';
     for (let i = 0; i < L.length; i++) k += (i ? ',' : '') + L[i].place + '=' + L[i].long;
@@ -2199,18 +2201,19 @@
   }
   /* Draws part ('still' or 'moving') of each decoration placed in the scene name, outside its
      guard (as outside() does, without making a function each frame). */
-  function decorParts(name, part, t) {
-    const L = drawnIn(name);
-    for (let i = 0; i < L.length; i++) {
-      const p = L[i];
-      if (fallen.has(p.long)) continue;
-      const was = cur;
-      cur = null;
-      try { KW.pack.drawDecoration(p.dec, part, p.x, p.y, t, D); } catch (e) {
-        try { D.alpha(1); } catch (e2) { /* a context that refuses it keeps its own */ }
-        decorFell(name, p.long, e);
-      } finally { cur = was; }
-    }
+  function decorParts(name, part, t, s) {
+    const L = drawnIn(name, s);
+    for (let i = 0; i < L.length; i++) decorPart(name, L[i], part, t, 0);
+  }
+  /* Draws part of the placement p, dy below its place. */
+  function decorPart(name, p, part, t, dy) {
+    if (fallen.has(p.long)) return;
+    const was = cur;
+    cur = null;
+    try { KW.pack.drawDecoration(p.dec, part, p.x, p.y + dy, t, D); } catch (e) {
+      try { D.alpha(1); } catch (e2) { /* a context that refuses it keeps its own */ }
+      decorFell(name, p.long, e);
+    } finally { cur = was; }
   }
   /* The decoration long threw while drawing in the scene name. */
   function decorFell(name, long, e) {
@@ -2227,12 +2230,92 @@
     for (const p of Object.keys(places)) { const q = places[p]; own[p] = freeze({ kind: q.kind, x: q.x, y: q.y, w: q.w, h: q.h }); }
     sc.decor = freeze(own);
     const key = sc.key, paint = sc.paint, layer = sc.paintLayer, n = sc.stillLayers, draw = sc.draw;
-    sc.key = s => key(s) + decorKey(name);
-    sc.paint = s => { if (paint) paint(s); decorParts(name, 'still', 0); };
-    if (layer) sc.paintLayer = (s, i) => { layer(s, i); if (i === n - 1) decorParts(name, 'still', 0); };
-    sc.draw = (t, s) => { decorParts(name, 'moving', t / 1000); draw(t, s); };
+    sc.key = s => key(s) + decorKey(name, s);
+    sc.paint = s => { if (paint) paint(s); decorParts(name, 'still', 0, s); };
+    if (layer) sc.paintLayer = (s, i) => { layer(s, i); if (i === n - 1) decorParts(name, 'still', 0, s); };
+    sc.draw = (t, s) => { decorParts(name, 'moving', t / 1000, s); hangTick(name, t, s); draw(t, s); };
     if (Number.isFinite(sc.cost)) { const cost = sc.cost; Object.defineProperty(sc, 'cost', { get: () => cost + movingCostIn(name), enumerable: true, configurable: true }); }
   }
+
+  /* ---- The moment a trophy is hung ---------------------------------------------------------------
+     A trophy earned while the page is open, and that hangs, is not simply there: it drops HANG.drop
+     pixels onto its nail in HANG.land ms, sits HANG.past pixels below it until HANG.rest, and glints
+     until HANG.end, once. The moment waits until the scene with the trophy places is on the wall,
+     its fade over and HANG.lead ms behind it, with nothing at warning or above and the settings
+     screen closed (KW.world.covered); until it has landed the wall is drawn without that trophy.
+     Several are hung one after another, in the order earned. One cut short before it landed starts
+     again the next time, and one cut short after that is hung. Trophies earned when the page first
+     hears of any hang at once, and so do all with time frozen or where the browser asks for less
+     motion. Each display plays its own.
+
+     known holds the ids of the trophies earned when useKeep() last heard, null until it first does,
+     and queue those whose moment is still to come; list is what hangs in the trophy places, in the
+     order earned, each { id, scene, p }, p as placedIn has it. t0 is when the first of the queue
+     began to drop, null while it waits, landed whether it is on its nail, and seen the last frame's
+     time. The address's tn=, KW.hooks.hang, holds the last trophy that hangs at that many ms. */
+  const HANG = Object.freeze({ drop: 26, land: 420, past: 2, rest: 560, end: 1300, lead: 600, gap: 250, glint: 13, arms: [[-19, 2, 1], [20, 16, 0.75], [-15, 34, 0.6]] });
+  const hang = { known: null, queue: [], list: [], t0: null, landed: false, seen: -Infinity };
+  const heldAt = () => (KW.hooks && Number.isFinite(KW.hooks.hang) ? KW.hooks.hang : null);
+  /* The trophies earned now, by id and in order: the new ones join the queue. */
+  function hangHeard(ids) {
+    const fresh = hang.known === null ? [] : ids.filter(id => !hang.known.has(id));
+    hang.known = new Set(ids);
+    hang.queue = hang.queue.filter(id => hang.known.has(id) && !fresh.includes(id)).concat(fresh);
+  }
+  /* What the wall draws: everything placed but the trophies still to be hung. Those of the queue that
+     hang nowhere leave it, and all of them where nothing is to move. */
+  function hangShow(still) {
+    const first = hang.queue[0], at = id => hang.list.find(x => x.id === id);
+    hang.queue = still || (KW.hooks && KW.hooks.frozen) ? [] : hang.queue.filter(at);
+    if (hang.queue[0] !== first) { hang.t0 = null; hang.landed = false; }
+    const ms = heldAt(), last = hang.list[hang.list.length - 1];
+    const off = new Set((ms !== null ? (last && ms < HANG.rest ? [last] : []) : hang.queue.slice(hang.landed ? 1 : 0).map(at)).map(x => x.p));
+    shownIn.clear();
+    for (const [scene, L] of placedIn) shownIn.set(scene, off.size ? freeze(L.filter(p => !off.has(p))) : L);
+  }
+  /* The trophy x, ms into being hung, in its scene: on its way down, and the glint as it takes the
+     nail, three arms that open and close. One that has landed is in the backdrop. */
+  function drawHang(x, ms, t, up) {
+    const { scene, p } = x;
+    if (up) {
+      const q = Math.max(0, Math.min(1, ms / HANG.land)), dy = ms < HANG.land ? Math.round(-HANG.drop * (1 - q * q)) : ms < HANG.rest ? HANG.past : 0;
+      decorPart(scene, p, 'still', t / 1000, dy); decorPart(scene, p, 'moving', t / 1000, dy);
+    }
+    if (ms < HANG.land || ms >= HANG.end || fallen.has(p.long)) return;
+    const r = Math.round(HANG.glint * Math.sin((ms - HANG.land) / (HANG.end - HANG.land) * Math.PI));
+    for (const [dx, dy, k] of HANG.arms) {
+      const a = Math.max(1, Math.round(r * k)), gx = p.x + dx, gy = p.y + dy;
+      D.Rh(gx - a, gy, 2 * a + 1, 1, '#fff6cf'); D.Rh(gx, gy - a, 1, 2 * a + 1, '#fff6cf'); D.Rh(gx - 1, gy - 1, 3, 3, '#ffffff');
+    }
+  }
+  const grave = w => !!w && (w.lv >= 3 || w.level === 'warning' || w.level === 'critical');
+  /* Each frame of the scene name at t in the engine's state s: the moment of the first trophy of the
+     queue, when that is the scene it hangs in. */
+  function hangTick(name, t, s) {
+    const held = heldAt(), last = hang.list[hang.list.length - 1];
+    if (bare || !s || s.picture) return;
+    if (held !== null) { if (last && last.scene === name) drawHang(last, held, t, held < HANG.rest); return; }
+    if (!hang.queue.length) return;
+    const x = hang.list.find(q => q.id === hang.queue[0]);
+    if (!x || x.scene !== name) return;
+    if (s.still) { hangShow(true); return; }
+    const on = !s.fading && !grave(s.w) && !api.covered, away = t < hang.seen || t - hang.seen > 1000;
+    hang.seen = t;
+    if (!on || away) {
+      if (hang.landed) hang.queue.shift();
+      if (hang.t0 !== null || hang.landed) { hang.t0 = null; hang.landed = false; hangShow(); }
+      if (!on) return;
+    }
+    if (!hang.queue.length) return;
+    if (hang.t0 === null) hang.t0 = t + HANG.lead;
+    const ms = t - hang.t0;
+    if (ms < 0) return;
+    if (ms >= HANG.end) { hang.queue.shift(); hang.landed = false; hang.t0 = hang.queue.length ? t + HANG.gap : null; hangShow(); return; }
+    // the backdrop of this frame is painted already, so the frame it lands in still draws it here
+    drawHang(x, ms, t, !hang.landed);
+    if (ms >= HANG.rest && !hang.landed) { hang.landed = true; hangShow(); }
+  }
+
   /* The decor places of the scene name, as KW.scenes holds it, or null where it draws none: a code
      scene, a scene of a pack before 1.6, or a scene of kw.medieval by its long name, which the keep
      does not use. */
@@ -2404,6 +2487,11 @@
     }
     placedIn.clear();
     for (const [scene, list] of next) placedIn.set(scene, list);
+    // the trophies that hang, for the moment of each new one (hang, above)
+    if (r && Array.isArray(r.trophies)) hangHeard(won.map(m => m.id));
+    hang.list = !wall ? [] : (next.get(wall.scene) || []).filter(p => wall.places.includes(p.place)).map(p => ({ id: milestoneOf(p.long), scene: wall.scene, p }))
+      .sort((a, b) => won.findIndex(m => m.id === a.id) - won.findIndex(m => m.id === b.id));
+    hangShow();
     const key = Array.from(next.keys()).sort().map(s => s + '|' + next.get(s).map(p => p.place + '=' + p.long).join(',')).join(';'), changed = key !== layoutKey;
     layoutKey = key;
     // the stores: what is bought, newest first, then what the world gives, in its order
@@ -2556,6 +2644,13 @@
       say('warn', ln);
     } finally { cur = was; }
   }
+  /* Draws the lectern as it stands now into the context in use (KW.draw.setCtx), its box's top left at
+     (x, y), and returns whether there is one: for the Bestiary tab's banner. */
+  function drawLectern(x, y) {
+    if (!deskUp() || lecternFallen) return false;
+    paintLectern('', x, y);
+    return !lecternFallen;
+  }
   /* The lectern from its box's top left at (x, y), outside the scene's guard as the tally is. */
   function paintLectern(name, x, y) {
     if (!deskUp() || lecternFallen) return;
@@ -2588,6 +2683,6 @@
   }
 
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, lecternOf, priced, trophyOf, trophiesHung, stageFell,
-    status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, realm: null, changes: 0 };
+    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, lecternOf, priced, trophyOf, trophiesHung, drawLectern, stageFell, HANG,
+    status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, realm: null, covered: false, changes: 0 };
 })(window.KW);

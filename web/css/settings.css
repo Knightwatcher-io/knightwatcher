@@ -130,7 +130,7 @@
 .kws-undoline { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 40em; padding-left: 14px;
   font-size: var(--t-name); line-height: 1.1; color: #ffe28a; box-shadow: inset 0 0 0 3px #c98600; }
 .krl-rate > .kws-undoline { grid-column: 1 / -1; max-width: none; }
-.kws .kws-undo { flex: none; background: #8f5c00; color: #ffe28a; box-shadow: inset 0 0 0 3px #ffb000; }
+.kws .kws-undo { flex: none; background: #8a5800; color: #ffe28a; box-shadow: inset 0 0 0 3px #ffb000; }
 
 /* A switch: a square knob in a track, the word beside it. */
 .kws-switch { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 0; border: 0; background: transparent; font-size: var(--t-label); line-height: 1; }
@@ -362,6 +362,10 @@
   box-shadow: -8px 0 0 rgba(16,12,24,.98); }
 .kws .krl-tab { min-height: 52px; min-width: 150px; padding: 6px 18px 4px; font-size: var(--t-label); color: #d8e0ea; background: transparent; box-shadow: inset 0 0 0 3px #2b2333; }
 .kws .krl-tab.on { background: #ffb000; color: #1a1524; box-shadow: inset 0 0 0 3px #c98600, inset 4px 4px 0 3px #ffe28a; }
+/* the four tabs leave the Decorate page's line the room for its two lines */
+@media (max-width: 1440px) { .kws .krl-tab { min-width: 0; } }
+@media (max-width: 1270px) { .kws .krl-tab { font-size: 20px; letter-spacing: 0; } }
+@media (max-width: 720px) and (max-height: 450px) { .kws .kdc-note > span { font-size: 15px; line-height: 14px; } }
 .krl-h { margin: 16px 0 4px; font-size: var(--t-label); line-height: 1; color: #f6f9fc; }
 
 /* The Shop */
@@ -396,7 +400,7 @@
 .krl-acts { display: flex; gap: 10px; align-items: center; }
 .kws .krl-acts .kws-btn { min-height: 52px; padding: 6px 14px 4px; }
 .kws .krl-acts .kws-btn:disabled { opacity: .35; cursor: default; }
-.kws .krl-buy, .kws .krl-place { background: #8f5c00; color: #ffe28a; box-shadow: inset 0 0 0 3px #ffb000, 0 0 0 3px #1a1524; }
+.kws .krl-buy, .kws .krl-place { background: #8a5800; color: #ffe28a; box-shadow: inset 0 0 0 3px #ffb000, 0 0 0 3px #1a1524; }
 
 /* The Economy */
 .kws-row.krl-one { grid-template-columns: 1fr; }
@@ -415,8 +419,41 @@
 .krl-rate.grey .krl-rlabel, .krl-rate.grey .krl-val { color: #525c6e; }
 .krl-rate.grey .krl-help { color: #ffb000; }
 
+/* The Bestiary (js/bestiary.js): the banner with the lectern, then the creatures, the trophies and
+   what is still ahead, two to a row where there is the room. What is not met or not earned is darker,
+   and what cannot come with the settings in use says why in amber, as a rate nothing pays does. */
+.kbs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.kbs-book { flex: none; width: 62px; height: 108px; image-rendering: pixelated; }
+.krl-total.kbs-total { font-size: var(--t-title); }
+.kws .kbs-wallbtn { flex: none; }
+.krl-item.kbs-entry { grid-template-columns: auto 1fr; }
+.krl-item.kbs-entry .chip { width: 132px; height: 132px; }
+.krl-item.kbs-entry .chip canvas { max-width: 120px; max-height: 120px; image-rendering: auto; }
+.kbs-says, .kbs-seen { margin-top: 4px; font-size: var(--t-name); line-height: 1.05; color: #d8e0ea; overflow-wrap: anywhere; }
+.kbs-seen { color: #aab6c6; }
+.kbs-count { margin-top: 2px; font-size: var(--t-name); line-height: 1.05; color: #ffe28a; }
+.kbs-entry.unmet, .kbs-trophy.ahead { background: #15111d; }
+.kbs-entry.unmet .name, .kbs-trophy.ahead .name { color: #aab6c6; }
+.kbs-entry.unmet .kbs-says, .kbs-trophy.ahead .kbs-says { color: #9aa6b8; }
+.krl-item.out .chip canvas, .krl-item.out .kbs-bar { opacity: .5; }
+.krl-item.out .name { color: #7d899b; }
+.krl-item.out .kbs-says:last-child { color: #ffb000; }
+.krl-item.kbs-trophy { grid-template-columns: auto 1fr auto; }
+.krl-item.kbs-trophy .chip { width: 88px; height: 96px; }
+.krl-item.kbs-trophy .chip canvas { max-height: 88px; }
+.kbs-tag { align-self: start; padding: 4px 8px 2px; font-size: var(--t-name); line-height: 1; white-space: nowrap; color: #39ff6a; box-shadow: inset 0 0 0 2px #1f6b33; }
+.kws .kbs-trophy .kws-btn { min-height: 52px; padding: 6px 14px 4px; font-size: var(--t-name); }
+.kbs-bar { height: 14px; margin-top: 8px; max-width: 320px; background: #0e0b13; box-shadow: inset 0 0 0 2px #525c6e; }
+.kbs-bar i { display: block; height: 14px; background: #ffb000; box-shadow: inset 0 0 0 2px #c98600; }
+/* The trophy wall: its door over the six places on the Decorate page, with its name under it, and
+   the way back from it. */
+.kdc-place.kbs-door i { inset: 0; border: 3px dashed rgba(255,226,138,.85); }
+.kdc-place.kbs-door:hover i { border-style: solid; border-color: #ffb000; }
+.kdc-place.kbs-door span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); padding: 4px 10px 2px; font-size: var(--t-name); line-height: 1; white-space: nowrap; color: #1a1524; background: #ffb000; box-shadow: inset 0 0 0 2px #c98600, 0 0 0 2px #1a1524; }
+.kdc-steprow .kws-btn.kbs-back { padding: 6px 14px 4px; font-size: var(--t-name); }
+
 @media (max-width: 1200px), (max-height: 760px) {
-  .kws .krl-tab { min-width: 0; padding: 6px 14px 4px; min-height: 48px; }
+  .kws .krl-tab { min-width: 0; padding: 6px 12px 4px; min-height: 48px; }
   .krl-item { gap: 8px; grid-template-columns: auto auto 1fr; }
   .krl-grip { width: 28px; }
   .krl-item .chip { width: 64px; height: 64px; }
@@ -429,6 +466,16 @@
   .krl-rate .krl-reset { grid-column: 2; }
   .kws .krl-step .kws-btn { min-width: 48px; min-height: 48px; }
   .krl-val { min-width: 60px; }
+  .kbs-grid { gap: 8px; }
+  .kbs-book { width: 31px; height: 54px; image-rendering: auto; }
+  .krl-item.kbs-entry { gap: 10px; align-items: start; }
+  .krl-item.kbs-entry .chip { width: 88px; height: 88px; }
+  .krl-item.kbs-entry .chip canvas { max-width: 80px; max-height: 80px; }
+  .krl-item.kbs-trophy { grid-template-columns: auto 1fr; align-items: start; }
+  .krl-item.kbs-trophy .chip { width: 64px; height: 72px; }
+  .krl-item.kbs-trophy .chip canvas { max-width: 60px; max-height: 66px; }
+  .krl-item.kbs-trophy > .kbs-tag, .krl-item.kbs-trophy > .kws-btn { grid-column: 2; justify-self: start; }
+  .kws .kbs-trophy .kws-btn { min-height: 48px; }
 }
 
 /* ---- A phone, or a small tablet upright ---------------------------------------------------------
@@ -466,12 +513,18 @@
 
   .kws-list > .krl-tabs { top: -8px; margin: -8px 0 4px; padding: 8px 0; }
   .krl-tabs { gap: 6px; }
-  .kws .krl-tab { flex: 1; min-height: 44px; padding: 4px 6px 2px; }
+  .kws .krl-tab { flex: 1 1 auto; padding: 4px 6px 2px; }
   .krl-purse { flex-wrap: wrap; gap: 8px; }
   .krl-figs { flex-basis: 100%; }
   .krl-grip { width: 40px; margin-left: -6px; }
   .kws .krl-acts { gap: 8px; }
   .kws .krl-acts .kws-btn { min-width: 44px; }
+  /* the Bestiary: one to a row, the lectern beside the figures and the way to the wall under them */
+  .kbs-grid { grid-template-columns: 1fr; }
+  .kbs-top .krl-figs { flex-basis: 0; }
+  .kws .kbs-wallbtn { flex: 1 0 100%; }
+  /* the trophy wall's controls are 48 pixels or more on every phone */
+  .kbs-wallbar .kws-btn.kbs-back, .kbs-wallbar .kdc-step .kdc-reset, .kbs-wallbar .kdc-away, .kbs-wallbar .kdc-page { min-height: 48px; }
 
   /* Decorate: the scene as wide as the window, or somewhat less where that fits the page in; its
      bar's parts in a column under it. The page scrolls where the window is still too low. */
@@ -502,7 +555,6 @@
    target 48 CSS pixels or more. A phone, under 600 wide, or on its side, keeps the sizes above. */
 @media (min-width: 600px) and (min-height: 451px) and (max-width: 780px) {
   .kws-rail button, .kws-stat a { min-height: 48px; }
-  .kws .krl-tab { min-height: 48px; }
   .krl-grip { width: 48px; }
   .kws .krl-acts .kws-btn { min-width: 48px; }
   .kdc-steprow .kws-btn, .kdc-step .kdc-reset, .kdc-tlabel, .kdc-page, .kdc-away { min-height: 48px; }
@@ -522,7 +574,7 @@
   .kdc { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 296px; gap: 6px 10px; overflow: hidden; }
   .kdc-head { grid-column: 1 / -1; flex-wrap: nowrap; }
   .kdc-head > .krl-tabs { flex: none; }
-  .kdc-head .krl-tab { flex: none; padding: 4px 12px 2px; }
+  .kdc-head .krl-tab { flex: none; padding: 4px 8px 2px; }
   .kdc-note { flex: 1; }
   .kdc-stage { min-height: 0; aspect-ratio: auto; }
   .kdc-bar { overflow-y: auto; gap: 6px; }
@@ -534,4 +586,9 @@
   .kdc-page { min-width: 42px; }
   .kdc-tlabel b { font-size: var(--t-name); }
   .kdc-tiles { min-height: 0; }
+  /* the trophy wall: its way back, its name and its reset in one row, so that the tray fits under it */
+  .kbs-wallbar .kdc-step { flex-direction: row; }
+  .kbs-wallbar .kdc-steprow .kdc-name { font-size: 18px; }
+  .kbs-wallbar .kdc-resets { flex: 0 0 92px; }
+  .kbs-wallbar .kdc-tlabel { min-height: 0; }
 }

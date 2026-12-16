@@ -305,6 +305,9 @@ seconds, or stands still for a browser that asks for less motion.
 The household keeps a record of the creatures it has met, the fly and the goblin among them. It lies
 open on a lectern in the house, a picture a creature, and thirteen milestones earn a trophy each, of
 which the first six hang round the weapon on the house's wall. Trophies are earned and never bought.
+A new one drops on to its nail with a glint, once, when the house is next on the wall and nothing is
+wrong. Nothing on the wall says what has not been met or earned; the settings screen's Bestiary tab
+does, with a silhouette and a hint for each.
 
 That is each condition's own scene. A generic check (`check:<name>`, see [generic checks](./collector.md#generic-checks))
 is acted as the condition it borrows, in that condition's scene and colour, with the check's own

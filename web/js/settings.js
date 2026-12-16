@@ -1658,13 +1658,18 @@
      { <scene>: { <place>: <long name> } }, each scene as KW.scenes names it; knight is where the
      knight has put what it bought, in the same form, or left out for nothing; fits(d, scene, place)
      says whether the decoration d may go in the place, and with no fits every place takes every
-     item. An entry is the world's entry of the keep, { placed, away }, or null. */
+     item. An entry is the world's entry of the keep, { placed, away }, or null.
+
+     With trophies (format 1.9), free lists the trophies earned too, isTrophy(d) says which of it they
+     are, and trophies(entry) gives those that hang by themselves with the entry, { <scene>: { <place>:
+     <long name> } } (KW.world.trophiesHung). A trophy place takes trophies alone and a trophy no other
+     place, so the two kinds never touch. */
   const DECOR_ORDER = ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court'];
   /* What stands in each place with the entry over the world's layout, as KW.world.useKeep works it
      out: { <scene>: { <place>: <long name> } }. The entry's placements first, each decoration once
      and only one the world owns and the place takes; then the knight's, but for a decoration the
-     owner placed or put away, or a place the owner took; then the layout's, in each place still
-     empty, but for a decoration placed already or put away. */
+     owner placed or put away, or a place the owner took; then the trophies that hang by themselves;
+     then the layout's, in each place still empty, but for a decoration placed already or put away. */
   function decorLayout(entry, w) {
     const W = isObj(w) ? w : {}, owned = new Set(Array.isArray(W.free) ? W.free : []), fits = typeof W.fits === 'function' ? W.fits : () => true;
     const L = isObj(W.layout) ? W.layout : {}, K = isObj(W.knight) ? W.knight : {}, e = isObj(entry) ? entry : {}, mine = isObj(e.placed) ? e.placed : {};
@@ -1676,6 +1681,8 @@
       const d = K[s][p];
       if (!(out[s] && has(out[s], p)) && !away.has(d) && ok(s, p, d)) put(s, p, d);
     }
+    const T = typeof W.trophies === 'function' ? W.trophies({ placed: JSON.parse(JSON.stringify(out)), away: Array.from(away) }) : {};
+    for (const s of Object.keys(T)) for (const p of Object.keys(T[s])) if (!(out[s] && has(out[s], p)) && ok(s, p, T[s][p])) put(s, p, T[s][p]);
     for (const s of Object.keys(L)) for (const p of Object.keys(isObj(L[s]) ? L[s] : {})) {
       const d = L[s][p];
       if (!(out[s] && has(out[s], p)) && !away.has(d) && ok(s, p, d)) put(s, p, d);
@@ -1695,8 +1702,15 @@
      stores, and so does any the change would bring out of them by freeing its place; an item put
      up leaves away. Returns the
      new entry, { placed, away }, away in order. An entry with both empty is a real entry: it holds
-     the world's layout back (docs/display.md, the settings screen's Decorate). */
+     the world's layout back (docs/display.md, the settings screen's Decorate).
+
+     A trophy changes places by { swap: [scene, place, d] }: d goes up in the place, and what hung
+     there to the place d came from, or to the stores when d came from them. One put away goes into
+     away, whoever hung it, so that it does not hang itself again, and { earned: true } puts every
+     trophy back as it was earned and changes nothing else; the entry is then null when nothing of the
+     owner's is left (trophyOp). */
   function decorate(entry, op, w) {
+    if (isObj(op) && (Array.isArray(op.swap) || op.earned === true || (typeof op.away === 'string' && isTrophyOf(w)(op.away)))) return trophyOp(entry, op, w);
     const W = isObj(w) ? w : {}, L = isObj(W.layout) ? W.layout : {}, free = Array.isArray(W.free) ? W.free : [];
     const e = isObj(entry) ? entry : {}, before = decorLayout(entry, W);
     const keep = { placed: isObj(e.placed) ? JSON.parse(JSON.stringify(e.placed)) : {}, away: Array.isArray(e.away) ? e.away.slice() : [] };
@@ -1723,13 +1737,60 @@
     keep.away = keep.away.filter((d, i) => keep.away.indexOf(d) === i).sort();
     return keep;
   }
+  const NO_TROPHY = () => false, isTrophyOf = w => (isObj(w) && typeof w.isTrophy === 'function' ? w.isTrophy : NO_TROPHY);
+  /* The part of an entry that is about the trophies, or with of false the rest: { placed, away }. */
+  function partOf(entry, w, of) {
+    const e = isObj(entry) ? entry : {}, is = isTrophyOf(w), placed = {};
+    for (const s of Object.keys(isObj(e.placed) ? e.placed : {})) for (const p of Object.keys(isObj(e.placed[s]) ? e.placed[s] : {})) if (is(e.placed[s][p]) === of) (placed[s] = placed[s] || {})[p] = e.placed[s][p];
+    return { placed, away: (Array.isArray(e.away) ? e.away : []).filter(d => is(d) === of) };
+  }
+  /* Two parts of an entry as one. */
+  function joined(a, b) {
+    const placed = JSON.parse(JSON.stringify(a.placed));
+    for (const s of Object.keys(b.placed)) placed[s] = Object.assign(placed[s] || {}, b.placed[s]);
+    return { placed, away: a.away.concat(b.away).filter((d, i, all) => all.indexOf(d) === i).sort() };
+  }
+  /* One change of the trophies, op (see decorate): what hangs afterwards is what hung before but for
+     what the change says, so a trophy that would move into the place set free is named where it
+     hangs, and one that would come out of the stores goes into away. */
+  function trophyOp(entry, op, w) {
+    const rest = partOf(entry, w, false), keep = partOf(entry, w, true);
+    if (op.earned) return rest.away.length || Object.keys(rest.placed).length ? rest : null;
+    const is = isTrophyOf(w), layout = k => { const all = decorLayout(k, w), out = {}; for (const s of Object.keys(all)) for (const p of Object.keys(all[s])) if (is(all[s][p])) (out[s] = out[s] || {})[p] = all[s][p]; return out; };
+    const want = layout(keep), at = x => decorWhere(want, x), d = op.swap ? op.swap[2] : op.away, from = at(d);
+    let down = op.swap ? null : d;
+    if (from) delete want[from[0]][from[1]];
+    if (op.swap) {
+      const [s, p] = op.swap, was = isObj(want[s]) ? want[s][p] : undefined;
+      if (was && from) want[from[0]][from[1]] = was; else if (was) down = was;
+      (want[s] = want[s] || {})[p] = d;
+    }
+    const unplace = x => { for (const s of Object.keys(keep.placed)) for (const p of Object.keys(keep.placed[s])) if (keep.placed[s][p] === x) delete keep.placed[s][p]; };
+    const name = (s, p, x) => { unplace(x); keep.away = keep.away.filter(y => y !== x); (keep.placed[s] = keep.placed[s] || {})[p] = x; };
+    const away = x => { unplace(x); if (!keep.away.includes(x)) keep.away.push(x); };
+    if (op.swap) name(op.swap[0], op.swap[1], d);
+    if (down) away(down);
+    // a few rounds settle it; the limit keeps a fault here from holding up the page
+    for (let more = true, n = 0; more && n < 50; n++) {
+      const now = layout(keep);
+      more = false;
+      for (const s of Object.keys(now)) for (const p of Object.keys(now[s])) if (!at(now[s][p])) { away(now[s][p]); more = true; }
+      for (const s of Object.keys(want)) for (const p of Object.keys(want[s])) if (!isObj(now[s]) || now[s][p] !== want[s][p]) { name(s, p, want[s][p]); more = true; }
+    }
+    for (const s of Object.keys(keep.placed)) if (!Object.keys(keep.placed[s]).length) delete keep.placed[s];
+    return joined(rest, keep);
+  }
   /* The entry that puts one scene back to the world's own layout and leaves every other scene as it
-     is, or null when that leaves nothing of the owner's. In the scene stand the knight's placements
-     and then the world's, as with no entry, but for an item in use in another scene, which stays
-     there; what else was up in the scene goes to the stores. Nothing moves elsewhere: an item the
-     change would bring up in another scene goes into away, and one it would take from there is
-     placed by name. w.own is the world's layout where w.layout is left empty (the address's dc=). */
+     is, and the trophies too, or null when that leaves nothing of the owner's. In the scene stand the
+     knight's placements and then the world's, as with no entry, but for an item in use in another
+     scene, which stays there; what else was up in the scene goes to the stores. Nothing moves
+     elsewhere: an item the change would bring up in another scene goes into away, and one it would
+     take from there is placed by name. w.own is the world's layout where w.layout is left empty (the address's dc=). */
   function decorSceneBack(entry, scene, w) {
+    if (isTrophyOf(w) !== NO_TROPHY) {
+      const mine = partOf(entry, w, true), back = decorSceneBack(partOf(entry, w, false), scene, Object.assign({}, w, { isTrophy: undefined, trophies: undefined, free: (w.free || []).filter(d => !w.isTrophy(d)) }));
+      return mine.away.length || Object.keys(mine.placed).length ? joined(back || { placed: {}, away: [] }, mine) : back;
+    }
     const W = isObj(w) ? w : {}, owned = new Set(Array.isArray(W.free) ? W.free : []), fits = typeof W.fits === 'function' ? W.fits : () => true;
     const e = isObj(entry) ? entry : {}, want = decorLayout(entry, W), here = {}, up = new Set();
     delete want[scene];
@@ -1831,9 +1892,9 @@
   }
   const sizeWords = (w, h) => w + ' wide, ' + h + ' tall';
   const boxWords = box => sizeWords(box[0], box[1]);
-  const PLACE_TAKES = { hang: 'an item that hangs', floor: 'an item that stands on the floor', surface: 'an item that stands on a surface' };
+  const PLACE_TAKES = { trophy: 'a trophy', hang: 'an item that hangs', floor: 'an item that stands on the floor', surface: 'an item that stands on a surface' };
   /* A place in a refusal, by its kind. */
-  const PLACE_NAMES = { hang: 'hook', floor: 'spot on the floor', surface: 'ledge' };
+  const PLACE_NAMES = { trophy: 'nail', hang: 'hook', floor: 'spot on the floor', surface: 'ledge' };
   /* A scene's title, the page's own name for it, 'The camp'; another pack's scene by its name. */
   function sceneTitle(scene, cat) {
     if (has(SCENE_NAMES, scene)) return 'The ' + lowerFirst(SCENE_NAMES[scene]);
@@ -1869,6 +1930,9 @@
       : down ? ' ' + down + (down === 1 ? ' item' : ' items') + ' went to the stores.' : ''),
     sceneSame: title => title + ' is already as the world sets it.',
     everyAsk: 'Every scene back to the world\'s layout?',
+    // the same two where the owner has chosen trophies, which go back as well
+    everyAskWon: 'Every scene back, and the trophies as earned?',
+    everyWon: 'Every scene is as the world sets it, and the trophies are as earned.',
     every: 'Every scene is as the world sets it, with what the knight has put up.',
     unsaved: 'That could not be saved.',
     back: 'Put back as it was.',
@@ -1895,7 +1959,7 @@
     const cueBar = cue.querySelector('.kws-cue-bar');
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; };
     for (let i = 0; i < BLOCKS; i++) cueBar.appendChild(el('i'));
-    const st = { open: false, page: 'knight', lastTouch: 0, notes: {}, unsaved: '', undos: {} };
+    const st = { open: false, page: 'knight', lastTouch: 0, notes: {}, unsaved: '', undos: {}, finger: false, scrollAt: -1e9, due: false };
 
     /* ---- Undoing a reset
        Each reset keeps what it changed for UNDO_MS, under a key of its own: { text, the message;
@@ -1954,7 +2018,10 @@
       const m = /^undo\|(.*)$/.exec(key), k = m ? m[1] : key;
       if (k.indexOf('rate|') === 0) return ['r|' + k.slice(5), 'm|' + k.slice(5), 'p|' + k.slice(5)];
       if (k.indexOf('reset|') === 0) return [k];
-      if (k.indexOf('keep|') === 0 || key === 'dc|yes' || key === 'dc|no') return [dc.from, 'dc|every', 'dc|reset', 'dc|after', 'dc|before'];
+      if (k.indexOf('keep|') === 0 || key === 'dc|yes' || key === 'dc|no') return [dc.from, 'dc|every', 'dc|reset', 'dc|earned', 'dc|after', 'dc|before'];
+      // in and out of the trophy wall: its door, its BACK, and the trophy HANG IT put in hand
+      if (key === 'dc|back') return ['dc|wall'];
+      if (key === 'dc|wall' || key === 'dc|away' || key.indexOf('bs|') === 0) return [dc.pick ? 'dc|tile.' + dc.pick.id : '', 'dc|back'];
       return [];
     }
     /* Takes an UNDO away once it no longer stands. */
@@ -1972,7 +2039,7 @@
       try { fn(); } finally { D.setCtx(was); Object.assign(V, edges); }
     }
     const sceneState = (sc, o2, patron) => ({ w: KW.state.IDLE, devices: [{ place: 'pie', kind: 'pi', ok: true, alert: true }], places: sc.places || null, tv: false,
-      kx: sc.spot * U, o: o2, here: null, inBed: false, helmOff: o2.helmet === false, strike: false, patron });
+      kx: sc.spot * U, o: o2, here: null, inBed: false, helmOff: o2.helmet === false, strike: false, patron, picture: true });
     /* Pictures that do not move, kept until the look or the helmet changes: the quiet scenes with the
        knight at its arrival spot, and the monarchs cropped from the court's own drawing. */
     const pics = new Map();
@@ -2415,16 +2482,18 @@
        address's ds=, dp= and dg=, taken the first time the page is built. */
     const DRAG_PX = 8, NOTE_MS = 4000;
     const keepHook = isObj(o.keep) ? o.keep : null;
-    const dc = { scene: null, pick: null, drag: null, press: null, page: 0, note: '', noteAt: 0, ask: '', from: '', hooks: isObj(o.decorate) ? o.decorate : null, P: null, renders: 0 };
+    const dc = { scene: null, wall: false, key: '', pick: null, drag: null, press: null, page: 0, note: '', noteAt: 0, ask: '', from: '', hooks: isObj(o.decorate) ? o.decorate : null, P: null, renders: 0 };
     const ghost = el('canvas', 'kdc-ghost'); ghost.hidden = true; kws.appendChild(ghost);
     const layoutNow = () => layoutOf(q => !!(window.matchMedia && window.matchMedia(q).matches)), onPhone = () => ['phone', 'flat'].includes(layoutNow());
     const decOf = d => (KW.world && KW.world.decorationOf ? KW.world.decorationOf(d) : null);
-    /* The world in use's decorations: { world, pack, free, layout, knight, own, fits } (see
-       decorate). free is what the world owns, what the realm bought first, newest first; own is the
+    /* The world in use's decorations: { world, pack, free, layout, knight, own, fits, isTrophy,
+       trophies, first } (see decorate). free is what the world owns, what the realm bought first, newest first; own is the
        layout its pack gives, each scene as KW.scenes names it and each item by its long name;
        layout is own, or none with dc=, which places exactly what it names; knight is where the
        knight has put what it bought in this world. With the realm off, what was bought is owned
-       and placed all the same. */
+       and placed all the same. The trophies earned are in free too, after the rest, by the drawing the
+       world or the owner's entry has of each; first is those that hang with nothing of the owner's,
+       and with dc= none hang by themselves. */
     function decorWorld() {
       const W = KW.world, k = W.keep, wd = store.catalogue().worlds[k.world] || {}, pack = typeof wd.pack === 'string' ? wd.pack : 'kw.medieval';
       const pre = isObj(wd.preset) && isObj(wd.preset.keep) && isObj(wd.preset.keep.layout) ? wd.preset.keep.layout : {}, own = {};
@@ -2436,7 +2505,14 @@
       const R = typeof o.realm === 'function' ? o.realm() : null;
       const bought = !R ? [] : (R.on && R.open === true ? W.priced() : (R.owned || []).slice().reverse()).filter(d => !k.free.includes(d) && decOf(d));
       const knight = R && isObj(R.knight) && isObj(R.knight[k.world]) ? R.knight[k.world] : {};
-      return { world: k.world, pack, free: bought.concat(k.free), layout: keepHook ? {} : own, knight, own, fits };
+      const isTrophy = d => { const dec = decOf(d); return !!(dec && typeof dec.milestone === 'string'); }, at = k.trophies ? k.trophies.scene : null;
+      const won = at && typeof W.trophyOf === 'function' && R && Array.isArray(R.trophies) ? R.trophies.map(m => ({ id: m.id, long: W.trophyOf(m.id, k.world) })) : [];
+      const wall = at ? { scene: at, places: Object.keys(W.decorPlaces(at)).filter(p => W.decorPlaces(at)[p].kind === 'trophy') } : null;
+      const trophies = entry => { const h = wall ? W.trophiesHung(won, wall, entry) : {}; return Object.keys(h).length ? { [at]: h } : {}; };
+      const e = entryOf(k.world) || {}, named = Object.values(isObj(e.placed) ? e.placed : {}).flatMap(x => Object.values(x)).concat(e.away || []).filter(d => isTrophy(d) && won.some(m => m.id === decOf(d).milestone));
+      const mine = won.map(m => m.long).filter(Boolean).concat(named).filter((d, i, a) => a.indexOf(d) === i);
+      return { world: k.world, pack, free: bought.concat(k.free, mine), layout: keepHook ? {} : own, knight, own, fits,
+        isTrophy, trophies: keepHook ? () => ({}) : trophies, first: trophies(null) };
     }
     const entryOf = world => (keepHook ? keepHook.entry(world) : store.now().keep[world] || null);
     function dropNote(text) { dc.note = text; dc.noteAt = performance.now(); dc.ask = false; }
@@ -2446,8 +2522,10 @@
     /* One change, op (see decorate), with the line that says what it did. */
     function decorWrite(op, line) {
       const w = decorWorld(), next = decorate(entryOf(w.world), op, w);
+      let kept = true;
       dropNote(line);
-      thenRender(() => { if (keepHook) keepHook.set(w.world, next); else store.setKeep(w.world, next); });
+      thenRender(() => { if (keepHook) keepHook.set(w.world, next); else kept = store.setKeep(w.world, next) !== false; });
+      if (!kept) { dropNote(decorLines.unsaved); render(); }
     }
     /* The key of the undo of the world's reset: each world keeps its own. */
     const keepKey = world => 'keep|' + world;
@@ -2470,23 +2548,35 @@
     function decorScene() {
       const P = dc.P, w = decorWorld(), was = entryOf(w.world), next = decorSceneBack(was, P.scene, w) || (keepHook ? { placed: {}, away: [] } : null);
       dc.from = 'dc|reset';
-      const before = P.lay, lay = decorLayout(next, w), after = lay[P.scene] || {}, up = Object.values(after);
+      const before = P.lay, lay = decorLayout(next, w), after = Object.fromEntries(Object.entries(lay[P.scene] || {}).filter(([, d]) => !w.isTrophy(d))), up = Object.values(after);
       if (same(before, after) && same(was || null, next)) { dc.pick = null; dropNote(decorLines.sceneSame(P.title)); render(); return; }
       // what of the scene's own is up in another scene, where it stays
       const away = Object.values(w.own[P.scene] || {}).filter(d => !up.includes(d)).map(d => ({ d, at: decorWhere(lay, d) })).find(x => x.at);
       const stays = away ? { dec: decOf(away.d), scene: away.at[0], title: sceneTitle(away.at[0], store.catalogue()) } : null;
       decorReset(next, decorLines.sceneBack(P.title, stays, Object.values(before).filter(d => !decorWhere(lay, d)).length));
     }
+    /* The trophies as earned, whatever the owner hung or put away; every other decoration stays as it
+       is. Where dc= sets the layout, those that would hang by themselves are placed by name. */
+    function decorEarned() {
+      const w = decorWorld(), was = entryOf(w.world), P = dc.P, left = decorate(was, { earned: true }, w), T = KW.bestiaryPage.WORDS;
+      const next = keepHook ? joined(left || { placed: {}, away: [] }, { placed: w.first, away: [] }) : left, then = w.first[P.scene] || {};
+      dc.from = 'dc|earned';
+      if (same(Object.assign({}, then, P.lay), then) && Object.keys(P.lay).length === Object.keys(then).length && same(was || null, next)) { dc.pick = null; dropNote(T.earnedSame); render(); return; }
+      decorReset(next, T.earned(Object.keys(then).length));
+    }
+    /* Every scene as the world sets it, with dc=, and the trophies as earned. */
+    const everyEntry = w => ({ placed: joined({ placed: w.own, away: [] }, { placed: w.first, away: [] }).placed });
+    const ownTrophies = w => { const t = partOf(entryOf(w.world), w, true); return t.away.length > 0 || Object.keys(t.placed).length > 0; };
     /* Asks whether to put every scene back, unless each is as the world sets it already. */
     function decorAsk() {
       const w = decorWorld(), was = entryOf(w.world);
-      dc.pick = null; dc.from = 'dc|every';
-      if (keepHook ? same(was, { placed: w.own }) : !was) dropNote(decorLines.everySame); else { dropNote(''); dc.ask = w.world; }
+      dc.pick = null; dc.from = 'dc|every'; dc.askWon = ownTrophies(w);
+      if (keepHook ? same(was, everyEntry(w)) : !was) dropNote(decorLines.everySame); else { dropNote(''); dc.ask = w.world; }
       render();
       // the safe answer takes the keyboard
       if (dc.ask) focusFirst(['dc|no']);
     }
-    const decorEvery = () => { const w = decorWorld(); decorReset(keepHook ? { placed: w.own } : null, decorLines.every); };
+    const decorEvery = () => { const w = decorWorld(); decorReset(keepHook ? everyEntry(w) : null, ownTrophies(w) ? decorLines.everyWon : decorLines.every); };
     /* The line for the item d in hand from the stores: where it may go, or why it may not. */
     const decorHand = (dec, title, places, lay) => { const room = decorRoom(places, lay, p => KW.pack.fitsPlace(dec, places[p])); return room === 'free' ? decorLines.chosen(dec) : decorLines.room(room, dec, title); };
     /* The scene without its decorations, as the Scenes page draws it, painted once and kept. */
@@ -2502,21 +2592,31 @@
       const W = KW.world;
       dc.P = null;
       if (!W || !W.status || !W.status.pack || !W.keep || typeof W.decorPlaces !== 'function') { box.appendChild(el('p', 'kws-line', decorLines.code)); return; }
-      const scenes = decorScenes(Object.keys(KW.scenes), n => W.decorPlaces(n));
-      if (!scenes.length) { box.appendChild(el('p', 'kws-line', decorLines.bare)); return; }
+      const scenes = decorScenes(Object.keys(KW.scenes), n => W.decorPlaces(n)), walled = hasWall();
+      // the trophy wall: the scene's trophy places closer to, with the trophies alone in the tray
+      if (dc.wall && !walled) { dc.wall = false; dc.pick = null; }
+      const wall = dc.wall, BP = KW.bestiaryPage, won = wall || walled ? W.keep.trophies : null;
+      if (!scenes.length && !wall) { box.appendChild(el('p', 'kws-line', decorLines.bare)); return; }
       const hooks = dc.hooks, w = decorWorld(), long = id => (typeof id === 'string' && id.indexOf('/') < 0 ? w.pack + '/' + id : id);
       dc.hooks = null;
       if (hooks && scenes.includes(hooks.scene)) dc.scene = hooks.scene;
-      if (!scenes.includes(dc.scene)) { const shown = KW.engine && KW.engine.scene ? KW.engine.scene() : ''; dc.scene = scenes.includes(shown) ? shown : scenes[0]; }
-      // a trophy place has no button, and the trophies in it are drawn and stay as they are
-      const scene = dc.scene, inScene = W.decorPlaces(scene), places = openPlaces(inScene), ids = Object.keys(places), title = sceneTitle(scene, store.catalogue()), all = W.keep.placed[scene] || {};
-      const lay = {}, trophies = [];
-      for (const p of Object.keys(all)) if (has(places, p)) lay[p] = all[p]; else trophies.push({ d: all[p], pl: inScene[p] });
-      const stores = W.keep.stores.filter(d => decOf(d)), at = d => ids.find(p => lay[p] === d) || null;
+      if (wall) dc.scene = won.scene;
+      else if (!scenes.includes(dc.scene)) { const shown = KW.engine && KW.engine.scene ? KW.engine.scene() : ''; dc.scene = scenes.includes(shown) ? shown : scenes[0]; }
+      // on the page itself a trophy place has no button, one door standing for them all, and on the
+      // wall no other place has; what is in those is drawn and stays as it is
+      const scene = dc.scene, inScene = W.decorPlaces(scene), places = wall ? Object.fromEntries(Object.entries(inScene).filter(([, pl]) => pl.kind === 'trophy')) : openPlaces(inScene);
+      const ids = Object.keys(places), title = wall ? 'The trophy wall' : sceneTitle(scene, store.catalogue()), all = W.keep.placed[scene] || {};
+      const lay = {}, others = [];
+      for (const p of Object.keys(all)) if (has(places, p)) lay[p] = all[p]; else others.push({ d: all[p], pl: inScene[p] });
+      const stores = (wall ? won.stores : W.keep.stores).filter(d => decOf(d)), at = d => ids.find(p => lay[p] === d) || null;
+      dc.key = keepNow();
+      // what is in hand, where it is now: another display may have moved it
+      if (dc.pick) { const from = at(dc.pick.id); if (from || stores.includes(dc.pick.id)) dc.pick.from = from; else { dc.pick = null; dc.note = ''; } }
+      const nameOf = d => decOf(d).name;
       // dp= chooses an item, as a tap would: one in the stores, or one up in this scene
       if (hooks && typeof hooks.pick === 'string') {
         const d = long(hooks.pick), from = at(d);
-        if (from || stores.includes(d)) { dc.pick = { id: d, from }; dropNote(from ? decorLines.picked(decOf(d), stores.length > 0) : decorHand(decOf(d), title, places, lay)); }
+        if (from || stores.includes(d)) { dc.pick = { id: d, from }; dropNote(wall ? (from ? BP.WORDS.picked(nameOf(d), stores.length > 0) : BP.WORDS.chosen(nameOf(d))) : from ? decorLines.picked(decOf(d), stores.length > 0) : decorHand(decOf(d), title, places, lay)); }
       }
       // over the scene, beside the realm's tabs where there are any, the line that says what to do or
       // what was done, so that it covers no place; its row is there whether or not it says anything
@@ -2526,31 +2626,37 @@
       const answer = (text, fn) => { const b = el('button', 'kws-btn', text); b.type = 'button'; b.dataset.focus = 'dc|' + text.toLowerCase(); b.addEventListener('click', fn); note.appendChild(b); };
       if (dc.ask) { answer('YES', decorEvery); answer('NO', () => { dc.ask = false; render(); }); } else note.appendChild(undoB);
       // the scene, at the largest size the stage holds, centred, its top at the stage's top
-      const stage = el('div', 'kdc-stage'), pic = el('div', 'kdc-pic'), cv = el('canvas');
+      const stage = el('div', 'kdc-stage' + (wall ? ' kbs-wall' : '')), pic = el('div', 'kdc-pic'), cv = el('canvas');
       cv.width = V.HW; cv.height = V.HH;
       pic.appendChild(cv); stage.appendChild(pic); box.appendChild(stage);
       // the bar: the scene's name between the arrows, the two resets under them, the tray beside
-      const bar = el('div', 'kdc-bar'), step = el('div', 'kdc-step'), row = el('div', 'kdc-steprow');
+      const bar = el('div', 'kdc-bar' + (wall ? ' kbs-wallbar' : '')), step = el('div', 'kdc-step'), row = el('div', 'kdc-steprow');
       const button = (cls, text, focus, label) => { const b = el('button', cls, text); b.type = 'button'; b.dataset.focus = 'dc|' + focus; if (label) b.setAttribute('aria-label', label); return b; };
       const turn = d => { dc.scene = scenes[(scenes.indexOf(scene) + d + scenes.length) % scenes.length]; dc.pick = null; dc.page = 0; dc.ask = false; dc.note = ''; render(); };
       const before = button('kws-btn', '◀', 'before', 'The scene before'), after = button('kws-btn', '▶', 'after', 'The next scene');
       before.addEventListener('click', () => turn(-1)); after.addEventListener('click', () => turn(1));
       const name = el('div', 'kdc-name');
-      name.appendChild(el('span', null, title.toUpperCase()));
+      name.appendChild(el('span', null, wall ? 'TROPHY WALL' : title.toUpperCase()));
       name.appendChild(el('small', null, ids.filter(p => !has(lay, p)).length + ' of ' + ids.length + ' free'));
-      row.append(before, name, after);
+      const back = button('kws-btn kbs-back', '◀ BACK', 'back', 'Back to ' + lower(sceneTitle(scene, store.catalogue())));
+      back.addEventListener('click', () => { leaveWall(); render(); });
+      if (wall) row.append(back, name); else row.append(before, name, after);
       const resets = el('div', 'kdc-resets'), one = button('kws-btn kdc-reset', 'AS THE WORLD SETS IT', 'reset', title + ' as the world sets it'), every = button('kws-btn kdc-reset kdc-every', 'EVERY SCENE', 'every', 'Every scene as the world sets it');
       one.addEventListener('click', decorScene); every.addEventListener('click', decorAsk);
-      resets.append(one, every); step.append(row, resets);
+      const earned = button('kws-btn kdc-reset', 'AS EARNED', 'earned', 'The trophies as earned, the first six up');
+      earned.addEventListener('click', decorEarned);
+      if (wall) resets.appendChild(earned); else resets.append(one, every);
+      step.append(row, resets);
       const tray = el('div', 'kdc-tray'), tl = el('div', 'kdc-tlabel'), tiles = el('div', 'kdc-tiles');
       tray.append(tl, tiles); bar.append(step, tray); box.appendChild(bar);
-      const rs = stage.getBoundingClientRect(), s = Math.max(0.1, Math.min(rs.width / V.HW, rs.height / V.HH));
-      Object.assign(pic.style, { width: V.HW * s + 'px', height: V.HH * s + 'px', left: (rs.width - V.HW * s) / 2 + 'px' });
+      const rs = stage.getBoundingClientRect(), whole = { x: 0, y: 0, w: V.HW, h: V.HH, s: Math.max(0.1, Math.min(rs.width / V.HW, rs.height / V.HH)) };
+      const view = wall ? BP.viewOf(scene, ids.map(p => placeBox(places[p])), rs.width, rs.height, TOUCH, [V.HW, V.HH]) : whole, s = view.s;
+      Object.assign(pic.style, { width: view.w * s + 'px', height: view.h * s + 'px', left: (rs.width - view.w * s) / 2 + 'px' });
       // the places: a button each, its touch area about the place's box
       const btns = {};
       ids.forEach((p, i) => {
         const pl = places[p], a = touchArea(pl, s), b = button('kdc-place', null, 'place.' + p), ring = el('i');
-        Object.assign(b.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+        Object.assign(b.style, { left: a.left - view.x * s + 'px', top: a.top - view.y * s + 'px', width: a.width + 'px', height: a.height + 'px' });
         Object.assign(ring.style, { left: a.inner.left + 'px', top: a.inner.top + 'px', width: a.inner.width + 'px', height: a.inner.height + 'px' });
         b.appendChild(ring);
         const what = () => (lay[p] ? { id: lay[p], from: p } : { place: p });
@@ -2558,11 +2664,12 @@
         b.addEventListener('click', e => { if (e.detail === 0) tap(what()); });
         pic.appendChild(b); btns[p] = { b, i, pl };
       });
+      if (walled && !wall && scene === won.scene) pic.appendChild(wallDoor(inScene, s, button));
       // the tray: the stores' label, or the button that puts a chosen placed item away; the tiles,
       // a page at a time, with arrows when they do not fit
       if (dc.pick && dc.pick.from) {
         const away = button('kws-btn kdc-away', 'PUT AWAY', 'away');
-        away.addEventListener('click', () => { const d = dc.pick.id; dc.pick = null; decorWrite({ away: d }, decorLines.away(decOf(d))); });
+        away.addEventListener('click', () => { const d = dc.pick.id; dc.pick = null; decorWrite({ away: d }, wall ? BP.WORDS.away(nameOf(d)) : decorLines.away(decOf(d))); });
         tl.classList.add('wide'); tl.appendChild(away);
         if (stores.length) tl.appendChild(el('span', null, 'or swap for'));
       } else {
@@ -2576,12 +2683,13 @@
       const arrow = (text, focus, label, d, off) => { const b = button('kws-btn kdc-page', text, focus, label); b.disabled = off; b.addEventListener('click', () => { dc.page += d; render(); }); return b; };
       if (pages > 1) arrows.appendChild(arrow('◀', 'less', 'The items before', -1, dc.page === 0));
       // everything up: said only of a world that owns something
-      if (!stores.length && w.free.length) tiles.appendChild(el('p', 'kws-line', decorLines.empty));
+      if (wall && !stores.length) tiles.appendChild(el('p', 'kws-line', Object.keys(lay).length ? BP.WORDS.empty : BP.WORDS.nothing));
+      else if (!stores.length && w.free.some(d => !w.isTrophy(d))) tiles.appendChild(el('p', 'kws-line', decorLines.empty));
       const tileEls = {};
       for (const d of stores.slice(dc.page * per, dc.page * per + per)) {
         const dec = decOf(d), t = button('kws-opt kdc-tile', null, 'tile.' + d), ch = el('span', 'chip'), c = el('canvas'), on = !!(dc.pick && dc.pick.id === d && !dc.pick.from);
         ch.appendChild(c); t.append(ch, el('span', 'name', dec.name));
-        t.setAttribute('aria-label', dec.name + ': it ' + decorKinds(dec.fits) + ', ' + boxWords(dec.box) + '.');
+        t.setAttribute('aria-label', wall ? dec.name + '.' : dec.name + ': it ' + decorKinds(dec.fits) + ', ' + boxWords(dec.box) + '.');
         t.setAttribute('aria-pressed', String(on)); if (on) t.classList.add('on');
         // with a placed item in hand, a tap on a tile swaps the two: one its place does not take is dimmed
         if (dc.pick && dc.pick.from && !w.fits(d, scene, dc.pick.from)) t.classList.add('nofit');
@@ -2590,14 +2698,41 @@
         tiles.appendChild(t); tileEls[d] = { t, c };
       }
       if (pages > 1) arrows.appendChild(arrow('▶', 'more', 'The next items', 1, dc.page === pages - 1));
-      dc.P = { scene, title, places, lay, trophies, btns, tiles: tileEls, tray, pic, cv, note, said, undoB, world: w.world, s, chip, stores: stores.length, helmet: r.values.display.helmet_indoors, fits: w.fits };
+      dc.P = { wall, view, scene, title, places, lay, others, btns, tiles: tileEls, tray, pic, cv, note, said, undoB, world: w.world, s, chip, stores: stores.length, helmet: r.values.display.helmet_indoors, fits: w.fits };
       // dg= holds an item at a point of the grid, as a drag would: one up in this scene, lifted from
       // its place, or one in the stores; a point off the grid is off the scene
       if (hooks && isObj(hooks.drag)) {
         const d = long(hooks.drag.id), from = at(d);
-        if (from || stores.includes(d)) { const pr = pic.getBoundingClientRect(); dc.pick = null; dc.drag = { id: d, from, target: undefined }; dragTo(pr.left + hooks.drag.x * s, pr.top + hooks.drag.y * s); }
+        if (from || stores.includes(d)) { const pr = pic.getBoundingClientRect(); dc.pick = null; dc.drag = { id: d, from, target: undefined }; dragTo(pr.left + (hooks.drag.x - view.x) * s, pr.top + (hooks.drag.y - view.y) * s); }
       }
       decorClasses(); sayDecor();
+    }
+    /* What the keep in use gives the Decorate page, as text: it is built again when that changes by
+       something other than the keep's own writes, such as a trophy earned. */
+    const keepNow = () => { const k = KW.world && KW.world.keep; return k ? JSON.stringify([k.world, k.placed, k.stores, k.trophies]) : ''; };
+    /* Whether the world in use has a trophy wall to show: places for them, and a household that has a
+       bestiary or has earned one. */
+    const hasWall = () => {
+      const R = realmIn(), k = KW.world && KW.world.keep;
+      return !!(KW.bestiaryPage && k && k.trophies && k.trophies.scene && R && (R.bestiary || (R.trophies || []).length));
+    };
+    /* Back from the wall to the page itself, with nothing in hand. */
+    function leaveWall() { if (dc.wall) { dc.wall = false; dc.pick = null; dc.page = 0; dc.note = ''; } }
+    /* Opens the Decorate page on the trophy wall, with the trophy d in hand or none. */
+    function openWall(d) {
+      rl.tab = 'decorate'; dc.wall = true; dc.hooks = d ? { pick: d } : null; dc.pick = null; dc.page = 0; dc.ask = ''; dc.note = '';
+      render();
+    }
+    /* The one button over the scene's trophy places, which are too small and too close together there
+       for a finger: the way to the trophy wall. */
+    function wallDoor(inScene, s, button) {
+      const boxes = Object.values(inScene).filter(pl => pl.kind === 'trophy').map(placeBox), side = (i, f) => f(...boxes.map(b => b[i])) * s;
+      const x0 = side(0, Math.min) - 8, y0 = side(1, Math.min) - 4, w = Math.max(TOUCH, side(2, Math.max) + 8 - x0), h = Math.max(TOUCH, side(3, Math.max) + 4 - y0);
+      const b = button('kdc-place kbs-door', null, 'wall', 'The trophy wall: choose which six hang');
+      Object.assign(b.style, { left: x0 + 'px', top: y0 + 'px', width: w + 'px', height: h + 'px' });
+      b.append(el('i'), el('span', null, 'TROPHY WALL ▸'));
+      b.addEventListener('click', () => openWall(null));
+      return b;
     }
     /* Each place's outline as what is in hand makes it (docs/display.md), its name for a screen reader, and
        the tray lit while a placed item is held off the scene. */
@@ -2608,7 +2743,8 @@
       for (const p of Object.keys(P.btns)) {
         const { b, i, pl } = P.btns[p], lifted = !!(dc.drag && dc.drag.from === p), free = !P.lay[p] || lifted, chosen = !dc.drag && dc.pick && dc.pick.from === p;
         b.className = 'kdc-place ' + (free ? 'free' : 'full');
-        if (id && free) b.classList.add(P.fits(id, P.scene, p) ? 'lit' : 'dim');
+        // on the trophy wall a full place takes the trophy in hand too
+        if (id && (free || (P.wall && hand.from !== p))) b.classList.add(P.fits(id, P.scene, p) ? 'lit' : 'dim');
         if (dc.drag && dc.drag.target === p) b.classList.add('target');
         if (chosen) b.classList.add('picked');
         b.setAttribute('aria-label', decorLines.place(P.title, i + 1, pl, free ? null : decOf(P.lay[p])));
@@ -2627,13 +2763,14 @@
     }
     /* The drag's item at the point (x, y) of the window: the nearest free place that takes it, from
        the middle of the item as it would stand there, anywhere on the scene; off the scene, 'away';
-       on the scene with no place that takes it, null. */
+       on the scene with no place that takes it, null. On the trophy wall the nearest place, free or
+       full. */
     function dragTo(x, y) {
       const P = dc.P, g = dc.drag;
       if (!P || !g) return;
       g.x = x; g.y = y;
-      const rc = P.pic.getBoundingClientRect(), gx = (x - rc.left) / P.s, gy = (y - rc.top) / P.s, dec = decOf(g.id);
-      const t = gx >= 0 && gy >= 0 && gx < V.HW && gy < V.HH ? snapPlace(P.places, dec.box, [gx, gy], p => (!P.lay[p] || p === g.from) && P.fits(g.id, P.scene, p)) : 'away';
+      const rc = P.pic.getBoundingClientRect(), gx = P.view.x + (x - rc.left) / P.s, gy = P.view.y + (y - rc.top) / P.s, dec = decOf(g.id), v = P.view;
+      const t = gx >= v.x && gy >= v.y && gx < v.x + v.w && gy < v.y + v.h ? snapPlace(P.places, dec.box, [gx, gy], p => (P.wall || !P.lay[p] || p === g.from) && P.fits(g.id, P.scene, p)) : 'away';
       if (t !== g.target) { g.target = t; decorClasses(); }
     }
     window.addEventListener('pointermove', e => {
@@ -2654,7 +2791,8 @@
     function drop() {
       const g = dc.drag, P = dc.P, dec = decOf(g.id);
       dc.drag = null;
-      if (g.target === 'away') { if (g.from) { decorWrite({ away: g.id }, decorLines.away(dec)); return; } }
+      if (g.target === 'away') { if (g.from) { decorWrite({ away: g.id }, P.wall ? KW.bestiaryPage.WORDS.away(dec.name) : decorLines.away(dec)); return; } }
+      else if (P.wall) { if (g.target && g.target !== g.from) { hangAt(g, g.target); return; } }
       else if (g.target) { if (g.target !== g.from) { decorWrite({ place: [P.scene, g.target, g.id] }, decorLines.up(dec, P.title, P.scene)); return; } }
       else dropNote(decorLines.room(decorRoom(P.places, P.lay, p => P.fits(g.id, P.scene, p)), dec, P.title));
       render();
@@ -2662,6 +2800,7 @@
     function tap(pr) {
       const P = dc.P;
       if (!P) return;
+      if (P.wall) { tapWall(pr); return; }
       if (pr.place) {
         // a free place: the item chosen goes up there, if the place takes it
         if (dc.pick) {
@@ -2681,6 +2820,22 @@
       else { dc.pick = { id: pr.id, from: pr.from }; dropNote(pr.from ? decorLines.picked(decOf(pr.id), P.stores > 0) : decorHand(decOf(pr.id), P.title, P.places, P.lay)); }
       render();
     }
+    /* Hangs the trophy in hand, { id, from }, in the place p of the wall, and says where each went: what
+       hung there goes to the place it came from, or to the stores. */
+    function hangAt(hand, p) {
+      const P = dc.P, T = KW.bestiaryPage.WORDS, now = decOf(hand.id).name, was = P.lay[p] ? decOf(P.lay[p]).name : '';
+      decorWrite({ swap: [P.scene, p, hand.id] }, !was ? T.up(now) : hand.from ? T.changed(now, was) : T.swapped(now, was));
+    }
+    /* A tap on the trophy wall: a trophy is taken in hand, and the next place tapped, free or full,
+       has it; with a hanging one in hand a trophy of the tray takes its place. The same one again is
+       put down. */
+    function tapWall(pr) {
+      const P = dc.P, T = KW.bestiaryPage.WORDS, at = pr.from || pr.place || null, hand = dc.pick;
+      if (at ? hand && hand.from !== at : hand && hand.from) { dc.pick = null; if (at) hangAt(hand, at); else hangAt({ id: pr.id, from: null }, hand.from); return; }
+      if (hand && (hand.from === at && (at || hand.id === pr.id))) { dc.pick = null; dc.note = ''; }
+      else if (pr.id) { dc.pick = { id: pr.id, from: pr.from }; dropNote(pr.from ? T.picked(decOf(pr.id).name, P.stores > 0) : T.chosen(decOf(pr.id).name)); }
+      render();
+    }
     /* Lets go of what is in hand: the drag, the item chosen, or the question asked. Returns whether
        anything was. */
     function letGo() {
@@ -2694,7 +2849,7 @@
     /* ---- Painting, every frame: the scene with what is up in it, the item a drag would put in a
        place at six tenths, the tiles and the item under the pointer. An item is drawn at one to the
        grid into a canvas of its own, then scaled. */
-    const scratch = document.createElement('canvas');
+    const scratch = document.createElement('canvas'), zoom = document.createElement('canvas');
     function drawItem(dec, x, y, t) { KW.pack.drawDecoration(dec, 'still', x, y, t, D); KW.pack.drawDecoration(dec, 'moving', x, y, t, D); }
     function itemCanvas(dec, t) {
       const [w, h] = dec.box;
@@ -2708,7 +2863,7 @@
        done for NOTE_MS, and else the last reset's, with its UNDO. */
     function sayDecor() {
       const P = dc.P;
-      const note = dc.ask ? decorLines.everyAsk : dc.note && (dc.pick || performance.now() - dc.noteAt < NOTE_MS) ? dc.note : '', u = note ? null : undoOf(keepKey(P.world)), text = note || (u ? u.text : '');
+      const note = dc.ask ? (dc.askWon ? decorLines.everyAskWon : decorLines.everyAsk) : dc.note && (dc.pick || performance.now() - dc.noteAt < NOTE_MS) ? dc.note : '', u = note ? null : undoOf(keepKey(P.world)), text = note || (u ? u.text : '');
       if (P.said.textContent !== text) { P.said.textContent = text; P.note.classList.toggle('on', !!text); }
       if (P.undoB.hidden !== !u) {
         P.undoB.hidden = !u;
@@ -2719,17 +2874,19 @@
     function paintDecor(ms) {
       const P = dc.P;
       if (!P || !P.cv.isConnected) { ghost.hidden = true; return; }
-      const t = ms / 1000, c = P.cv.getContext('2d'), g = dc.drag;
+      // the wall is the same picture, drawn whole and its part then enlarged, so that no seam shows
+      const t = ms / 1000, g = dc.drag, dpr = window.devicePixelRatio || 1, big = P.wall ? zoom : P.cv, c = big.getContext('2d');
+      if (P.wall && (big.width !== V.HW || big.height !== V.HH)) { big.width = V.HW; big.height = V.HH; }
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, V.HW, V.HH);
       c.drawImage(barePicture(P.scene, P.helmet), 0, 0);
       onGrid(c, () => {
-        for (const { d, pl } of P.trophies) {
+        for (const { d, pl } of P.others) {
           const dec = decOf(d), o2 = dec && KW.pack.decorOrigin(dec, pl);
           if (dec) try { drawItem(dec, o2[0], o2[1], t); } catch (e) { /* an item that throws is the scene's to report */ }
         }
         for (const p of Object.keys(P.lay)) {
           const dec = decOf(P.lay[p]);
-          if ((g && g.from === p) || !dec || !has(P.places, p)) continue;
+          if ((g && (g.from === p || g.target === p)) || !dec || !has(P.places, p)) continue;
           const o2 = KW.pack.decorOrigin(dec, P.places[p]);
           try { drawItem(dec, o2[0], o2[1], t); } catch (e) { /* as above */ }
         }
@@ -2739,7 +2896,12 @@
           try { drawItem(dec, o2[0], o2[1], t); } catch (e) { /* as above */ } finally { D.alpha(1); }
         }
       });
-      const dpr = window.devicePixelRatio || 1, n = Math.round(P.chip * dpr);
+      if (P.wall) {
+        const v = P.view, cw = Math.max(1, Math.round(v.w * v.s * dpr)), ch = Math.max(1, Math.round(v.h * v.s * dpr)), z = P.cv.getContext('2d');
+        if (P.cv.width !== cw || P.cv.height !== ch) { P.cv.width = cw; P.cv.height = ch; }
+        z.imageSmoothingEnabled = false; z.drawImage(big, v.x, v.y, v.w, v.h, 0, 0, cw, ch);
+      }
+      const n = Math.round(P.chip * dpr);
       for (const d of Object.keys(P.tiles)) {
         const cv = P.tiles[d].c, dec = decOf(d), [w, h] = dec.box, k = Math.min(1, (P.chip - 8) / Math.max(w, h));
         if (cv.width !== n) { cv.width = n; cv.height = n; cv.style.width = P.chip + 'px'; cv.style.height = P.chip + 'px'; }
@@ -2759,14 +2921,14 @@
       sayDecor();
     }
 
-    /* ---- The Realm entry: Decorate, Shop and Economy (docs/display.md, The Realm)
-       While the collector keeps a realm, the Decorate entry is the Realm, with three tabs: Decorate,
+    /* ---- The Realm entry: Decorate, Shop, Bestiary and Economy (docs/display.md, The Realm)
+       While the collector keeps a realm, the Decorate entry is the Realm, with four tabs: Decorate,
        the Decorate page as it was; Shop, the purse, the wish list, what is owned and what is struck
-       off; and Economy, the speed, whether the knight shops and every rate. With no realm it is
+       off; Bestiary, the creatures met and the trophies earned (bestiary.js); and Economy, the speed, whether the knight shops and every rate. With no realm it is
        Decorate alone, as before. o.realm() gives the realm in use (KW.state.realmOf's form), o.served()
        whether the bundled server keeps the settings, and o.buy({ id, buy }) posts an order, giving
        the server's status. */
-    const rl = { tab: 'decorate', answer: null, adv: false, held: null, step: null };
+    const rl = { tab: 'decorate', answer: null, adv: false, held: null, step: null, key: '' };
     const realmIn = () => (typeof o.realm === 'function' ? o.realm() : null);
     const realmOn = () => { const R = realmIn(); return !!(R && R.on); };
     const realmTab = () => (realmOn() ? rl.tab : 'decorate');
@@ -2854,15 +3016,27 @@
         const got = R.orders.find(x => x.id === a.id);
         if (got) a.state = got.result;
       }
-      if (st.open && st.page === 'decorate' && realmTab() !== 'decorate' && !rl.held && !rl.step) render();
+      if (!st.open || st.page !== 'decorate') return;
+      // only when what the page shows has changed, and never under a finger
+      if (decorOn() ? dc.P && dc.key !== keepNow() : rl.key !== realmKey()) redraw();
+    }
+    const realmKey = () => JSON.stringify([realmIn(), rl.answer && rl.answer.state]);
+    /* Builds the page again for news from outside it, once nothing is held: a button rebuilt between
+       a press and its click would lose the click, and a list rebuilt as it scrolls would stop. */
+    const SCROLL_MS = 300;
+    function redraw() {
+      if (!st.open || st.page !== 'decorate') return;
+      if (!st.finger && !dc.press && !rl.held && !rl.step && performance.now() - st.scrollAt >= SCROLL_MS) { render(); return; }
+      if (!st.due) { st.due = true; setTimeout(() => { st.due = false; redraw(); }, SCROLL_MS); }
     }
     function realmTabs(box) {
       const bar = el('div', 'krl-tabs');
       bar.setAttribute('role', 'tablist');
-      for (const [k, text] of [['decorate', 'DECORATE'], ['shop', 'SHOP'], ['economy', 'ECONOMY']]) {
+      for (const [k, text] of [['decorate', 'DECORATE'], ['shop', 'SHOP'], ['bestiary', 'BESTIARY'], ['economy', 'ECONOMY']]) {
+        if (k === 'bestiary' && !KW.bestiaryPage) continue;
         const b = el('button', 'kws-btn krl-tab' + (rl.tab === k ? ' on' : ''), text);
         b.type = 'button'; b.dataset.focus = 'rt|' + k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(rl.tab === k));
-        b.addEventListener('click', () => { rl.tab = k; render(); });
+        b.addEventListener('click', () => { rl.tab = k; leaveWall(); render(); });
         bar.appendChild(b);
       }
       box.appendChild(bar);
@@ -2961,6 +3135,18 @@
         list.appendChild(box);
       }
     }
+    /* The Bestiary tab: bestiary.js builds it, from the realm and what is drawn here. */
+    function buildBestiary(box, r) {
+      const W = KW.world, k = W && W.keep, look = r.values.look, wd = k ? store.catalogue().worlds[k.world] || {} : {}, pack = typeof wd.pack === 'string' ? wd.pack : 'kw.medieval', BP = KW.bestiaryPage;
+      const T = k && k.trophies ? k.trophies : { scene: null, hung: {}, stores: [] }, up = new Set(Object.values(T.hung).map(d => (decOf(d) || {}).milestone));
+      BP.build(box, realmIn(), {
+        el, decOf, drawnItem, pack, canHang: !!T.scene, trophy: id => (W && W.trophyOf ? W.trophyOf(id) : null), up: id => up.has(id),
+        foe: named('look', 'foe', look.foe), critter: named('look', 'critter', look.critter), foePicture: foePicture(look.foe), critterPicture: critterPicture(look.critter), own: id => BP.ownOf(pack, id),
+        kept(key, make) { const kk = key + '|' + look.foe + '|' + look.critter; if (!pics.has(kk)) pics.set(kk, make()); return pics.get(kk); },
+        lectern(cv) { let there = false; onGrid(cv.getContext('2d'), () => { there = !!(W && W.drawLectern && W.drawLectern(4, 4)); }); return there; },
+        wall: openWall
+      });
+    }
     /* The Decorate tab with d in hand, on the scene shown when a free place there takes d, or else on
        the first scene, in the page's order, that has one; with none free, on the scene shown. */
     function placeIt(d) {
@@ -2969,7 +3155,7 @@
       const shown = KW.engine && KW.engine.scene ? KW.engine.scene() : '';
       const room = sc => { const pl = W.decorPlaces(sc) || {}, lay = placed[sc] || {}; return Object.keys(pl).some(p => !lay[p] && w.fits(d, sc, p)); };
       const order = scenes.includes(shown) ? [shown].concat(scenes.filter(sc => sc !== shown)) : scenes;
-      dc.hooks = { scene: w ? order.find(room) || null : null, pick: d, drag: null }; rl.tab = 'decorate'; render();
+      dc.hooks = { scene: w ? order.find(room) || null : null, pick: d, drag: null }; rl.tab = 'decorate'; dc.wall = false; render();
     }
     /* The rates of the economy section: each its step, the source it is paid for, what it changes in
        plain words, and whether it multiplies the wage. */
@@ -3042,7 +3228,7 @@
       const v = o.info ? o.info().view : null;
       if (!src || !v || !Array.isArray(v.sources)) return true;
       const names = v.sources.map(s => s.name);
-      if (src === 'imports') return ['sonarr', 'radarr', 'lidarr', 'imports'].some(n => names.includes(n));
+      if (src === 'imports') return names.some(n => ['sonarr', 'radarr', 'lidarr'].includes(n) || /^imports(:|$)/.test(n));
       if (src === 'device') return names.some(n => n.indexOf('device:') === 0);
       return names.includes(src);
     }
@@ -3105,6 +3291,8 @@
       const head = rl.tab === 'decorate' ? el('div', 'kdc-head') : null;
       if (head) box.appendChild(head);
       realmTabs(head || box);
+      rl.key = realmKey();
+      if (rl.tab === 'bestiary' && KW.bestiaryPage) { buildBestiary(box, r); return; }
       if (rl.tab === 'shop') buildShop(box, r);
       else if (rl.tab === 'economy') buildEconomy(box, r);
       else buildDecorate(box, prev, r, head);
@@ -3116,9 +3304,9 @@
     const PAGES = {
       world: { label: 'World', build: buildWorld },
       // the whole page, a scene that takes the room it has: no list that scrolls and no preview;
-      // while the collector keeps a realm, the Realm, whose Shop and Economy tabs are lists
+      // while the collector keeps a realm, the Realm, whose other three tabs are lists
       decorate: { label: () => (realmOn() ? 'Realm' : 'Decorate'), whole: () => realmTab() === 'decorate',
-        scope: () => (realmTab() === 'shop' ? 'Prices are the packs\'. Bought is owned for good, in every world.' : realmTab() === 'decorate' && keepHook ? decorLines.hook : ''), build: buildRealm },
+        scope: () => (realmTab() === 'shop' ? 'Prices are the packs\'. Bought is owned for good, in every world.' : realmTab() === 'bestiary' && !st.unsaved ? KW.bestiaryPage.WORDS.scope : realmTab() === 'decorate' && keepHook ? decorLines.hook : ''), build: buildRealm },
       knight: { label: () => pageLabel('knight'), build(list, prev, r) {
         const pack = K.basePack(), cat = store.catalogue();
         if (!pack) list.appendChild(el('p', 'kws-line', 'The knight is drawn from code, which has only the default look: the base pack could not be used (see Status). Choices made here are kept and show once it can.'));
@@ -3363,7 +3551,7 @@
     const labelText = p => (typeof p.label === 'function' ? p.label() : p.label);
     for (const [k, p] of Object.entries(PAGES)) {
       const b = el('button', '', labelText(p)); b.type = 'button'; b.dataset.page = k;
-      b.addEventListener('click', () => { st.page = k; st.notes = {}; render(); });
+      b.addEventListener('click', () => { st.page = k; st.notes = {}; leaveWall(); render(); });
       rail.appendChild(b);
     }
 
@@ -3436,13 +3624,17 @@
 
     /* ---- Opening, closing, the idle close */
     let idleTimer = 0;
+    // a trophy waits to be hung until the wall can be seen (KW.world, the moment a trophy is hung)
+    const covered = on => { if (KW.world) KW.world.covered = on; };
     const touch = () => { st.lastTouch = performance.now(); };
     function open(page) {
-      // set=shop and set=economy open the Realm entry on that tab
-      if (page === 'shop' || page === 'economy') { st.page = 'decorate'; rl.tab = page; } else if (page && PAGES[page]) st.page = page;
+      // set=shop, set=bestiary and set=economy open the Realm entry on that tab, and set=wall its
+      // Decorate page on the trophy wall
+      if (page === 'shop' || page === 'economy' || (page === 'bestiary' && KW.bestiaryPage)) { st.page = 'decorate'; rl.tab = page; }
+      else if (page === 'wall') { st.page = 'decorate'; rl.tab = 'decorate'; } else if (page && PAGES[page]) st.page = page;
       // the Decorate page opens on the scene shown, nothing in hand
-      Object.assign(dc, { scene: null, pick: null, drag: null, press: null, page: 0, note: '', ask: false });
-      st.notes = {}; st.undos = {}; st.open = true; changed = false; kws.hidden = false; hideCue(); touch(); render();
+      Object.assign(dc, { scene: null, wall: page === 'wall', pick: null, drag: null, press: null, page: 0, note: '', ask: false });
+      st.notes = {}; st.undos = {}; st.open = true; changed = false; covered(true); kws.hidden = false; hideCue(); touch(); render();
       // once opened on this display, a tap no longer says how to reach the screen (main.js)
       markOpened(() => window.localStorage);
       clearInterval(idleTimer); idleTimer = setInterval(idleTick, 250);
@@ -3451,7 +3643,7 @@
     }
     function close() {
       letStep(); dc.drag = null; dc.press = null; ghost.hidden = true;
-      st.open = false; kws.hidden = true; clearInterval(idleTimer); if (kws.contains(document.activeElement)) document.activeElement.blur();
+      st.open = false; kws.hidden = true; covered(false); clearInterval(idleTimer); if (kws.contains(document.activeElement)) document.activeElement.blur();
       if (changed) { changed = false; location.reload(); }
     }
     function idleTick() {
@@ -3466,7 +3658,13 @@
     $('kws-done').addEventListener('click', close);
     kws.addEventListener('pointerdown', touch, true);
     kws.addEventListener('wheel', touch, { passive: true, capture: true });
-    kws.addEventListener('scroll', touch, true);
+    kws.addEventListener('scroll', () => { touch(); st.scrollAt = performance.now(); }, true);
+    // whether a finger or the mouse's button is down on the screen (redraw): a finger that scrolls has
+    // its pointer taken by the browser and is lifted with its touch
+    kws.addEventListener('pointerdown', () => { st.finger = true; }, true);
+    window.addEventListener('pointerup', () => { st.finger = false; });
+    window.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') st.finger = false; });
+    for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (!e.touches || !e.touches.length) st.finger = false; });
     // Escape lets go of an item in hand on the Decorate page, and else closes the screen
     document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !(decorOn() && letGo())) close(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (st.open) render(); });
