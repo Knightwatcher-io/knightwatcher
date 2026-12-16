@@ -39,13 +39,7 @@ HUNG = {
     ],
     "knight": {"medieval": {"camp": {"decor2": TANKARD}}},
 }
-SHOWN = {
-    "on": False,
-    "owned": [TANKARD, BIRDCAGE],
-    "bought": HUNG["owned"],
-    "knight": HUNG["knight"],
-    "trophies": [],
-}
+SHOWN = {"on": False, "owned": [TANKARD, BIRDCAGE], "knight": HUNG["knight"], "trophies": []}
 
 
 class WishListTest(unittest.TestCase):
@@ -312,9 +306,7 @@ class EarningTest(Harness):
             self.assertEqual(len(reads), 1, "read once while the file stands")
             # replaced by hand: read again
             self.seed(412)
-            self.assertEqual(
-                self.poll(), {"on": False, "owned": [], "bought": [], "knight": {}, "trophies": []}
-            )
+            self.assertEqual(self.poll(), {"on": False, "owned": [], "knight": {}, "trophies": []})
             self.poll()
             self.assertEqual(len(reads), 2)
         os.remove(os.path.join(self.var, realm_file.FILE))
@@ -330,7 +322,7 @@ class EarningTest(Harness):
         purse = s["purse"]
         self.off()
         # at once, on the first poll with it off
-        kept = {k: s[k] for k in ("owned", "bought", "knight", "trophies")}
+        kept = {k: s[k] for k in ("owned", "knight", "trophies")}
         self.assertEqual(self.poll(), {"on": False, **kept})
         before = self.stat()
         for _ in range(3):

@@ -366,7 +366,6 @@ ignore_sources = []
 # [realm]
 # enabled = true              # false turns the realm off: no tally on the wall, no earning, no shop
 # open = false                # true makes every item free to place; nothing is bought
-# report = true               # false: no report of the night from waking until noon
 
 # Devices: machines on the network, each drawn as a prop in the scene that changes when
 # its machine has been silent for its down_after_s. Remove the "# " before a setting to use it.

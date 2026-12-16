@@ -21,7 +21,6 @@ page.
 | `/version.json` | the page's version, which open displays check every five minutes | `no-cache` |
 | the page's other files | scripts, styles, the font, the icons, the packs that ship with the page | a year when the address carries `?v=`, as the stamped page's addresses do; `no-cache` otherwise |
 | `/data/state.json` | the collector's latest state file | `no-cache` |
-| `/data/chronicle.json` | the realm's closed days, the collector's copy of the chronicle ([state.md](./state.md#the-chronicle)); `404` until the first one closes | never kept (`no-store`) |
 | `/data/packs/<name>.json` | the packs in the `packs` folder of the collector's output folder, `index.json` among them, each by a plain name | `no-cache` |
 | `/api/settings` | the shared settings: `GET` and `PUT` | `no-cache` |
 | `/api/displays` | where each page posts its display id: `POST` alone | never kept (`no-store`) |
@@ -44,11 +43,11 @@ image therefore reloads open displays within five minutes, as a deploy does. The
 page's files into memory once at start and looks each address up by name, so no form of `../`
 can reach a file outside them.
 
-**The collector's output** is its output folder, mounted read-only. Only `state.json`,
-`chronicle.json` and the `.json` files of `packs/` with a plain name (letters, digits, `.`, `_` and
-`-`, not starting with a dot) are served; a link, a folder, a file over 4 MiB and anything else in
-the folder are not. The server reads each afresh, since the collector rewrites `state.json`. The
-packs in `packs/` are put there by hand: the collector does not download any
+**The collector's output** is its output folder, mounted read-only. Only `state.json` and the
+`.json` files of `packs/` with a plain name (letters, digits, `.`, `_` and `-`, not starting with a
+dot) are served; a link, a folder, a file over 4 MiB and anything else in the folder are not. The
+server reads each afresh, since the collector rewrites `state.json`. The packs in `packs/` are
+put there by hand: the collector does not download any
 ([library.md](./library.md#downloaded-packs)).
 
 **Content types** are set by extension: `text/html`, `text/javascript` and `text/css` with
@@ -388,9 +387,9 @@ walls set them.
 ### The realm file
 
 The realm file, `realm.json`, is the collector's: the purse, renown, the items owned, the knight's
-placements, the bestiary, the trophies and the diary, in its state folder, which the server does not
-mount ([collector.md](./collector.md)). The collector writes a copy to its output folder each time
-it writes the file, and `GET /api/admin/realm` answers that copy, read afresh, as a download.
+placements, the bestiary and the trophies, in its state folder, which the server does not mount
+([collector.md](./collector.md)). The collector writes a copy to its output folder each time it
+writes the file, and `GET /api/admin/realm` answers that copy, read afresh, as a download.
 
 A restore or a reset reaches the collector through `realm-admin.json` in the server's folder,
 written whole, to a temporary name, renamed into place, mode 640, with a new id each time:
@@ -412,8 +411,7 @@ has not applied, copies its file as it stands to `realm.previous.json` in its st
 the restored realm or an empty one in place, and answers in the state file's `realm.admin`,
 `{"id": ..., "ok": true}`, or `ok: false` with the reason ([state.md](./state.md#fields)). A second
 action sent before the collector applied the first replaces it. A reset clears the purse, every
-crown earned, renown, the items owned, the knight's placements, the trophies, the bestiary and the
-diary, and sets the chronicle aside as `chronicle.previous.json` beside it; the
+crown earned, renown, the items owned, the knight's placements, the trophies and the bestiary; the
 keep and the wish list are shared settings and stay. A restore of a file from before the bestiary
 clears the last two as well. To undo a restore or a reset, restore `realm.previous.json`, copied out
 of the collector's state folder. `collector/realm/file.py` holds both files' forms, and the server
@@ -648,7 +646,7 @@ changes how the knight looks, the words' size and clock, the quiet scenes and wh
 play, for every display, and also the realm's rates and its wish list: what the knight earns and
 what he buys. A `POST` to `/api/realm/buy`, open in the same way, spends the realm's crowns on an
 item, if the collector finds the purse covers it. Neither needs a password, as the look needs none:
-the realm holds no real money, and its switches are set in
+the realm holds no real money, and its two switches, on and everything open, are set in
 `config.toml` or behind the admin password, never from a wall. Neither can change a source, a
 threshold, a device or a credential. A `POST` to `/api/displays`, open in the same way, records an
 id as seen and nothing else: at most it can add to the count of displays the collector sends, up
@@ -718,8 +716,7 @@ python3 -m unittest discover -s tests/server -v
 ```
 
 `tests/server/test_server.py` runs the server on the loopback with an invented page and output
-folder, and checks the types, the caching, the conditional requests, the chronicle served under
-`no-store` and not when it is missing, too large, a link or a folder, that no folder is listed, a
+folder, and checks the types, the caching, the conditional requests, that no folder is listed, a
 list of attempts to reach outside the served files (`/../`, encoded dots and slashes, a link, the
 collector's memory, the settings file itself), every refusal of a write above, that a refused
 value gets the same words `config.toml` gets, the world, its parts and long names taken, the

@@ -385,7 +385,7 @@
     display: 'How every display shows the words. The same settings as each wall\'s settings screen.',
     quiet: 'The scenes that take turns while all is quiet, for every display. The same settings as each wall\'s settings screen.',
     scenes: 'Where the knight acts out the conditions that more than one scene can play. The same settings as each wall\'s settings screen.',
-    realm: 'The knight\'s purse and shop. The knight earns crowns by keeping watch and buys from the wish list; the owner buys from a wall. The three switches are the collector\'s, set in config.toml or here and never on a wall. The rates are shared settings, saved for the whole household as the household look is, and the collector earns at them from its next poll.',
+    realm: 'The knight\'s purse and shop. The knight earns crowns by keeping watch and buys from the wish list; the owner buys from a wall. The two switches are the collector\'s, set in config.toml or here and never on a wall. The rates are shared settings, saved for the whole household as the household look is, and the collector earns at them from its next poll.',
     env: 'What .env holds, by name. Its values never reach this page: the credentials go to the collector alone, and the admin page is told only whether each is there. Change .env beside compose.yaml, then run docker compose up -d.'
   };
 
@@ -929,7 +929,7 @@
     return c;
   }
   function fileCard() {
-    const c = card('The realm file', 'realm.json', 'The purse, renown, the items owned, the trophies and the bestiary are kept by the collector in realm.json in its state folder, with a copy in its output folder for the download. Before a restore or a reset it keeps the file it replaces as realm.previous.json in its state folder: to undo one, restore that file here. The chronicle of past days is a file of its own and is not in the download: a reset starts it again too and keeps the old one as chronicle.previous.json in the state folder.');
+    const c = card('The realm file', 'realm.json', 'The purse, renown, the items owned, the trophies and the bestiary are kept by the collector in realm.json in its state folder, with a copy in its output folder for the download. Before a restore or a reset it keeps the file it replaces as realm.previous.json in its state folder: to undo one, restore that file here.');
     const r = realmNow(), there = !!(r && r.on !== false && typeof r.purse === 'number'), acts = el('div', 'backrow acts-row');
     if (refusedHere('realm')) acts.appendChild(msgBox());
     const dl = el('a', 'btn line', 'Download the realm'); dl.setAttribute('download', '');
@@ -986,7 +986,7 @@
     } else if (a.step === 1) {
       d.setAttribute('aria-label', 'Reset the realm');
       dh.appendChild(el('h2', '', 'Reset the realm?')); d.appendChild(dh);
-      d.appendChild(el('p', '', 'The purse, renown, every item bought, the trophies and the bestiary are cleared. Download the realm first to keep a copy of them. The chronicle of past days starts again too: it is not in the download, and the collector keeps the old one as chronicle.previous.json in its state folder.'));
+      d.appendChild(el('p', '', 'The purse, renown, every item bought, the trophies and the bestiary are cleared. Download the realm first to keep them.'));
       df.appendChild(btn('btn danger', 'Reset the realm...', () => { st.realmAsk = { kind: 'reset', step: 2 }; render(); }));
       df.appendChild(cancel);
     } else {

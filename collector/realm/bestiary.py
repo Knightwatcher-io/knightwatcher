@@ -241,11 +241,6 @@ def shown(book: Mapping[str, Any], reach: Mapping[str, bool]) -> dict[str, Any]:
     }
 
 
-def flies(book: Mapping[str, Any] | None) -> int:
-    """The adverts blocked that the bestiary has counted, for the diary."""
-    return book["met"].get("fly", {}).get("count", 0) if book else 0
-
-
 def trophies(book: Mapping[str, Any] | None) -> list[dict[str, str]]:
     """state.json's realm.trophies: the milestones earned and when, in the order earned."""
     return [{"id": t["id"], "at": t["at"]} for t in book["trophies"]] if book else []
@@ -258,9 +253,9 @@ def mend(value: Any) -> tuple[dict[str, Any] | None, list[str]]:
     not whole."""
     if (
         not isinstance(value, dict)
-        or not is_time(value.get("since"))
-        or not is_time(value.get("last"))
-        or not is_writable(value)
+        or not _ts(value.get("since"))
+        or not _ts(value.get("last"))
+        or not _writable(value)
     ):
         return None, [STARTS_AGAIN]
     out, said = dict(value), []
@@ -277,7 +272,7 @@ def mend(value: Any) -> tuple[dict[str, Any] | None, list[str]]:
             said.append(f"bestiary.met.{creature[:20]} is not a creature met")
 
     flies = value.get("flies")
-    if "flies" not in value or not (flies is None or is_whole(flies)):
+    if "flies" not in value or not (flies is None or _whole(flies)):
         said.append("bestiary.flies is not null or a whole number from 0")
         out["flies"] = None
 
@@ -285,7 +280,7 @@ def mend(value: Any) -> tuple[dict[str, Any] | None, list[str]]:
         given = value.get(part)
         out[part] = dict(given) if isinstance(given, dict) else {}
         for name in names:
-            if not is_whole(out[part].get(name)):
+            if not _whole(out[part].get(name)):
                 said.append(f"bestiary.{part}.{name} is not a whole number from 0")
                 out[part][name] = 0
 
@@ -300,7 +295,7 @@ def mend(value: Any) -> tuple[dict[str, Any] | None, list[str]]:
     out["trophies"] = []
     for i, entry in enumerate(given):
         mid = entry.get("id") if isinstance(entry, dict) else None
-        if not is_milestone(mid) or mid in had or not is_time(entry.get("at")):
+        if not is_milestone(mid) or mid in had or not _ts(entry.get("at")):
             said.append(f"bestiary.trophies[{i}] is not a milestone and when")
         else:
             had.add(mid)
@@ -343,11 +338,11 @@ def _reached(book: Mapping[str, Any]) -> dict[str, int]:
     }
 
 
-def is_whole(value: Any, low: int = 0, high: int = MOST) -> bool:
+def _whole(value: Any, low: int = 0, high: int = MOST) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
 
 
-def is_time(value: Any) -> bool:
+def _ts(value: Any) -> bool:
     """A UTC timestamp as text.iso writes one, of a moment there is."""
     try:
         return isinstance(value, str) and text.iso(text.parse_iso(value)) == value
@@ -355,7 +350,7 @@ def is_time(value: Any) -> bool:
         return False
 
 
-def is_date(value: Any) -> bool:
+def _date(value: Any) -> bool:
     try:
         return isinstance(value, str) and dt.date.fromisoformat(value).isoformat() == value
     except ValueError:
@@ -363,24 +358,24 @@ def is_date(value: Any) -> bool:
 
 
 def _met_ok(creature: str, entry: Any) -> bool:
-    if not isinstance(entry, dict) or not is_time(entry.get("first")):
+    if not isinstance(entry, dict) or not _ts(entry.get("first")):
         return False
-    if not is_whole(entry.get("count"), 1):
+    if not _whole(entry.get("count"), 1):
         return False
     return creature not in SPELLS or (
-        isinstance(entry.get("up"), bool) and is_whole(entry.get("gone_s"), 0, APART_S)
+        isinstance(entry.get("up"), bool) and _whole(entry.get("gone_s"), 0, APART_S)
     )
 
 
 def _day_ok(day: Any) -> bool:
     return (
         isinstance(day, dict)
-        and is_date(day.get("day"))
+        and _date(day.get("day"))
         and all(isinstance(day.get(flag), bool) for flag in DAY_FLAGS)
     )
 
 
-def is_writable(value: Any, depth: int = _DEPTH) -> bool:
+def _writable(value: Any, depth: int = _DEPTH) -> bool:
     """Whether a value read from JSON can be written again: its text is UTF-8, and it is nested no
     deeper than depth. The realm file is written whole, so one part that cannot be would keep the
     purse from the disk."""
@@ -390,9 +385,7 @@ def is_writable(value: Any, depth: int = _DEPTH) -> bool:
         except UnicodeEncodeError:
             return False
     elif isinstance(value, dict):
-        return depth > 0 and all(
-            is_writable(k) and is_writable(v, depth - 1) for k, v in value.items()
-        )
+        return depth > 0 and all(_writable(k) and _writable(v, depth - 1) for k, v in value.items())
     elif isinstance(value, list):
-        return depth > 0 and all(is_writable(v, depth - 1) for v in value)
+        return depth > 0 and all(_writable(v, depth - 1) for v in value)
     return True

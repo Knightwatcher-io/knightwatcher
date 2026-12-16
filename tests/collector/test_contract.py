@@ -8,7 +8,7 @@ import re
 import unittest
 
 from collector import contract
-from collector.realm import bestiary, chronicle
+from collector.realm import bestiary
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -190,11 +190,6 @@ class DevicesContractTest(unittest.TestCase):
         self.assertTrue(any("quiet_parts" in d for d in documents))
         self.assertTrue(any(d.get("realm", {}).get("owned") for d in documents))
         self.assertTrue(any(d.get("realm", {}).get("trophies") for d in documents))
-        others = [json.loads(b) for b in re.findall(r"```json\n(.*?)\n```", doc, re.S)]
-        reports = [d for d in others if "woke" in d]
-        self.assertEqual([contract._realm_report(r) for r in reports], [[]])
-        books = [json.dumps(d).encode() for d in others if "months" in d]
-        self.assertEqual([chronicle.parse(b)[1:] for b in books], [("ok", [])])
         typed = {e["type"] for d in documents for e in d["events"] if "parts" in e}
         self.assertEqual(typed, set(contract.EVENT_PARTS))
 
@@ -734,10 +729,6 @@ REALM = {
     "ledger": {"total": "412", "rate": "+14/h"},
     "renown": {"score": 32, "days": 3, "fixes": 2},
     "owned": ["kw.medieval/tankard", "kw.medieval/birdcage"],
-    "bought": [
-        {"item": "kw.medieval/tankard", "at": "2026-12-20T20:51:14Z", "by": "knight"},
-        {"item": "kw.medieval/birdcage", "at": "2026-12-21T09:12:40Z", "by": "owner"},
-    ],
     "knight": {"medieval": {"camp": {"decor2": "kw.medieval/tankard"}}},
     "wish": {"item": "kw.medieval/pennant", "price": 150},
     "today": {"crowns": 202, "wages": 196},
@@ -760,37 +751,6 @@ REALM = {
         {"id": "goblin.1", "at": "2026-12-20T19:02:31Z"},
         {"id": "ghost.1", "at": "2026-12-22T03:11:50Z"},
     ],
-    "report": {
-        "from": "2026-12-22T23:00:00Z",
-        "woke": "2026-12-23T07:00:00Z",
-        "until": "2026-12-23T12:00:00Z",
-        "tally": {
-            "goblins": 4,
-            "flies": 310,
-            "crates": 2,
-            "backups": 1,
-            "streams": 1,
-            "crowns": 96,
-        },
-        "faults": [
-            {
-                "id": "wan_down",
-                "level": "critical",
-                "from": "2026-12-23T02:10:00Z",
-                "to": "2026-12-23T02:35:00Z",
-            },
-            {"id": "check", "level": "warning", "from": "2026-12-23T05:00:00Z"},
-        ],
-        "more": 0,
-    },
-    "today_tally": {
-        "goblins": 0,
-        "flies": 41,
-        "crates": 0,
-        "backups": 0,
-        "streams": 0,
-        "crowns": 9,
-    },
 }
 
 
@@ -813,10 +773,7 @@ class RealmContractTest(unittest.TestCase):
         self.assertEqual(broken(lambda s: s.update(realm=alone)), [])
         self.assertEqual(
             broken(lambda s: s.update(realm={"on": False, "purse": 3})),
-            [
-                "realm is off and has a key other than on, orders, owned, bought, knight and "
-                "trophies"
-            ],
+            ["realm is off and has a key other than on, orders, owned, knight and trophies"],
         )
         self.assertEqual(
             realm(lambda r: r.pop("wish")),
@@ -828,31 +785,23 @@ class RealmContractTest(unittest.TestCase):
             return broken(lambda s: s.update(realm={"on": False, **more}))
 
         owned, knight, trophies = REALM["owned"], REALM["knight"], REALM["trophies"]
-        bought = REALM["bought"]
-        whole = {"owned": owned, "bought": bought, "knight": knight, "trophies": trophies}
-        self.assertEqual(off(**whole, orders=[]), [])
-        self.assertEqual(off(owned=[], bought=[], knight={}, trophies=[]), [])
-        part = "realm is off and gives owned, bought, knight and trophies in part"
+        self.assertEqual(off(owned=owned, knight=knight, trophies=trophies, orders=[]), [])
+        self.assertEqual(off(owned=[], knight={}, trophies=[]), [])
+        part = "realm is off and gives owned, knight and trophies in part"
         self.assertEqual(off(owned=owned), [part])
         self.assertEqual(off(trophies=trophies), [part])
-        self.assertEqual(off(owned=owned, knight=knight, trophies=trophies), [part])
+        self.assertEqual(off(owned=owned, knight=knight), [part])
         # each checked as with the realm on
         self.assertEqual(
-            off(
-                owned=["a tankard"],
-                bought=[],
-                knight={"medieval": {"camp": []}},
-                trophies=["ghost.1"],
-            ),
+            off(owned=["a tankard"], knight={"medieval": {"camp": []}}, trophies=["ghost.1"]),
             [
                 "realm.owned is not a list of long names",
-                "realm.bought is not realm.owned",
                 "realm.knight is not placements of long names by world, scene and place",
                 "realm.trophies[0] is not a milestone and when it was earned",
             ],
         )
         self.assertEqual(
-            off(owned=[owned[0], owned[0]], bought=[bought[0]] * 2, knight=knight, trophies=[]),
+            off(owned=[owned[0], owned[0]], knight=knight, trophies=[]),
             ["realm.owned lists an item twice"],
         )
 
@@ -947,69 +896,12 @@ class RealmContractTest(unittest.TestCase):
                 rate,
             )
 
-    def test_the_nights_report_and_the_days_tally(self):
-        night = "realm.report is not null or a night, its tally and its faults"
-        times = "realm.report's from, woke and until are not UTC timestamps in order"
-        counts = "realm.report.tally is not the six counts, whole numbers from 0"
-        fault = "realm.report.faults[0] is not a fault's id, level and times"
-        today = "realm.today_tally is not the six counts, whole numbers from 0"
-
-        def n(change):
-            return lambda r: change(r["report"])
-
-        def f(**more):
-            return lambda r: r["report"]["faults"][0].update(more)
-
-        for change, problem in (
-            (lambda r: r.update(report={}), night),
-            (n(lambda n: n.update(cut=False)), night),
-            (n(lambda n: n.update(note="x")), night),
-            (n(lambda n: n.update(woke="07:00")), times),
-            (n(lambda n: n.update(until=n["woke"])), times),
-            (n(lambda n: n["tally"].pop("flies")), counts),
-            (n(lambda n: n["tally"].update(wages=3)), counts),
-            (n(lambda n: n.update(more=-1)), "realm.report.more is not a whole number from 0"),
-            (
-                n(lambda n: n.update(faults=n["faults"] * 13)),
-                "realm.report.faults is not a list of at most 24",
-            ),
-            (f(id="check:raid"), fault),
-            (f(level="work"), fault),
-            (f(detail="203.0.113.7"), fault),
-            (f(to=None), fault),
-            (f(to="2026-12-23T02:09:59Z"), fault),
-            (f(cut=False), fault),
-            (lambda r: r["today_tally"].update(goblins=-1), today),
-            (lambda r: r.update(today_tally=None), today),
-        ):
-            with self.subTest(problem=problem):
-                self.assertEqual(realm(change), [problem])
-        self.assertEqual(realm(lambda r: r.update(report=None)), [])
-        self.assertEqual(realm(n(lambda n: n.update(cut=True))), [])
-        self.assertEqual(realm(f(cut=True)), [])
-
     def test_each_field(self):
-        def owns(item):
-            def change(r):
-                r["owned"].append(item)
-                r["bought"].append({"item": item, "at": "2026-12-22T09:00:00Z", "by": "owner"})
-
-            return change
-
         for change, problem in (
             (lambda r: r.update(purse=-1), "realm.purse is not a whole number from 0"),
             (lambda r: r.update(earned=1.5), "realm.earned is not a whole number from 0"),
-            (owns("a tankard"), "realm.owned is not a list of long names"),
-            (owns("kw.medieval/tankard"), "realm.owned lists an item twice"),
-            (lambda r: r["owned"].pop(), "realm.bought is not realm.owned"),
-            (
-                lambda r: r["bought"][0].pop("at"),
-                "realm.bought is not a list of items, when and by whom each was bought",
-            ),
-            (
-                lambda r: r["bought"][0].update(by="the cat"),
-                "realm.bought is not a list of items, when and by whom each was bought",
-            ),
+            (lambda r: r["owned"].append("a tankard"), "realm.owned is not a list of long names"),
+            (lambda r: r["owned"].append(r["owned"][0]), "realm.owned lists an item twice"),
             (
                 lambda r: r["knight"]["medieval"]["camp"].update(decor1="tankard"),
                 "realm.knight is not placements of long names by world, scene and place",
