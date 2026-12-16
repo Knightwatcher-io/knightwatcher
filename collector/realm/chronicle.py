@@ -3,11 +3,12 @@ month for good.
 
     {"v": 1, "since": "2026-01-11",
      "days": [{"day": "2026-03-13", "tally": {...}, "faults": [...], "more": 0}],
-     "months": [{"month": "2025-02", "days": 28, "tally": {...}, "faults": 6, "down_s": 5400}]}
+     "months": [{"month": "2025-02", "days": 28, "tally": {...}, "faults": 6, "down_s": 5400}],
+     "left": ["2025-03-12"]}
 
 It is a file of its own in the collector's state folder, since the realm file is written every
 minute and read whole, with a copy in the output folder for the page. A day is as
-collector/realm/diary.py closes it. since is the first day ever kept.
+collector/realm/diary.py closes it, and the days stand by date. since is the earliest day ever kept.
 
 The newest DAYS days are kept whole, fewer only when the file would pass MAX_FILE. A day that leaves
 is added to its month's line:
@@ -15,13 +16,15 @@ is added to its month's line:
   days    the days that have left
   tally   the sum of their tallies
   faults  each fault once, on the last day that has it, and those a full day left out
-  down_s  the seconds with a critical fault up, overlaps counted once, each day giving only the
-          part that lies in it
+  down_s  the seconds with a critical fault up, the whole of each fault its day has as critical,
+          overlaps counted once, each day giving only the part that lies in it
 
-add() is the whole rule for a day, and is safe to repeat: the newest day is replaced and an older
-one is there already. So a collector that stops after writing this file and before the realm file
-closes the same day again and changes nothing. This module reads no clock; the writes are the
-caller's (collector/realm/shop.py), through store.atomic_write.
+add() is the whole rule for a day, and is safe to repeat: the newest day is replaced, and any other
+date that is there, or is among the LEFT that left last (`left`), stays as it is. So a collector
+that stops after writing this file and before the realm file closes the same days again and changes
+nothing. A day older than the newest, as after a clock that was ahead, goes in at its place. This
+module reads no clock; the writes are the caller's (collector/realm/shop.py), through
+store.atomic_write.
 """
 
 from __future__ import annotations
@@ -44,6 +47,9 @@ PREVIOUS = "chronicle.previous.json"
 VERSION = 1
 MAX_FILE = 512 * 1024
 DAYS = 366
+# How many of the dates that left are kept, so that one closed again is not counted twice: as many
+# as can wait in the diary.
+LEFT = diary.CLOSED_MAX
 _MONTH = re.compile(r"^\d{4}-(?:0[1-9]|1[0-2])$")
 
 
@@ -51,12 +57,13 @@ def add(book: Mapping[str, Any] | None, day: Mapping[str, Any], tz: dt.tzinfo) -
     """The chronicle with a closed day in it, None being one not begun. tz is the time zone its
     days are local to."""
     book = {"v": VERSION, "since": day["day"], "days": [], "months": []} if book is None else book
-    days = list(book["days"])
-    if days and day["day"] < days[-1]["day"]:
-        return dict(book)
-    if days and day["day"] == days[-1]["day"]:
+    days, date = list(book["days"]), day["day"]
+    if days and date == days[-1]["day"]:
         days.pop()
-    out = {**book, "days": [*days, day]}
+    elif date in book.get("left", ()) or any(d["day"] == date for d in days):
+        return dict(book)
+    days = sorted([*days, day], key=lambda d: d["day"])
+    out = {**book, "since": min(book["since"], date), "days": days}
     while len(out["days"]) > DAYS or (len(out["days"]) > 1 and len(dump(out)) > MAX_FILE):
         out = _leave(out, tz)
     return out
@@ -107,7 +114,8 @@ def _leave(book: Mapping[str, Any], tz: dt.tzinfo) -> dict[str, Any]:
         "faults": min(line["faults"] + over + day["more"], bestiary.MOST),
         "down_s": line["down_s"] + down_s(day, tz),
     }
-    return {**book, "days": days, "months": [lines[m] for m in sorted(lines)]}
+    left = [*book.get("left", ()), day["day"]][-LEFT:]
+    return {**book, "days": days, "months": [lines[m] for m in sorted(lines)], "left": left}
 
 
 def dump(book: Mapping[str, Any]) -> bytes:
@@ -133,9 +141,10 @@ def parse(data: bytes) -> tuple[dict[str, Any] | None, str, list[str]]:
         not is_date(raw.get("since"))
         or not isinstance(raw.get("days"), list)
         or not isinstance(raw.get("months"), list)
+        or not isinstance(raw.get("left", []), list)
         or not bestiary.is_writable(raw)
     ):
-        return None, "damaged", ["since, days or months is of the wrong type"]
+        return None, "damaged", ["since, days, months or left is of the wrong type"]
     out, said = dict(raw), []
     for part, key, ok in (("days", "day", diary.is_day), ("months", "month", _is_month)):
         out[part] = []

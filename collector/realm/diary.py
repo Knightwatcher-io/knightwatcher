@@ -13,6 +13,8 @@ A fault is a condition at warning or critical. Only its id, its level and its ti
 its headline or its detail. Every check of [[sources.json]] is kept as `check`, since the owner
 chose its name, so all the checks at one level are one fault, up while any of them is.
 
+  level the highest it has reached, which does not fall back: a page still open has a warning that
+        turns critical as critical, and a day closed before that as the warning it knew
   from  when it began, by the first poll that saw it, whatever later polls or a restart say
   to    the last poll that saw it, or null while it goes on, and then `on` is true
   cut   true when the collector stopped while it was up and it was gone at the first poll after,
@@ -22,7 +24,13 @@ A fault back within bestiary.APART_S of its end is the same one going on, the ti
 the bestiary counts it. A fault is on the page of every day it touched, with its true `from`.
 
 A day is a local date. It closes at the first poll of a later one, and goes to `closed` until the
-chronicle has it; a clock put back keeps the day it had. A day with no poll leaves nothing.
+chronicle has it. A day with no poll leaves nothing.
+
+A clock put back keeps the day it had, since a box without a clock battery starts in the past for
+some minutes. After BEHIND_S on end at an earlier date (`behind_s`) the open page takes that date,
+with what it holds, and what the day closed last (`before`) held when that was the same date: the
+chronicle replaces a day by the one closed after it, so the second must hold the first. No time on
+the page is then later than the present, and a night that begins later is dropped.
 
 The night runs from look.night's start to its end by the local clock, and from 23:00 to 07:00 when
 the two are the same time. Its page takes the polls between them and is given out from waking until
@@ -53,6 +61,9 @@ FAULT_IDS = (*CONDITION_IDS, CHECK)
 NIGHT = ("23:00", "07:00")
 # The report hangs until local noon, or this long after waking when that is later.
 REPORT_MIN = dt.timedelta(hours=3)
+
+# How long the clock must give an earlier date before the diary takes it.
+BEHIND_S = 3600
 
 STARTS_AGAIN = "diary is not as the diary keeps it, so it starts again"
 
@@ -107,17 +118,34 @@ def step(diary: Mapping[str, Any] | None, look: Look) -> dict[str, Any]:
             if night is not None:
                 _put(night, ended, new=False)
         if key in up:
-            kept[key] = {"level": entry["level"], "since": entry["since"]}
+            kept[key] = {"level": _higher(entry, up[key]), "since": entry["since"]}
         else:
             kept[key] = {**entry, "gone_s": away}
     for key, entry in up.items():
         kept.setdefault(key, entry)
 
     # The turn of the day.
-    day, closed = diary["day"], list(diary.get("closed", ()))
+    day, closed, before = diary["day"], list(diary.get("closed", ())), diary.get("before")
+    behind = 0
     if look.day > day:
-        closed = [*closed, {"day": day, **today}][-CLOSED_MAX:]
+        before = {"day": day, **today}
+        closed = sorted([*closed, before], key=lambda d: d["day"])[-CLOSED_MAX:]
         day, today = look.day, page()
+    elif look.day < day:
+        # A gap starts the hour again, so what is added here was watched.
+        behind = 0 if broken else diary.get("behind_s", 0) + int(max(gap, 0))
+    if behind >= BEHIND_S:
+        for was in (before, *closed):
+            if was is not None and was["day"] == look.day:
+                today = _joined(was, today)
+                break
+        closed = [d for d in closed if d["day"] != look.day]
+        day, before, behind = look.day, None, 0
+        # The pages and what is open alike, so that a fault still up stays one.
+        today = _no_later(today, stamp)
+        kept = {key: {**entry, "since": min(entry["since"], stamp)} for key, entry in kept.items()}
+        if night is not None:
+            night = {**night, **_no_later(night, stamp)} if night["from"] <= stamp else None
 
     # The night: a new one, the same one, or the poll it ended at.
     span = night_at(at, look.tz, *look.night)
@@ -141,8 +169,11 @@ def step(diary: Mapping[str, Any] | None, look: Look) -> dict[str, Any]:
         _add(night["tally"], look.tally)
 
     out = {**diary, "day": day, "last": stamp, **today, "open": kept, "night": night}
-    out.pop("closed", None)
-    return {**out, "closed": closed} if closed else out
+    for key, value in (("closed", closed), ("before", before), ("behind_s", behind)):
+        out.pop(key, None)
+        if value:
+            out[key] = value
+    return out
 
 
 def night_at(at: dt.datetime, tz: dt.tzinfo, start: str, end: str) -> dict[str, str] | None:
@@ -165,10 +196,12 @@ def night_at(at: dt.datetime, tz: dt.tzinfo, start: str, end: str) -> dict[str, 
 
 def report(diary: Mapping[str, Any] | None, at: dt.datetime) -> dict[str, Any] | None:
     """state.json's realm.report at a moment: the last night's page from waking until noon, or
-    None. A fault still going on has no `to`."""
+    None. A fault still going on has no `to`. One whose id this release does not know, as after a
+    newer one wrote the file, is only counted in `more`."""
     night = diary["night"] if diary else None
     if night is None or not night["woke"] <= text.iso(at) < night["until"]:
         return None
+    known = [f for f in night["faults"] if f["id"] in FAULT_IDS]
     out = {
         "from": night["from"],
         "woke": night["woke"],
@@ -176,9 +209,9 @@ def report(diary: Mapping[str, Any] | None, at: dt.datetime) -> dict[str, Any] |
         "tally": {name: night["tally"][name] for name in COUNTS},
         "faults": [
             {k: f[k] for k in ("id", "level", "from", "to", "cut") if f.get(k) is not None}
-            for f in night["faults"]
+            for f in known
         ],
-        "more": night["more"],
+        "more": min(night["more"] + len(night["faults"]) - len(known), bestiary.MOST),
     }
     return {**out, "cut": True} if night.get("cut") else out
 
@@ -204,6 +237,8 @@ def mend(value: Any) -> tuple[dict[str, Any] | None, list[str]]:
         and isinstance(value.get("closed", []), list)
         and len(value.get("closed", [])) <= CLOSED_MAX
         and all(is_day(day) for day in value.get("closed", []))
+        and ("before" not in value or is_day(value["before"]))
+        and is_whole(value.get("behind_s", 0), 0, BEHIND_S)
     )
     return (value, []) if good else (None, [STARTS_AGAIN])
 
@@ -290,8 +325,33 @@ def _fault(key: str, entry: Mapping[str, Any], to: str | None = None, cut: bool 
 
 
 def same(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
-    """Whether two entries are one fault, on one page or on two."""
-    return all(a[key] == b[key] for key in ("id", "level", "from"))
+    """Whether two entries are one fault, on one page or on two. The level tells two apart for the
+    checks alone: any other fault may have risen since."""
+    keys = ("id", "from", "level") if a["id"] == CHECK else ("id", "from")
+    return all(a[key] == b[key] for key in keys)
+
+
+def _higher(a: Mapping[str, Any], b: Mapping[str, Any]) -> str:
+    return "critical" if "critical" in (a["level"], b["level"]) else "warning"
+
+
+def _joined(first: Mapping[str, Any], then: Mapping[str, Any]) -> dict[str, Any]:
+    """One page of two parts of a day."""
+    out = _copy(first)
+    _add(out["tally"], then["tally"])
+    out["more"] = min(out["more"] + then["more"], bestiary.MOST)
+    for fault in then["faults"]:
+        _put(out, fault)
+    return out
+
+
+def _no_later(on: Mapping[str, Any], stamp: str) -> dict[str, Any]:
+    """A page with no time later than stamp."""
+    out = {**_copy(on), "faults": []}
+    for f in on["faults"]:
+        to = None if f["to"] is None else min(f["to"], stamp)
+        _put(out, {**f, "from": min(f["from"], stamp), "to": to})
+    return out
 
 
 def _put(on: dict[str, Any], fault: dict[str, Any], new: bool = True) -> None:
@@ -313,8 +373,9 @@ def _put(on: dict[str, Any], fault: dict[str, Any], new: bool = True) -> None:
 
 
 def _add(to: dict[str, int], counts: Mapping[str, int]) -> None:
+    """Adds counts to a tally. No count on a page falls, whatever a poll says."""
     for name in COUNTS:
-        to[name] = min(to[name] + counts.get(name, 0), bestiary.MOST)
+        to[name] = min(to[name] + max(counts.get(name, 0), 0), bestiary.MOST)
 
 
 def _copy(on: Mapping[str, Any]) -> dict[str, Any]:

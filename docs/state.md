@@ -752,13 +752,14 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
       `woke` when that is later. They are judged against `generated_at`.
     - `tally`: six whole numbers, `goblins`, `flies`, `crates`, `backups`, `streams` (those that
       ended) and `crowns`.
-    - `faults`: at most 24 conditions at warning or critical that were up in the night,
-      `{ "id", "level", "from", "to" }`. `id` is the condition's, and `check` for every
-      `check:<name>`, so no name is given. `from` may be before the night. One still going on has
-      no `to`; it gets one when it ends, until `until`. `"cut": true` on a fault means that the
-      collector stopped while it was up and it was gone when it started again, so it lasted at
-      least until `to`.
-    - `more`: how many faults were left out.
+    - `faults`: at most 24 conditions at warning or critical that were up in the night, `{ "id",
+      "level", "from", "to" }`. `id` is the condition's, and `check` for every `check:<name>`, so no
+      name is given. `level` is the highest it has reached. `from` may be before the night. One
+      still going on has no `to`; it gets one when it ends, until `until`. `"cut": true` on a fault
+      means that the collector stopped while it was up and it was gone when it started again, so it
+      lasted at least until `to`.
+    - `more`: how many faults were left out, those with an `id` the collector does not know among
+      them, as after a newer one wrote the realm file.
     - `cut`: `true` when the collector was not running for a part of the night; left out otherwise.
   - `today_tally`: the same six counts for the local day so far. `crowns` is what went in the
     purse. `today.crowns` adds up each earner's whole crowns apart, so it can be a few lower.
@@ -819,7 +820,7 @@ A `realm.report`, as the file of the morning before the example above had it:
 `chronicle.json` is the realm's closed days, written by the collector beside `state.json` once a
 day, just after local midnight ([collector.md](./collector.md#the-diary-and-the-chronicle)). There
 is none until the first midnight with the realm on, nor after a reset until the next. It stays as it
-is while the realm is off. No page reads it yet.
+is while the realm is off, and the server goes on giving it. No page reads it yet.
 
 ```json
 {
@@ -841,19 +842,24 @@ is while the realm is off. No page reads it yet.
       "tally": { "goblins": 31, "flies": 78240, "crates": 12, "backups": 4, "streams": 9,
                  "crowns": 1307 },
       "faults": 6, "down_s": 5400 }
-  ]
+  ],
+  "left": ["2025-01-10", "2025-01-11", "2025-01-12", "2025-01-13"]
 }
 ```
 
-- `v` is `1`. `since` is the first day kept.
+- `v` is `1`. `since` is the earliest day kept.
 - `days`: the newest 366 days, oldest first; fewer when the file would pass 512 KiB. `day` is the
   collector's local date. A day the collector did not run in has no entry. `tally`, `faults` and
   `more` are as in `realm.report`, but for a fault still up as the day closed, which has
   `"to": null` and `"on": true`. A fault is in every day it touched, each time with its true `from`,
-  so the same `id`, `level` and `from` on two days is one fault.
+  so the same `id` and `from` on two days is one fault. Its `level` may differ: it is the highest
+  the fault had reached when the day closed. Two faults `check` are one only with the same `level`.
 - `months`: one line for each month that days have left `days` for, oldest first, kept for good.
   `days` is how many have left, `tally` their sum, `faults` how many faults they had, each counted
-  once, and `down_s` the seconds with at least one critical fault up.
+  once, and `down_s` the seconds with at least one critical fault up, the whole of each fault that
+  its day has as critical being counted.
+- `left`: the last 31 dates that have left `days`, there once one has, so that the collector counts
+  none twice.
 
 ## Under strain across versions
 
