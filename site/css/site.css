@@ -58,6 +58,7 @@ code { font-family: var(--mono); font-size: .9em; color: var(--gold-l); overflow
 .hero .mark { width: 96px; height: 96px; display: block; margin: 0 auto 6px; filter: drop-shadow(6px 6px 0 rgba(0,0,0,.55)); }
 .hero h1 { margin: 0; font: 84px/.9 var(--pixel); color: var(--gold-l); letter-spacing: 4px; text-shadow: 5px 5px 0 #000; }
 .hero .tag { margin: 10px auto 0; max-width: 30em; font: 30px/1.15 var(--pixel); color: var(--text2); letter-spacing: .5px; text-shadow: 3px 3px 0 #000; }
+.hero .tag.sub { margin-top: 8px; font-size: 20px; }
 .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 16px; margin-top: 22px; }
 .merlons { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 56px; background: var(--merlons) repeat-x; background-position: calc(50% - 16px) 0; }
 
@@ -196,6 +197,7 @@ footer { margin-top: 64px; background: var(--bricks); border-top: 6px solid var(
   .hero h1 { font-size: 60px; letter-spacing: 2px; }
   .long { display: none; }
   .hero .tag { font-size: 25px; }
+  .hero .tag.sub { font-size: 17px; }
   .merlons { height: 40px; background-size: 114px 40px; }
   .wall { padding: 30px 12px 40px; }
   .tablet { padding: 10px; }

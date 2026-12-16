@@ -172,6 +172,17 @@ class SchemaShapeTest(unittest.TestCase):
             lines = [ln for ln in fh.read().splitlines() if ln.startswith("KW_VERSION=")]
         self.assertEqual(lines, [f"KW_VERSION={version}"])
 
+    def test_the_env_template_ships_no_credential(self):
+        # A key or password the example fills in is one that --check-config accepts and a service
+        # refuses, so each credential is left empty for the user to set.
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(root, ".env.example"), encoding="utf-8") as fh:
+            values = dict(re.findall(r"^(KW_[A-Z0-9_]+)=(.*)$", fh.read(), re.M))
+        secrets = [n for n in values if re.search(r"(API_KEY|TOKEN|PASSWORD|USERNAME)$", n)]
+        self.assertTrue(secrets)
+        for name in secrets:
+            self.assertEqual(values[name], "", name)
+
     def test_the_help_is_plain(self):
         texts = [S["about"]] + [t["help"] for t in S["tables"]]
         texts += [s["help"] for t in S["tables"] for s in t["settings"]]

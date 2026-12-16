@@ -62,6 +62,8 @@ You need Linux with Docker and its compose plugin, Compose 2.18 or later, on x86
 
 4. Open `http://<that address>:8080/`. The knight turns up straight away, and the first readings within a minute. To use a name instead of the address, list it in `KW_SERVER_HOSTS` in `.env`. For a screen that stays on all day, see [A display on the wall](docs/display.md#a-display-on-the-wall).
 
+After you edit `config.toml`, the collector takes the change up at its next poll. If your editor saves by renaming the file, run `docker compose restart collector`. On Debian and Raspberry Pi OS, set `server` under `[sources.dns]` to your router's address, or the DNS check shows down from the first poll. If something looks wrong, see [When something is off](docs/install.md#when-something-is-off).
+
 A few things worth knowing:
 
 - **The page has no login.** Keep it on your own network, and put a login or a VPN in front of it for anything else.
