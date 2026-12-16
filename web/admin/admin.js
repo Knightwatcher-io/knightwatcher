@@ -929,7 +929,7 @@
     return c;
   }
   function fileCard() {
-    const c = card('The realm file', 'realm.json', 'The purse, renown, the items owned, the trophies and the bestiary are kept by the collector in realm.json in its state folder, with a copy in its output folder for the download. Before a restore or a reset it keeps the file it replaces as realm.previous.json in its state folder: to undo one, restore that file here.');
+    const c = card('The realm file', 'realm.json', 'The purse, renown, the items owned, the trophies and the bestiary are kept by the collector in realm.json in its state folder, with a copy in its output folder for the download. Before a restore or a reset it keeps the file it replaces as realm.previous.json in its state folder: to undo one, restore that file here. The chronicle of past days is a file of its own and is not in the download: a reset starts it again too and keeps the old one as chronicle.previous.json in the state folder.');
     const r = realmNow(), there = !!(r && r.on !== false && typeof r.purse === 'number'), acts = el('div', 'backrow acts-row');
     if (refusedHere('realm')) acts.appendChild(msgBox());
     const dl = el('a', 'btn line', 'Download the realm'); dl.setAttribute('download', '');
@@ -986,7 +986,7 @@
     } else if (a.step === 1) {
       d.setAttribute('aria-label', 'Reset the realm');
       dh.appendChild(el('h2', '', 'Reset the realm?')); d.appendChild(dh);
-      d.appendChild(el('p', '', 'The purse, renown, every item bought, the trophies and the bestiary are cleared. Download the realm first to keep them.'));
+      d.appendChild(el('p', '', 'The purse, renown, every item bought, the trophies and the bestiary are cleared. Download the realm first to keep a copy of them. The chronicle of past days starts again too: it is not in the download, and the collector keeps the old one as chronicle.previous.json in its state folder.'));
       df.appendChild(btn('btn danger', 'Reset the realm...', () => { st.realmAsk = { kind: 'reset', step: 2 }; render(); }));
       df.appendChild(cancel);
     } else {

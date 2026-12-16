@@ -53,11 +53,56 @@ class BookTest(unittest.TestCase):
         self.assertEqual(kept + sum(m["faults"] for m in book["months"]), 167 + 250)
         self.assertEqual(chronicle.parse(chronicle.dump(book)), (book, "ok", []))
 
-    def test_the_newest_day_is_replaced_and_an_older_one_is_there_already(self):
+    def test_the_newest_day_is_replaced_and_any_other_there_is_left(self):
         book = chronicle.add(chronicle.add(None, day(0, crates=1), dt.UTC), day(2), dt.UTC)
         again = chronicle.add(book, day(2, crates=5), dt.UTC)
         self.assertEqual([d["tally"]["crates"] for d in again["days"]], [1, 5])
         self.assertEqual(chronicle.add(again, day(0, crates=9), dt.UTC), again)
+
+    def test_a_day_older_than_the_newest_goes_in_at_its_place(self):
+        book = None
+        for n in (5, 400, 6, 8, 7, 2):
+            book = chronicle.add(book, day(n, crates=n), dt.UTC)
+        self.assertEqual([d["tally"]["crates"] for d in book["days"]], [2, 5, 6, 7, 8, 400])
+        self.assertEqual((book["since"], book["months"]), ("2025-01-03", []))
+        self.assertEqual(chronicle.parse(chronicle.dump(book)), (book, "ok", []))
+
+    def test_a_day_older_than_a_full_year_is_counted_once_however_often_it_is_closed(self):
+        book = None
+        for n in range(40, 40 + chronicle.DAYS):
+            book = chronicle.add(book, day(n), dt.UTC)
+        self.assertNotIn("left", book)
+        waited = [day(n, crates=1) for n in (3, 4, 500)]
+        once = book
+        for d in waited:
+            once = chronicle.add(once, d, dt.UTC)
+        twice = once
+        for d in waited:
+            twice = chronicle.add(twice, d, dt.UTC)
+        self.assertEqual(twice, once)
+        self.assertEqual(len(once["days"]), chronicle.DAYS)
+        line = once["months"][0]
+        self.assertEqual((line["month"], line["days"]), ("2025-01", 2))
+        self.assertEqual(line["tally"]["crates"], 2)
+        self.assertEqual(once["left"], ["2025-01-04", "2025-01-05", "2025-02-10"])
+
+    def test_a_fault_that_turned_critical_counts_whole_in_its_day_and_once_in_its_month(self):
+        risen = {**DISK, "level": "critical"}
+        first = day(0, [fault(DISK, noon(0, 22))])
+        then = day(1, [fault(risen, noon(0, 22), noon(1, 2))])
+        self.assertEqual(chronicle.down_s(first, dt.UTC), 0, "a warning as far as it knew")
+        self.assertEqual(chronicle.down_s(then, dt.UTC), 2 * 3600)
+        book = None
+        for d in (first, then, *(day(n) for n in range(2, 2 + chronicle.DAYS))):
+            book = chronicle.add(book, d, dt.UTC)
+        line = book["months"][0]
+        self.assertEqual((line["days"], line["faults"], line["down_s"]), (2, 1, 7200))
+
+    def test_a_fault_that_runs_past_its_day_counts_to_the_days_end(self):
+        past = day(0, [fault(WAN, noon(0, 23), noon(1, 5))])
+        self.assertEqual(chronicle.down_s(past, dt.UTC), 3600)
+        none = day(0, [fault(WAN, noon(1, 1), noon(1, 5))])
+        self.assertEqual(chronicle.down_s(none, dt.UTC), 0)
 
     def test_a_months_faults_count_each_once_on_the_last_day_that_has_it(self):
         began, ended = noon(0, 22), noon(2, 3)
@@ -110,7 +155,13 @@ class BookTest(unittest.TestCase):
         good = chronicle.add(chronicle.add(None, day(0), dt.UTC), day(1), dt.UTC)
         for body in (b"{", b"[]", b'{"v": 0}', b'{"v": 1}', b'{"v": true}'):
             self.assertEqual(chronicle.parse(body)[1], "damaged", body)
-        for change in ({"since": None}, {"days": {}}, {"months": None}, {"x": "\ud800"}):
+        for change in (
+            {"since": None},
+            {"days": {}},
+            {"months": None},
+            {"left": 4},
+            {"x": "\ud800"},
+        ):
             body = json.dumps({**good, **change}).encode()
             self.assertEqual(chronicle.parse(body)[1], "damaged", change)
         self.assertEqual(chronicle.parse(b'{"v": 2}')[:2], (None, "newer"))
@@ -269,6 +320,99 @@ class KeeperTest(Harness):
                 self.assertEqual(self.book(self.out), book)
                 whole = whole or book["days"][:2]
                 self.assertEqual(book["days"][:2], whole, writes)
+
+    def test_a_warning_that_turns_critical_over_a_midnight(self):
+        began = self.at + dt.timedelta(seconds=10)
+        low = {"id": "disk_full", "level": "warning", "since": text_iso(began), "fifths": 1}
+        high = {**low, "level": "critical"}
+        s = self.to(self.midnight() + dt.timedelta(minutes=30), conditions=[low])
+        s = self.to(self.midnight() + dt.timedelta(hours=1), conditions=[high])
+        s = self.to(self.midnight() + dt.timedelta(hours=2), conditions=[low])
+        s = self.to(self.midnight() + dt.timedelta(hours=7))
+        kept = {"id": "disk_full", "from": text_iso(began)}
+        ended = {**kept, "level": "critical", "to": text_iso(self.midnight().replace(hour=2))}
+        self.assertEqual(s["report"]["faults"], [ended])
+        self.to(self.midnight(2), every_s=240)
+        first, then = self.book()["days"]
+        self.assertEqual(first["faults"], [{**kept, "level": "warning", "to": None, "on": True}])
+        self.assertEqual(then["faults"], [ended])
+        self.assertEqual(chronicle.down_s(then, dt.UTC), 2 * 3600)
+
+    def ahead(self, days: int) -> None:
+        """Two bans, the clock put ahead, a ban there, and right again for an hour and more."""
+        self.poll(events=[self.event("ip_banned", 2)])
+        self.at += dt.timedelta(days=days)
+        self.poll(events=[self.event("ip_banned", 1)])
+        self.at -= dt.timedelta(days=days)
+        self.poll(events=[self.event("ip_banned", 1)])
+
+    def test_a_clock_put_far_ahead_and_right_again_loses_no_day(self):
+        for days in (40, 365):
+            with self.subTest(days=days), tempfile.TemporaryDirectory() as folder:
+                self.var, self.out = (os.path.join(folder, d) for d in ("v", "o"))
+                os.mkdir(self.var)
+                os.mkdir(self.out)
+                self.at = dt.datetime(2026, 12, 23, 12, tzinfo=dt.UTC)
+                self.start()
+                self.ahead(days)
+                self.to(self.at + dt.timedelta(minutes=30))
+                self.keeper.close(self.at)
+                self.start()  # the hour goes on through a restart
+                self.to(self.at + dt.timedelta(minutes=35))
+                self.assertEqual(self.realm_on_disk()["diary"]["day"], "2026-12-23")
+                self.to(self.midnight(), every_s=240)
+                self.poll(events=[self.event("ip_banned", 5)])
+                self.to(self.midnight(3), every_s=240)
+                self.assertEqual(
+                    [(d["day"], d["tally"]["goblins"]) for d in self.book()["days"]],
+                    [("2026-12-23", 4), ("2026-12-24", 5), ("2026-12-25", 0)],
+                )
+                self.assertEqual(self.book(self.out), self.book())
+
+    def test_days_after_one_yet_to_come_are_kept_before_it(self):
+        self.at = dt.datetime(2026, 12, 23, 12, tzinfo=dt.UTC)
+        self.poll()
+        self.at += dt.timedelta(days=40)
+        self.to(self.at + dt.timedelta(days=1), every_s=240)  # a day closed in the future
+        self.at -= dt.timedelta(days=40)
+        self.to(self.at + dt.timedelta(minutes=70))
+        self.to(self.midnight(4), every_s=240)
+        self.assertEqual(
+            [d["day"] for d in self.book()["days"]],
+            ["2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2027-02-01"],
+        )
+
+    def test_a_start_in_1970_for_ten_minutes_leaves_no_trace(self):
+        self.poll(events=[self.event("ip_banned", 2)])
+        self.keeper.close(self.at)
+        now, self.at = self.at, dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
+        self.start()
+        self.to(self.at + dt.timedelta(minutes=10))
+        self.at = now
+        self.poll(events=[self.event("ip_banned", 3)])
+        self.to(self.midnight())
+        book = self.book()
+        self.assertEqual((book["since"], len(book["days"])), ("2026-12-23", 1))
+        self.assertEqual(book["days"][0]["tally"]["goblins"], 5)
+
+    def test_a_clock_put_back_over_midnight_closes_the_day_once_and_whole(self):
+        for hours, first, then in ((1, 3, 8), (2, 11, 0)):
+            with self.subTest(hours=hours), tempfile.TemporaryDirectory() as folder:
+                self.var, self.out = (os.path.join(folder, d) for d in ("v", "o"))
+                os.mkdir(self.var)
+                os.mkdir(self.out)
+                self.at = dt.datetime(2026, 12, 23, 23, 50, tzinfo=dt.UTC)
+                self.start()
+                self.poll(events=[self.event("ip_banned", 3)])
+                self.to(self.midnight() + dt.timedelta(seconds=20))
+                self.poll(events=[self.event("ip_banned", 1)])
+                self.at -= dt.timedelta(hours=hours)
+                self.poll(events=[self.event("ip_banned", 7)])
+                self.to(self.midnight(2))
+                self.assertEqual(
+                    [(d["day"][-2:], d["tally"]["goblins"]) for d in self.book()["days"]],
+                    [("23", first), ("24", then)],
+                )
 
     def test_days_wait_while_the_chronicle_is_newer_or_cannot_be_written(self):
         newer = {"v": 2, "days": "another form"}

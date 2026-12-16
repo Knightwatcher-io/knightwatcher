@@ -926,6 +926,9 @@ level are one fault, up while any of them is.
 
 - It runs from the condition's `since` at the first poll that saw it to the last poll that saw it. A
   restart does not move its start.
+- Its level is the highest it has reached, and does not fall back. A warning that turns critical is
+  one fault with one start, critical on every page still open; a day that closed before it rose
+  keeps it as a warning. A check is the exception: its two levels are two faults.
 - Back within ten minutes of its end, it is the same one going on. The ten minutes are counted as
   the bestiary counts them.
 - One that is gone at the first poll after a stop, or after a gap of the kind that ends a day on
@@ -935,14 +938,20 @@ level are one fault, up while any of them is.
   critical one, and `more` counts those left out.
 
 **The day** is the collector's local date. It closes at the first poll of a later one. A clock put
-back keeps the day it had, and a day without a poll leaves no entry.
+back keeps the day it had for an hour, since a machine without a clock battery starts in the past for
+some minutes. Once an earlier date has been watched for an hour on end, through a restart too but
+not through a gap, the open page takes that date with what it holds, together with what that day had
+when a clock put ahead closed it. A time on the page that is then still to come becomes the present
+one, and a night that begins later is dropped. A day without a poll leaves no entry.
 
 **The night** is `[conditions.night]`'s `start` to `end`, in the collector's zone, whether or not
 `night` is in `priority`, and 23:00 to 07:00 when the two are the same. From its end until local
 noon, or for three hours when that is later, `state.json` gives it as `realm.report`
 ([state.md](./state.md#fields)), through a restart too. Nothing of the morning is added to it, but
 a fault still up at waking gets its end when it ends. `"cut": true` says the collector was not
-running for a part of it, by the same rule for a gap; a night it watched none of has no report.
+running for a part of it, by the same rule for a gap; a night it watched none of has no report. A
+night of an hour or less that starts in the hour skipped in spring comes an hour later that day, or
+not at all.
 `[realm] report = false` stops the report alone.
 
 **The chronicle** is `chronicle.json` in the memory folder, mode 640, with a copy in the output
@@ -953,8 +962,10 @@ a year with five faults a day is about 225 KB.
 
 At the turn the chronicle is written first and the realm file after it. A stop between the two
 leaves the day in the realm file, the next start closes it again, and the chronicle replaces the
-entry it has, so no day is lost or counted twice. While the chronicle cannot be written, closed days
-wait in the realm file, the last 31 of them, and are tried again as the realm file is written.
+entry it has, so no day is lost or counted twice. Only the newest day is replaced. A day older than
+the newest, as after a clock that was ahead, goes in at its place by date, and is left out when that
+date is there already. While the chronicle cannot be written, closed days wait in the realm file,
+the last 31 of them, and are tried again as the realm file is written.
 
 A day or a month out of form is left out alone. A file that is not a chronicle, or is over 512 KiB,
 is renamed aside as `chronicle.damaged-<UTC time>.json` and a new one is started. One of a later

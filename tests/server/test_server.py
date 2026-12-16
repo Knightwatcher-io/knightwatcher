@@ -240,6 +240,11 @@ class StaticTest(ServerCase):
             self.assertEqual(r.getheader("Cache-Control"), "no-store")
             self.assertEqual(r.getheader("Content-Type"), "application/json")
             self.assertEqual(r.getheader("Content-Length"), str(len(body)))
+            # nothing for a cache to ask by, and it is given whole when one asks all the same
+            self.assertIsNone(r.getheader("ETag"))
+        asked = {"If-None-Match": "*"}
+        self.assertEqual(self.s.request("GET", "/data/chronicle.json", headers=asked)[0], 200)
+        self.assertEqual(self.s.request("GET", "/data/state.json", headers=asked)[0], 304)
         # neither of the collector's others of the name is an address
         for name in ("chronicle.previous.json", "chronicle.json/", "realm.json"):
             with open(os.path.join(self.s.out, name.rstrip("/")), "wb") as fh:
