@@ -35,10 +35,10 @@
           "help": "Seconds between polls. The displays treat a state file older than three polls as stale and say so." },
         { "key": "output_dir", "type": "string", "default": "/out", "form": "a folder inside the container", "scope": "household",
           "gui": { "admin": { "section": "Collector", "label": "Output folder" } }, "editable": false,
-          "help": "Folder state.json is written to, with a copy of the realm file, realm.json, for the admin page's download, and one of the chronicle, chronicle.json, for the walls. compose.yaml mounts KW_OUT here." },
+          "help": "Folder state.json is written to, with a copy of the realm file, realm.json, for the admin page's download. compose.yaml mounts KW_OUT here." },
         { "key": "state_dir", "type": "string", "default": "/var/lib/knightwatcher", "form": "a folder inside the container", "scope": "household",
           "gui": { "admin": { "section": "Collector", "label": "Memory folder" } }, "editable": false,
-          "help": "Folder for memory.json, the realm file realm.json and its day's copy, the chronicle chronicle.json, the usage counts' install.json and the collector's lock. compose.yaml mounts KW_VAR here." },
+          "help": "Folder for memory.json, the realm file realm.json and its day's copy, the usage counts' install.json and the collector's lock. compose.yaml mounts KW_VAR here." },
         { "key": "timezone", "type": "string", "default": "UTC", "form": "an IANA time zone, such as \"Europe/London\"", "scope": "household",
           "gui": { "admin": { "section": "Collector", "label": "Time zone" } }, "editable": true,
           "help": "Zone for the night hours and the times shown in words." },
@@ -905,10 +905,7 @@
           "help": "Whether the knight earns, keeps a purse and shops. false turns the realm off: no tally on the wall, no earning, no shop, and the realm file is left as it is; true again resumes from it, with no pay for the time it was off. Items already bought stay where they hang." },
         { "key": "open", "type": "boolean", "default": false, "scope": "household",
           "gui": { "admin": { "section": "Realm", "label": "Every item free to place" } }, "editable": true,
-          "help": "Whether every item is free to place. true opens the stores: the knight does not shop and nothing is bought, while earning and renown go on." },
-        { "key": "report", "type": "boolean", "default": true, "scope": "household",
-          "gui": { "admin": { "section": "Realm", "label": "The night's report" } }, "editable": true,
-          "help": "Whether the collector gives the walls a report of the night, from the end of the quiet hours until noon: what the knight met and which faults there were. false gives none; the days are kept in the chronicle all the same." }
+          "help": "Whether every item is free to place. true opens the stores: the knight does not shop and nothing is bought, while earning and renown go on." }
       ]
     }
   ],

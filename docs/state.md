@@ -83,9 +83,6 @@ and `facts` has a key for every section named below, `null` for one that has no 
     "ledger": { "total": "412", "rate": "+8/h" },
     "renown": { "score": 32, "days": 3, "fixes": 2 },
     "owned": ["kw.medieval/tankard", "kw.medieval/birdcage", "kw.medieval/pennant"],
-    "bought": [ { "item": "kw.medieval/tankard", "at": "2026-01-11T20:51:14Z", "by": "knight" },
-                { "item": "kw.medieval/birdcage", "at": "2026-01-13T09:12:40Z", "by": "owner" },
-                { "item": "kw.medieval/pennant", "at": "2026-01-14T18:05:20Z", "by": "knight" } ],
     "knight": { "medieval": { "camp": { "decor2": "kw.medieval/tankard" },
                               "court": { "decor1": "kw.medieval/pennant" } } },
     "wish": { "item": "kw.medieval/hourglass", "price": 600 },
@@ -111,10 +108,7 @@ and `facts` has a key for every section named below, `null` for one that has no 
     },
     "trophies": [ { "id": "stream.1", "at": "2026-01-11T18:40:21Z" },
                   { "id": "goblin.1", "at": "2026-01-11T19:02:31Z" },
-                  { "id": "ghost.1", "at": "2026-01-13T03:11:50Z" } ],
-    "report": null,
-    "today_tally": { "goblins": 4, "flies": 4812, "crates": 0, "backups": 1, "streams": 2,
-                     "crowns": 131 }
+                  { "id": "ghost.1", "at": "2026-01-13T03:11:50Z" } ]
   }
 }
 ```
@@ -709,8 +703,6 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   - `renown`: `score`, ten for each full day on watch and one for each fault fixed, never spent,
     with its two counts, `days` and `fixes`.
   - `owned`: the long names of every item bought, `"<pack>/<id>"`, in the order bought.
-  - `bought`: the same items in the same order, each with when and by whom it was bought:
-    `{ "item", "at", "by" }`, `by` being `knight` or `owner`.
   - `knight`: where the knight placed what it bought, by world (`medieval`, or a world's long
     name), then scene, then decor place: `{ "medieval": { "camp": { "decor2":
     "kw.medieval/tankard" } } }`. The owner's own placements on the Decorate page, in the shared
@@ -744,25 +736,6 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   - `trophies`: the milestones earned, in the order earned, each `{ "id", "at" }`, at most
     thirteen. With `ahead` they are always all thirteen. A trophy leaves only by a restore or a
     reset.
-  - `report`: what the last night brought, from the moment it ends (`woke`) until `until`; `null`
-    at every other time, with `[realm] report = false`, and after a night the collector watched
-    none of ([collector.md](./collector.md#the-diary-and-the-chronicle)). The example above is
-    written in the evening, so it has none; [the night's report](#the-nights-report) has one.
-    - `from`, `woke`, `until`: the night's start and end, and local noon, or three hours after
-      `woke` when that is later. They are judged against `generated_at`.
-    - `tally`: six whole numbers, `goblins`, `flies`, `crates`, `backups`, `streams` (those that
-      ended) and `crowns`.
-    - `faults`: at most 24 conditions at warning or critical that were up in the night, `{ "id",
-      "level", "from", "to" }`. `id` is the condition's, and `check` for every `check:<name>`, so no
-      name is given. `level` is the highest it has reached. `from` may be before the night. One
-      still going on has no `to`; it gets one when it ends, until `until`. `"cut": true` on a fault
-      means that the collector stopped while it was up and it was gone when it started again, so it
-      lasted at least until `to`.
-    - `more`: how many faults were left out, those with an `id` the collector does not know among
-      them, as after a newer one wrote the realm file.
-    - `cut`: `true` when the collector was not running for a part of the night; left out otherwise.
-  - `today_tally`: the same six counts for the local day so far. `crowns` is what went in the
-    purse. `today.crowns` adds up each earner's whole crowns apart, so it can be a few lower.
 
   The page stands the lectern in the house while a `bestiary` is there and the tally has figures to
   show, its book filled by the number of entries in `met`, and hangs the trophies in their order
@@ -773,8 +746,6 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   ([display.md](./display.md#the-realm)). A trophy that joins the list while a page is open is hung in
   front of the household; those a page reads first hang already.
 
-  No page draws `report`, `today_tally` or `bought` yet.
-
   With the realm on and its file left alone, `{ "on": true, "open": false, "problem": "The realm
   file is from a newer Knightwatcher and was left as it is.", "admin": null }`: the file is from
   a newer release and nothing is earned or bought until it is replaced, which a restore or a
@@ -782,11 +753,11 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   realm file is damaged; the collector sets it aside when it runs." for a damaged file, since it
   writes no realm file.
 
-  With the realm off (`[realm] enabled = false`), `{ "on": false, "owned": [...], "bought": [...],
-  "knight": {...}, "trophies": [...] }`, the four as above, since what is owned or earned stays
-  where it hangs. All four are there or none is: `{ "on": false }` is a realm file that is missing,
-  damaged or from a newer release. A file from before the bestiary gives an empty `trophies`.
-  `orders` is beside them while an order made meanwhile is answered `off`.
+  With the realm off (`[realm] enabled = false`), `{ "on": false, "owned": [...], "knight": {...},
+  "trophies": [...] }`, the three as above, since what is owned or earned stays where it hangs.
+  All three are there or none is: `{ "on": false }` is a realm file that is missing, damaged or from
+  a newer release. A file from before the bestiary gives an empty `trophies`. `orders` is beside
+  them while an order made meanwhile is answered `off`.
 
   A page from before the realm ignores `realm`: no tally, no shop, and the knight's
   items do not show. A page from the realm reads a file without it as the realm off, with nothing
@@ -795,71 +766,6 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   bought are not drawn while the realm is off. `bestiary`, `trophies` and the `fifths` of `disk_full`
   came after 0.7.1, in the same way: a page that does not know them ignores them, and a collector
   of 0.7.1 writes none of them, so the wall shows no lectern, no trophies and one rat, and keeps the realm file's section as it finds it.
-  `bought`, `report` and `today_tally` came after 0.8.0 in the same way: a page of 0.8.0 ignores
-  them, and a collector of 0.8.0 writes none of them.
-
-## The night's report
-
-A `realm.report`, as the file of the morning before the example above had it:
-
-```json
-{
-  "from": "2026-01-14T23:00:00Z", "woke": "2026-01-15T07:00:00Z", "until": "2026-01-15T12:00:00Z",
-  "tally": { "goblins": 4, "flies": 310, "crates": 2, "backups": 1, "streams": 1, "crowns": 96 },
-  "faults": [
-    { "id": "wan_down", "level": "critical", "from": "2026-01-15T02:10:00Z",
-      "to": "2026-01-15T02:35:00Z" },
-    { "id": "check", "level": "warning", "from": "2026-01-15T05:00:00Z" }
-  ],
-  "more": 0
-}
-```
-
-## The chronicle
-
-`chronicle.json` is the realm's closed days, written by the collector beside `state.json` once a
-day, just after local midnight ([collector.md](./collector.md#the-diary-and-the-chronicle)). There
-is none until the first midnight with the realm on, nor after a reset until the next. It stays as it
-is while the realm is off, and the server goes on giving it. No page reads it yet.
-
-```json
-{
-  "v": 1,
-  "since": "2025-01-10",
-  "days": [
-    { "day": "2026-01-14",
-      "tally": { "goblins": 9, "flies": 20114, "crates": 3, "backups": 1, "streams": 4,
-                 "crowns": 338 },
-      "faults": [
-        { "id": "disk_full", "level": "warning", "from": "2026-01-13T21:15:00Z",
-          "to": "2026-01-14T09:40:10Z" },
-        { "id": "wan_down", "level": "critical", "from": "2026-01-14T23:52:00Z", "to": null,
-          "on": true } ],
-      "more": 0 }
-  ],
-  "months": [
-    { "month": "2025-01", "days": 4,
-      "tally": { "goblins": 31, "flies": 78240, "crates": 12, "backups": 4, "streams": 9,
-                 "crowns": 1307 },
-      "faults": 6, "down_s": 5400 }
-  ],
-  "left": ["2025-01-10", "2025-01-11", "2025-01-12", "2025-01-13"]
-}
-```
-
-- `v` is `1`. `since` is the earliest day kept.
-- `days`: the newest 366 days, oldest first; fewer when the file would pass 512 KiB. `day` is the
-  collector's local date. A day the collector did not run in has no entry. `tally`, `faults` and
-  `more` are as in `realm.report`, but for a fault still up as the day closed, which has
-  `"to": null` and `"on": true`. A fault is in every day it touched, each time with its true `from`,
-  so the same `id` and `from` on two days is one fault. Its `level` may differ: it is the highest
-  the fault had reached when the day closed. Two faults `check` are one only with the same `level`.
-- `months`: one line for each month that days have left `days` for, oldest first, kept for good.
-  `days` is how many have left, `tally` their sum, `faults` how many faults they had, each counted
-  once, and `down_s` the seconds with at least one critical fault up, the whole of each fault that
-  its day has as critical being counted.
-- `left`: the last 31 dates that have left `days`, there once one has, so that the collector counts
-  none twice.
 
 ## Under strain across versions
 
@@ -907,8 +813,7 @@ writes in the same file, what is bought and where the knight places it, and writ
 tally shows it; the page writes the purse in full on the tally, or in a short form from 100,000,
 draws the items where the owner's placements and then the knight's put them, and decides nothing
 about money. Which creatures have been met, what is counted and which milestones are reached are the
-collector's too, and so are the days and the nights: which day a count belongs to, when a fault
-began and ended, and when the night's report hangs.
+collector's too.
 
 The weather follows the same split. The collector decides the weather, the wind and the
 temperature from the provider's figures, the sun times, and rain on the way; the page decides the

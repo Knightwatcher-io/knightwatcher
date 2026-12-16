@@ -228,38 +228,6 @@ class StaticTest(ServerCase):
         status, _, body = self.s.request("GET", "/data/packs/index.json")
         self.assertEqual((status, body), (200, b'{"packs": []}\n'))
 
-    def test_the_realms_closed_days_are_served_and_kept_by_no_cache(self):
-        path = os.path.join(self.s.out, "chronicle.json")
-        body = b'{"v":1,"since":"2026-01-11","days":[],"months":[]}\n'
-        self.assertEqual(self.s.request("GET", "/data/chronicle.json")[0], 404, "none yet")
-        with open(path, "wb") as fh:
-            fh.write(body)
-        for method, told in (("GET", body), ("HEAD", b"")):
-            status, r, got = self.s.request(method, "/data/chronicle.json")
-            self.assertEqual((status, got), (200, told))
-            self.assertEqual(r.getheader("Cache-Control"), "no-store")
-            self.assertEqual(r.getheader("Content-Type"), "application/json")
-            self.assertEqual(r.getheader("Content-Length"), str(len(body)))
-            # nothing for a cache to ask by, and it is given whole when one asks all the same
-            self.assertIsNone(r.getheader("ETag"))
-        asked = {"If-None-Match": "*"}
-        self.assertEqual(self.s.request("GET", "/data/chronicle.json", headers=asked)[0], 200)
-        self.assertEqual(self.s.request("GET", "/data/state.json", headers=asked)[0], 304)
-        # neither of the collector's others of the name is an address
-        for name in ("chronicle.previous.json", "chronicle.json/", "realm.json"):
-            with open(os.path.join(self.s.out, name.rstrip("/")), "wb") as fh:
-                fh.write(body)
-            self.assertEqual(self.s.request("GET", "/data/" + name)[0], 404, name)
-        with open(path, "wb") as fh:
-            fh.write(b" " * (app.MAX_DATA + 1))
-        self.assertEqual(self.s.request("GET", "/data/chronicle.json")[0], 404, "too large")
-        os.unlink(path)
-        os.symlink(os.path.join(self.s.out, "realm.json"), path)
-        self.assertEqual(self.s.request("GET", "/data/chronicle.json")[0], 404, "a link")
-        os.unlink(path)
-        os.mkdir(path)
-        self.assertEqual(self.s.request("GET", "/data/chronicle.json")[0], 404, "a folder")
-
     def test_a_missing_state_file_is_404(self):
         os.unlink(os.path.join(self.s.out, "state.json"))
         self.assertEqual(self.s.request("GET", "/data/state.json")[0], 404)

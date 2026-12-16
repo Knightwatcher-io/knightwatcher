@@ -1362,22 +1362,20 @@ The Realm section, after Scenes, holds the realm from the collector's side. A ca
 state file's `realm` section says: the purse, every crown earned, the wage now and today's crowns,
 renown with its days on watch and faults fixed, and the items owned, or why there is nothing to
 show (a collector from before the realm, the realm off) and the realm's problem when it has one,
-which also marks the section in the rail. Then the three switches of `[realm]`, the realm, every
-item free to place and the night's report, set here as the collector's settings are, and the rates
-of `[economy]`, the speed first, each from the schema, saved to the shared settings for the
-household and used by the collector from its next poll. The last card is the realm file, which says
-that the chronicle is a file of its own and not in the download: Download the realm saves the
+which also marks the section in the rail. Then the two switches of `[realm]`, the realm and every
+item free to place, set here as the collector's settings are, and the rates of `[economy]`, the
+speed first, each from the schema, saved to the shared settings for the household and used by the
+collector from its next poll. The last card is the realm file: Download the realm saves the
 collector's copy, `knightwatcher-realm-<date>.json`, and waits until the collector has written one,
 or, with the realm off, until it is on again;
 Restore the realm takes a file chosen on this device and asks once, saying the collector keeps the
 realm it replaces as `realm.previous.json`; Reset the realm asks twice, first "Reset the realm? The
 purse, renown, every item bought, the trophies and the bestiary are cleared. Download the realm
-first to keep a copy of them. The chronicle of past days starts again too: it is not in the
-download, and the collector keeps the old one as chronicle.previous.json in its state folder.",
-then, naming what is lost from the card, "Clear 9,020 crowns, renown 312, 14 items, the trophies and
-the bestiary for good?" with Reset for good in the danger style and Cancel focused. A restore the
-server refuses shows its problems after "Not saved: ", the collector's own words; one it takes shows
-"Waiting for the collector" until the state file's `realm.admin` answers it, then the answer
+first to keep them.", then, naming what is lost from the card, "Clear 9,020 crowns, renown 312, 14
+items, the trophies and the bestiary for good?" with
+Reset for good in the danger style and Cancel focused. A restore the server refuses shows its
+problems after "Not saved: ", the collector's own words; one it takes shows "Waiting for the
+collector" until the state file's `realm.admin` answers it, then the answer
 ([server.md](./server.md#the-realm-file)).
 
 The Household display section holds the rows of a wall's Display page, from the headline size to
