@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 447 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 445 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -436,19 +436,17 @@ clock when the two sets show different minutes (below).
 
 ### The realm
 
-The twenty-two `realm-` and `settings-realm-` shots, the last of the set, show the realm of format 1.7
+The twenty `realm-` and `settings-realm-` shots, the last of the set, show the realm
 ([display.md](./display.md#the-realm)), each with the address's `rp=` so that the figures are fixed:
 
-- `realm-<scene>`: the counting corner in the seven scenes at noon, the purse 4,812, the cellar with
+- `realm-<scene>`: the tally in the seven scenes at noon, the purse 4,812, the cellar with
   the disk full and the court with a shell open, 7 shots;
-- `realm-night-camp`, `realm-night-yard`, `realm-night-house` and `realm-night-cellar`: the corner by night, under the light pass, 4 shots;
-- `realm-figures-9999`, `realm-figures-48100` and `realm-figures-1400000`: the ledger at its
-  widest figures, `9,999`, `48.1k` and `1.4M`, 3 shots;
-- `realm-coin`: a coin caught mid-drop into the coffer (`rc=1`), and `realm-alert`: the same under
-  the disk full, where nothing moves and no coin shows, 2 shots;
+- `realm-night-camp`, `realm-night-yard`, `realm-night-house` and `realm-night-cellar`: the tally by night, under the light pass, 4 shots;
+- `realm-figures-9999`, `realm-figures-48100` and `realm-figures-1400000`: the total in four
+  figures, five and short, `9,999`, `48,100` and `1.4M`, 3 shots;
 - `realm-knight`: the birdcage the knight placed in the camp, and the pennant it placed in the
   yard, which the owner's own placement there (`dc=`) puts under the owner's, 1 shot;
-- `realm-off`: the camp with `rp=off`, the same picture as before the realm, 1 shot;
+- `realm-off`: the camp with `rp=off`, the scene with no tally, 1 shot;
 - `settings-realm-shop` and `settings-realm-economy`, at 960 by 600 and at the tablet's 1480 by 924
   (`-tablet`), the demo's realm on the Shop and the Economy tabs, 4 shots.
 
@@ -460,7 +458,7 @@ CHROME=/path/to/chrome-headless-shell HASH_EXTRA='&rp=off' tools/shots.sh take /
 tools/shots.sh compare /tmp/kw-ref /tmp/kw-off
 ```
 
-The twenty-two realm shots are missing from the reference, being new. The nine `settings-decorate`
+The twenty realm shots are missing from the reference, being new. The nine `settings-decorate`
 shots differ, since the demo's bought items stay in the stores with the realm off, and nothing else
 does but what the reference's version names.
 
@@ -475,9 +473,9 @@ hundred pixels on the ground under the headline, so a difference there alone is 
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.13.0 are signed. A
+from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.14.0 are both signed. A
 page of either kind refuses a pack whose signature fails, so a pack changed after signing draws
-the medieval world from code, with no decorations and no counting corner, until its next signing
+the medieval world from code, with no decorations and no tally, until its next signing
 run. To shoot a changed pack before it is signed, copy `web/` outside the
 repository, take the signature off the copy's medieval pack with
 `node tools/sign-pack.js --unsign <copy>/packs/medieval.pack.json`, which writes its carrier
@@ -502,7 +500,7 @@ CHROME=/path/to/chrome-headless-shell PAGE=/tmp/kw-code/index.html tools/shots.s
 ```
 
 The comparison prints `identical bytes` only when both sets show the same minute on the clock;
-otherwise `pixels equal outside the clock` is the same result. A set of 447 takes long enough that the two
+otherwise `pixels equal outside the clock` is the same result. A set of 445 takes long enough that the two
 sets seldom show the same minute, and `pixels equal outside the clock` is the usual result.
 `read-bar` is the exception: the review bar above the scene moves the clock below the corner the
 comparison leaves out, so the shot differs in the clock's digits whenever the two sets show
@@ -565,8 +563,8 @@ of the house in `settings`, which draws it whatever the devices.
 | `decorate` | the Decorate page open on the camp, at 1280 by 800: the horn hung on the left-hand tree, the other place marked empty, and five items in the stores, the horseshoe and the pewter tankard first, under the Realm entry's three tabs | `t=2300&is=camp&set=decorate&ds=camp` | the demo's own |
 | `decor-yard` | the yard with two decorations of the starter set placed by the address: the banner over the weapon rack and the wall hanging right of the dummy | `t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging` | a camera and a router |
 | `readings` | the camp at night with the temperature, `7°`, under the clock and `RAIN 18:00` in the quiet line | `t=2300&is=camp&tc=7&rn=rain:18:00` | a camera and a VM |
-| `realm-camp` | the camp at noon in clear weather, the counting corner under the knight with the demo's purse, 412 crowns and `+14/h`, and the coffer beside it | `t=2300&is=camp&tod=2026-12-03T12:00&wx=clear&wn=calm` | a camera, a NAS and a VM |
-| `realm-shop` | the Realm entry's Shop tab over the camp, at 1280 by 800: the coffer and the purse, 412 crowns, renown 31, and the wish list headed by the pennant, which the knight is saving for | `t=2300&is=camp&set=shop` | the demo's own |
+| `realm-camp` | the camp at noon in clear weather, the tally on the right-hand tree with the demo's purse, 412 crowns and `+14/h` | `t=2300&is=camp&tod=2026-12-03T12:00&wx=clear&wn=calm` | a camera, a NAS and a VM |
+| `realm-shop` | the Realm entry's Shop tab over the camp, at 1280 by 800: the purse, 412 crowns, renown 31, and the wish list headed by the pennant, which the knight is saving for | `t=2300&is=camp&set=shop` | the demo's own |
 | `realm-economy` | the Realm entry's Economy tab, at 1280 by 800: today's crowns, the speed, the switch for the knight's shopping and the advanced rates folded | `t=2300&is=camp&set=economy` | the demo's own |
 
 Every address also has `bar=0`, and the devices are given by `dv=` (`camera`, `machine` for a NAS,

@@ -1416,7 +1416,7 @@ function mounted(given, info) {
 
 test('with the realm off the Decorate page stands alone, with no Shop and no Economy, and still lists and moves what was bought', () => {
   const owned = [D('tankard'), D('birdcage'), D('pennant')], knight = { medieval: { camp: { decor2: D('birdcage') } } };
-  const given = { now: { on: true, open: false, purse: 412, owned, knight, orders: [], ledger: { total: '412', rate: '+14/h' }, today: { crowns: 0, wages: 0 } } };
+  const given = { now: { on: true, open: false, purse: 412, owned, knight, orders: [], ledger: { rate: '+14/h' }, today: { crowns: 0, wages: 0 } } };
   const m = mounted(given), tabs = () => m.main.querySelectorAll('.krl-tab').map(b => b.textContent), entry = () => m.rail.children[1].textContent;
   m.screen.open('decorate');
   assert.deepEqual([entry(), tabs()], ['Realm', ['DECORATE', 'SHOP', 'ECONOMY']]);
@@ -1510,7 +1510,7 @@ test('the Decorate page says why: a full scene, a size that is too much, and a s
 });
 
 test('the Shop with 2 crowns: each price in grey with what is missing, no BUY, and what renown is; a rate held steps faster and is saved once', () => {
-  const given = { now: { on: true, open: false, purse: 2, owned: [], knight: {}, orders: [], renown: { score: 0 }, ledger: { total: '2', rate: '+12/h' }, today: { crowns: 2, wages: 2 } } }, m = mounted(given);
+  const given = { now: { on: true, open: false, purse: 2, owned: [], knight: {}, orders: [], renown: { score: 0 }, ledger: { rate: '+12/h' }, today: { crowns: 2, wages: 2 } } }, m = mounted(given);
   m.screen.open('shop');
   assert.equal(m.main.querySelector('.krl-fame').textContent, 'Renown is ten for each full day on watch and one for each fault fixed. It is never spent.');
   const far = m.main.querySelectorAll('.price').map(e => [e.classes.includes('far'), e.textContent]);
@@ -1674,7 +1674,7 @@ test('the Decorate page\'s words: each item by its name, how it goes up and its 
 
 /* ---- Resets, the question and the held stepper: what the cold reader found ----------------------- */
 const ENTRY = { placed: { battlement: { decor1: D('candle') }, yard: { decor2: D('hanging') } }, away: [] };
-const ON = { on: true, open: false, purse: 40, owned: [], knight: {}, orders: [], renown: { score: 0 }, ledger: { total: '40', rate: '+12/h' }, today: { crowns: 0, wages: 0 } };
+const ON = { on: true, open: false, purse: 40, owned: [], knight: {}, orders: [], renown: { score: 0 }, ledger: { rate: '+12/h' }, today: { crowns: 0, wages: 0 } };
 const TABARD = { weapon: 'longsword', tabard: 'wine' };
 
 test('a page\'s reset line goes once that page has choices of its own again; a rate\'s RESET and the Decorate resets keep their rule', () => {

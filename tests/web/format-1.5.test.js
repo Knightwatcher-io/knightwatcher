@@ -93,9 +93,9 @@ test('the 1.5 fixture reads clean, and its scenes carry the weather\'s costs bes
   assert.ok(s['scene.field'].frame.visits > s['scene.tower'].frame.visits && s['scene.cellar'].frame.visits === 0);
 });
 
-test('the library reads [1, 0] to [1, 7], refuses [1, 8] at the format step, and a pack of 1.1 to 1.4 reads as before', () => {
-  assert.deepEqual(PK.FORMAT, [1, 7]);
-  assert.deepEqual(plain(load(Object.assign(WORLD(), { format: [1, 8] }))), { ok: false, step: 'format', reason: 'pack.format: is 1.8, newer than this engine\'s 1.7', id: 'test.sky' });
+test('the library reads [1, 0] to [1, 8], refuses [1, 9] at the format step, and a pack of 1.1 to 1.4 reads as before', () => {
+  assert.deepEqual(PK.FORMAT, [1, 8]);
+  assert.deepEqual(plain(load(Object.assign(WORLD(), { format: [1, 9] }))), { ok: false, step: 'format', reason: 'pack.format: is 1.9, newer than this engine\'s 1.8', id: 'test.sky' });
   for (const m of [1, 2, 3, 4]) {
     const r = load(older(m));
     assert.equal(r.ok, true, m + ': ' + r.reason);

@@ -185,10 +185,10 @@ test('one changed value in any world section breaks the signature', () => {
 
 // ---- Versions ------------------------------------------------------------------------------------------
 
-test('the library reads [1, 0] to [1, 7] and refuses [1, 8] at the format step', () => {
-  assert.deepEqual(PK.FORMAT, [1, 7]);
-  for (const f of [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7]]) assert.equal(load(small(f)).ok, true, f.join('.'));
-  for (const f of [[1, 8], [1, 9]]) assert.deepEqual(load(small(f)), { ok: false, step: 'format', reason: 'pack.format: is 1.' + f[1] + ', newer than this engine\'s 1.7', id: 'test.small' });
+test('the library reads [1, 0] to [1, 8] and refuses [1, 9] at the format step', () => {
+  assert.deepEqual(PK.FORMAT, [1, 8]);
+  for (const f of [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7], [1, 8]]) assert.equal(load(small(f)).ok, true, f.join('.'));
+  for (const f of [[1, 9], [1, 10]]) assert.deepEqual(load(small(f)), { ok: false, step: 'format', reason: 'pack.format: is 1.' + f[1] + ', newer than this engine\'s 1.8', id: 'test.small' });
   // a world of 1.1 reads the same as 1.2, which adds only the fields of weapons and foes that fire
   // (tests/web/fire.test.js), and as 1.3, which adds only a scene's quench and bellows
   // (tests/web/world.test.js)

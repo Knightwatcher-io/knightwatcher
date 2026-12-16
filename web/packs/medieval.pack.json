@@ -3,8 +3,8 @@
   "pack": {
     "id": "kw.medieval",
     "name": "Knightwatcher medieval world",
-    "version": "0.13.0",
-    "format": [1, 7],
+    "version": "0.14.0",
+    "format": [1, 8],
     "licence": "CC BY-SA 4.0 (legal/ART-LICENCE.md). Copyright (C) 2026 Valtora and the Knightwatcher contributors.",
     "provides": ["palettes", "decorations", "scenes", "cast", "props", "words", "overlays", "stamps", "worlds", "skies"],
     "palettes": { "house": { "screen": "#7fe9ff" }, "decor": { "glass": "#ffc95a", "flame": "#ffd75e", "eye": "#ff7a1f" } },
@@ -595,7 +595,6 @@
       "antlers": {
         "name": "Stag antlers", "fits": ["hang"], "box": [64, 52], "price": 1200,
         "shapes": [
-          { "k": "rect", "p": [-1, 0], "w": 2, "h": 2, "fill": "@base.s3" },
           { "k": "poly", "pts": [[-12, 21], [11, 21], [11, 40.5], [0.5, 51], [-1.5, 51], [-12, 40.5]], "fill": "@base.k", "dir": "rows" },
           { "k": "poly", "pts": [[-11, 22], [10, 22], [10, 40], [0, 50], [-1, 50], [-11, 40]], "fill": [[0.25, "@base.n1"], [0.7, "@base.n2"], [1, "@base.n3"]], "dir": "rows" },
           { "k": "poly", "pts": [[-8, 25], [7, 25], [7, 38], [0, 45], [-1, 45], [-8, 38]], "fill": [[0.25, "@base.n0"], [0.7, "@base.n1"], [1, "@base.n2"]], "dir": "rows" },
@@ -653,7 +652,6 @@
           { "k": "strip", "p0": [21, 61], "p1": [24, 65], "hw0": 1.25, "hw1": 1.25, "fill": "@base.leather" },
           { "k": "ell", "p": [25, 67], "rx": 3, "ry": 3, "fill": "@base.k" },
           { "k": "ell", "p": [25, 67], "rx": 2, "ry": 2, "fill": "@base.gold" },
-          { "k": "rect", "p": [-1, 0], "w": 2, "h": 2, "fill": "@base.s3" },
           { "k": "poly", "pts": [[-17, 13], [16, 13], [16, 34], [0, 54], [-1, 54], [-17, 34]], "fill": "@base.k", "dir": "rows" },
           { "k": "poly", "pts": [[-16, 14], [15, 14], [15, 34], [0, 52], [-1, 52], [-16, 34]], "fill": "@base.gold", "dir": "rows" },
           { "k": "poly", "pts": [[-13, 17], [12, 17], [12, 33], [0, 48], [-1, 48], [-13, 33]], "fill": [[0.3, "@base.r0"], [0.7, "@base.r1"], [1, "@base.r2"]], "dir": "rows" },
@@ -721,7 +719,6 @@
         "name": "Dragon's head", "fits": ["hang"], "box": [64, 64], "price": 10000,
         "groups": { "pupil": { "pivot": [-3, 24] } },
         "shapes": [
-          { "k": "rect", "p": [-1, 0], "w": 2, "h": 2, "fill": "@base.s3" },
           { "k": "poly", "pts": [[-15, 5], [14, 5], [18, 20], [14, 51], [-15, 51], [-19, 20]], "fill": "@base.k", "dir": "rows" },
           { "k": "poly", "pts": [[-14, 6], [13, 6], [17, 20], [13, 50], [-14, 50], [-18, 20]], "fill": [[0.25, "@base.n1"], [0.7, "@base.n2"], [1, "@base.n3"]], "dir": "rows" },
           { "k": "poly", "pts": [[-11, 9], [10, 9], [14, 20], [10, 47], [-11, 47], [-15, 20]], "fill": [[0.25, "@base.n0"], [0.7, "@base.n1"], [1, "@base.n2"]], "dir": "rows" },
@@ -761,16 +758,13 @@
         "name": "Royal crown", "fits": ["hang"], "box": [56, 64], "price": 20000,
         "groups": { "glint1": { "pivot": [-9, 18] }, "glint2": { "pivot": [10, 30] } },
         "shapes": [
-          { "k": "rect", "p": [-1, 0], "w": 2, "h": 2, "fill": "@base.s3" },
-          { "k": "strip", "p0": [-14.5, 45], "p1": [-3.5, 61], "hw0": 2.625, "hw1": 2.25, "fill": "@base.k" },
-          { "k": "strip", "p0": [-14, 46], "p1": [-4, 60], "hw0": 1.625, "hw1": 1.25, "fill": "@base.gold" },
-          { "k": "strip", "p0": [13.5, 45], "p1": [2.5, 61], "hw0": 2.625, "hw1": 2.25, "fill": "@base.k" },
-          { "k": "strip", "p0": [13, 46], "p1": [3, 60], "hw0": 1.625, "hw1": 1.25, "fill": "@base.gold" },
-          { "k": "ell", "p": [0, 60], "rx": 4, "ry": 3, "fill": "@base.k" },
-          { "k": "ell", "p": [0, 60], "rx": 3, "ry": 2, "fill": "@base.gold" },
-          { "k": "rect", "p": [-25, 43], "w": 50, "h": 6, "fill": "@base.k" },
-          { "k": "rrect", "p": [-24, 44], "w": 48, "h": 4, "r": 0, "fill": "@base.gold" },
-          { "k": "rect", "p": [-24, 44], "w": 48, "h": 1, "fill": "@base.g0" },
+          { "k": "poly", "pts": [[-12, 49], [11, 49], [11, 52], [5, 63], [-6, 63], [-12, 52]], "fill": "@base.k", "dir": "rows" },
+          { "k": "poly", "pts": [[-11, 50], [10, 50], [10, 52], [4, 62], [-5, 62], [-11, 52]], "fill": [[0.4, "@base.n1"], [1, "@base.n3"]], "dir": "rows" },
+          { "k": "rect", "p": [-1, 53], "w": 2, "h": 2, "fill": "@base.s2" },
+          { "k": "rect", "p": [-27, 45], "w": 54, "h": 6, "fill": "@base.k" },
+          { "k": "rect", "p": [-26, 46], "w": 52, "h": 4, "fill": "@base.n1" },
+          { "k": "rect", "p": [-26, 46], "w": 52, "h": 1, "fill": "@base.n0" },
+          { "k": "rect", "p": [-26, 49], "w": 52, "h": 1, "fill": "@base.n2" },
           { "k": "rect", "p": [-21, 34], "w": 42, "h": 11, "fill": "@base.k" },
           { "k": "rrect", "p": [-20, 35], "w": 40, "h": 9, "r": 4, "fill": [[0.3, "@base.r1"], [0.7, "@base.r2"], [1, "@base.r3"]] },
           { "k": "ell", "p": [-21, 43], "rx": 3, "ry": 4, "fill": "@base.k" },
@@ -4756,57 +4750,20 @@
             }
           }
         },
-        "ledger": {
+        "tally": {
           "shapes": [
-            { "k": "rect", "p": [0, 0], "w": 128, "h": 60, "fill": "@base.k" },
-            { "k": "rrect", "p": [1, 1], "w": 126, "h": 58, "r": 0, "fill": [[0.25, "@base.n0"], [0.7, "@base.n1"], [1, "@base.n2"]] },
-            { "k": "rect", "p": [1, 1], "w": 126, "h": 1, "fill": "@base.n0" },
-            { "k": "rect", "p": [1, 58], "w": 126, "h": 1, "fill": "@base.n3" },
-            { "k": "rect", "p": [3, 2], "w": 122, "h": 57, "fill": "#a8915c" },
-            { "k": "rrect", "p": [4, 2], "w": 120, "h": 56, "r": 0, "fill": [[0.05, "#f7edcc"], [0.93, "#ecdcad"], [1, "#d9c48e"]] },
-            { "k": "rect", "p": [4, 57], "w": 120, "h": 1, "fill": "#cdb57c" },
-            { "k": "rect", "p": [4, 2], "w": 120, "h": 1, "fill": "#fff7dd" },
-            { "k": "poly", "pts": [[118, 2], [124, 2], [124, 8]], "fill": "#cdb57c", "dir": "rows" },
-            { "k": "poly", "pts": [[118, 2], [124, 8], [118, 8]], "fill": "#e2cd94", "dir": "rows" },
-            { "k": "rect", "p": [62, 0], "w": 4, "h": 3, "fill": "@base.k" },
-            { "k": "rect", "p": [63, 0], "w": 2, "h": 2, "fill": "@base.s2" },
-            { "k": "rect", "p": [0, 0], "w": 4, "h": 4, "fill": "@base.s4" },
-            { "k": "rect", "p": [124, 0], "w": 4, "h": 4, "fill": "@base.s4" },
-            { "k": "rect", "p": [0, 56], "w": 4, "h": 4, "fill": "@base.s4" },
-            { "k": "rect", "p": [124, 56], "w": 4, "h": 4, "fill": "@base.s4" },
-            { "k": "rect", "p": [1, 1], "w": 1, "h": 1, "fill": "@base.s2" },
-            { "k": "rect", "p": [125, 1], "w": 1, "h": 1, "fill": "@base.s2" },
-            { "k": "rect", "p": [1, 57], "w": 1, "h": 1, "fill": "@base.s2" },
-            { "k": "rect", "p": [125, 57], "w": 1, "h": 1, "fill": "@base.s2" }
-          ]
-        },
-        "coffer": {
-          "shapes": [
-            { "k": "poly", "pts": [[6, 0], [47, 0], [51, 13], [2, 13]], "fill": "@base.k", "dir": "rows" },
-            { "k": "poly", "pts": [[7, 1], [46, 1], [49, 12], [4, 12]], "fill": [[0.2, "@base.s2"], [0.6, "@base.s3"], [1, "@base.s4"]], "dir": "rows" },
-            { "k": "poly", "pts": [[10, 3], [43, 3], [45, 11], [8, 11]], "fill": [[0.3, "@base.r1"], [0.7, "@base.r2"], [1, "@base.r3"]], "dir": "rows" },
-            { "k": "ell", "p": [27, 12], "rx": 22, "ry": 6, "fill": "@base.k", "clip": [5, 15] },
-            { "k": "ell", "p": [27, 12], "rx": 21, "ry": 5, "fill": "@base.gold", "clip": [6, 15] },
-            { "k": "ell", "p": [16, 11], "rx": 6, "ry": 3, "fill": "@base.g0" },
-            { "k": "ell", "p": [34, 9], "rx": 7, "ry": 3, "fill": "@base.g0" },
-            { "k": "rect", "p": [22, 7], "w": 3, "h": 1, "fill": "@base.w" },
-            { "k": "rect", "p": [38, 8], "w": 2, "h": 1, "fill": "@base.w" },
-            { "k": "rect", "p": [11, 11], "w": 2, "h": 1, "fill": "@base.w" },
-            { "k": "rect", "p": [29, 10], "w": 4, "h": 1, "fill": "@base.g2" },
-            { "k": "rect", "p": [18, 13], "w": 4, "h": 1, "fill": "@base.g2" },
-            { "k": "rect", "p": [0, 15], "w": 54, "h": 25, "fill": "@base.k" },
-            { "k": "rrect", "p": [1, 16], "w": 52, "h": 23, "r": 0, "fill": [[0.2, "@base.s2"], [0.6, "@base.s3"], [1, "@base.s4"]] },
-            { "k": "rect", "p": [1, 16], "w": 52, "h": 2, "fill": "@base.s1" },
-            { "k": "rect", "p": [6, 16], "w": 4, "h": 23, "fill": "@base.gold" },
-            { "k": "rect", "p": [44, 16], "w": 4, "h": 23, "fill": "@base.gold" },
-            { "k": "rect", "p": [6, 16], "w": 1, "h": 23, "fill": "@base.g0" },
-            { "k": "rect", "p": [44, 16], "w": 1, "h": 23, "fill": "@base.g0" },
-            { "k": "rect", "p": [1, 27], "w": 52, "h": 1, "fill": "@base.s4" },
-            { "k": "rect", "p": [20, 20], "w": 14, "h": 13, "fill": "@base.k" },
-            { "k": "rrect", "p": [21, 21], "w": 12, "h": 11, "r": 0, "fill": "@base.gold" },
-            { "k": "rect", "p": [26, 23], "w": 2, "h": 3, "fill": "@base.k" },
-            { "k": "rect", "p": [25, 26], "w": 4, "h": 3, "fill": "@base.k" },
-            { "k": "rect", "p": [1, 37], "w": 52, "h": 2, "fill": "#363b48" }
+            { "k": "strip", "p0": [42, 1], "p1": [12, 9], "hw0": 1, "hw1": 1, "fill": "#4b4034" },
+            { "k": "strip", "p0": [42, 1], "p1": [71, 9], "hw0": 1, "hw1": 1, "fill": "#4b4034" },
+            { "k": "rect", "p": [41, 0], "w": 3, "h": 3, "fill": "@base.k" },
+            { "k": "rect", "p": [42, 0], "w": 1, "h": 1, "fill": "@base.s2" },
+            { "k": "rect", "p": [0, 8], "w": 84, "h": 46, "fill": "@base.k" },
+            { "k": "rect", "p": [1, 9], "w": 82, "h": 44, "fill": "#4a3726" },
+            { "k": "rect", "p": [1, 9], "w": 82, "h": 1, "fill": "#654b33" },
+            { "k": "rect", "p": [1, 52], "w": 82, "h": 1, "fill": "#35271a" },
+            { "k": "rect", "p": [3, 11], "w": 78, "h": 40, "fill": "@base.k" },
+            { "k": "rect", "p": [4, 12], "w": 76, "h": 38, "fill": "#0b0d11" },
+            { "k": "rect", "p": [7, 13], "w": 13, "h": 1, "fill": "#14171c" },
+            { "k": "rect", "p": [59, 48], "w": 17, "h": 1, "fill": "#14171c" }
           ]
         }
       }
@@ -6140,9 +6097,9 @@
             ] }
         ],
         "over": [],
-        "realm": { "ledger": { "x": 402, "y": 598 }, "coffer": { "x": 527, "y": 596 } },
+        "realm": { "tally": { "x": 640, "y": 456 } },
         "decor": {
-          "decor1": { "kind": "floor", "x": 40, "y": 464, "w": 64, "h": 48 }
+          "decor1": { "kind": "floor", "x": 80, "y": 464, "w": 64, "h": 48 }
         },
         "things": {
           "pie": { "cls": "pie", "kind": "surface", "x": 806, "y": 416, "w": 88, "h": 112 },
@@ -6243,10 +6200,10 @@
           ] }
         ],
         "over": [],
-        "realm": { "ledger": { "x": 510, "y": 598 }, "coffer": { "x": 635, "y": 596 } },
+        "realm": { "tally": { "x": 874, "y": 186 } },
         "decor": {
           "decor1": { "kind": "hang", "x": 54, "y": 330, "w": 64, "h": 80 },
-          "decor2": { "kind": "hang", "x": 884, "y": 410, "w": 64, "h": 64 }
+          "decor2": { "kind": "hang", "x": 872, "y": 420, "w": 64, "h": 64 }
         },
         "things": {
           "pie": { "cls": "pie", "kind": "surface", "x": 674, "y": 517, "w": 88, "h": 112 },
@@ -6478,10 +6435,10 @@
           ] }
         ],
         "over": [],
-        "realm": { "ledger": { "x": 354, "y": 598 }, "coffer": { "x": 479, "y": 596 } },
+        "realm": { "tally": { "x": 340, "y": 220 } },
         "decor": {
-          "decor1": { "kind": "hang", "x": 118, "y": 200, "w": 64, "h": 80 },
-          "decor2": { "kind": "hang", "x": 854, "y": 272, "w": 56, "h": 96 }
+          "decor1": { "kind": "hang", "x": 126, "y": 200, "w": 64, "h": 80 },
+          "decor2": { "kind": "hang", "x": 726, "y": 194, "w": 56, "h": 96 }
         },
         "things": {
           "pie": { "cls": "pie", "kind": "surface", "x": 144, "y": 439, "w": 88, "h": 112 },
@@ -6541,13 +6498,13 @@
             { "k": "strip", "p0": [506, 154], "p1": [500, 166], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
             { "k": "strip", "p0": [496, 154], "p1": [552, 160], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
             { "k": "strip", "p0": [506, 154], "p1": [500, 166], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
-            { "k": "strip", "p0": [780, 154], "p1": [766, 184], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
+            { "k": "strip", "p0": [780, 154], "p1": [770, 184], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
             { "k": "strip", "p0": [770, 154], "p1": [776, 166], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
-            { "k": "strip", "p0": [780, 154], "p1": [752, 176], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
+            { "k": "strip", "p0": [780, 154], "p1": [760, 176], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
             { "k": "strip", "p0": [770, 154], "p1": [776, 166], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
-            { "k": "strip", "p0": [780, 154], "p1": [738, 168], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
+            { "k": "strip", "p0": [780, 154], "p1": [750, 168], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
             { "k": "strip", "p0": [770, 154], "p1": [776, 166], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
-            { "k": "strip", "p0": [780, 154], "p1": [724, 160], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
+            { "k": "strip", "p0": [780, 154], "p1": [740, 160], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
             { "k": "strip", "p0": [770, 154], "p1": [776, 166], "hw0": 0.5, "hw1": 0.5, "fill": { "rgb": "#c8c8dc", "a": 0.18 } },
             { "k": "use", "stamp": "sconce", "p": [478, 180] },
             { "k": "rect", "p": [{ "L": 1 }, 530], "w": { "W": 1 }, "h": 90, "fill": "#1a1620" },
@@ -6585,10 +6542,10 @@
           ] }
         ],
         "over": [],
-        "realm": { "ledger": { "x": 420, "y": 598 }, "coffer": { "x": 545, "y": 596 } },
+        "realm": { "tally": { "x": 330, "y": 274 } },
         "decor": {
-          "decor1": { "kind": "hang", "x": 47, "y": 196, "w": 64, "h": 80 },
-          "decor2": { "kind": "surface", "x": 250, "y": 255, "w": 48, "h": 56 }
+          "decor1": { "kind": "hang", "x": 700, "y": 168, "w": 64, "h": 80 },
+          "decor2": { "kind": "surface", "x": 402, "y": 260, "w": 48, "h": 56 }
         },
         "things": {
           "pie": { "cls": "pie", "kind": "surface", "x": 480, "y": 463, "w": 88, "h": 112 },
@@ -6813,9 +6770,9 @@
           ] }
         ],
         "over": [],
-        "realm": { "ledger": { "x": 360, "y": 598 }, "coffer": { "x": 485, "y": 596 } },
+        "realm": { "tally": { "x": 312, "y": 272 } },
         "decor": {
-          "decor1": { "kind": "hang", "x": 228, "y": 150, "w": 64, "h": 80 }
+          "decor1": { "kind": "hang", "x": 536, "y": 168, "w": 64, "h": 80 }
         },
         "things": {
           "pie": { "cls": "pie", "kind": "surface", "x": 341, "y": 453, "w": 88, "h": 112 },
@@ -7096,7 +7053,7 @@
             ]
           }
         ],
-        "realm": { "ledger": { "x": 732, "y": 598 }, "coffer": { "x": 607, "y": 596 } },
+        "realm": { "tally": { "x": 750, "y": 248 } },
         "decor": {
           "decor1": { "kind": "hang", "x": 140, "y": 194, "w": 48, "h": 48 }
         },
@@ -7283,10 +7240,10 @@
           ] }
         ],
         "over": [],
-        "realm": { "ledger": { "x": 668, "y": 598 }, "coffer": { "x": 793, "y": 596 } },
+        "realm": { "tally": { "x": 145, "y": 295 } },
         "decor": {
           "decor1": { "kind": "hang", "x": 227, "y": 352, "w": 64, "h": 80 },
-          "decor2": { "kind": "hang", "x": 44, "y": 340, "w": 64, "h": 80 }
+          "decor2": { "kind": "hang", "x": 75, "y": 349, "w": 64, "h": 80 }
         },
         "things": {
           "pie": { "cls": "pie", "kind": "surface", "x": 144, "y": 439, "w": 88, "h": 112 },
@@ -7300,6 +7257,5 @@
         "seat": { "x": 770, "y": 490, "bubble": [622, 180], "turn": 3200, "mouth": 230 }
       }
     }
-  },
-  "sig": { "alg": "ed25519", "kid": "kw1", "value": "V3DQT4pLNjmooO31qyJL/WoPUXjhdUPAjoBO0Q3jPOqIXd36bmyoRhcB72iqnT73+F3kh9XfI7/cxQTcA4qMAQ==" }
+  }
 }

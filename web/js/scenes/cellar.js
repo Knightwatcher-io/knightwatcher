@@ -24,8 +24,8 @@
       for (let x = Math.floor(HL / 160) * 160 + 60; x < HR; x += 160) { Rh(x, y + 12, 8, 18, C.K); Rh(x + 2, y + 12, 4, 15, C.N3); }
     }
     for (let x = p0; x < HR; x += 320) { Rh(x - 3, HT, 42, HFL - HT, C.K); E.bricks.draw({ p: [x, HT], w: 36, h: HFL - HT, size: [36, 22], of: PIER, mortar: '#120f18', seed: x }); Rh(x + 30, HT, 6, HFL - HT, 'rgba(0,0,0,.3)'); Rh(x - 8, 140, 52, 14, C.K); Rh(x - 6, 142, 48, 10, '#3b3247'); }
-    // cobwebs in the corners of an arch
-    for (const [x, d] of [[496, 1], [780, -1]]) for (let i = 0; i < 4; i++) { strip(x, 154, x + d * (14 + i * 14), 154 + 30 - i * 8, .5, .5, 'rgba(200,200,220,.18)'); strip(x + d * 10, 154, x + d * 4, 166, .5, .5, 'rgba(200,200,220,.18)'); }
+    // cobwebs in the corners of an arch, the right one's threads shorter, clear of the decor place beside it
+    for (const [x, d, w] of [[496, 1, 14], [780, -1, 10]]) for (let i = 0; i < 4; i++) { strip(x, 154, x + d * (w + i * w), 154 + 30 - i * 8, .5, .5, 'rgba(200,200,220,.18)'); strip(x + d * 10, 154, x + d * 4, 166, .5, .5, 'rgba(200,200,220,.18)'); }
     P.sconceHD(478, 180);
     // the flagstone floor
     Rh(HL, HFL, HR - HL, HH - HFL + 20, '#1a1620'); Rh(HL, HFL, HR - HL, 3, '#3b3247');

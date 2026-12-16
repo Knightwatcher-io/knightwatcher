@@ -38,10 +38,9 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `useSky(name)`, `sky` | put in use the sky set of the world the settings choose, `'medieval'` or a preset's long name, and say which: `{ source, set }`, `pack` with the set's long name, or `code` with `null` ([The sky set](#the-sky-set)) |
 | `skyFell(name, e)` | what `sky.js` calls when the sky of the scene `name` throws while drawing ([When a part throws](#when-a-part-throws)) |
 | `useKeep(world, entry, only, realm)`, `keep` | put in use the decorations' layout of the world the settings choose, `'medieval'` or a preset's long name, from that world's entry of the shared keep or `null` and the realm in use or `null`, and say what it is: `{ world, free, placed, knight, stores, ignored }`, or `null` before the first call; `useKeep` returns whether the layout changed ([Decorations](#decorations)) |
-| `useRealm(r)`, `realm` | put in use the realm's figures, `{ purse, total, rate, coin }` or `null` for the realm off, and say what the ledger shows: `{ shown: { total, rate }, set }`, or `null` with the realm off; `useRealm` returns whether the figures shown changed ([The counting corner](#the-counting-corner)) |
+| `useRealm(r)`, `realm` | put in use the realm's two figures as they are written, `{ total, rate }`, or `null` for the realm off, and say what the tally shows: `{ shown: { total, rate }, set }`, `set` the prop set its drawing is from, or `null` with the realm off; `useRealm` returns whether the figures shown changed ([The tally](#the-tally)) |
 | `priced()` | the long name of every priced decoration (format 1.7) of the packs the last `start` loaded, the base world's first: what the realm's shop sells |
-| `cornerOf(set)`, `drawCornerPart(k, x, y)` | one prop set's counting corner compiled, `{ art, why }`; and the corner's drawing `k`, `ledger` or `coffer`, of the set in use drawn from `(x, y)`, as the Shop shows the coffer |
-| `coinAt(cx, mouth, ms)` | the falling coin `ms` into its drop over the coffer's mouth at `(cx, mouth)` |
+| `tallyOf(set)` | one prop set's tally compiled, `{ art, why }`: its drawing, or `null` and the reason it cannot give one |
 | `decorPlaces(scene)` | the decor places of a scene as `KW.scenes` names it, from its compiled scene, or `null` where it draws no decorations: a code scene, a scene of a pack before 1.6 or one with no places |
 | `decorationOf(long)` | the compiled decoration a long name names, `"<pack>/<decoration>"`, as the packs the last `start` loaded give it, or `null` for a name no loaded pack of format 1.6 gives, or a short name; the settings screen's Decorate page draws and names an item by it |
 | `withoutDecor(fn)` | runs `fn` with nothing placed in any scene, and returns what it returns, for a picture of a scene as its own pack draws it |
@@ -312,22 +311,27 @@ decoration is left out, with the line `knightwatcher: dc=camp:horn is ignored: i
 Decorations have no code copy. A scene drawn from code, because the pack was refused or the scene
 threw, shows none ([Two copies, held equal](#two-copies-held-equal)).
 
-## The counting corner
+## The tally
 
-A scene of format 1.7 with a `realm` shows the counting corner while the realm is on
+A scene of format 1.8 with a `realm` shows the tally while the realm is on
 ([scenes.md](./scenes.md#how-a-scene-compiles)). Whenever `main.js` applies the settings, and on
-each new state file, it calls `KW.world.useRealm(r)` with the purse, the ledger's two figures as the
-collector wrote them (`realm.ledger.total` and `.rate`) and the address's `rc=`, or `null` when the
-realm is off, missing or has no purse; then `useKeep` with the realm, on or off, when what is owned
-or placed by the knight changed. The first figures show at once; after that a rise waits for its coin and a fall
-shows at once, so `KW.world.realm.shown` is what the ledger shows now, which the settings screen's
-pictures are keyed by. The drawings are the prop set's that `useKinds` chose, or the base world's.
+each new state file, it calls `KW.world.useRealm(r)`, with the purse as `KW.state.tallyCount` writes
+it and the rate as the collector wrote it (`realm.ledger.rate`), or with `null` when the realm is
+off, missing or has no purse; then `useKeep` with the realm, on or off, when what is owned or placed
+by the knight changed. `tallyCount` writes a purse up to 99,999 in full, with its comma, and a
+larger one short: `240k`, `1.4M`, `100M`.
 
-The corner has no code copy, as decorations have none: a scene drawn from code shows none, and a
-prop set that gives no `ledger` and `coffer` leaves the ledger's figures written on the bare floor.
-A corner that throws while drawing is not drawn again until the world starts again; the status gains
-a fault with the step `corner`, and the line `knightwatcher: the counting corner is not drawn: it
-threw while drawing: ...` is written once.
+The first figures show at once. After that they change at most once a minute of the page's clock, up
+or down, to the latest the collector has written, and the change is nothing more than new figures on
+the slate. While a warning or a critical condition shows they hold, and when it clears they catch up
+at once if the minute is over. With time frozen every figure shows as it is given.
+`KW.world.realm.shown` is what the tally shows now, which the settings screen's pictures are keyed
+by. The drawing is the prop set's that `useKinds` chose, or the base world's.
+
+The tally has no code copy, as decorations have none: a scene drawn from code shows none, and
+neither does any scene when no loaded prop set draws one. A tally that throws while drawing is not
+drawn again until the world starts again; the status gains a fault with the step `tally`, and the
+line `knightwatcher: the tally is not drawn: it threw while drawing: ...` is written once.
 
 ## Downloaded world packs
 
@@ -432,11 +436,11 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
   places, rests, rounds, `can`, weapon and helmet, `outdoors`, `foeZone`, `crate`, the `target` a
   shot aims at, and the `sky`, `light` and `ground` of format 1.5, and the same parts drawn,
   `wallAt` and `struck` among them. A compiled scene of format 1.6 also gives its `decor`, and one
-  of format 1.7 its `realm` and `paintTop`, which a code scene has none of. Its recorded states include the sky's phases other than night
+  of format 1.8 its `tally`, which a code scene has neither of. Its recorded states include the sky's phases other than night
   in every scene with a sky, and the camp at night in weather that is not fair.
-- The counting corner is pack data only too, and with the realm off a compiled scene keys, paints,
-  draws and costs exactly as it did, so the records hold; `tests/web/format-1.7.test.js` holds a
-  scene to its calls with the realm off and on.
+- The tally is pack data only too, and with the realm off a compiled scene keys, paints and draws
+  exactly as one without it, so the records hold; `tests/web/format-1.8.test.js` holds a scene to its
+  calls with the realm off and on.
 - Decorations are pack data only, with no code copy: the code scenes in `js/scenes/` draw none. A
   compiled scene with nothing placed gives the same calls, key and cost as before, and nothing is
   placed until `useKeep()` is called, so the records above hold as they are.

@@ -1,0 +1,64 @@
+{
+  "realm": {
+    "battlement": {"ledger":{"x":402,"y":598},"coffer":{"x":527,"y":596}},
+    "camp": {"ledger":{"x":510,"y":598},"coffer":{"x":635,"y":596}},
+    "yard": {"ledger":{"x":354,"y":598},"coffer":{"x":479,"y":596}},
+    "cellar": {"ledger":{"x":420,"y":598},"coffer":{"x":545,"y":596}},
+    "smithy": {"ledger":{"x":360,"y":598},"coffer":{"x":485,"y":596}},
+    "house": {"ledger":{"x":732,"y":598},"coffer":{"x":607,"y":596}},
+    "court": {"ledger":{"x":668,"y":598},"coffer":{"x":793,"y":596}}
+  },
+  "ledger": {
+    "shapes": [
+      {"k":"rect","p":[0,0],"w":128,"h":60,"fill":"@base.k"},
+      {"k":"rrect","p":[1,1],"w":126,"h":58,"r":0,"fill":[[0.25,"@base.n0"],[0.7,"@base.n1"],[1,"@base.n2"]]},
+      {"k":"rect","p":[1,1],"w":126,"h":1,"fill":"@base.n0"},
+      {"k":"rect","p":[1,58],"w":126,"h":1,"fill":"@base.n3"},
+      {"k":"rect","p":[3,2],"w":122,"h":57,"fill":"#a8915c"},
+      {"k":"rrect","p":[4,2],"w":120,"h":56,"r":0,"fill":[[0.05,"#f7edcc"],[0.93,"#ecdcad"],[1,"#d9c48e"]]},
+      {"k":"rect","p":[4,57],"w":120,"h":1,"fill":"#cdb57c"},
+      {"k":"rect","p":[4,2],"w":120,"h":1,"fill":"#fff7dd"},
+      {"k":"poly","pts":[[118,2],[124,2],[124,8]],"fill":"#cdb57c","dir":"rows"},
+      {"k":"poly","pts":[[118,2],[124,8],[118,8]],"fill":"#e2cd94","dir":"rows"},
+      {"k":"rect","p":[62,0],"w":4,"h":3,"fill":"@base.k"},
+      {"k":"rect","p":[63,0],"w":2,"h":2,"fill":"@base.s2"},
+      {"k":"rect","p":[0,0],"w":4,"h":4,"fill":"@base.s4"},
+      {"k":"rect","p":[124,0],"w":4,"h":4,"fill":"@base.s4"},
+      {"k":"rect","p":[0,56],"w":4,"h":4,"fill":"@base.s4"},
+      {"k":"rect","p":[124,56],"w":4,"h":4,"fill":"@base.s4"},
+      {"k":"rect","p":[1,1],"w":1,"h":1,"fill":"@base.s2"},
+      {"k":"rect","p":[125,1],"w":1,"h":1,"fill":"@base.s2"},
+      {"k":"rect","p":[1,57],"w":1,"h":1,"fill":"@base.s2"},
+      {"k":"rect","p":[125,57],"w":1,"h":1,"fill":"@base.s2"}
+    ]
+  },
+  "coffer": {
+    "shapes": [
+      {"k":"poly","pts":[[6,0],[47,0],[51,13],[2,13]],"fill":"@base.k","dir":"rows"},
+      {"k":"poly","pts":[[7,1],[46,1],[49,12],[4,12]],"fill":[[0.2,"@base.s2"],[0.6,"@base.s3"],[1,"@base.s4"]],"dir":"rows"},
+      {"k":"poly","pts":[[10,3],[43,3],[45,11],[8,11]],"fill":[[0.3,"@base.r1"],[0.7,"@base.r2"],[1,"@base.r3"]],"dir":"rows"},
+      {"k":"ell","p":[27,12],"rx":22,"ry":6,"fill":"@base.k","clip":[5,15]},
+      {"k":"ell","p":[27,12],"rx":21,"ry":5,"fill":"@base.gold","clip":[6,15]},
+      {"k":"ell","p":[16,11],"rx":6,"ry":3,"fill":"@base.g0"},
+      {"k":"ell","p":[34,9],"rx":7,"ry":3,"fill":"@base.g0"},
+      {"k":"rect","p":[22,7],"w":3,"h":1,"fill":"@base.w"},
+      {"k":"rect","p":[38,8],"w":2,"h":1,"fill":"@base.w"},
+      {"k":"rect","p":[11,11],"w":2,"h":1,"fill":"@base.w"},
+      {"k":"rect","p":[29,10],"w":4,"h":1,"fill":"@base.g2"},
+      {"k":"rect","p":[18,13],"w":4,"h":1,"fill":"@base.g2"},
+      {"k":"rect","p":[0,15],"w":54,"h":25,"fill":"@base.k"},
+      {"k":"rrect","p":[1,16],"w":52,"h":23,"r":0,"fill":[[0.2,"@base.s2"],[0.6,"@base.s3"],[1,"@base.s4"]]},
+      {"k":"rect","p":[1,16],"w":52,"h":2,"fill":"@base.s1"},
+      {"k":"rect","p":[6,16],"w":4,"h":23,"fill":"@base.gold"},
+      {"k":"rect","p":[44,16],"w":4,"h":23,"fill":"@base.gold"},
+      {"k":"rect","p":[6,16],"w":1,"h":23,"fill":"@base.g0"},
+      {"k":"rect","p":[44,16],"w":1,"h":23,"fill":"@base.g0"},
+      {"k":"rect","p":[1,27],"w":52,"h":1,"fill":"@base.s4"},
+      {"k":"rect","p":[20,20],"w":14,"h":13,"fill":"@base.k"},
+      {"k":"rrect","p":[21,21],"w":12,"h":11,"r":0,"fill":"@base.gold"},
+      {"k":"rect","p":[26,23],"w":2,"h":3,"fill":"@base.k"},
+      {"k":"rect","p":[25,26],"w":4,"h":3,"fill":"@base.k"},
+      {"k":"rect","p":[1,37],"w":52,"h":2,"fill":"#363b48"}
+    ]
+  }
+}

@@ -84,8 +84,8 @@ test('the 1.6 pack reads clean, at the format step and every step after it', () 
   const r = load(WORLD());
   assert.equal(r.ok, true, r.reason);
   assert.deepEqual([r.id, plain(r.format)], ['test.sky', [1, 6]]);
-  assert.deepEqual(PK.FORMAT, [1, 7]);
-  assert.deepEqual(plain(load(Object.assign(WORLD(), { format: [1, 8] }))), { ok: false, step: 'format', reason: 'pack.format: is 1.8, newer than this engine\'s 1.7', id: 'test.sky' });
+  assert.deepEqual(PK.FORMAT, [1, 8]);
+  assert.deepEqual(plain(load(Object.assign(WORLD(), { format: [1, 9] }))), { ok: false, step: 'format', reason: 'pack.format: is 1.9, newer than this engine\'s 1.8', id: 'test.sky' });
   assert.deepEqual(plain(r.data.worlds['world.test'].keep), plain(keep(WORLD())));
 });
 

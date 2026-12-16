@@ -885,9 +885,9 @@
   const FS = typeof CanvasRenderingContext2D !== 'undefined' ? Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'fillStyle') : null;
   /* The backdrop's job, in slices: each still layer of a compiled scene (paintLayer), or a code
      scene's paint whole, with the phase's grade and the weather's on every colour it paints (none in
-     a window's room); then the haze, the wet ground, the snow lying a few ledges at a time, the
-     counting corner (paintTop) without the grade, and the light pass. Each slice paints into the
-     backdrop's canvas and puts the context back, since the frame draws between them. */
+     a window's room); then the haze, the wet ground, the snow lying a few ledges at a time, and
+     the light pass. Each slice paints into the backdrop's canvas and puts the context back, since the
+     frame draws between them. */
   function* paintBg(cv, sc, parts, s, S) {
     const c = cv.getContext('2d'), P = phaseOf(S), W = weatherOf(S), win = !!parts.sky.window;
     const g = win || S.phase === 'night' ? null : P.grade, wg = win ? null : weatherGrade(W, S.phase), gk = JSON.stringify(g) + JSON.stringify(wg);
@@ -916,8 +916,6 @@
         into(() => snowGround(P, S.sd)); yield;
       }
     }
-    // the counting corner, after the haze and without the grade, so its ink keeps its contrast by day
-    if (typeof sc.paintTop === 'function') { into(() => sc.paintTop(s), false); yield; }
     yield* lightPass(cv, parts, S);
   }
   /* Snow lying: a cap on each ledge as deep as the snow, at most LIMITS.ledgeWidth wide, and a

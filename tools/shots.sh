@@ -581,12 +581,11 @@ SHOTS=(
   "decor-camp-day|bar=0&t=2300&is=camp&tod=12:00&$FULL&$DECOR_FULL"
   "decor-yard-day|bar=0&t=2300&is=yard&tod=12:00&$FULL&$DECOR_FULL"
   "decor-house-day|bar=0&t=2300&is=house&tod=12:00&$FULL&$DECOR_FULL"
-  # the realm (format 1.7), each with rp= so the figures are fixed: the counting corner in the seven
-  # scenes by day, and the camp, the yard, the house and the cellar at night, where the ink must keep
-  # 4.5 to 1 against the parchment by day and by night; the total at each width, four figures, 48.1k and 1.4M; a coin caught
-  # mid-drop (rc=1) and none under a warning; the knight's birdcage in the camp, under the owner's
-  # pennant in the yard; the realm off, which is is-camp as before C; and the Realm entry's Shop and
-  # Economy tabs, each at the tablet's size too
+  # the realm, each with rp= so the figures are fixed: the tally (format 1.8) in the seven scenes by
+  # day, and in the camp, the yard, the house and the cellar at night; the total at each length, four
+  # figures, 48,100 in full and 1.4M; the knight's birdcage in the camp, under the owner's pennant in
+  # the yard; the realm off, which is is-camp with no tally; and the Realm entry's Shop and Economy
+  # tabs, each at the tablet's size too
   "realm-battlement|bar=0&t=2300&is=battlement&tod=12:00&rp=4812"
   "realm-camp|bar=0&t=2300&is=camp&tod=12:00&rp=4812"
   "realm-yard|bar=0&t=2300&is=yard&tod=12:00&rp=4812"
@@ -601,8 +600,6 @@ SHOTS=(
   "realm-figures-9999|bar=0&t=2300&is=camp&tod=12:00&rp=9999"
   "realm-figures-48100|bar=0&t=2300&is=camp&tod=12:00&rp=48100"
   "realm-figures-1400000|bar=0&t=2300&is=camp&tod=12:00&rp=1400000"
-  "realm-coin|bar=0&t=2300&is=camp&tod=12:00&rp=4812&rc=1"
-  "realm-alert|bar=0&t=2300&on=disk&tod=12:00&rp=4812&rc=1"
   "realm-knight|bar=0&t=2300&is=camp&tod=12:00&rp=4812&ro=birdcage,pennant&rk=camp:decor2:birdcage,yard:decor2:pennant&dc=yard.decor2:pennant"
   "realm-off|bar=0&t=2300&is=camp&$CAMS&rp=off"
   "settings-realm-shop|bar=0&t=2300&is=camp&set=shop"

@@ -693,10 +693,12 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   - `rate`: the wage an hour now, in whole crowns, before any bounty: the wage for what the knight
     is doing (on patrol, at work, asleep), the devices on watch and the speed. A bounty is coins
     as it falls, never part of the rate.
-  - `ledger`: the two figures the ledger draws, formatted by the collector. `total` is the purse
-    in at most five characters: `412`, `9,999`, `48.1k`, `100k`, `240k`, `1.4M`, `100M`; a total
-    that rounds up to 100.0 takes the next form, so 99,950 is `100k`. `rate` is the rate in at
-    most six: `+14/h` up to `+999/h`, then `+1k/h` to `+99k/h`.
+  - `ledger`: two figures as text, formatted by the collector. `rate` is the rate in at most six
+    characters: `+14/h` up to `+999/h`, then `+1k/h` to `+99k/h`. The page shows it on the tally
+    ([scenes.md](./scenes.md#the-tally)), under the purse, which it writes itself from `purse`.
+    `total` is the purse in at most five characters: `412`, `9,999`, `48.1k`, `100k`, `240k`,
+    `1.4M`, `100M`; a total that rounds up to 100.0 takes the next form, so 99,950 is `100k`. It
+    stays in the file for pages of 0.7, and no later page reads it.
   - `renown`: `score`, ten for each full day on watch and one for each fault fixed, never spent,
     with its two counts, `days` and `fixes`.
   - `owned`: the long names of every item bought, `"<pack>/<id>"`, in the order bought.
@@ -747,7 +749,7 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   a newer release. A file from before the bestiary gives an empty `trophies`. `orders` is beside
   them while an order made meanwhile is answered `off`.
 
-  A page from before the realm ignores `realm`: no coffer, no ledger, no shop, and the knight's
+  A page from before the realm ignores `realm`: no tally, no shop, and the knight's
   items do not show. A page from the realm reads a file without it as the realm off, with nothing
   owned. `owned` and `knight` with the realm off came after 0.7.0, without a change of schema: a page
   of 0.7.0 ignores them, and a collector of 0.7.0 does not write them, so with either one the items
@@ -797,10 +799,11 @@ collector decides what counts as rain on the way and writes its hour. The detail
 turn, in the collector's words: the same rule as the collector's `detail`, and no world's words yet.
 
 The realm follows it too. The collector decides what is earned, from the conditions and events it
-writes in the same file, what is bought and where the knight places it, and writes the ledger's
-figures; the page draws the coffer, the ledger as written, the coins and the items where the
-owner's placements and then the knight's put them, and decides nothing about money. Which
-creatures have been met, what is counted and which milestones are reached are the collector's too.
+writes in the same file, what is bought and where the knight places it, and writes the rate as the
+tally shows it; the page writes the purse in full on the tally, or in a short form from 100,000,
+draws the items where the owner's placements and then the knight's put them, and decides nothing
+about money. Which creatures have been met, what is counted and which milestones are reached are the
+collector's too.
 
 The weather follows the same split. The collector decides the weather, the wind and the
 temperature from the provider's figures, the sun times, and rain on the way; the page decides the

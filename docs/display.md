@@ -794,8 +794,14 @@ world's own layout there, unsaved.
 While the state file's `realm` is on, the rail's Decorate entry is Realm, and the page has three
 tabs over it: DECORATE, the page above, unchanged; SHOP; and ECONOMY. With the realm off, or from a
 collector before the realm, the entry is Decorate as before. A bought item is owned in every world
-for good, and the Decorate page's stores show it beside the world's own, the newest first. The realm
-off takes the coffer, the ledger and the two tabs away and leaves what was bought: each item stays
+for good, and the Decorate page's stores show it beside the world's own, the newest first.
+
+In every scene the purse shows on the tally, a slate in a wooden frame that hangs in the background:
+the crowns in full up to 99,999 and short above, `240k` or `1.4M`, and under them what the hour
+earns, such as `+14/h`. It takes the scene's light, and the knight, the devices and the decorations
+are drawn over it. The figures change at most once a minute, with nothing that moves, and hold while
+a warning or a critical condition shows ([world-loading.md](./world-loading.md#the-tally)). The realm
+off takes the tally and the two tabs away and leaves what was bought: each item stays
 where the knight or the owner put it, and the Decorate page still lists and moves it. While the
 realm is on and open, every priced item of the packs loaded is in the stores, free to place; one
 that was never bought comes down once the realm is off or no longer open. The money's
@@ -808,7 +814,7 @@ load. The knight's own placements, `realm.knight`, show on the wall
 under the owner's: an item the owner placed or put away, or a place the owner took, wins
 ([world-loading.md](./world-loading.md#decorations)).
 
-**Shop.** On top, the coffer as the wall draws it, the purse, and under it what the knight saves
+**Shop.** On top, the purse, and under it what the knight saves
 for: "Saving for: Songbird cage, 300. 52 to go.", "Every item is free to place. Earning carries on."
 while the realm is open, "The knight does not shop: buy from the list yourself." while
 `knight_shops` is off, or "Everything on the list is bought."; at the right the renown, and under
@@ -1129,10 +1135,9 @@ down is used.
 | `dp=` | chooses an item on the Decorate page as a tap would, by its long name or its id in the pack of the world in use: an item in the stores, or one placed in the scene shown, such as `ds=camp&dp=horn`; another is ignored |
 | `dg=` | holds an item on the Decorate page mid-drag, for screenshots, `<decoration>:<x>,<y>`, the item named as for `dp=` and the point on the scene's grid of 960 by 600: `dg=horn:820,430`. An item placed in the scene shown is lifted from its place, any other from the tray; a point off the grid is off the scene, over the tray: `dg=horn:480,690` |
 | `dc=` | the decorations placed, in place of the keep and the world's own layout: `none` places nothing, and `<scene>.<place>:<decoration>`, separated by commas, places exactly those, a decoration by its long name or its id in the pack of the world in use, such as `dc=camp.decor1:horn,yard.decor2:hanging` ([world-loading.md](./world-loading.md#decorations)). The Decorate page then changes what it placed, on this display alone and unsaved |
-| `rp=` | the realm's purse, a whole number of crowns, with the ledger's total worked out from it as the collector would, laid over the state file's realm or the demo's and turning the realm on: `rp=48100` shows `48.1k`. `rp=off` turns that realm off, with what it owns still in place, and takes no `ro=` or `rk=`. Another value is ignored, with the line `knightwatcher: rp=lots is ignored: it is not a whole number of crowns or off` ([The realm](#the-realm)) |
+| `rp=` | the realm's purse, a whole number of crowns, which the tally writes as it writes any purse, laid over the state file's realm or the demo's and turning the realm on: `rp=48100` shows `48,100`. `rp=off` turns that realm off, with what it owns still in place, and takes no `ro=` or `rk=`. Another value is ignored, with the line `knightwatcher: rp=lots is ignored: it is not a whole number of crowns or off` ([The realm](#the-realm)) |
 | `ro=` | what the realm owns, in place of the state file's, separated by commas, each decoration by its long name or its id in `kw.medieval`: `ro=birdcage,pennant`. With `rp=` or alone it turns the realm on as `rp=` does |
 | `rk=` | what the knight has placed, in place of the state file's, in the world in use: `<scene>:<place>:<decoration>`, separated by commas, the decoration named as for `ro=`: `rk=camp:decor2:birdcage`. An item without the three is left out, with the line `knightwatcher: rk=camp:birdcage is ignored: it is not <scene>:<place>:<decoration>` |
-| `rc=` | `rc=1` shows a coin caught mid-drop into the coffer, at the frozen time of `t=`, for screenshots |
 | `dv=` | the demo's list of devices: kinds separated by commas, each followed by `-` for down or `!` for down and alerting, placed by the filling rule. `dv=pi,camera!,camera,machine,vm-,x` fills the pie's place, two high places and three ground places, the third with the plain box. An empty item is an entry the page cannot read. Each device is named after its kind, as the Devices row names them (NAS, Cam, VM, Router, Pi, Cam 2 for a second camera), for `device_down`'s words: `dv=machine!` reads `NAS DOWN`. Without the hook the demo shows the Devices row's set ([The demo's devices](#modes)). With `device_down` on, the knight looks towards the first device that is down and alerts |
 | `wd=` | the world: `medieval`, or a loaded world by its long name, such as `wd=kw.example/world.neon`, chosen at the address's level, so that it sets every part the address leaves alone. A hook's value may hold the slash of a long name, as `bd=kw.example/body.courier` or `sk=kw.example/chrome` |
 | `bd=` | the knight's build: `a` Classic, `b` Broad or `c` Slim, the base pack's `build.<value>`, or a loaded body by its long name. A page that cannot draw from the base pack draws Classic whatever the hook says |

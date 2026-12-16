@@ -1973,10 +1973,10 @@
       const k = KW.world && KW.world.keep, m = k && isObj(k.placed) && typeof name === 'string' ? k.placed[name] : null;
       return m ? '|d:' + Object.keys(m).map(p => p + '=' + m[p]).join(',') : '';
     };
-    /* What the ledger shows, as text for a picture's key: '' with the realm off. */
-    const ledgerKey = () => { const R = KW.world && KW.world.realm; return R && R.shown ? '|r:' + R.shown.total + ':' + R.shown.rate : ''; };
+    /* What the tally shows, as text for a picture's key: '' with the realm off. */
+    const tallyKey = () => { const R = KW.world && KW.world.realm; return R && R.shown ? '|r:' + R.shown.total + ':' + R.shown.rate : ''; };
     function scenePicture(name, helmetIndoors) {
-      return picture('scene|' + name + placedKey(name) + ledgerKey(), () => {
+      return picture('scene|' + name + placedKey(name) + tallyKey(), () => {
         const sc = KW.scenes[name], o2 = K.pose('idle', 2300);
         o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = helmetIndoors ? true : sc.helmet !== false; if (sc.sword === false) o2.sword = false;
         const s = sceneState(sc, o2, { id: 'a', skin: null, hair: null, robe: null });
@@ -2477,7 +2477,7 @@
     const decorHand = (dec, title, places, lay) => { const room = decorRoom(places, lay, p => KW.pack.fitsPlace(dec, places[p])); return room === 'free' ? decorLines.chosen(dec) : decorLines.room(room, dec, title); };
     /* The scene without its decorations, as the Scenes page draws it, painted once and kept. */
     function barePicture(name, helmetIndoors) {
-      return picture('bare|' + name + '|' + helmetIndoors + ledgerKey(), () => KW.world.withoutDecor(() => {
+      return picture('bare|' + name + '|' + helmetIndoors + tallyKey(), () => KW.world.withoutDecor(() => {
         const sc = KW.scenes[name], o2 = K.pose('idle', 2300);
         o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = helmetIndoors ? true : sc.helmet !== false; if (sc.sword === false) o2.sword = false;
         const s = sceneState(sc, o2, { id: 'a', skin: null, hair: null, robe: null });
@@ -2789,12 +2789,6 @@
       try { onGrid(cv.getContext('2d'), () => drawItem(dec, w / 2, 0, 0)); } catch (e) { /* drawn as far as it went */ }
       return cv;
     }
-    function drawnCoffer() {
-      const cv = document.createElement('canvas'), [w, h] = KW.pack.REALM.box.coffer;
-      cv.width = w; cv.height = h; cv.className = 'krl-coffer';
-      try { onGrid(cv.getContext('2d'), () => { if (KW.world && KW.world.drawCornerPart) KW.world.drawCornerPart('coffer', 0, 0); }); } catch (e) { /* drawn as far as it went */ }
-      return cv;
-    }
     const realmLines = {
       disk: 'Buying needs the bundled server. The list still reorders here.',
       old: 'The collector does not keep a purse yet; update it to the release with the realm.',
@@ -2860,7 +2854,7 @@
       figs.appendChild(el('div', 'krl-saving', R.open ? realmLines.open : !shops ? realmLines.noShop : !head ? realmLines.none
         : 'Saving for: ' + head.name + ', ' + commaOf(head.price) + (head.price > R.purse ? '. ' + commaOf(head.price - R.purse) + ' to go.' : '.')));
       figs.appendChild(el('div', 'krl-fame', realmLines.renown));
-      top.append(drawnCoffer(), figs, el('div', 'krl-renown', 'RENOWN ' + commaOf(R.renown.score)));
+      top.append(figs, el('div', 'krl-renown', 'RENOWN ' + commaOf(R.renown.score)));
       list.appendChild(top);
       if (!served) list.appendChild(el('p', 'kws-line', realmLines.disk));
       if (rl.answer) {
