@@ -2484,7 +2484,7 @@
     const keepHook = isObj(o.keep) ? o.keep : null;
     // show asks the tray for the page that has what is in hand; by says what of the Bestiary tab opened
     // the trophy wall, { key, top }, and is null when the scene's door did; pressed holds the pointers
-    // down on an item or a place, and handledAt is when the last was lifted
+    // down on an item or a place, and handledAt is when the last one lifted had been dealt with
     const dc = { scene: null, wall: false, by: null, key: '', pick: null, show: false, drag: null, press: null, pressed: new Set(), handledAt: -1e9, page: 0, note: '', noteAt: 0, ask: '', from: '', hooks: isObj(o.decorate) ? o.decorate : null, P: null, renders: 0 };
     const ghost = el('canvas', 'kdc-ghost'); ghost.hidden = true; kws.appendChild(ghost);
     const layoutNow = () => layoutOf(q => !!(window.matchMedia && window.matchMedia(q).matches)), onPhone = () => ['phone', 'flat'].includes(layoutNow());
@@ -2815,11 +2815,13 @@
     });
     function letUp(e) {
       const pr = dc.press;
-      if (dc.pressed.delete(e.pointerId)) dc.handledAt = performance.now();
-      if (!pr || e.pointerId !== pr.pid) return;
-      dc.press = null;
-      if (e.type === 'pointercancel') { dc.drag = null; render(); return; }
-      if (dc.drag) drop(); else tap(pr);
+      const ours = dc.pressed.delete(e.pointerId);
+      if (pr && e.pointerId === pr.pid) {
+        dc.press = null;
+        if (e.type === 'pointercancel') { dc.drag = null; render(); } else if (dc.drag) drop(); else tap(pr);
+      }
+      // from the end of the work, since the click waits for it and a slow display takes a while
+      if (ours) dc.handledAt = performance.now();
     }
     window.addEventListener('pointerup', letUp);
     window.addEventListener('pointercancel', letUp);
