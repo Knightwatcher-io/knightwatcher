@@ -75,6 +75,13 @@ code { font-family: var(--mono); font-size: .9em; color: var(--gold-l); overflow
 .screen { position: relative; aspect-ratio: 16 / 10; background: #000; overflow: hidden; }
 .screen iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; border: 0; transform-origin: 0 0; background: #000; }
 .screen iframe:fullscreen { transform: none !important; width: 100vw; height: 100vh; }
+/* The demo over the whole window while its settings are open, where the frame is too small to use
+   them in (site.js): the page in it then has the window's size, and the settings its layout. */
+.screen iframe.over { position: fixed; z-index: 50; inset: 0; transform: none !important; width: 100%; height: 100%; }
+html.covered { overflow: hidden; }
+/* the filter and the cut corners would hold the frame to the tablet's box and clip it there */
+html.covered .wrapshadow { filter: none; }
+html.covered .tablet { clip-path: none; }
 .cable { position: absolute; right: 9%; top: 100%; width: 4px; height: 70px; background: #0d0b12; box-shadow: 2px 0 0 #000; }
 .torch { position: absolute; top: 22%; width: 44px; height: 120px; display: none; }
 .torch.l { left: -110px; } .torch.r { right: -110px; }

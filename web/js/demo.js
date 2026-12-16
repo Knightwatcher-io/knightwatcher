@@ -490,13 +490,15 @@
       if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
       if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
     });
-    document.getElementById('surface').addEventListener('click', () => { if (running && S.bar === '0') set('bar', '1'); });
+    // a tap brings back the bar once hidden, but not to a visitor of the website (KW.hooks.review)
+    document.getElementById('surface').addEventListener('click', () => { if (running && S.bar === '0' && KW.hooks.review) set('bar', '1'); });
     /* bar= is also read on a change of the hash, so that the page framing the demo can show the
        bar, its Devices row alone (bar=dev) or neither without a reload. The demo's own rewriting of
        the hash (history.replaceState) is no such change. */
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('hashchange', () => {
         const v = (String(window.location.hash).match(/[#&]bar=(0|1|dev)(?=&|$)/) || [])[1];
+        if (v === '1') KW.hooks.review = true;
         if (running && v && v !== S.bar) set('bar', v);
       });
     }

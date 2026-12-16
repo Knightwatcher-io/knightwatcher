@@ -48,7 +48,8 @@ Rules that follow from this:
   small line holds rain on the way and up to two of the household's own readings when they are
   set up, and fits its box by dropping whole parts from the end. Under the clock, beside a headline
   that is not a warning, the temperature and rain on the way stay; a warning or a critical
-  condition clears the corner to the clock alone.
+  condition clears the corner to the clock alone. In an upright window the clock does not stand
+  beside the headline: it stands below it.
 - Text colour is the status: green when quiet, amber for a warning, red when critical, blue while
   something is at work. A world's overlay may give its own shade of each, within a band of hue and
   contrast on black that keeps the meaning ([worlds.md](./worlds.md#words-and-the-overlay)); the
@@ -389,7 +390,9 @@ button that puts the settings back to the config default. The screen closes with
 after a minute without a touch, counting down the last ten seconds, and reloads the page as it
 closes when anything was changed; tapping the dimmed edge does
 not close it, so a hand brushing the frame does nothing. Every touch target is at least 48 CSS
-pixels, for a large tablet in landscape and a small desktop window alike.
+pixels, for a large tablet in landscape, a small desktop window and a small tablet upright (600 to
+780 wide) alike. On a phone, under 600 wide or on its side, a few are 40 or more, the main ones 44 to
+48 ([display.md](./display.md#the-settings-screen)).
 
 The Decorate page shows one scene at a time, as large as the screen allows, with the world's
 stores in a tray under it. An item is dragged from the tray to a place in the scene, from one

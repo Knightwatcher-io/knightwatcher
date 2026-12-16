@@ -45,7 +45,8 @@ const FROZEN = new Date(2026, 11, 3, 22).getTime();
    settings the store gives; and o.store what else the store's now() gives beside them (world,
    keep). o.respond() gives the answer to each fetch of data/state.json, in place of o.state; o.demo
    stands in for KW.demo beside anything(); o.opened() says whether the settings screen has been
-   opened on this display (KW.settings.wasOpened). rec.perf is performance.now(), rec.reloads
+   opened on this display (KW.settings.wasOpened); o.visitors gives the page the website's
+   kw-visitors meta tag, and o.style stands in for getComputedStyle. rec.perf is performance.now(), rec.reloads
    counts the page's reloads, rec.poll() runs the next fetch of the state file and rec.second() the
    page's once-a-second interval. */
 function run(href, version = 'dev', o = {}) {
@@ -71,11 +72,11 @@ function run(href, version = 'dev', o = {}) {
     KW, location, console: { warn: line => rec.warned.push(line), info() {}, log() {}, error() {} },
     history: { replaceState: (s, t, url) => { rec.replaced.push(url); location.hash = new URL(url, href).hash; } },
     document: withOwn(Object.assign({
-      querySelector: sel => (/kw-version/.test(sel) ? { content: version } : anything()),
+      querySelector: sel => (/kw-version/.test(sel) ? { content: version } : /kw-visitors/.test(sel) ? (o.visitors ? { content: '1' } : null) : anything()),
       addEventListener: () => {}, visibilityState: 'visible', fullscreenEnabled: false
     }, o.els ? { getElementById: id => (o.els[id] ? withOwn(o.els[id]) : anything()) } : {}, o.fonts ? { fonts: o.fonts } : {})),
     navigator: {}, performance: { now: () => rec.perf }, crypto: { getRandomValues: a => a },
-    getComputedStyle: () => anything(), requestAnimationFrame: f => { rec.frames.push(f); return 0; },
+    getComputedStyle: o.style || (() => anything()), requestAnimationFrame: f => { rec.frames.push(f); return 0; },
     fetch: url => {
       rec.fetched.push(url);
       if (url === 'data/state.json' && o.respond) return Promise.resolve(o.respond());
@@ -335,7 +336,33 @@ test('the quiet line is fitted to its box when shown, again on a resize, and aga
   assert.equal(els.quiet.textContent, 'QUIET · RAIN');
   // the source fits the line on each show, and the headline against the whole corner
   assert.match(MAIN, /hl\.textContent = t\.hl; if \(!t\.hl\) \{ quietSrc = t\.quiet; fitQuiet\(\); \}/);
-  assert.match(MAIN, /room = row\.clientWidth - corner\.offsetWidth - row\.clientWidth \* \.04;/);
+  assert.match(MAIN, /row\.clientWidth - corner\.offsetWidth - row\.clientWidth \* \.04;/);
+});
+
+test('the headline is fitted beside the clock, and in an upright window, where the clock stands below it, to the whole width', () => {
+  const size = (stacked, width) => {
+    const hl = { style: {}, offsetWidth: width, parentElement: { clientWidth: 360 }, closest: () => ({ clientWidth: 400 }) };
+    run('http://192.0.2.5:8080/?demo', 'dev', { els: { hl, corner: { offsetWidth: 184 } }, style: () => ({ display: stacked ? 'contents' : 'flex', fontSize: '40px', getPropertyValue: () => '' }) });
+    return hl.style.fontSize;
+  };
+  // 400 wide, the corner 184 and 16 between: 200 for the headline
+  assert.deepEqual([size(false, 200), size(false, 400)], ['', '20px']);
+  assert.deepEqual([size(true, 360), size(true, 400)], ['', '36px']);
+  // the layout it reads is display.css's, in an upright window alone
+  const css = fs.readFileSync(path.join(WEB, 'css/display.css'), 'utf8'), at = css.indexOf('@container (orientation: portrait)');
+  assert.ok(at > 0);
+  assert.match(css.slice(at), /\.hrow \{ display: contents; \}/);
+  assert.doesNotMatch(css.slice(0, at), /display: contents/);
+});
+
+test('on the website\'s copy the review bar is hidden, and a tap does not bring it, unless the address has bar=1', () => {
+  const bar = (hash, visitors) => { const { opts, hooks } = run('https://example.test/demo/?demo' + hash, 'abc123def456', { visitors }).KW; return [opts.bar, hooks.review]; };
+  assert.deepEqual(bar('', true), ['0', false]);
+  assert.deepEqual(bar('#demo=1&bar=0', true), ['0', false], 'the frame on the home page');
+  assert.deepEqual(bar('#bar=dev', true), ['dev', false], 'Your devices');
+  assert.deepEqual(bar('#bar=1', true), ['1', true]);
+  // every other copy, the repository's own and a server's, as ever
+  assert.deepEqual([bar(''), bar('#bar=0')], [['1', true], ['0', true]]);
 });
 
 // ---- The waiting screen, NO SIGNAL at load, and the hint of the hold ---------------------------------

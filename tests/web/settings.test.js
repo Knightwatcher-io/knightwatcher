@@ -1363,6 +1363,7 @@ class El {
   get classList() { const at = (c, on) => { this.className = this.classes.filter(x => x !== c).concat(on ? [c] : []).join(' '); }; return { add: c => at(c, true), remove: c => at(c, false), toggle: at }; }
   appendChild(c) { c.parent = this; this.children.push(c); return c; }
   append(...cs) { for (const c of cs) this.appendChild(c); }
+  prepend(c) { if (c.parent) c.parent.children = c.parent.children.filter(x => x !== c); c.parent = this; this.children.unshift(c); }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   removeAttribute(k) { delete this.attrs[k]; }
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
@@ -1385,7 +1386,7 @@ class El {
 }
 /* The settings screen over the medieval world, with the realm given.now in use and the keep in a
    store of its own, the scenes laid out again on each change of it, as main.js does. */
-function mounted(given, info) {
+function mounted(given, info, globals) {
   const ids = {}, at = id => (ids[id] = new El('div'));
   const kws = at('kws'), cue = at('kws-cue'), main = at('kws-main'), part = (tag, cls) => Object.assign(new El(tag), { className: cls }), rail = part('nav', 'kws-rail'), frames = [];
   cue.appendChild(part('span', 'kws-cue-bar'));
@@ -1396,7 +1397,7 @@ function mounted(given, info) {
     addEventListener(t, f) { (docL[t] = docL[t] || []).push(f); }, get hidden() { return docHidden; }, get activeElement() { return El.active && kws.contains(El.active) ? El.active : null; } };
   // the page's clock and its timers, which wait(ms) runs, and the window's listeners
   const win = {}, clock = { t: 0, timers: [], ticks: [] };
-  const KW = startMedieval(doc, { addEventListener(t, f) { (win[t] = win[t] || []).push(f); }, performance: { now: () => clock.t }, requestAnimationFrame(f) { frames.push(f); },
+  const KW = startMedieval(doc, { ...globals, addEventListener(t, f) { (win[t] = win[t] || []).push(f); }, performance: { now: () => clock.t }, requestAnimationFrame(f) { frames.push(f); },
     setInterval: f => clock.ticks.push(f), clearInterval() {}, setTimeout: (f, ms) => { clock.timers.push({ f, at: clock.t + ms }); return clock.timers.length; }, clearTimeout(n) { if (clock.timers[n - 1]) clock.timers[n - 1].f = null; } });
   const wait = ms => { for (const end = clock.t + ms; ;) { const x = clock.timers.filter(q => q.f && q.at <= end).sort((a, b) => a.at - b.at)[0]; if (!x) { clock.t = end; break; } clock.t = x.at; const f = x.f; x.f = null; f(); } for (const f of clock.ticks) f(); };
   const pointer = (type, el) => { for (const f of (el ? el.listeners[type] : win[type]) || []) f({ type, pointerId: 1, pointerType: 'touch', button: 0, preventDefault() {}, target: el }); };
@@ -1411,7 +1412,8 @@ function mounted(given, info) {
   // the world in use changes, as a choice of world does, and the page is drawn again
   const useWorld = w => { world = w; lay(); store.choose('display', 'clock', store.now().values.display.clock === 12 ? 24 : 12); };
   const active = () => (El.active && main.contains(El.active) ? El.active.dataset.focus : null);
-  return { W: KW.world, store, wait, pointer, lay, screen, useWorld, active, hide: v => { docHidden = v; for (const f of docL.visibilitychange || []) f({ type: 'visibilitychange' }); }, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
+  const resize = () => { for (const f of win.resize || []) f({ type: 'resize' }); };
+  return { W: KW.world, store, wait, pointer, resize, lay, screen, useWorld, active, hide: v => { docHidden = v; for (const f of docL.visibilitychange || []) f({ type: 'visibilitychange' }); }, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
 }
 
 test('with the realm off the Decorate page stands alone, with no Shop and no Economy, and still lists and moves what was bought', () => {
@@ -1570,6 +1572,56 @@ const SIZES = [
   { size: '800 by 1280, a tablet upright', small: true, rail: 1147, scene: [563, 351] }
 ];
 
+/* Whether a window w by h matches a media query of widths and heights, as a browser says. */
+const matches = (w, h) => q => q.split(', ').some(p => { const [, side, n] = /^\(max-(width|height): (\d+)px\)$/.exec(p); return (side === 'width' ? w : h) <= +n; });
+
+test('the screen\'s layout by the window: a phone\'s upright and on its side, the small window\'s and the full one, the queries settings.css\'s own', () => {
+  const at = (w, h) => SCREEN.layoutOf(matches(w, h));
+  for (const [w, h] of [[390, 844], [360, 740], [390, 664], [768, 1024]]) assert.equal(at(w, h), 'phone', w + ' by ' + h);
+  for (const [w, h] of [[844, 390], [740, 360], [1280, 450]]) assert.equal(at(w, h), 'flat', w + ' by ' + h);
+  for (const [w, h] of [[960, 600], [1024, 600], [1200, 800], [800, 1280], [800, 480]]) assert.equal(at(w, h), 'small', w + ' by ' + h);
+  for (const [w, h] of [[1280, 800], [1480, 924], [1920, 1080]]) assert.equal(at(w, h), 'full', w + ' by ' + h);
+  // each is a block of settings.css, in the order in which the later overrides the earlier: the small window's,
+  // the phone's, the upright tablet's (the phone's one column with larger targets) and the phone on its side's
+  const css = fs.readFileSync(path.join(WEB, 'css/settings.css'), 'utf8');
+  const { small, phone, flat } = plain(SCREEN.LAYOUTS);
+  const upright = '(min-width: 600px) and (min-height: 451px) and (max-width: 780px)';
+  assert.deepEqual([...css.matchAll(/^@media (.*max-.*) \{$/gm)].map(m => m[1]).slice(-4), [small, phone, upright, flat]);
+  const block = q => { const from = css.indexOf('@media ' + q + ' {'); return css.slice(from, css.indexOf('\n}\n', from)); };
+  const sizes = text => [...text.matchAll(/^ {2}([^{}\n]+) \{([^}]*)\}/gm)].flatMap(([, sel, body]) =>
+    [...body.matchAll(/(min-height|min-width|width): (\d+)px/g)].map(d => ({ sel, prop: d[1], px: +d[2] })));
+  // on a phone every button, choice and tile is at least 40 pixels tall
+  const tall = [...block(phone).matchAll(/min-height: (\d+)px/g)].map(m => +m[1]).filter(n => n);
+  assert.ok(tall.length > 5 && Math.min(...tall) >= 40, tall.join());
+  // a tablet upright, from 600 wide: the targets the phone's block makes smaller than 48 are 48 again,
+  // and the block says no other size; the grip is a target by its width
+  const RAISED = ['.kws-rail button', '.kws-stat a', '.kws .krl-tab', '.krl-grip', '.kws .krl-acts .kws-btn', '.kdc-steprow .kws-btn', '.kdc-step .kdc-reset', '.kdc-tlabel', '.kdc-page', '.kdc-away'];
+  const under = sizes(block(phone)).filter(d => d.px < 48 && (d.prop !== 'width' || d.sel === '.krl-grip')).map(d => d.sel);
+  assert.deepEqual([...new Set(under)].sort(), [...RAISED].sort());
+  const raised = sizes(block(upright));
+  assert.ok(raised.every(d => d.px >= 48), raised.map(d => d.sel + ' ' + d.px).join());
+  assert.deepEqual([...new Set(raised.flatMap(d => d.sel.split(', ')))].sort(), [...RAISED].sort());
+  // and it applies to a window of 600 to 780 wide and over 450 tall, not to a phone upright or on its side
+  const fits = (w, h, q) => q.split(' and ').every(c => { const [, kind, side, n] = /^\((max|min)-(width|height): (\d+)px\)$/.exec(c), v = side === 'width' ? w : h; return kind === 'max' ? v <= +n : v >= +n; });
+  for (const [w, h, on] of [[390, 844, false], [599, 844, false], [600, 844, true], [744, 1133, true], [768, 1024, true], [780, 1133, true], [781, 1133, false], [700, 451, true], [700, 450, false], [844, 390, false]]) {
+    assert.equal(fits(w, h, upright), on, w + ' by ' + h);
+  }
+});
+
+test('on a phone on its side the preview scrolls with the options, first of them; turning it builds the page again', () => {
+  const window = { size: [844, 390] };
+  const m = mounted({ now: OFF }, null, { matchMedia: q => ({ matches: matches(...window.size)(q) }) });
+  const list = () => m.main.querySelector('.kws-list'), prev = () => m.main.querySelector('.kws-prev');
+  for (const page of ['knight', 'monarch', 'pet']) {
+    window.size = [844, 390]; m.screen.open(page); m.resize();
+    assert.ok(prev().parent === list() && list().children[0] === prev(), page);
+    for (const size of [[390, 844], [960, 600], [1280, 800]]) {
+      window.size = size; m.resize();
+      assert.ok(prev().parent === m.main && !list().contains(prev()), page + ' ' + size);
+    }
+  }
+});
+
 test('the Decorate page at the four sizes: the rail\'s nine entries fit it, no button reaches under the footer, every place\'s touch area is at least 48 by 48 about its box, and the tray\'s page fits', () => {
   // the rail: nine entries, Decorate second after World, spaced as settings.css spaces them
   const src = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), css = fs.readFileSync(path.join(WEB, 'css/settings.css'), 'utf8');
@@ -1628,6 +1680,11 @@ test('the Decorate page at the four sizes: the rail\'s nine entries fit it, no b
 
   // the tray: whatever the count, a page's tiles, and the arrows when there is more than a page,
   // fit the room the tiles have, with at least one tile a page
+  // the sizes TRAY holds are settings.css's own, as each layout's block leaves them: the last rule before the next block
+  const lastPx = (upTo, sel, prop) => +[...css.slice(0, upTo).matchAll(new RegExp('^\\s*' + sel.replace(/\./g, '\\.') + ' \\{[^}]*?(?<![-\\w])' + prop + ': (\\d+)px', 'gm'))].at(-1)[1];
+  const at = q => css.indexOf('@media ' + q + ' {'), smallAt = at('(max-width: 1200px), (max-height: 760px)'), phoneAt = at('(max-width: 780px), (max-height: 450px)'), flatAt = at('(max-height: 450px)');
+  const inCss = upTo => ({ tile: lastPx(upTo, '.kdc-tile', 'width'), chip: lastPx(upTo, '.kdc-tile .chip', 'width'), gap: lastPx(upTo, '.kdc-tiles', 'gap') });
+  assert.deepEqual(plain(SCREEN.TRAY), { full: inCss(smallAt), small: inCss(phoneAt), phone: inCss(flatAt) });
   for (const [tile, gap] of [[116, 8], [132, 10]]) {
     for (let avail = 120; avail <= 1400; avail += 7) {
       for (let n = 0; n <= 16; n++) {
