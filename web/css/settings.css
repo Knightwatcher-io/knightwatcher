@@ -124,6 +124,12 @@
 .kws-reset { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px 0 4px; }
 .kws-reset p { margin: 0; max-width: 40em; font-size: var(--t-name); line-height: 1.1; color: #aab6c6; }
 .kws-reset p b { font-weight: normal; color: #f6f9fc; }
+/* What a reset did, with its UNDO at the right, for as long as it can be undone: in the place of
+   the reset's button, or under a rate. */
+.kws-undoline { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 40em; padding-left: 14px;
+  font-size: var(--t-name); line-height: 1.1; color: #ffe28a; box-shadow: inset 0 0 0 3px #c98600; }
+.krl-rate > .kws-undoline { grid-column: 1 / -1; max-width: none; }
+.kws .kws-undo { flex: none; background: #8f5c00; color: #ffe28a; box-shadow: inset 0 0 0 3px #ffb000; }
 
 /* A switch: a square knob in a track, the word beside it. */
 .kws-switch { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 0; border: 0; background: transparent; font-size: var(--t-label); line-height: 1; }
@@ -205,10 +211,13 @@
 .kws-foot { flex: none; padding: 8px 24px 8px; border-top: 3px solid #2b2333; font-size: var(--t-name); line-height: 1; color: #7d899b; }
 .kws-foot.soon { color: #ffb000; }
 
-/* ---- The Decorate page: the scene on top, at the largest size the room allows, its places over
-   it; under it the scene's name between the arrows, the reset, and the tray of the stores. A place
-   is a button of at least 48 by 48 about its box, the box's outline inside it: dashed while free,
-   lit gold where the item in hand fits, dim where it does not, bright where a drag would put it. */
+/* ---- The Decorate page: a row with the realm's tabs, where there are any, and the line that says
+   what to do and what was done; the scene under it, at the largest size the room allows, its places
+   over it; under that the scene's name between the arrows, the two resets, and the tray of the
+   stores. The line's row and the bar keep their heights whatever they hold, so the scene never
+   moves and nothing goes under the footer. A place is a button of at least 48 by 48 about its box,
+   the box's outline inside it: dashed while free, lit gold where the item in hand fits, dim where
+   it does not, bright where a drag would put it. */
 .kws-main[data-page="decorate"] { padding: 0 20px 0 16px; }
 .kdc { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 0 10px; }
 .kdc > .kws-line { margin-top: 4px; }
@@ -224,31 +233,41 @@
 .kdc-place.dim i { border: 3px dashed rgba(125,137,155,.55); background: none; box-shadow: none; }
 .kdc-place.target i { border: 4px solid #ffe28a; background: rgba(255,226,138,.18); box-shadow: 0 0 0 3px #1a1524, 0 0 12px 3px rgba(255,176,0,.75); }
 .kdc-place.picked i { border: 4px solid #ffb000; box-shadow: 0 0 0 3px #1a1524; }
-.kdc-note { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: 86%; padding: 8px 18px 6px; background: rgba(26,21,36,.94);
-  box-shadow: 0 0 0 3px #c98600, 0 0 0 6px #1a1524; font-size: var(--t-body); line-height: 1.05; color: #ffe28a; text-align: center; pointer-events: none; }
-.kdc-note:empty { display: none; }
+.kdc-head { flex: none; display: flex; gap: 16px; }
+.kdc-head > .krl-tabs { padding: 0; }
+.kdc-note { flex: 1; min-width: 0; box-sizing: border-box; height: 52px; display: flex; gap: 8px; font-size: var(--t-name); line-height: 1; color: #ffe28a; }
+.kdc-note > span { flex: 1; min-width: 0; box-sizing: border-box; display: flex; align-items: center; padding: 0 12px 0 14px; }
+.kdc-note.on > span { box-shadow: inset 0 0 0 3px #c98600; }
+.kws .kdc-note .kws-btn { flex: none; min-width: 64px; min-height: 52px; padding: 4px 14px 2px; }
 .kdc-bar { flex: none; display: flex; gap: 16px; height: 132px; }
-.kdc-step { flex: none; width: 270px; display: flex; flex-direction: column; justify-content: space-between; }
-.kdc-steprow { display: flex; align-items: center; gap: 8px; }
+.kdc-step { flex: none; width: 290px; display: flex; flex-direction: column; gap: 8px; }
+/* the row gives way to the resets under it, never the other way round */
+.kdc-steprow { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; gap: 8px; }
 .kdc-steprow .kws-btn { flex: none; min-width: 56px; min-height: 56px; padding: 6px 0 4px; }
-.kdc-name { flex: 1; min-width: 0; text-align: center; font-size: var(--t-label); line-height: 1; color: #ffe28a; letter-spacing: 1px; }
-.kdc-name small { display: block; margin-top: 4px; font-size: var(--t-name); color: #aab6c6; letter-spacing: 0; }
-.kdc-step .kdc-reset { min-height: 52px; font-size: var(--t-name); padding: 6px 10px 4px; }
+/* a scene's name on two lines at most */
+.kdc-name { flex: 1; min-width: 0; text-align: center; font-size: 25px; line-height: .95; color: #ffe28a; letter-spacing: 1px; }
+.kdc-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.kdc-name small { display: block; margin-top: 2px; line-height: 1; font-size: var(--t-name); color: #aab6c6; letter-spacing: 0; }
+.kdc-resets { flex: none; display: flex; gap: 8px; }
+.kdc-step .kdc-reset { flex: 1 1 auto; min-height: 52px; font-size: 20px; line-height: .9; letter-spacing: 0; padding: 4px 8px 2px; }
+.kdc-step .kdc-every { flex: none; background: transparent; color: #aab6c6; }
 .kdc-tray { flex: 1; min-width: 0; display: flex; gap: 10px; padding: 8px 10px; box-shadow: inset 0 0 0 3px #2b2333; }
 .kdc-tray.over { box-shadow: inset 0 0 0 3px #ffb000; background: rgba(255,176,0,.08); }
 .kdc-tlabel { flex: none; width: 74px; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-size: var(--t-name); line-height: 1; color: #aab6c6; }
 .kdc-tlabel.wide { width: auto; }
 .kdc-tlabel b { font-weight: normal; color: #f6f9fc; font-size: var(--t-label); }
-.kdc-tiles { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: flex-start; overflow: hidden; }
+.kdc-tiles { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: flex-start; overflow: hidden; padding-top: 7px; margin-top: -7px; }
 .kdc-tiles .kws-line { margin: 0; align-self: center; font-size: var(--t-name); color: #aab6c6; }
 .kdc-tile { flex: none; width: 132px; touch-action: none; }
 .kdc-tile .chip { width: 88px; height: 88px; padding: 0; background: #0e0b13; overflow: hidden; }
 .kdc-tile canvas { display: block; }
 .kdc-tile .name { white-space: nowrap; max-width: 132px; overflow: hidden; text-overflow: ellipsis; }
 .kdc-tile.lifted .chip canvas { opacity: .25; }
+/* a tile the place in hand does not take, when a tap would swap the two */
+.kdc-tile.nofit { opacity: .4; }
 .kdc-page { flex: none; align-self: center; min-width: 48px; min-height: 88px; padding: 0; }
 .kdc-page:disabled { color: #525c6e; cursor: default; }
-.kdc-away { flex: none; align-self: center; min-height: 88px; padding: 6px 16px 4px; }
+.kdc-away { flex: none; align-self: center; min-height: 76px; padding: 6px 16px 4px; }
 .kdc-ghost { position: absolute; z-index: 40; pointer-events: none; image-rendering: pixelated; filter: drop-shadow(0 4px 0 rgba(0,0,0,.45)); }
 .kdc-ghost[hidden] { display: none; }
 
@@ -299,12 +318,17 @@
   .kws-opt.critter .chip, .kws-opt.critter canvas { width: 80px; height: 60px; }
   .kws-main[data-page="decorate"] { padding: 0 12px 0 8px; }
   .kdc { gap: 8px; padding: 8px 0 8px; }
-  .kdc-bar { height: 104px; gap: 10px; }
-  .kdc-step { width: 236px; }
-  .kdc-name { font-size: var(--t-name); }
-  .kdc-name small { font-size: 18px; margin-top: 2px; }
+  .kdc-head { gap: 10px; }
+  .kdc-note { height: 48px; }
+  .kdc-note > span { padding: 0 8px 0 10px; }
+  .kws .kdc-note .kws-btn { min-width: 52px; min-height: 48px; padding: 4px 10px 2px; }
+  .kdc-bar { height: 110px; gap: 10px; }
+  .kdc-step { width: 236px; gap: 6px; }
+  .kdc-name { font-size: 20px; }
+  .kdc-name small { font-size: 18px; margin-top: 0; }
   .kdc-steprow .kws-btn { min-width: 48px; min-height: 48px; }
-  .kdc-step .kdc-reset { min-height: 48px; padding: 6px 8px 4px; }
+  .kdc-step .kdc-reset { min-height: 48px; font-size: 18px; padding: 4px 16px 2px; }
+  .kdc-step .kdc-every { padding: 4px 6px 2px; }
   .kdc-tray { padding: 6px 8px; gap: 8px; }
   .kdc-tlabel { width: 60px; }
   .kdc-tlabel b { font-size: var(--t-name); }
@@ -321,12 +345,20 @@
   .kws { --rail: 170px; --prev: 230px; --t-rail: 26px; }
 }
 
+/* An upright window, or one too narrow for the line beside the tabs: the line on a row of its own,
+   which such a window has the height for. */
+@media (max-width: 900px) {
+  .kdc-head { flex-wrap: wrap; }
+  .kdc-note { flex-basis: 100%; }
+}
+
 /* ---- The Realm entry: its tabs, the Shop and the Economy (docs/display.md, The Realm) ------------
    The tabs across the top of the entry, the chosen one in the rail's gold; every touch target 48
    CSS pixels or more. */
 .krl-tabs { flex: none; display: flex; gap: 10px; padding: 12px 0 2px; }
-.kws-list > .krl-tabs { position: sticky; top: -14px; z-index: 2; margin: -14px 0 6px; padding: 14px 0 10px; background: rgba(16,12,24,.98); }
-.kdc > .krl-tabs { padding-top: 0; }
+.kws-list > .krl-tabs { position: sticky; top: -14px; z-index: 2; margin: -14px 0 6px; padding: 14px 0 10px; background: rgba(16,12,24,.98);
+  /* and over the ring of a chosen button, which reaches past the list's edge */
+  box-shadow: -8px 0 0 rgba(16,12,24,.98); }
 .kws .krl-tab { min-height: 52px; min-width: 150px; padding: 6px 18px 4px; font-size: var(--t-label); color: #d8e0ea; background: transparent; box-shadow: inset 0 0 0 3px #2b2333; }
 .kws .krl-tab.on { background: #ffb000; color: #1a1524; box-shadow: inset 0 0 0 3px #c98600, inset 4px 4px 0 3px #ffe28a; }
 .krl-h { margin: 16px 0 4px; font-size: var(--t-label); line-height: 1; color: #f6f9fc; }
@@ -337,6 +369,7 @@
 .krl-figs { flex: 1; min-width: 0; }
 .krl-total { font-size: calc(var(--t-title) + 6px); line-height: .9; color: #ffe28a; letter-spacing: 1px; }
 .krl-saving { margin-top: 4px; font-size: var(--t-body); line-height: 1.05; color: #d8e0ea; }
+.krl-fame { margin-top: 4px; font-size: var(--t-name); line-height: 1.05; color: #7d899b; }
 .krl-renown { flex: none; align-self: flex-start; padding: 6px 12px 4px; font-size: var(--t-name); color: #aab6c6; box-shadow: inset 0 0 0 3px #2b2333; }
 .krl-note { margin: 0 0 8px; max-width: 40em; font-size: var(--t-name); line-height: 1.1; color: #7d899b; }
 .krl-answer { display: flex; align-items: center; gap: 16px; margin: 12px 0 4px; padding: 8px 14px; font-size: var(--t-body); line-height: 1.05; box-shadow: inset 0 0 0 3px #2b2333; }
@@ -358,6 +391,8 @@
 .krl-info .name small { margin-left: 12px; padding: 2px 8px 0; font-size: var(--t-name); color: #1a1524; background: #ffb000; vertical-align: 3px; }
 .krl-info .price { margin-top: 4px; font-size: var(--t-name); line-height: 1.05; color: #ffe28a; }
 .krl-item.own .price { color: #aab6c6; }
+/* a price the purse does not cover */
+.krl-info .price.far { color: #7d899b; }
 .krl-acts { display: flex; gap: 10px; align-items: center; }
 .kws .krl-acts .kws-btn { min-height: 52px; padding: 6px 14px 4px; }
 .kws .krl-acts .kws-btn:disabled { opacity: .35; cursor: default; }
@@ -371,7 +406,8 @@
 .krl-rate { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 8px 0 10px; border-bottom: 2px solid #221c2c; }
 .krl-rlabel { font-size: var(--t-label); line-height: 1; color: #d8e0ea; }
 .krl-step { display: flex; align-items: center; gap: 8px; }
-.kws .krl-step .kws-btn { min-width: 56px; min-height: 52px; padding: 4px 0 2px; font-size: calc(var(--t-label) + 4px); }
+/* held down, a step repeats, so a press here is never a scroll */
+.kws .krl-step .kws-btn { touch-action: none; -webkit-touch-callout: none; min-width: 56px; min-height: 52px; padding: 4px 0 2px; font-size: calc(var(--t-label) + 4px); }
 .kws .krl-step .kws-btn:disabled, .kws .krl-reset:disabled { opacity: .35; cursor: default; }
 .krl-val { min-width: 84px; text-align: center; font-size: var(--t-label); color: #ffe28a; }
 .kws .krl-reset { min-height: 52px; padding: 6px 14px 4px; font-size: var(--t-name); }

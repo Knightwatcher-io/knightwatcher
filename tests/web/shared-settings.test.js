@@ -207,6 +207,29 @@ test('a refused write puts the settings back to the server\'s and says "Not save
   assert.equal(d.store.now().values.display.clock, 12);
 });
 
+test('a reset on the server is undone there, in one write, and not once another display chose again or the server refused it', async () => {
+  const srv = server({ data: Object.assign(plain(EMPTY), { look: { tabard: 'teal', weapon: 'mace', monarch: 'c' } }) });
+  const d = display(srv), e = display(srv), reset = () => d.store.undoable(() => d.store.reset('look', SET.LOOK_PAGES.knight));
+  d.open = e.open = true;
+  await d.sync.poll(); await e.sync.poll(); await settle();
+  const u = reset(); await settle();
+  assert.deepEqual(srv.data.look, { monarch: 'c' });
+  srv.puts.length = 0;
+  assert.equal(d.store.putBack(u), true); await settle();
+  assert.deepEqual(srv.puts, [{ v: 1, look: { monarch: 'c', tabard: 'teal', weapon: 'mace' } }]);
+  // another display chooses the tabard after the reset: its choice stands
+  const v = reset(); await settle();
+  await e.sync.poll(); await settle();
+  e.store.choose('look', 'tabard', 'wine'); await settle();
+  await d.sync.poll(); await settle();
+  assert.equal(d.store.canPutBack(v), false);
+  // refused: the server's settings stand, so there is nothing to put back
+  srv.refuse = 'the disk is full';
+  const x = reset(); await settle();
+  assert.equal(look(d).tabard, 'wine');
+  assert.equal(d.store.canPutBack(x), false);
+});
+
 test('an answer to a poll sent before a choice does not undo it, and writes go one at a time', async () => {
   const srv = server({ data: { v: 1, look: { tabard: 'teal' }, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {} } });
   const d = display(srv);
