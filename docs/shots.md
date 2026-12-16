@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 471 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 484 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -436,7 +436,7 @@ clock when the two sets show different minutes (below).
 
 ### The realm
 
-The twenty `realm-` and `settings-realm-` shots, the last of the set, show the realm
+The 32 `realm-` and `settings-realm-` shots, the last of the set, show the realm
 ([display.md](./display.md#the-realm)), each with the address's `rp=` so that the figures are fixed:
 
 - `realm-<scene>`: the tally in the seven scenes at noon, the purse 4,812, the cellar with
@@ -448,7 +448,13 @@ The twenty `realm-` and `settings-realm-` shots, the last of the set, show the r
   yard, which the owner's own placement there (`dc=`) puts under the owner's, 1 shot;
 - `realm-off`: the camp with `rp=off`, the scene with no tally, 1 shot;
 - `settings-realm-shop` and `settings-realm-economy`, at 960 by 600 and at the tablet's 1480 by 924
-  (`-tablet`), the demo's realm on the Shop and the Economy tabs, 4 shots.
+  (`-tablet`), the demo's realm on the Shop and the Economy tabs, 4 shots;
+- `settings-realm-bestiary`: the Bestiary tab with four creatures met and seven trophies earned, at the
+  same two sizes and on a phone upright, 390 by 844 (`-phone`), and on its side (`-side`); and the whole
+  tab in a window 2,000 tall, with nothing met (`-none`) and with everything (`-all`), 6 shots;
+- `settings-realm-wall`: the trophy wall at the same four sizes, the tablet's with a trophy that hangs
+  in hand, with nothing earned (`-none`), and its door in the house on the Decorate page (`-door`), 6
+  shots.
 
 Every other shot shows the realm as the demo gives it, so to check that the realm alters nothing
 else, take the set with it off and compare it with a reference from before it:
@@ -458,13 +464,13 @@ CHROME=/path/to/chrome-headless-shell HASH_EXTRA='&rp=off' tools/shots.sh take /
 tools/shots.sh compare /tmp/kw-ref /tmp/kw-off
 ```
 
-The twenty realm shots are missing from the reference, being new. The nine `settings-decorate`
+The 32 realm shots are missing from the reference, being new. The nine `settings-decorate`
 shots differ, since the demo's bought items stay in the stores with the realm off, and nothing else
 does but what the reference's version names.
 
 ### The creatures
 
-The 26 `bestiary-` shots, before the settings screen's shots of the realm, show the creatures, the
+The 27 `bestiary-` shots, before the settings screen's shots of the realm, show the creatures, the
 trophies and the lectern ([page.md](./page.md#the-creatures)). With `t=` a stage stands at the first
 moment of its loop, and `cp=` names any other:
 
@@ -480,6 +486,7 @@ moment of its loop, and `cp=` names any other:
   edge, at 1400 by 600, where nothing of either creature may show, 2 shots;
 - `bestiary-wall-1` and `-6`: the house with one trophy and one creature met, and with six of each, 2
   shots;
+- `bestiary-hang`: the sixth trophy as it reaches its nail (`tn=420`), 1 shot;
 - `bestiary-lectern-0`, `-3` and `-6`: the lectern by the creatures met, the middle one by day, 3
   shots;
 - `bestiary-realm-off`: the trophies without the tally and the lectern, 1 shot.

@@ -33,7 +33,8 @@
      without one. pl=1 outlines the scene's places for devices. dv= sets the demo's
      devices: kinds separated by commas, each followed by - for down or ! for down and alerting; dv
      is the list in the contract's shape, or null without the hook. set= opens the settings screen
-     at load on a page (world, knight, monarch, pet for the cast, display, quiet, scenes, status), or shows the hold's cue (hold). */
+     at load on a page (world, decorate, shop, bestiary, economy, wall for the trophy wall, knight,
+     monarch, pet for the cast, display, quiet, scenes, status), or shows the hold's cue (hold). */
   const tHook = hv('t') == null ? NaN : +hv('t');
   const dvHook = (H0.match(/[#&]dv=([^&]*)/) || [])[1];
   KW.hooks = { hv, frozen: Number.isFinite(tHook), t: Number.isFinite(tHook) ? tHook : 0, kx: hv('kx'), pt: hv('pt'),
@@ -168,7 +169,7 @@
   }
   /* A hook that is a whole number from lo to hi, or null; another value is ignored, with a line. */
   function wholeHook(k, lo, hi) {
-    const v = rawHook(k), n = v !== undefined && /^\d{1,3}$/.test(v) ? Number(v) : NaN;
+    const v = rawHook(k), n = v !== undefined && /^\d{1,5}$/.test(v) ? Number(v) : NaN;
     if (v === undefined) return null;
     if (n >= lo && n <= hi) return n;
     console.warn('knightwatcher: ' + k + '=' + v + ' is ignored: it is not a whole number from ' + lo + ' to ' + hi);
@@ -179,18 +180,21 @@
      is the number of rats, in place of the condition's fifths. KW.hooks.stage is { phase, ms } or
      null, and KW.hooks.rats the number or null (stages.js). bm=<0 to 6> is how many creatures are
      met, in the order of KW.state.CREATURES, and bt=<0 to 13> how many trophies are earned, in the
-     demo's order; both turn the realm on as rp= does. */
+     demo's order; both turn the realm on as rp= does. tn=<ms> holds the last of the trophies that
+     hang that long into being hung (KW.hooks.hang, world.js), and turns the realm on too. */
   const cpHook = rawHook('cp'), cpIs = (cpHook || '').match(/^(on|loop|off):(\d{1,5})$/);
   if (cpHook !== undefined && !cpIs) console.warn('knightwatcher: cp=' + cpHook + ' is ignored: it is not <on, loop or off>:<ms>');
   KW.hooks.stage = cpIs ? { phase: cpIs[1], ms: Number(cpIs[2]) } : null;
   KW.hooks.rats = wholeHook('rl', 1, 5);
   const bmN = wholeHook('bm', 0, ST.CREATURES.length), btN = wholeHook('bt', 0, KW.pack ? KW.pack.MILESTONES.length : 0);
+  const tnN = wholeHook('tn', 0, 9999);
+  KW.hooks.hang = tnN;
   /* The realm in use, as KW.state.realmOf gives it, or null for none: the state file's in live mode,
      the demo's in the demo, with the hooks over it. */
   function realmNow(world) {
     const base = mode === 'live' && lastGood ? lastGood.realm : mode === 'demo' && Demo.realm ? Demo.realm() : null;
     if (rpHook === 'off') return { on: false, owned: (base && base.owned) || [], knight: (base && base.knight) || {}, trophies: (base && base.trophies) || [] };
-    if (rpN === null && roHook === undefined && rkHook === undefined && bmN === null && btN === null) return base;
+    if (rpN === null && roHook === undefined && rkHook === undefined && bmN === null && btN === null && tnN === null) return base;
     const r = base && base.on && base.purse !== null ? JSON.parse(JSON.stringify(base))
       : { on: true, open: false, purse: 0, earned: 0, rate: 14, ledger: { rate: '+14/h' }, renown: { score: 0, days: 0, fixes: 0 }, owned: [], knight: {}, wish: null, today: { crowns: 0, wages: 0 }, orders: [], admin: null, problem: null, bestiary: null, trophies: [] };
     if (rpN !== null) { r.purse = rpN; r.ledger = { rate: ST.ledgerRate(r.rate) }; }

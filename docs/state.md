@@ -740,7 +740,11 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   The page stands the lectern in the house while a `bestiary` is there and the tally has figures to
   show, its book filled by the number of entries in `met`, and hangs the trophies in their order
   ([world-loading.md](./world-loading.md#the-trophies)). It reads each field alone: an entry whose id
-  it does not know is left out, and a `bestiary` or a `trophies` of the wrong type counts as none.
+  it does not know is left out, and a `bestiary` or a `trophies` of the wrong type counts as none. The
+  settings screen's Bestiary tab lists all of both, `ahead` in the order of the milestones whatever
+  order the file has, and gives an entry whose `reach` is `false` the reason in place of its count
+  ([display.md](./display.md#the-realm)). A trophy that joins the list while a page is open is hung in
+  front of the household; those a page reads first hang already.
 
   With the realm on and its file left alone, `{ "on": true, "open": false, "problem": "The realm
   file is from a newer Knightwatcher and was left as it is.", "admin": null }`: the file is from

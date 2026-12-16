@@ -174,6 +174,12 @@ test('the hash listener works on a live display too, and set= at load still open
   assert.deepEqual(rec.opened, ['display']);
   rec.hash('#set=world');
   assert.deepEqual(rec.opened, ['display', 'world']);
+  // the Realm's Bestiary tab and the trophy wall, at load and from the hash
+  for (const page of ['bestiary', 'wall']) {
+    const r = run('http://192.0.2.5:8080/#set=' + page);
+    r.hash('#set=' + page);
+    assert.deepEqual(r.opened, [page, page]);
+  }
 });
 
 // ---- The sky's hooks ---------------------------------------------------------------------------------
@@ -658,6 +664,19 @@ test('bm= and bt= say how many creatures are met and trophies earned and turn th
   assert.deepEqual([odd.hooks.stage, odd.hooks.rats], [null, null]);
   // rp=off stays off, whatever they say
   assert.equal(realmCalls('http://192.0.2.5:8080/#rp=off&bm=3&bt=2', demo).realms.pop().on, false);
+});
+
+test('tn= holds the trophy being hung at a moment and turns the realm on; what is no moment is ignored with a line', () => {
+  const demo = { bestiary: () => ({ since: null, met: [], ahead: [] }), trophies: () => [] };
+  for (const [v, ms] of [['0', 0], ['420', 420], ['1300', 1300]]) {
+    const got = realmCalls('http://192.0.2.5:8080/#t=0&tn=' + v, demo);
+    assert.deepEqual([got.hooks.hang, got.realms.pop().on, got.warned], [ms, true, []]);
+  }
+  for (const v of ['-1', '10000', '4.2', 'now']) {
+    const bad = realmCalls('http://192.0.2.5:8080/#t=0&tn=' + v, demo);
+    assert.deepEqual([bad.hooks.hang, bad.realms.pop(), bad.warned], [null, null, ['knightwatcher: tn=' + v + ' is ignored: it is not a whole number from 0 to 9999']]);
+  }
+  assert.equal(realmCalls('http://192.0.2.5:8080/#t=0', demo).hooks.hang, null);
 });
 
 test('over a live realm bm= and bt= each keep the other\'s count, and the engine is told every condition that is up', async () => {

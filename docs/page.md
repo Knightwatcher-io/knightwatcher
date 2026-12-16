@@ -39,7 +39,8 @@ world rule, the shared settings and the screen.
 | `js/stages.js` | `KW.stages`: what the creatures of a scene do while it acts a condition: which stage plays, each creature's way on, loop and way off on the engine's clock, the pet's part, and their drawing. See [The creatures](#the-creatures) |
 | `js/engine.js` | the frame: scene choice, the patrol and its walk, the television, the swat, the pet's catch (`KW.engine.pet`), events and the foe player that plays a foe's entrance, strike and exit, and the shot of a foe that fires (`KW.engine.foe`), the shots of a weapon that fires, their flash and their burst (`KW.engine.shots`; see [The effects](#the-effects)), drawing order, and the devices in their places (`KW.devices`) |
 | `js/demo.js` | the invented conditions and streams, the review bar with its Sky row (with its Readings group) and its Devices row, the invented readings (`readingsNow`), and the demo loop, four of whose steps have a sky and readings of their own |
-| `js/settings.js` | `KW.settings`: the levels the display's settings come from, the saved settings (the server's, shared by every display, or this browser's own), the keep of each world's decorations among them, keeping them in step with the server (`connect`), the look and the engine's input made from them, the clock's words, the status page's lines, and the settings screen, its Decorate page included (see [Settings](./display.md#settings)) |
+| `js/bestiary.js` | `KW.bestiaryPage`: the Realm entry's Bestiary tab, built from the realm with the settings screen's helpers, its words for each creature and milestone and its pictures of the creatures, and the part of the scene the trophy wall shows (`viewOf`). See [The realm](./display.md#the-realm) |
+| `js/settings.js` | `KW.settings`: the levels the display's settings come from, the saved settings (the server's, shared by every display, or this browser's own), the keep of each world's decorations among them, keeping them in step with the server (`connect`), the look and the engine's input made from them, the clock's words, the status page's lines, and the settings screen, its Decorate page and the trophy wall included (see [Settings](./display.md#settings)) |
 | `js/main.js` | start-up (starting the knight and then the world from the medieval world's pack, setting the overlay's custom properties on the display, reading the address's hooks, applying the settings and mounting their screen, asking the server for the shared settings, fetching the downloaded packs and starting the world again with them, posting the display's id to the server, sizing), the clock, the readout under it and the words over the scene, the quiet line fitted to its box, the sky's clock and `input.sky` each frame, the choice of mode (the demo from disk or forced by `?demo`, which asks the server nothing; served, waiting for the first state file, live, or NO SIGNAL, at load too), the tap's hint on how to reach the settings, the hash listener that opens the settings screen, the check for a new version |
 | `admin/index.html`, `admin/admin.js`, `admin/admin.css` | the admin page, served by the bundled server alone; see [The admin page](./display.md#the-admin-page) |
 
@@ -879,6 +880,23 @@ bob and no turns of two poses.
 
 **A throw** takes that stage alone out of play, until the page loads another version of the pack
 ([world-loading.md](./world-loading.md#when-a-part-throws)).
+
+## A trophy being hung
+
+A trophy that comes into the realm after the page's first state, and that hangs by itself or by the
+owner's entry, is hung on the wall in front of whoever is there (`world.js`, `HANG`; what it looks
+like is in [display.md](./display.md#the-realm)). `useKeep` keeps the ids it has heard of, so the
+first state a page reads hangs at once, and puts each new one in a queue. While one waits the scene
+is drawn without it, backdrop and key alike. The scene's `draw` hangs the first of the queue once
+four things hold: the scene has finished fading in (`s.fading`), no warning or critical condition is
+up, the settings screen is shut (`KW.world.covered`, which `settings.js` sets), and 600 ms have
+passed like that. The trophy is drawn as a moving part until it has landed and then joins the
+backdrop, so the page pays for it only while it moves. With `t=` frozen or less motion asked for
+(`s.still`) the queue is emptied at once. `tn=` holds the last trophy that hangs at one moment of it.
+The Decorate page's picture of a scene shows every trophy, those waiting too.
+
+`KW.world.drawLectern(x, y)` draws the lectern as it stands, for the Bestiary tab's banner, and says
+whether there is one.
 
 ## The engine's input
 

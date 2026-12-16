@@ -1414,7 +1414,9 @@ function mounted(given, info, globals) {
   const useWorld = w => { world = w; lay(); store.choose('display', 'clock', store.now().values.display.clock === 12 ? 24 : 12); };
   const active = () => (El.active && main.contains(El.active) ? El.active.dataset.focus : null);
   const resize = () => { for (const f of win.resize || []) f({ type: 'resize' }); };
-  return { W: KW.world, store, wait, pointer, resize, lay, screen, useWorld, active, hide: v => { docHidden = v; for (const f of docL.visibilitychange || []) f({ type: 'visibilitychange' }); }, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
+  // an event given whole to an element's listeners, or with none to the window's
+  const send = (type, e, el) => { for (const f of (el ? el.listeners[type] : win[type]) || []) f(Object.assign({ type }, e)); };
+  return { KW, kws, send, W: KW.world, store, wait, pointer, resize, lay, screen, useWorld, active, hide: v => { docHidden = v; for (const f of docL.visibilitychange || []) f({ type: 'visibilitychange' }); }, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
 }
 
 test('with the realm off the Decorate page stands alone, with no Shop and no Economy, and still lists and moves what was bought', () => {
@@ -1422,7 +1424,7 @@ test('with the realm off the Decorate page stands alone, with no Shop and no Eco
   const given = { now: { on: true, open: false, purse: 412, owned, knight, orders: [], ledger: { rate: '+14/h' }, today: { crowns: 0, wages: 0 } } };
   const m = mounted(given), tabs = () => m.main.querySelectorAll('.krl-tab').map(b => b.textContent), entry = () => m.rail.children[1].textContent;
   m.screen.open('decorate');
-  assert.deepEqual([entry(), tabs()], ['Realm', ['DECORATE', 'SHOP', 'ECONOMY']]);
+  assert.deepEqual([entry(), tabs()], ['Realm', ['DECORATE', 'SHOP', 'BESTIARY', 'ECONOMY']]);
   given.now = { on: false, owned, knight };
   m.lay();
   // on the Shop's tab, as set=shop opens it
@@ -1596,7 +1598,7 @@ test('the screen\'s layout by the window: a phone\'s upright and on its side, th
   assert.ok(tall.length > 5 && Math.min(...tall) >= 40, tall.join());
   // a tablet upright, from 600 wide: the targets the phone's block makes smaller than 48 are 48 again,
   // and the block says no other size; the grip is a target by its width
-  const RAISED = ['.kws-rail button', '.kws-stat a', '.kws .krl-tab', '.krl-grip', '.kws .krl-acts .kws-btn', '.kdc-steprow .kws-btn', '.kdc-step .kdc-reset', '.kdc-tlabel', '.kdc-page', '.kdc-away'];
+  const RAISED = ['.kws-rail button', '.kws-stat a', '.krl-grip', '.kws .krl-acts .kws-btn', '.kdc-steprow .kws-btn', '.kdc-step .kdc-reset', '.kdc-tlabel', '.kdc-page', '.kdc-away'];
   const under = sizes(block(phone)).filter(d => d.px < 48 && (d.prop !== 'width' || d.sel === '.krl-grip')).map(d => d.sel);
   assert.deepEqual([...new Set(under)].sort(), [...RAISED].sort());
   const raised = sizes(block(upright));
@@ -1881,4 +1883,271 @@ test('a held stepper lets go, saving nothing, when the pointer is lost, the wind
 
 test('every scene back says what stays: the knight\'s own placements', () => {
   assert.equal(SCREEN.decorLines.every, 'Every scene is as the world sets it, with what the knight has put up.');
+});
+
+/* ---- The bestiary and the trophy wall ------------------------------------------------------------
+   An invented household: a realm with the first met creatures met and the first earned of these
+   milestones earned, the rest ahead and in reach but for those named in out. */
+const MET_AT = [['goblin', '2026-03-14T12:02:31Z', 137], ['fly', '2026-03-14T12:00:14Z', 612430], ['rat', '2026-06-02T12:40:12Z', 3], ['ghost', '2026-08-09T12:11:50Z', 11], ['troll', '2026-09-21T12:37:05Z', 1], ['crow', '2026-10-30T12:20:44Z', 2]];
+const WON_AT = [['goblin.1', '2026-03-14', 0, 1], ['stream.1', '2026-03-15', 0, 1], ['rats.1', '2026-06-02', 0, 1], ['watch.100', '2026-06-22', 71, 100], ['ghost.1', '2026-08-09', 0, 1], ['calm.month', '2026-08-14', 19, 30], ['goblin.100', '2026-09-03', 64, 100],
+  ['troll.1', '2026-09-21', 0, 1], ['crates.1000', '2026-10-02', 842, 1000], ['crow.1', '2026-10-30', 0, 1], ['backups.500', '2026-11-11', 268, 500], ['flies.1m', '2026-12-01', 612430, 1000000], ['backups.year', '2026-12-14', 206, 365]];
+const trophiesOf = n => WON_AT.slice(0, n).map(([id, day]) => ({ id, at: day + 'T12:00:00Z' }));
+const beasts = (met, earned, out = []) => Object.assign({}, ON, { bestiary: { since: '2026-03-14T12:00:04Z', met: MET_AT.slice(0, met).map(([id, first, count]) => ({ id, first, count })),
+  ahead: WON_AT.slice(earned).map(([id, , have, of]) => ({ id, have, of, reach: !out.includes(id) })) }, trophies: trophiesOf(earned) });
+const T = id => D('trophy.' + id), TAB = { scope: 'Met and earned by the household, in every world.', unmet: 'Not met yet' };
+const text = (e, sel) => e.querySelectorAll(sel).map(x => x.textContent);
+/* The tab's cards under the heading h, each as its own lines of text. */
+const cards = (m, cls) => m.main.querySelectorAll('.' + cls).map(c => c.querySelector('.krl-info').children.filter(x => x.textContent).map(x => x.textContent));
+const heads = m => text(m.main, '.krl-h');
+
+test('the Bestiary tab with nothing met, with 4 and 7, and with all: the banner, each creature, the trophies newest first and what is ahead in its order', () => {
+  const given = { now: beasts(0, 0) }, m = mounted(given);
+  m.screen.open('bestiary');
+  const figures = () => [m.main.querySelector('.krl-total').textContent, m.main.querySelector('.krl-saving').textContent];
+  assert.deepEqual(text(m.main, '.krl-tab'), ['DECORATE', 'SHOP', 'BESTIARY', 'ECONOMY']);
+  assert.deepEqual(figures(), ['0 of 6 creatures met', '0 of 13 trophies earned.']);
+  assert.deepEqual(heads(m), ['The creatures', 'The trophies', 'Still ahead']);
+  assert.ok(cards(m, 'kbs-entry').every(c => c.length === 2 && c[0] === TAB.unmet));
+  assert.equal(cards(m, 'kbs-entry')[0][1], 'Small, and fond of doors that are not its own.');
+  assert.ok(m.main.textContent.includes('None yet. The first will hang itself in the house, beside the sword.'));
+  assert.equal(cards(m, 'kbs-trophy').length, 13);
+
+  given.now = beasts(4, 7); m.lay(); m.screen.open('bestiary');
+  assert.deepEqual(figures(), ['4 of 6 creatures met', '7 of 13 trophies earned, 6 on the wall.']);
+  assert.deepEqual(cards(m, 'kbs-entry'), [
+    ['Goblin', 'Someone banned after failed logins.', 'First seen 14 March 2026', '137 visits'],
+    ['Fly', 'An advert blocked.', 'First seen 14 March 2026', '612,430 blocked'],
+    ['Rats', 'A disk nearly full. More come as it fills.', 'First seen 2 June 2026', '3 visits'],
+    ['Ghost', 'A container unhealthy, failed or stuck restarting.', 'First seen 9 August 2026', '11 visits'],
+    [TAB.unmet, 'Something heavy is said to live beyond the wall.'], [TAB.unmet, 'It likes the look of the long rope.']]);
+  const all = cards(m, 'kbs-trophy'), name = id => m.W.decorationOf(T(id)).name;
+  assert.deepEqual(all.slice(0, 2), [['The 100th goblin', name('goblin.100'), '3 September 2026'], ['A month with no critical condition', name('calm.month'), '14 August 2026']]);
+  assert.deepEqual(all[6], ['The first goblin', name('goblin.1'), '14 March 2026']);
+  // ahead in the milestones' order, whatever order the state file has them in
+  assert.deepEqual(all.slice(7), [['The first troll', 'Comes with the first visit.'], ['The first crow', 'Comes with the first visit.'], ['A million flies', '612,430 of 1,000,000 flies'], ['The 1,000th crate', '842 of 1,000 crates'],
+    ['The 500th backup', '268 of 500 backups'], ['A year without a failed backup', 'Never once overdue.', '206 of 365 days']]);
+  const bar = m.main.querySelectorAll('.kbs-bar')[1];
+  assert.deepEqual(bar.attrs, { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuenow': '842', 'aria-valuemax': '1000', 'aria-label': 'The 1,000th crate' });
+  assert.equal(bar.children[0].style.width, '84%');
+  // six hang, and the seventh can be hung
+  assert.equal(text(m.main, '.kbs-tag').length, 6);
+  assert.deepEqual(m.main.querySelectorAll('button').filter(b => (b.dataset.focus || '').startsWith('bs|')).map(b => [b.dataset.focus, b.textContent, b.attrs['aria-label'] || '']),
+    [['bs|wall', 'TROPHY WALL', ''], ['bs|goblin.100', 'HANG IT', 'Hang the trophy: ' + name('goblin.100')]]);
+
+  given.now = beasts(6, 13); m.lay(); m.screen.open('bestiary');
+  assert.deepEqual(figures(), ['6 of 6 creatures met', '13 of 13 trophies earned, 6 on the wall.']);
+  assert.deepEqual(heads(m), ['The creatures', 'The trophies'], 'nothing is ahead');
+  assert.deepEqual(cards(m, 'kbs-entry')[4], ['Troll', 'An attack: a flood of failed logins.', 'First seen 21 September 2026', '1 visit']);
+});
+
+test('a creature is named by the pack that draws it: the foe and the pest chosen, and the one a world stages of its own', () => {
+  const KW = withMedieval(), BP = KW.bestiaryPage, imp = { name: 'Imp', size: [40, 60], anchor: [20, 60], pose: () => ({}) };
+  KW.scenes['test.hall/vault'] = { stages: { disk_full: { players: [{ who: 'creature.imp', creature: imp, loop: { period: 1000, keys: [{ pose: ['sit', 'stand'] }] } }] } } };
+  try {
+    const own = id => BP.ownOf('test.hall', id), api = { trophy: () => null, decOf: () => null, up: () => false, foe: 'Bandit', critter: 'Moth', own };
+    assert.deepEqual([own('rat').name, own('rat').pose, own('ghost'), own('goblin'), BP.ownOf('kw.medieval', 'rat')], ['Imp', 'sit', null, null, null]);
+    assert.deepEqual(plain(BP.model(beasts(4, 0), api).creatures.map(c => c.name)), ['Bandit', 'Moth', 'Imp', 'Ghost', TAB.unmet, TAB.unmet]);
+    // a medieval scene that stages each of the four, with the creature the picture is made of
+    for (const [id, c] of Object.entries(BP.CREATURES)) if (c.stage) assert.ok(Object.entries(KW.scenes).some(([n, sc]) => !n.includes('/') && sc.stages && sc.stages[c.stage] && sc.stages[c.stage].players.some(p => p.who === 'creature.' + id)), id);
+    // the words cover every creature and every milestone there is
+    assert.deepEqual(Object.keys(BP.CREATURES), plain(KW.state.CREATURES));
+    assert.deepEqual(Object.keys(BP.MILESTONES).sort(), plain(KW.pack.MILESTONES).slice().sort());
+  } finally { delete KW.scenes['test.hall/vault']; }
+});
+
+test('a milestone out of reach says why, one line for each, and so does the creature it would bring', () => {
+  const ids = WON_AT.map(x => x[0]).filter(id => id !== 'watch.100'), m = mounted({ now: beasts(0, 0, ids) }), rows = () => m.main.querySelectorAll('.kbs-trophy');
+  m.screen.open('bestiary');
+  const said = Object.fromEntries(rows().map(r => [r.querySelector('.name').textContent, [r.classes.includes('out'), r.querySelector('.krl-info').children.at(-1).textContent]]));
+  const want = { 'The first goblin': 'No ban list is read, so no goblins come (see [sources.security]).', 'The 100th goblin': 'No ban list is read, so no goblins come (see [sources.security]).',
+    'The first troll': 'No ban list is read, so no troll comes (see [sources.security]).', 'The first stream': 'No media server is read, so no streams start (see [sources.streams]).',
+    'The first rats': 'No disk is read, so no rats come (see [sources.host]).', 'The first ghost': 'No containers are read, so no ghost comes (see [sources.containers]).',
+    'The first crow': 'The internet is not watched, so no crow comes (see [sources.wan]).', 'A million flies': 'No ad blocker is read, so no flies come (see [sources.adblock]).',
+    'The 1,000th crate': 'No library is read, so no crates come (see [sources.sonarr], [sources.radarr], [sources.lidarr] or [sources.imports]).',
+    'The 500th backup': 'No backup is read, so none is counted (see [sources.backup]).', 'A year without a failed backup': 'No backup is read, so none is counted (see [sources.backup]).',
+    'A month with no critical condition': 'Nothing that could turn critical is read, so a calm month cannot be told (see [sources.wan] or [sources.security]).' };
+  for (const k of Object.keys(want)) assert.deepEqual(said[k], [true, want[k]], k);
+  assert.deepEqual(said['100 days on watch without a gap'], [false, '71 of 100 days']);
+  assert.equal(m.main.querySelectorAll('.kbs-bar').length, 7, 'each bar is kept');
+  assert.deepEqual(cards(m, 'kbs-entry').map(c => c[1]), ['The first goblin', 'A million flies', 'The first rats', 'The first ghost', 'The first troll', 'The first crow'].map(k => want[k]));
+});
+
+test('the Bestiary tab with a collector that keeps no bestiary, with the realm\'s file left alone, and with the realm off', () => {
+  const given = { now: Object.assign({}, ON, { bestiary: null, trophies: [] }) }, m = mounted(given), lines = () => text(m.main, '.kws-line');
+  m.screen.open('bestiary');
+  assert.deepEqual(lines(), ['The collector does not keep a bestiary yet; update it to the release with the bestiary.']);
+  given.now = { on: true, open: false, problem: 'The realm file is of a later release and is left alone.', admin: null, purse: null };
+  m.lay(); m.screen.open('bestiary');
+  assert.deepEqual(lines(), ['The realm file is of a later release and is left alone.']);
+  // off: the Decorate page alone, which keeps the door to the wall since the trophies stay
+  given.now = { on: false, owned: [], knight: {}, trophies: trophiesOf(2) };
+  m.lay(); m.screen.open('bestiary');
+  assert.equal(m.main.querySelectorAll('.krl-tab').length, 0);
+  steps(m, 'THE HOUSE'); m.press('dc|wall');
+  assert.equal(m.focus('dc|place.trophy1').attrs['aria-label'], 'The trophy wall, place 1: ' + lowerOf(m, T('goblin.1')) + '.');
+});
+const lowerOf = (m, d) => { const n = m.W.decorationOf(d).name; return 'the ' + n.charAt(0).toLowerCase() + n.slice(1); };
+
+const hungNow = m => plain(m.W.keep.trophies.hung), storesNow = m => plain(m.W.keep.trophies.stores);
+const SIX = { trophy1: T('goblin.1'), trophy2: T('stream.1'), trophy3: T('rats.1'), trophy4: T('watch.100'), trophy5: T('ghost.1'), trophy6: T('calm.month') };
+const nameOf = (m, d) => m.W.decorationOf(d).name;
+
+test('the trophy wall by taps and by keys: one hung from the stores, two changed over, one put away, and as earned with UNDO, every other decoration left as it is', () => {
+  const entry = { placed: { battlement: { decor1: D('candle') } }, away: [D('horn')] }, m = mounted({ now: beasts(4, 7), saved: { keep: { medieval: entry } } });
+  m.screen.open('decorate'); steps(m, 'THE HOUSE');
+  // one door stands for the six, and the page's tray lists no trophy
+  assert.deepEqual(m.main.querySelectorAll('.kdc-place').map(b => b.dataset.focus), ['dc|place.decor1', 'dc|wall']);
+  assert.ok(!m.main.querySelectorAll('.kdc-tile').some(b => /trophy/.test(b.dataset.focus)));
+  m.focus('dc|wall').focus(); m.press('dc|wall'); m.frame();
+  assert.equal(m.active(), 'dc|back');
+  assert.deepEqual(m.main.querySelectorAll('.kdc-place').map(b => b.dataset.focus), [1, 2, 3, 4, 5, 6].map(n => 'dc|place.trophy' + n));
+  assert.deepEqual(m.main.querySelectorAll('.kdc-tile').map(b => b.dataset.focus), ['dc|tile.' + T('goblin.100')]);
+  assert.deepEqual([m.focus('dc|reset'), m.focus('dc|every'), m.focus('dc|after')], [null, null, null]);
+  assert.deepEqual(hungNow(m), SIX);
+
+  m.press('dc|tile.' + T('goblin.100'));
+  assert.equal(lineOf(m), nameOf(m, T('goblin.100')) + ': tap a place to hang it, or drag it there.');
+  assert.ok(m.main.querySelectorAll('.kdc-place').every(b => b.classes.includes('lit')), 'a full place takes it too');
+  m.press('dc|place.trophy5'); m.frame();
+  assert.equal(lineOf(m), nameOf(m, T('goblin.100')) + ' is on the wall. ' + nameOf(m, T('ghost.1')) + ' is in the stores.');
+  assert.deepEqual([hungNow(m), storesNow(m)], [Object.assign({}, SIX, { trophy5: T('goblin.100') }), [T('ghost.1')]]);
+  // two that hang change places
+  m.press('dc|place.trophy1'); m.press('dc|place.trophy6');
+  assert.deepEqual(hungNow(m), Object.assign({}, SIX, { trophy5: T('goblin.100'), trophy1: T('calm.month'), trophy6: T('goblin.1') }));
+  // with one that hangs in hand, one of the tray takes its place
+  m.press('dc|place.trophy2'); m.press('dc|tile.' + T('ghost.1'));
+  assert.deepEqual([hungNow(m).trophy2, storesNow(m)], [T('ghost.1'), [T('stream.1')]]);
+  // put away, its place stays free, and nothing hangs itself there
+  m.press('dc|place.trophy3'); m.press('dc|away');
+  assert.equal(lineOf(m), nameOf(m, T('rats.1')) + ' is in the stores.');
+  assert.deepEqual([hungNow(m).trophy3, storesNow(m)], [undefined, [T('rats.1'), T('stream.1')]]);
+  const battlement = () => [m.keep().placed.battlement, m.keep().away.filter(d => !/trophy/.test(d))];
+  assert.deepEqual(battlement(), [entry.placed.battlement, entry.away]);
+  // as earned, and back
+  const was = m.keep();
+  m.press('dc|earned');
+  assert.equal(lineOf(m), 'The first six earned are up again.');
+  assert.deepEqual([m.keep(), hungNow(m)], [entry, SIX]);
+  m.press('undo|keep|medieval');
+  assert.deepEqual(m.keep(), was);
+  m.press('dc|earned'); m.press('dc|earned');
+  assert.equal(lineOf(m), 'The wall is already as earned.');
+  assert.deepEqual(m.keep(), entry);
+  m.focus('dc|back').focus(); m.press('dc|back'); m.frame();
+  assert.equal(m.active(), 'dc|wall');
+});
+
+test('the trophy wall by a drag: to a free place, to a full one, and off the wall', () => {
+  const m = mounted({ now: beasts(4, 2) }), P = m.W.decorPlaces('house');
+  m.screen.open('wall');
+  assert.deepEqual(hungNow(m), { trophy1: T('goblin.1'), trophy2: T('stream.1') });
+  // the document's elements are all 960 by 600 at the corner, so the wall's 304 by 190 fills it
+  const view = plain(m.KW.bestiaryPage.viewOf('house', [1, 2, 3, 4, 5, 6].map(n => SCREEN.placeBox(P['trophy' + n])), 960, 600, SCREEN.TOUCH, [960, 600]));
+  assert.deepEqual([view.x, view.y, view.w, view.h], [588, 132, 304, 190]);
+  const at = p => [(P[p].x - view.x) * view.s, (P[p].y + 20 - view.y) * view.s];
+  const dragged = (from, [x, y]) => { const el = m.focus(from); const ev = (type, px, py) => ({ type, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, clientX: px, clientY: py, preventDefault() {}, stopPropagation() {}, target: el });
+    m.send('pointerdown', ev('pointerdown', 5, 5), el); m.send('pointermove', ev('pointermove', 40, 40)); m.send('pointermove', ev('pointermove', x, y)); m.send('pointerup', ev('pointerup', x, y)); };
+  dragged('dc|place.trophy1', at('trophy6'));
+  assert.deepEqual(hungNow(m), { trophy6: T('goblin.1'), trophy2: T('stream.1') });
+  dragged('dc|place.trophy6', at('trophy2'));
+  assert.deepEqual(hungNow(m), { trophy2: T('goblin.1'), trophy6: T('stream.1') });
+  dragged('dc|place.trophy2', [-50, -50]);
+  assert.deepEqual([hungNow(m), storesNow(m)], [{ trophy6: T('stream.1') }, [T('goblin.1')]]);
+});
+
+test('HANG IT opens the wall with that trophy in hand; another display\'s change and a poll are shown, never under a finger, and the keyboard stays where it was', () => {
+  const given = { now: beasts(4, 7) }, m = mounted(given);
+  m.screen.open('bestiary'); m.press('bs|goblin.100');
+  assert.equal(lineOf(m), nameOf(m, T('goblin.100')) + ': tap a place to hang it, or drag it there.');
+  m.press('rt|bestiary');
+  // a poll with nothing new leaves the page's elements alone
+  const row = () => m.main.querySelector('.kbs-entry'), first = row();
+  given.now = beasts(4, 7); m.lay(); m.screen.realm();
+  assert.equal(row(), first);
+  m.focus('bs|wall').focus();
+  given.now = beasts(5, 8); m.wait(1000); m.lay(); m.screen.realm(); m.frame();
+  assert.equal(m.main.querySelector('.krl-total').textContent, '5 of 6 creatures met');
+  assert.equal(m.active(), 'bs|wall');
+  // a finger down: the page waits for it
+  const held = row();
+  m.send('pointerdown', { pointerType: 'touch' }, m.kws);
+  given.now = beasts(6, 9); m.lay(); m.screen.realm(); m.wait(2000);
+  assert.equal(row(), held);
+  m.send('pointerup', { pointerType: 'touch' }); m.wait(400);
+  assert.equal(m.main.querySelector('.krl-total').textContent, '6 of 6 creatures met');
+  // the wall, as another display has set it since
+  m.press('bs|wall');
+  m.store.setKeep('medieval', { placed: { house: { trophy1: T('crates.1000') } }, away: [T('goblin.1')] });
+  m.wait(400);
+  assert.equal(m.focus('dc|place.trophy1').attrs['aria-label'], 'The trophy wall, place 1: ' + lowerOf(m, T('crates.1000')) + '.');
+  // a refusal is said, and changes nothing
+  const was = m.keep(); m.store.setKeep = () => false;
+  m.press('dc|place.trophy1'); m.press('dc|away'); m.frame();
+  assert.equal(lineOf(m), 'That could not be saved.');
+  assert.deepEqual(m.keep(), was);
+});
+
+test('the Decorate page\'s own resets and the trophies: by scene they stay, and every scene asks first and puts them back as earned', () => {
+  const entry = { placed: { house: { trophy1: T('goblin.100'), decor1: D('hanging') } }, away: [T('goblin.1')] }, m = mounted({ now: beasts(4, 7), saved: { keep: { medieval: entry } } });
+  m.screen.open('decorate'); steps(m, 'THE HOUSE'); m.press('dc|reset');
+  assert.deepEqual(m.keep(), { placed: { house: { trophy1: T('goblin.100') } }, away: [T('goblin.1')] });
+  m.press('dc|every');
+  assert.equal(lineOf(m), 'Every scene back, and the trophies as earned?');
+  m.press('dc|yes');
+  assert.equal(lineOf(m), 'Every scene is as the world sets it, and the trophies are as earned.');
+  assert.deepEqual([m.keep(), hungNow(m)], [null, SIX]);
+});
+
+test('the two changes of the trophies, over 400 in a row: what the wall shows is what was asked for and nothing else moves', () => {
+  const KW = withMedieval(), W = KW.world, has6 = W.decorPlaces('house'), scene = 'house', places = Object.keys(has6).filter(p => has6[p].kind === 'trophy'), mine = WON_AT.slice(0, 9).map(x => x[0]);
+  const won = mine.map(id => ({ id, long: T(id) })), w = { free: OWNS.concat(mine.map(T)), layout: LAYOUT, fits: (d, s, p) => { const pl = W.decorPlaces(s); return !!(pl && pl[p] && KW.pack.fitsPlace(W.decorationOf(d), pl[p])); },
+    isTrophy: d => /trophy/.test(d), trophies: e => { const h = W.trophiesHung(won, { scene, places }, e); return Object.keys(h).length ? { [scene]: h } : {}; } };
+  const all = e => plain(SCREEN.decorLayout(e, w)), hung = e => Object.fromEntries(Object.entries(all(e).house || {}).filter(([, d]) => w.isTrophy(d)));
+  const others = e => JSON.stringify(Object.entries(all(e)).map(([s, ps]) => [s, Object.entries(ps).filter(([, d]) => !w.isTrophy(d)).sort()]).filter(x => x[1].length).sort());
+  let seed = 7; const pick = a => a[(seed = (seed * 1103515245 + 12345) % 2147483648) % a.length];
+  const start = { placed: { battlement: { decor1: D('candle') } }, away: [D('horn')] }, still = others(start);
+  let e = start;
+  for (let i = 0; i < 400; i++) {
+    const want = hung(e), d = T(pick(mine)), p = pick(places), from = Object.keys(want).find(k => want[k] === d);
+    if (i % 5 === 4) { if (!from) continue; delete want[from]; e = plain(SCREEN.decorate(e, { away: d }, w)); } else {
+      if (from === p) continue;
+      const was = want[p]; if (from) delete want[from]; if (from && was) want[from] = was; want[p] = d;
+      e = plain(SCREEN.decorate(e, { swap: [scene, p, d] }, w));
+    }
+    assert.deepEqual(hung(e), want, String(i));
+    assert.equal(others(e), still, String(i));
+    // the page itself hangs the same from the same entry
+    if (i % 40 === 0) { W.useKeep('medieval', e, false, { on: true, owned: [], knight: {}, trophies: trophiesOf(9) }); assert.deepEqual(plain(W.keep.trophies.hung), want); }
+    // one scene put back leaves the trophies, and so do the trophies as earned the rest
+    if (i % 40 === 20) assert.deepEqual(hung(plain(SCREEN.decorSceneBack(e, 'battlement', w))), want);
+  }
+  assert.deepEqual(plain(SCREEN.decorate(e, { earned: true }, w)), start);
+  assert.equal(SCREEN.decorate({ placed: {}, away: [T('goblin.1')] }, { earned: true }, w), null);
+  W.useKeep('medieval', null, false, null);
+});
+
+// the stages measured in a headless browser at 390 by 844, 360 by 740, 320 by 568, 844 by 390, 740 by 360, 667 by 375 and 780 by 1000, after the four sizes'
+test('the trophy wall\'s places at every size: 48 pixels or more, no two meeting and none cut off; and its controls and the tab\'s in settings.css', () => {
+  const KW = withMedieval(), W = KW.world, P = W.decorPlaces('house'), BP = KW.bestiaryPage, trophy = Object.values(P).filter(p => p.kind === 'trophy');
+  const stages = SIZES.map(z => z.scene).concat([[368, 200], [338, 200], [298, 200], [374, 239], [270, 209], [197, 224], [758, 341]]);
+  const worlds = [['house', trophy], ['hall', [[100, 80], [150, 80], [200, 80], [100, 180], [150, 180], [200, 180]].map(([x, y]) => ({ kind: 'trophy', x, y, w: 32, h: 40 }))], ['edge', [[20, 4], [930, 540]].map(([x, y]) => ({ kind: 'trophy', x, y, w: 32, h: 40 }))]];
+  for (const [scene, places] of worlds) for (const [w, h] of stages) {
+    const v = BP.viewOf(scene, places.map(SCREEN.placeBox), w, h, SCREEN.TOUCH, [960, 600]), at = scene + ' ' + w + ' by ' + h;
+    assert.ok(v.x >= 0 && v.y >= 0 && v.x + v.w <= 960.001 && v.y + v.h <= 600.001 && v.w * v.s <= w + .001 && v.h * v.s <= h + .001, at + ' ' + JSON.stringify(v));
+    const areas = places.map(p => SCREEN.touchArea(p, v.s));
+    for (const [i, a] of areas.entries()) {
+      const b = SCREEN.placeBox(places[i]);
+      assert.ok(b[0] >= v.x && b[1] >= v.y && b[2] <= v.x + v.w && b[3] <= v.y + v.h, at + ': place ' + i + ' is cut off');
+      assert.ok(a.width >= SCREEN.TOUCH && a.height >= SCREEN.TOUCH, at);
+      for (const c of areas.slice(i + 1)) assert.ok(a.left + a.width <= c.left + .5 || c.left + c.width <= a.left + .5 || a.top + a.height <= c.top + .5 || c.top + c.height <= a.top + .5, at);
+    }
+  }
+  const css = fs.readFileSync(path.join(WEB, 'css/settings.css'), 'utf8');
+  const heights = sel => [...css.matchAll(new RegExp('^ *(?:[^{}\\n]*, )?' + sel.replace(/\./g, '\\.') + '(?:,[^{}\\n]*)? \\{[^}]*min-height: (\\d+)px', 'gm'))].map(x => +x[1]);
+  for (const sel of ['.kws .kbs-trophy .kws-btn', '.kbs-wallbar .kws-btn.kbs-back', '.kbs-wallbar .kdc-step .kdc-reset', '.kbs-wallbar .kdc-away']) assert.ok(heights(sel).length && heights(sel).every(n => n >= SCREEN.TOUCH), sel + ' ' + heights(sel));
+});
+
+test('a rate for imports counts as read with any source of imports, a named one included', () => {
+  const read = names => { const m = mounted({ now: ON }, () => ({ version: 'dev', mode: 'live', view: { ok: true, sources: names.map(name => ({ name, ok: true, error: '', at: 0 })) } })); m.screen.open('economy'); m.press('adv'); return !m.main.textContent.includes('No media library is watched'); };
+  assert.deepEqual([['host'], ['host', 'sonarr'], ['host', 'imports'], ['host', 'imports:books'], ['host', 'importsx']].map(read), [false, true, true, true, false]);
 });
