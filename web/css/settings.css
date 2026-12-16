@@ -229,7 +229,7 @@
 .kdc-place i { position: absolute; box-sizing: border-box; pointer-events: none; }
 .kdc-place.free i { border: 3px dashed rgba(255,226,138,.85); background: rgba(255,226,138,.06); }
 .kdc-place.full i { border: 3px solid transparent; }
-.kdc-place.full:hover i { border-color: #ffb000; }
+@media (hover: hover) { .kdc-place.full:hover i { border-color: #ffb000; } }
 .kdc-place.lit i { border: 3px solid #ffb000; background: rgba(255,176,0,.14); box-shadow: 0 0 0 3px #1a1524; }
 .kdc-place.dim i { border: 3px dashed rgba(125,137,155,.55); background: none; box-shadow: none; }
 .kdc-place.target i { border: 4px solid #ffe28a; background: rgba(255,226,138,.18); box-shadow: 0 0 0 3px #1a1524, 0 0 12px 3px rgba(255,176,0,.75); }
@@ -338,7 +338,10 @@
   .kdc-tile .chip { width: 64px; height: 64px; }
   .kdc-tile .name { max-width: 116px; }
   .kdc-page { min-height: 64px; }
-  .kdc-away { min-height: 64px; padding: 6px 10px 4px; }
+  /* PUT AWAY on two lines leaves the tray room for two items and its arrows */
+  .kdc-tlabel.wide { width: 74px; }
+  .kdc-tlabel.wide span { text-align: center; }
+  .kdc-away { width: 74px; min-height: 56px; padding: 4px 4px 2px; line-height: 1; white-space: normal; }
 }
 /* A window narrower still, such as the 960 by 600 of the screenshots: the rail and the preview
    narrower. */
@@ -448,8 +451,10 @@
 /* The trophy wall: its door over the six places on the Decorate page, with its name under it, and
    the way back from it. */
 .kdc-place.kbs-door i { inset: 0; border: 3px dashed rgba(255,226,138,.85); }
-.kdc-place.kbs-door:hover i { border-style: solid; border-color: #ffb000; }
+@media (hover: hover) { .kdc-place.kbs-door:hover i { border-style: solid; border-color: #ffb000; } }
 .kdc-place.kbs-door span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); padding: 4px 10px 2px; font-size: var(--t-name); line-height: 1; white-space: nowrap; color: #1a1524; background: #ffb000; box-shadow: inset 0 0 0 2px #c98600, 0 0 0 2px #1a1524; }
+/* the hanging trophy in hand stands out from the other five, all lit, as a drag's target does */
+.kbs-wall .kdc-place.picked i { border-color: #ffe28a; background: rgba(255,226,138,.18); box-shadow: 0 0 0 3px #1a1524, 0 0 12px 3px rgba(255,176,0,.75); }
 .kdc-steprow .kws-btn.kbs-back { padding: 6px 14px 4px; font-size: var(--t-name); }
 
 @media (max-width: 1200px), (max-height: 760px) {
@@ -529,7 +534,7 @@
   /* Decorate: the scene as wide as the window, or somewhat less where that fits the page in; its
      bar's parts in a column under it. The page scrolls where the window is still too low. */
   .kws-main[data-page="decorate"] { padding: 0 8px; }
-  .kdc { min-height: 0; overflow-y: auto; gap: 6px; padding: 6px 0; }
+  .kdc { min-height: 0; overflow-y: auto; gap: 6px; margin: 0 -8px; padding: 6px 8px; scroll-padding: 8px; }
   .kdc > * { flex: none; }
   .kdc-head { gap: 6px; }
   .kdc-head > .krl-tabs { flex: 1 0 100%; }
@@ -546,7 +551,8 @@
   .kdc-page:disabled { opacity: .5; }
   .kdc-tlabel .kdc-page { margin-left: auto; }
   .kdc-tlabel .kdc-page + .kdc-page { margin-left: 0; }
-  .kdc-away { min-height: 44px; }
+  .kdc-tlabel.wide { width: auto; }
+  .kdc-away { width: auto; min-height: 44px; padding: 6px 10px 4px; white-space: nowrap; }
   .kdc-tiles { flex: none; gap: 6px; min-height: 86px; }
   .kdc-tile { width: 106px; }
   .kdc-tile .name { max-width: 106px; font-size: 18px; }
@@ -583,6 +589,7 @@
   .kdc-step .kdc-reset { min-height: 40px; font-size: 17px; }
   .kdc-tray { padding: 4px 8px; gap: 4px; }
   .kdc-tlabel { gap: 6px; white-space: nowrap; }
+  .kdc-tlabel.wide span { flex: 0 1 auto; min-width: 0; white-space: normal; }
   .kdc-page { min-width: 42px; }
   .kdc-tlabel b { font-size: var(--t-name); }
   .kdc-tiles { min-height: 0; }

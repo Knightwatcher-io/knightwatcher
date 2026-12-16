@@ -762,10 +762,15 @@ place, anywhere on the scene. Off the scene, a placed item's drag lights the tra
 | on the scene, a place lit | placed there, saved | moved there, saved |
 | on the scene, no free place takes it | back to the tray, with the line that says why (below) | back to its place, the same line |
 | off the scene | back to the tray, nothing saved | to the stores, saved |
+| on a phone, off the scene | back to the tray, nothing saved | to the stores on the tray, and anywhere else back to its place, nothing saved |
+
+On a phone the page scrolls, and a swipe to scroll it may begin on an item, which is why only the
+tray puts one away there. A second finger put down during a drag does nothing.
 
 Escape, or a cancelled pointer, ends a drag with nothing changed; while an item is in hand, Escape
 lets go of it and does not close the screen, and a second Escape closes it. Each move of a drag
-counts as a touch for the screen's minute.
+counts as a touch for the screen's minute. The page keeps its place when it is built again after a
+tap or a drop.
 
 **Without dragging**, a tap on a tile chooses the item: it takes a gold ring, the places that take
 it light, and the line says "Lantern: it hangs or stands, 28 wide, 48 tall. Tap a lit place, or drag
@@ -775,7 +780,8 @@ for": a tap on one puts it in that place and sends the item that was there to th
 line says so, "Small cask is up on the battlement. The candlestick is in the stores."; a tile the
 place does not take is dimmed. A second tap on the item, or Escape, lets it go.
 Every tile, place and button is a button, so a keyboard reaches them all: Tab, then Enter or Space
-as a tap.
+as a tap. When another display moves the item in hand the line says where it is now, and when it is
+gone the hand is empty.
 
 **Why not.** When the scene has no free place for the item in hand, the line says what would help
 (`KW.settings.screen.decorRoom`): "The battlement is full: put something away first." when every
@@ -812,8 +818,8 @@ Where a world's scenes draw no decorations, a line takes the place of the scene 
 medieval pack could not be used, so the scenes have no decorations (see Status).", or "This world's
 scenes have no places for decorations." for a world whose pack is before format 1.6 or whose scenes
 have no places. A world that owns nothing shows the page as usual, its tray `empty`; with everything
-a world owns up, the tray says "Everything you own is up. Drag an item off the scene to put it
-away." Under the address's `dc=` the page changes what the address placed, on that display alone,
+a world owns up, the tray says "Everything you own is up. Drag an item here to put it away." Under the
+address's `dc=` the page changes what the address placed, on that display alone,
 and the line under the title says "Set by the address: not saved."; the two resets then put the
 world's own layout there, unsaved.
 
@@ -893,9 +899,9 @@ every world." On top the lectern as the wall draws it, "4 of 6 creatures met", "
 earned, 6 on the wall." and TROPHY WALL, which opens [the trophy wall](#the-realm). Then, two to
 a row, or one on a phone:
 
-- The creatures, the six in the state file's order. One that has been met has its picture, its name,
-  what its visit means ("A disk nearly full. More come as it fills."), the day it was first seen and
-  how often it has come, "137 visits", or for the fly "612,430 blocked". One that has not is a
+- The creatures, the six always in the page's own order, the goblin first. One that has been met has
+  its picture, its name, what its visit means ("A disk nearly full. More come as it fills."), the day
+  it was first seen and how often it has come, "137 visits", or for the fly "612,430 blocked". One that has not is a
   silhouette, "Not met yet" and a hint. The goblin and the fly are the foe and the pest chosen on the
   cast's page, by name and picture. A world whose scenes stage a creature of its own for a condition
   shows that creature; any other world shows the medieval one.
@@ -908,9 +914,9 @@ a row, or one on a phone:
   "No backup is read, so none is counted (see [sources.backup])."; a creature that could never come
   says the same in place of its hint.
 
-Dates are the display's local ones. From a collector before the bestiary the tab has one line, "The
-collector does not keep a bestiary yet; update it to the release with the bestiary.", and where the
-realm's file is left alone, the line that says so. A world with no trophy wall has neither TROPHY
+Dates are the display's local ones. From a collector before the bestiary the tab has one line, "This
+collector keeps no bestiary yet. Update it to see one here.", and where the realm's file is left
+alone, the line that says so. A world with no trophy wall has neither TROPHY
 WALL nor HANG IT, and says "This world has no wall to hang them on."
 
 **Economy.** The rates of `[economy]`, a level of the shared settings as the look is
@@ -935,16 +941,18 @@ by 190 grid pixels of the house from (588, 132), so at 960 by 600 a place is 48 
 the tablet 88. For another world's wall it shows the bounds of its trophy places with 40 pixels round
 them, in the scene's shape (`KW.bestiaryPage.viewOf`). On a phone it comes closer about the places
 until each is at least 48 pixels both ways and clear of the next. The tray holds the trophies in the
-stores and nothing else. BACK stands where the arrows were and returns to the house, and AS EARNED
-where the two resets were.
+stores and nothing else, and opens at the page with the trophy in hand. BACK stands where the arrows
+were and returns to where the wall was opened, the Bestiary tab as it was scrolled or the house, and
+AS EARNED stands where the two resets were.
 
 - A tap on a trophy in the tray takes it in hand and lights all six places; a tap on a place hangs
   it there, and what hung there goes to the stores: "Golden goblin is on the wall. Ghost's sheet is
   in the stores."
-- A tap on one that hangs takes it in hand. A tap on another place then moves it, and changes the
-  two over when that place is full; a tap on one in the tray puts that in its place; and PUT AWAY
+- A tap on one that hangs takes it in hand, and its place glows. A tap on another place then moves
+  it, and changes the two over when that place is full; a tap on one in the tray puts that in its place; and PUT AWAY
   sends it to the stores.
-- A drag does the same: to the nearest place, free or full, or off the wall to the stores.
+- A drag does the same: to the nearest place, free or full, or off the wall to the stores; on a
+  phone only the tray puts one away.
 - Tab, then Enter or Space as a tap, reaches all of it, as on the rest of the page.
 
 A change names the trophies it has to and no more (`KW.settings.screen.decorate`, the changes `swap`
@@ -952,7 +960,8 @@ and `away`): the others stay on the nails they hang on, and none comes out of th
 It is saved in the keep as any other decoration is, so every wall has it at its next poll. A
 trophy put away stays in the stores until it is hung again, and a place emptied waits for the next
 one earned. AS EARNED clears the owner's choice of trophies, with an UNDO of 20 seconds, and leaves
-every other decoration: "The first six earned are up again." With the address's `dc=` nothing is
+every other decoration: "The first six earned are up again." With every trophy up, the tray says "Every
+trophy earned is up. Drag one here to put it away." With the address's `dc=` nothing is
 saved, as on the Decorate page.
 
 **The knight.** Build, weapon, skin tone, hair colour, hair style, tabard and plume, each a row of

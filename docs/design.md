@@ -305,9 +305,9 @@ seconds, or stands still for a browser that asks for less motion.
 The household keeps a record of the creatures it has met, the fly and the goblin among them. It lies
 open on a lectern in the house, a picture a creature, and thirteen milestones earn a trophy each, of
 which the first six hang round the weapon on the house's wall. Trophies are earned and never bought.
-A new one drops on to its nail with a glint, once, when the house is next on the wall and nothing is
-wrong. Nothing on the wall says what has not been met or earned; the settings screen's Bestiary tab
-does, with a silhouette and a hint for each.
+A new one drops on to its nail with a glint, once, when the scene with the trophy places, the house in
+the medieval world, is next on the wall and nothing is wrong. Nothing on the wall says what has not
+been met or earned; the settings screen's Bestiary tab does, with a silhouette and a hint for each.
 
 That is each condition's own scene. A generic check (`check:<name>`, see [generic checks](./collector.md#generic-checks))
 is acted as the condition it borrows, in that condition's scene and colour, with the check's own
@@ -418,8 +418,8 @@ pixels, for a large tablet in landscape, a small desktop window and a small tabl
 
 The Decorate page shows one scene at a time, as large as the screen allows, with the world's
 stores in a tray under it. An item is dragged from the tray to a place in the scene, from one
-place to another, or off the scene to put it away; the places that take it light while it is held,
-and the nearest of them shows it where it would go. A tap on an item and then on a place does the
+place to another, or off the scene to put it away (on a phone, to the tray); the places that take it
+light while it is held, and the nearest of them shows it where it would go. A tap on an item and then on a place does the
 same without dragging, for a keyboard or an unsteady hand. Nothing comes out of the stores by
 itself. AS THE WORLD SETS IT puts the scene on screen back to the world's own layout, and EVERY
 SCENE does so for all of them after asking; each can be undone for a few seconds. A layout made in a
