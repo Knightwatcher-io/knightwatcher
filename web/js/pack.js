@@ -3885,18 +3885,20 @@
   }
   /* read(), with each text read once: a text read before on the same terms gives the result it gave
      then, so the knight and the world share one read of each pack at a start. The terms are whether an
-     unsigned pack is allowed, the keys, the verifier in use and the read KW.pack holds, so a page that
-     changes any of them is never handed a result from before. Only the same text matches, so a changed
-     file is always read. At most LIMITS.packs results are kept, the oldest let go first. */
-  const once = [];
+     unsigned pack is allowed, the keys object, the verifier and the sky library in use and the read
+     KW.pack holds, so a page that changes any of them for another is never handed a result from
+     before. Only the same text matches, so a changed file is always read. KEPT results are kept, the
+     oldest let go first: room for the LIMITS.packs files an index may name and the packs that ship
+     with the page. A text too long to read is refused each time and not kept. */
+  const KEPT = LIMITS.packs + 8, once = [];
   function readOnce(textIn, opts) {
     const o = isObj(opts) ? opts : {}, by = KW.pack ? KW.pack.read : read;
-    const terms = [textIn, by, o.allowUnsigned === true, o.keys, typeof o.verify === 'function' ? o.verify : KW.ed25519 && KW.ed25519.verify];
+    const terms = [textIn, by, o.allowUnsigned === true, o.keys, typeof o.verify === 'function' ? o.verify : KW.ed25519 && KW.ed25519.verify, skyLib()];
     const was = once.find(e => e.terms.every((v, i) => v === terms[i]));
     if (was) return was.result;
     const result = Object.freeze(by(textIn, opts));
-    if (typeof textIn !== 'string') return result;
-    if (once.length >= LIMITS.packs) once.shift();
+    if (typeof textIn !== 'string' || textIn.length > LIMITS.text) return result;
+    if (once.length >= KEPT) once.shift();
     once.push({ terms, result });
     return result;
   }

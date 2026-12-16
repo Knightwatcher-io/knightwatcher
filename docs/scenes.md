@@ -194,7 +194,7 @@ frame `{ x, y, a }` for the weapon, `a` being `upright`, `flat` or a number of r
 under the weapon twice, where the weapon's blade puts them ([How a scene compiles](#how-a-scene-compiles)).
 Either may count its x from the watcher's spot with `"from": "spot"`; `x` is a whole number from
 -960 to 960 and `y` from 0 to 600. `decor` holds up to 16 places `{ kind, x, y, w, h }`: `kind` is
-`hang`, `surface` or `floor`, `x` from 0 to 960, `y` from 0 to 600, `w` and `h` from 1 to 240.
+`hang`, `surface` or `floor`, and from format 1.9 `trophy`, `x` from 0 to 960, `y` from 0 to 600, `w` and `h` from 1 to 240.
 In a pack of format 1.6 or later, `x` and `y` mark a `hang` place's nail, the top middle of the
 place, and any other place's foot, its bottom middle; `w` is even, the place lies on the grid, and
 no two of a scene's places overlap. A decoration hangs from the nail or stands on the foot, centred

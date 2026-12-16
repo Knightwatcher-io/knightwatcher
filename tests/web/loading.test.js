@@ -297,6 +297,12 @@ test('each refused pack is listed in the status and written to the console once'
   assert.equal(s.K.status, s.status, 'the status stays the same object');
 });
 
+test('two downloaded files of one text are each refused under their own name', () => {
+  const s = deployed();
+  s.K.add({ files: [{ file: 'one.pack.json', text: 'nope' }, { file: 'two.pack.json', text: 'nope' }] });
+  assert.deepEqual(plain(s.K.status.refused.map(r => [r.file, r.step])), [['one.pack.json', 'json'], ['two.pack.json', 'json']]);
+});
+
 /* ---- Falling back to the base pack's defaults ------------------------------------------------------ */
 
 const X = 480, FLOOR = 530;

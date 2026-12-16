@@ -199,9 +199,11 @@ place kinds with `trophy`, and a stage's limits).
 At a start the knight and the world each take every pack's text, and reading the medieval world's
 pack takes about a tenth of a second under Node on a desktop, and longer on a small display.
 `readOnce(text, opts)` keeps what `read` gave, so `KW.knight.start`, `KW.knight.add` and
-`KW.world.start` share one read of each text. A kept result is given back only for exactly the same text, read on the same terms: whether an unsigned pack is allowed, the keys, and
-the verifier. A changed file is always read and its signature checked again. A refusal is kept as a
-read is. The last 32 texts are kept, the most packs a page loads at once.
+`KW.world.start` share one read of each text. A kept result is given back only for exactly the same
+text, read on the same terms: whether an unsigned pack is allowed, and the keys, the verifier, the
+sky library and the `read` in use. A changed file is always read and its signature checked again. A
+refusal is kept as a read is, except that of a text too long to read. The last 40 texts are kept:
+room for the 32 files an index may name and the packs that ship with the page.
 
 ## The verifier
 
@@ -497,7 +499,7 @@ pushes its file's text byte for byte.
 
 `main.js` calls `KW.knight.start(KW.packText, allowUnsigned, { look })` once at start-up, before
 the first frame, with `allowUnsigned` true only when the page's `kw-version` meta tag says `dev`,
-the way it reads the version for the reload check. `start` reads every carried text with `read()`,
+the way it reads the version for the reload check. `start` reads every carried text with `readOnce()`,
 gathers the results and resolves the look (`resolve(packs, look)`), at first `{}`, the base pack's
 defaults. The look then comes from the settings ([display.md](./display.md#settings)): the address's
 hooks, the saved settings chosen on the settings screen, the `defaults` of the state file from
