@@ -249,8 +249,15 @@
 
   let streams = streamsFor(3, 'names');
   let S = null, E = null, running = false, built = false, flyTimer = 0, demoAt = 0, demoI = -1, swatNote = null, stepDevices = null, stepSky = null, skyEl = null;
-  /* The panel's set of devices, loaded when the demo starts, and its group in the review bar. */
-  let devSet = null, devsEl = null;
+  /* The panel's set of devices, loaded when the demo starts, its group in the review bar, and what
+     the group was last built from. */
+  let devSet = null, devsEl = null, devsFrom = '';
+  /* The review bar's rows that bar= may show alone, by its value, each with its title; the head
+     over such a row, which holds the title and DONE; and whether the address keeps its bar=1 while
+     the bar is hidden (putAway). */
+  const ROWS = { dev: 'Your devices', sky: 'Sky and weather' };
+  const rowShown = () => (Object.prototype.hasOwnProperty.call(ROWS, S.bar) ? S.bar : '');
+  let headEl = null, keptBar = false;
   let ads = 4812;
   /* A count of adverts as the collector writes it, whole (text.count()) and short (short_count()):
      4,812, then 11.3k, 240k, 1.4M, 240M. A figure that rounds up to 100.0 takes the next form, so
@@ -330,9 +337,7 @@
     document.getElementById('demo').setAttribute('aria-pressed', String(S.demo === '1'));
     renderSky();
     document.body.classList.toggle('nobar', S.bar === '0');
-    // bar=dev shows the review bar's Devices row alone, as the website's Your devices button asks
-    const rv = document.getElementById('rv');
-    if (rv && devsEl) for (const c of rv.children) if (c !== devsEl) c.style.display = S.bar === 'dev' ? 'none' : '';
+    showRow();
     const act = active(), others = act.slice(1).filter(c => c.lv >= 3), list = demoList(), placed = ST.arrange(list);
     let w = act[0] || IDLE;
     if (w.id === 'streaming') w = Object.assign({}, w, { sub: detailFor(streams) }, isOn('night') ? { night: true } : {});
@@ -347,9 +352,30 @@
     // the helmet and the headline size go into the address only when the address or this bar set
     // them, otherwise they are the settings' (KW.hooks.fixed); the sky's and the Readings group's
     // only while they are set
-    const inHash = ([k, v]) => (WHEN_SET.includes(k) ? !!v : (k !== 'h' && k !== 'hs') || KW.hooks.fixed.has(k));
-    history.replaceState(null, '', '#' + Object.entries(S).filter(inHash).map(([k, v]) => k + '=' + encodeURIComponent(v).replace(/%3A/g, ':')).join('&'));
+    const address = Object.assign({}, S, { bar: barWritten() }), inHash = ([k, v]) => (WHEN_SET.includes(k) ? !!v : (k !== 'h' && k !== 'hs') || KW.hooks.fixed.has(k));
+    history.replaceState(null, '', '#' + Object.entries(address).filter(inHash).map(([k, v]) => k + '=' + encodeURIComponent(v).replace(/%3A/g, ':')).join('&'));
   }
+
+  /* bar=dev and bar=sky show the review bar's Devices row or its Sky row alone, under a head with
+     its title and DONE, as the website's Your devices and Sky and weather buttons ask. The body's
+     data-bar says which of them is open, or 1 or 0 for the whole bar or none; the page framing the
+     demo watches it (site/js/site.js), so it is written only when it changes. */
+  function showRow() {
+    const rv = document.getElementById('rv'), row = rowShown(), rowEl = { dev: devsEl, sky: skyEl }[row];
+    if (rv && headEl) {
+      rv.classList.toggle('one', !!row);
+      for (const c of rv.children) c.style.display = (row ? c === rowEl || c === headEl : c !== headEl) ? '' : 'none';
+      headEl.children[0].textContent = ROWS[row] || '';
+    }
+    const now = row || (S.bar === '0' ? '0' : '1');
+    if (document.body.dataset.bar !== now) document.body.dataset.bar = now;
+  }
+  /* Hides the review bar from its own Hide and Full screen buttons. On the website's copy a reload
+     shows the bar only to an address with bar=1 (KW.hooks.review, main.js), so an address that
+     asked for it keeps it while the bar is hidden. */
+  function putAway() { keptBar = !!(KW.hooks.visitors && KW.hooks.review); set('bar', '0'); }
+  /* bar= as the demo writes it into the address. */
+  const barWritten = () => (keptBar && S.bar === '0' ? '1' : S.bar);
 
   /* The list of devices: that of the demo loop's step, else that of the address's dv= hook, else
      the panel's set, every device up while the demo loop runs, and with the Pi down while it is
@@ -365,7 +391,8 @@
      Remove button, then a button to add each kind, Reset and a line saying what is full. Every
      change stops the demo loop, keeps the set and shows it at once. Built again after each change
      but a name, which is typed in place; the focus goes back to the same control, or to the
-     nearest one left. */
+     nearest one left, and the row stays where it was scrolled to. Anything else the demo shows,
+     its loop's steps among them, leaves the row as it stands. */
   const el = (tag, props, kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); for (const k of kids || []) e.appendChild(k); return e; };
   function button(text, title, fn, key) {
     const b = el('button', { type: 'button', textContent: text, title });
@@ -382,7 +409,10 @@
   }
   function renderSet() {
     if (!devsEl) return;
-    const hooked = !!KW.hooks.dv, active = document.activeElement, had = active && devsEl.contains(active) ? active.dataset.key : null;
+    const from = JSON.stringify([S.demo === '1', devSet]);
+    if (from === devsFrom) return;
+    devsFrom = from;
+    const at = devsEl.scrollTop, hooked = !!KW.hooks.dv, active = document.activeElement, had = active && devsEl.contains(active) ? active.dataset.key : null;
     devsEl.textContent = '';
     devsEl.appendChild(el('span', { textContent: 'Devices' }));
     devSet.forEach((d, i) => {
@@ -415,6 +445,7 @@
       : !devSet.length ? 'No devices: add one to see it in the scene.'
         : S.demo === '1' ? 'The demo loop draws every device up; a change here stops it.' : fullNote(devSet);
     devsEl.appendChild(el('em', { textContent: note }));
+    devsEl.scrollTop = at;
     // a control that had the focus keeps it when the panel is built again
     if (had) refocus([had]);
   }
@@ -456,7 +487,7 @@
     const silentPi = isOn('pi_silent') ? devSet.find(d => d.kind === 'pi') : null, d = devSet.find(x => x !== silentPi);
     if (d) { d.state = 'down'; keepSet(storage, devSet); apply(); return; }
     apply();
-    if (devsEl) devsEl.lastChild.textContent = 'Device down needs a device: add one first.';
+    if (devsEl) { devsEl.lastChild.textContent = 'Device down needs a device: add one first.'; devsFrom = ''; }
   }
 
   /* The review bar's buttons, built once. */
@@ -478,18 +509,24 @@
     skyEl.setAttribute('role', 'group'); skyEl.setAttribute('aria-label', 'Sky');
     for (const [group, label, list] of [['time', 'Time', TIMES.map(t => [t[0], t[1]])], ['wx', 'Weather', Object.entries(WEATHERS)], ['wn', 'Wind', Object.entries(WINDS)],
       ['rg', 'Readings', [['0', 'Off'], ['1', 'On']]]]) {
-      skyEl.appendChild(el('span', { textContent: label }));
+      const part = skyEl.appendChild(el('div', { className: 'part' }, [el('span', { textContent: label })]));
+      part.setAttribute('role', 'group'); part.setAttribute('aria-label', label);
       for (const [v, name] of list) {
         const b = el('button', { type: 'button', textContent: name });
         b.dataset.key = group + ':' + v;
         b.addEventListener('click', () => setSky(group, v));
-        skyEl.appendChild(b);
+        part.appendChild(b);
       }
     }
     document.getElementById('rv').insertBefore(skyEl, document.getElementById('rv').querySelector('details'));
     devsEl = el('div', { className: 'grp devs', id: 'devs' });
     devsEl.setAttribute('role', 'group'); devsEl.setAttribute('aria-label', 'Devices');
     const rv = document.getElementById('rv'); rv.insertBefore(devsEl, rv.querySelector('details'));
+    // the head of a row shown alone, outside the rows, so that a row built again leaves DONE alone
+    const done = el('button', { type: 'button', textContent: 'DONE', title: 'Close these controls' });
+    done.addEventListener('click', () => { if (running && rowShown()) set('bar', '0'); });
+    headEl = el('div', { className: 'rowhead', id: 'rowhead' }, [el('b'), done]);
+    rv.insertBefore(headEl, rv.children[0]);
     const evsEl = document.getElementById('evs');
     const evButton = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', fn); evsEl.appendChild(b); };
     evButton('Ad blocked', () => { addFly(performance.now()); refreshSub(); });
@@ -498,22 +535,23 @@
     for (const [k, e] of Object.entries(EVENTS)) evButton(e.name, () => fire(k));
     swatNote = document.createElement('em'); evsEl.appendChild(swatNote);
     document.getElementById('demo').addEventListener('click', () => { demoAt = 0; demoI = -1; set('demo', S.demo === '1' ? '0' : '1'); });
-    document.getElementById('hide').addEventListener('click', e => { e.stopPropagation(); set('bar', '0'); });
+    document.getElementById('hide').addEventListener('click', e => { e.stopPropagation(); putAway(); });
     document.getElementById('full').addEventListener('click', e => {
-      e.stopPropagation(); set('bar', '0');
+      e.stopPropagation(); putAway();
       if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
       if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
     });
     // a tap brings back the bar once hidden, but not to a visitor of the website (KW.hooks.review)
     document.getElementById('surface').addEventListener('click', () => { if (running && S.bar === '0' && KW.hooks.review) set('bar', '1'); });
     /* bar= is also read on a change of the hash, so that the page framing the demo can show the
-       bar, its Devices row alone (bar=dev) or neither without a reload. The demo's own rewriting of
-       the hash (history.replaceState) is no such change. */
+       bar, one of its rows alone (bar=dev, bar=sky) or neither without a reload. The demo's own
+       rewriting of the hash (history.replaceState) is no such change, and neither is a change of
+       another key that leaves bar= as the demo wrote it. */
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('hashchange', () => {
-        const v = (String(window.location.hash).match(/[#&]bar=(0|1|dev)(?=&|$)/) || [])[1];
+        const v = (String(window.location.hash).match(/[#&]bar=(0|1|dev|sky)(?=&|$)/) || [])[1];
         if (v === '1') KW.hooks.review = true;
-        if (running && v && v !== S.bar) set('bar', v);
+        if (running && v && v !== barWritten()) { keptBar = false; set('bar', v); }
       });
     }
   }

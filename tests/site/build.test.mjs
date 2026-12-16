@@ -237,7 +237,7 @@ test('the demo\'s files name no outside host but the source link, and its page h
 test('the home page frames the demo in ?demo, with its three buttons, and the pages link out only to the project', () => {
   const html = fs.readFileSync(path.join(once().out, 'index.html'), 'utf8');
   assert.match(html, /<iframe id="demoframe" src="\/demo\/\?demo#demo=1&amp;bar=0"[^>]* allow="fullscreen"/);
-  for (const id of ['b-full', 'b-set', 'b-dev']) assert.match(html, new RegExp(`<button class="btn[^"]*" type="button" id="${id}"`), id);
+  for (const id of ['b-full', 'b-set', 'b-dev', 'b-sky']) assert.match(html, new RegExp(`<button class="btn[^"]*" type="button" id="${id}"`), id);
   // the four highlights, each linked to its place in Features
   const features = fs.readFileSync(path.join(once().out, 'features/index.html'), 'utf8');
   const hl = [...html.matchAll(/<a href="\/features\/#(ev-[a-z]+)"><img src="\/img\/(ev-[a-z]+)\.png"/g)].map(m => [m[1], m[2]]);

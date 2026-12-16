@@ -52,15 +52,15 @@
 /* The demo's frame: the display's page, /demo/?demo, drawn at 1280 by 800 and scaled to the
    frame's width, so it keeps its own layout at every size and is letterboxed on an upright phone.
    Full screen puts the frame itself in full screen. Open the settings sets the frame's hash to one
-   with set=knight, and Your devices to one with bar=dev, or bar=0 again, which the page's own
-   listeners take up without a reload (docs/display.md): the settings screen opens, or the review
-   bar shows its Devices row alone, or hides.
-   In a small window or under a finger the settings cannot be used at the frame's scale, so while
-   they are open, by the button or by a press and hold on the demo, the frame covers the window at
-   its own size (.over in site.css), and goes back as they close. A window that becomes small with
-   the settings open is covered then, and once covered the frame stays so until they close. The
-   page behind it is inert while it covers, focus moves into the frame, and as the settings close
-   after the button opened them focus goes back to the button. */
+   with set=knight, Your devices to one with bar=dev and Sky and weather to one with bar=sky, or
+   bar=0 again, which the page's own listeners take up without a reload (docs/display.md): the
+   settings screen opens, or the review bar shows that row alone, or hides.
+   In a small window or under a finger neither the settings nor a row can be used at the frame's
+   scale, so while either is open, by its button or by a press and hold on the demo, the frame covers
+   the window at its own size (.over in site.css), and goes back once both are closed. A window that
+   becomes small with one of them open is covered then, and once covered the frame stays so until
+   they close. The page behind it is inert while it covers, focus moves into the frame, and as the
+   settings or a row close after a button opened them focus goes back to the button. */
 (function () {
   const screen = document.getElementById('screen'), frame = document.getElementById('demoframe');
   if (!screen || !frame) return;
@@ -71,9 +71,13 @@
   const CRAMPED = '(max-width: 900px), (max-height: 500px), (pointer: coarse)';
   const cramped = matchMedia(CRAMPED);
   let settings = null;   // the settings screen's element in the frame's own document
-  let was = false;       // whether the settings were open when cover() last ran
-  let opener = null;     // the button that opened them, to give focus back to as they close
+  let page = null;       // that document's body, whose data-bar names the row open (web/js/demo.js)
+  /* The settings and the row, each with whether it was open when cover() last ran, and the button
+     that opened it, to give focus back to as it closes. */
+  const panels = { settings: { was: false, opener: null }, row: { was: false, opener: null } };
   let sheltered = [];    // what cover() made inert, and no other element
+  // the buttons of the rows, by the row's value of bar=
+  const rows = { dev: document.getElementById('b-dev'), sky: document.getElementById('b-sky') };
   /* While the frame covers the window the page behind it cannot be reached: everything outside
      the frame and its ancestors, the siblings of each on the way up to the body, is inert, except
      what was inert already, which is left as it was. */
@@ -87,24 +91,37 @@
     }
   }
   function cover() {
-    const open = !!settings && !settings.hidden, over = frame.classList.contains('over');
-    const on = open && (over || cramped.matches);
+    const row = (page && page.getAttribute('data-bar')) || '', over = frame.classList.contains('over');
+    const open = { settings: !!settings && !settings.hidden, row: row in rows };
+    const on = (open.settings || open.row) && (over || cramped.matches);
+    for (const bar in rows) rows[bar].setAttribute('aria-pressed', String(bar === row));
     frame.classList.toggle('over', on);
     document.documentElement.classList.toggle('covered', on);
     shelter(on);
     if (on && !over) frame.focus();
-    if (was && !open && opener) opener.focus();
-    if (!open) opener = null;
-    was = open;
+    for (const name in panels) {
+      const p = panels[name];
+      if (p.was && !open[name]) {
+        // not from a frame that still covers the page, or that has the whole screen
+        if (p.opener && !on && document.fullscreenElement !== frame) p.opener.focus();
+        p.opener = null;
+      }
+      p.was = open[name];
+    }
   }
-  // a window narrowed or turned with the settings open is covered then, not at the next open
+  // a window narrowed or turned with one of them open is covered then, not at the next open
   if (cramped.addEventListener) cramped.addEventListener('change', cover); else if (cramped.addListener) cramped.addListener(cover);
-  /* Watches the settings of the page in the frame. The page reloads itself as its settings close
-     after a change, so it is looked up again at each load. */
+  /* Watches the settings and the row of the page in the frame. The page reloads itself as its
+     settings close after a change, its hash and so its row as they were, so both are looked up
+     again at each load. */
   const watch = window.MutationObserver ? new MutationObserver(cover) : null;
   function meet() {
-    try { settings = frame.contentDocument.getElementById('kws'); } catch (e) { settings = null; }
-    if (watch) { watch.disconnect(); if (settings) watch.observe(settings, { attributes: true, attributeFilter: ['hidden'] }); }
+    try { page = frame.contentDocument.body; settings = frame.contentDocument.getElementById('kws'); } catch (e) { page = settings = null; }
+    if (watch) {
+      watch.disconnect();
+      if (settings) watch.observe(settings, { attributes: true, attributeFilter: ['hidden'] });
+      if (page) watch.observe(page, { attributes: true, attributeFilter: ['data-bar'] });
+    }
     cover();
   }
   frame.addEventListener('load', meet);
@@ -130,19 +147,21 @@
   set.addEventListener('click', () => {
     const w = frameHash();
     if (!w) return;
-    opener = set;
+    panels.settings.opener = set;
     setHash(w, 'set', 'knight');
     frame.focus();
   });
 
-  // Your devices shows the review bar's Devices row alone, and a second press hides it again; the
-  // button reads the frame's own hash each time, since the demo may have changed its bar since
-  const dev = document.getElementById('b-dev');
-  dev.addEventListener('click', () => {
-    const w = frameHash();
-    if (!w) return;
-    const open = !/[#&]bar=dev(&|$)/.test(w.location.hash);
-    setHash(w, 'bar', open ? 'dev' : '0');
-    dev.setAttribute('aria-pressed', String(open));
-  });
+  /* Your devices and Sky and weather each show their row of the review bar alone, in place of the
+     other's, and a second press hides it again. A press reads the frame's own hash, since the demo
+     may have changed its bar since; what is pressed is set by cover(), from what the page shows. */
+  for (const bar in rows) {
+    rows[bar].addEventListener('click', () => {
+      const w = frameHash();
+      if (!w) return;
+      const open = !new RegExp('[#&]bar=' + bar + '(&|$)').test(w.location.hash);
+      if (open) panels.row.opener = rows[bar];
+      setHash(w, 'bar', open ? bar : '0');
+    });
+  }
 })();

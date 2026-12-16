@@ -1,8 +1,9 @@
 // Tests for the demo's frame on the website's home page, site/js/site.js: the frame covers the window
-// while the demo's settings are open in a small window or under a finger, by the button or by a
-// press and hold, goes back as they close, and stays where it is in a desktop's window. A window that
-// narrows with them open is covered then, the page behind the frame is inert while it covers, and
-// focus goes into the frame and, after the button, back to it.
+// while the demo's settings, or its Devices or Sky row, are open in a small window or under a finger,
+// by the button or by a press and hold, goes back as they close, and stays where it is in a desktop's
+// window. A window that narrows with them open is covered then, the page behind the frame is inert
+// while it covers, and focus goes into the frame and, after the button, back to it. The two rows'
+// buttons open one row at a time and say which is open.
 // site.js runs in a sandbox with small stand-ins for the document, the frame and its own page.
 // Run with: node --test 'tests/site/**/*.test.mjs'
 import test from 'node:test';
@@ -18,10 +19,10 @@ const CSS = fs.readFileSync(path.join(ROOT, 'site/css/site.css'), 'utf8');
 /* A page of elements as site.js reads them: a parent, children, classes, attributes and a focus that
    is logged. */
 function element(id, kids = [], log = []) {
-  const classes = new Set(), attrs = new Set(), listeners = {};
+  const classes = new Set(), attrs = new Map(), listeners = {};
   const el = { id, classes, attrs, style: {}, clientWidth: 346, children: kids, parentNode: null,
     classList: { contains: c => classes.has(c), toggle(c, on) { if (on) classes.add(c); else classes.delete(c); } },
-    hasAttribute: a => attrs.has(a), setAttribute(a) { attrs.add(a); }, removeAttribute(a) { attrs.delete(a); },
+    hasAttribute: a => attrs.has(a), setAttribute(a, v) { attrs.set(a, v); }, getAttribute: a => (attrs.has(a) ? attrs.get(a) : null), removeAttribute(a) { attrs.delete(a); },
     addEventListener(t, f) { (listeners[t] = listeners[t] || []).push(f); }, fire(t) { for (const f of listeners[t] || []) f({ type: t }); },
     focus() { log.push(id); } };
   for (const k of kids) k.parentNode = el;
@@ -47,26 +48,34 @@ function media(win) {
 /* The home page with the demo's frame in it, the window of the size given: { width, height, coarse }.
    The page is a nav, the tablet round the screen with the frame, the buttons, a footer and an aside, so
    what is inert while the frame covers can be told. load() gives the frame's page anew, its settings
-   closed, and open(v) opens or closes them. size(w, h) moves the window. */
+   closed and its row the hash's, and open(v) opens or closes them. row(v) is the page taking up a
+   bar= of its own: its hash rewritten, as history.replaceState does, with no event, and its body's
+   data-bar after it; with no v, the hash's bar=, as after a press of the website's button.
+   size(w, h) moves the window. */
 function home(win, seen = {}) {
   const log = [], hold = {};
   const mk = (id, kids) => (hold[id] = element(id, kids, log));
   const frame = mk('demoframe'), screen = mk('screen', [frame, mk('cable'), mk('torch')]);
-  mk('b-full'); mk('b-set'); mk('b-dev');
-  const body = mk('body', [mk('nav'), mk('wrap', [mk('tablet', [screen]), mk('buttons', [hold['b-full'], hold['b-set'], hold['b-dev']]), mk('footer')]), mk('aside')]);
+  mk('b-full'); mk('b-set'); mk('b-dev'); mk('b-sky');
+  const body = mk('body', [mk('nav'), mk('wrap', [mk('tablet', [screen]), mk('buttons', [hold['b-full'], hold['b-set'], hold['b-dev'], hold['b-sky']]), mk('footer')]), mk('aside')]);
   for (const id of Object.keys(hold)) if (seen[id]) seen[id](hold[id]);
   const root = element('html'), watched = new Set(), m = media(win);
-  let kws;
-  const page = () => { kws = { hidden: true }; frame.contentDocument = { getElementById: id => (id === 'kws' ? kws : null) }; };
-  frame.contentWindow = { location: { hash: '#demo=1&bar=0' }, addEventListener() {} };
+  let kws, inner;
+  const loc = { hash: '#demo=1&bar=0' }, inHash = () => /[#&]?bar=(\w+)/.exec(loc.hash)[1];
+  const page = () => { kws = { hidden: true }; inner = element('inner'); inner.setAttribute('data-bar', inHash()); frame.contentDocument = { body: inner, getElementById: id => (id === 'kws' ? kws : null) }; };
+  const told = (el, attr) => { for (const w of [...watched]) if ((w.els.get(el) || []).includes(attr)) w.f(); };
+  frame.contentWindow = { location: loc, addEventListener() {} };
   page();
-  const ctx = { document: { documentElement: root, body, getElementById: id => hold[id] || null }, addEventListener() {}, matchMedia: m.matchMedia,
-    MutationObserver: class { constructor(f) { this.f = f; } observe(el) { this.el = el; watched.add(this); } disconnect() { watched.delete(this); } } };
+  const doc = { documentElement: root, body, getElementById: id => hold[id] || null, fullscreenElement: null };
+  const ctx = { document: doc, addEventListener() {}, matchMedia: m.matchMedia,
+    MutationObserver: class { constructor(f) { this.f = f; this.els = new Map(); watched.add(this); } observe(el, o) { this.els.set(el, o.attributeFilter); } disconnect() { this.els.clear(); } } };
   ctx.window = ctx;
   vm.runInNewContext(SITE, ctx, { filename: 'site.js' });
   const names = () => Object.keys(hold).filter(id => hold[id].attrs.has('inert'));
   return { state: () => [frame.classes.has('over'), root.classes.has('covered')], press: id => hold[id].fire('click'), hash: () => frame.contentWindow.location.hash,
-    open(v) { kws.hidden = !v; for (const w of watched) if (w.el === kws) w.f(); }, load() { page(); frame.fire('load'); },
+    open(v) { kws.hidden = !v; told(kws, 'hidden'); },
+    row(v) { if (v) loc.hash = '#demo=1&bar=' + v; inner.setAttribute('data-bar', inHash()); told(inner, 'data-bar'); },
+    pressed: () => ['b-dev', 'b-sky'].map(id => hold[id].getAttribute('aria-pressed')), full(on) { doc.fullscreenElement = on ? frame : null; }, load() { page(); frame.fire('load'); },
     size(w, h) { win.width = w; win.height = h; m.resize(); }, inert: names, log, hold,
     unreachable() { Object.defineProperty(frame, 'contentDocument', { get() { throw new Error('cross-origin'); } }); frame.fire('load'); } };
 }
@@ -164,6 +173,83 @@ test('nothing stays inert when the frame reloads or cannot be read', () => {
   assert.ok(h.inert().length);
   h.unreachable();
   assert.deepEqual([h.state(), h.inert()], [[false, false], []]);
+});
+
+test('each row\'s button opens its row alone, closes the other\'s, and says what is open, however it was closed', () => {
+  const h = home(DESKTOP()), bar = () => /bar=(\w+)/.exec(h.hash())[1];
+  assert.deepEqual(h.pressed(), ['false', 'false']);
+  for (const [id, value, pressed] of [['b-dev', 'dev', ['true', 'false']], ['b-sky', 'sky', ['false', 'true']], ['b-dev', 'dev', ['true', 'false']], ['b-dev', '0', ['false', 'false']]]) {
+    h.press(id); h.row();
+    assert.deepEqual([bar(), h.pressed()], [value, pressed], id);
+  }
+  // DONE in the row, which the page writes into its hash with no event
+  h.press('b-sky'); h.row(); h.row('0');
+  assert.deepEqual(h.pressed(), ['false', 'false']);
+  h.press('b-sky');
+  assert.equal(bar(), 'sky', 'the next press opens it');
+  // the whole bar is neither row, and a page opened with a row says so from its load
+  h.row('1');
+  assert.deepEqual(h.pressed(), ['false', 'false']);
+  h.row('dev'); h.load();
+  assert.deepEqual([h.pressed(), h.state()], [['true', 'false'], [false, false]]);
+});
+
+test('in a small window the frame covers it while a row is open too, and focus goes back to the row\'s button', () => {
+  for (const [id, other] of [['b-dev', 'sky'], ['b-sky', 'dev']]) {
+    const h = home({ width: 390, height: 844, coarse: true });
+    h.press(id);
+    assert.deepEqual(h.state(), [false, false], 'not before the row is open');
+    h.row();
+    assert.deepEqual([h.state(), h.inert().length > 0, h.log], [[true, true], true, ['demoframe']]);
+    // the demo opening the other row leaves the frame where it is
+    h.row(other);
+    assert.deepEqual([h.state(), h.log], [[true, true], ['demoframe']]);
+    h.row('0');
+    assert.deepEqual([h.state(), h.inert(), h.log], [[false, false], [], ['demoframe', id]]);
+  }
+  // a window that becomes small with a row open, and wide again
+  const h = home(DESKTOP());
+  h.press('b-sky'); h.row();
+  assert.deepEqual([h.state(), h.log], [[false, false], []]);
+  h.size(390, 844); h.size(844, 390); h.size(1280, 800);
+  assert.deepEqual([h.state(), h.log], [[true, true], ['demoframe']]);
+  h.row('0');
+  assert.deepEqual([h.state(), h.log], [[false, false], ['demoframe', 'b-sky']]);
+});
+
+test('with the settings and a row both open the frame covers until both are closed, and each gives focus back to its own button', () => {
+  // on a phone the settings open over the row by a press and hold, and the page reloads as they close
+  const h = home({ width: 390, height: 844, coarse: true });
+  h.press('b-dev'); h.row(); h.open(true);
+  assert.deepEqual([h.state(), h.pressed()], [[true, true], ['true', 'false']]);
+  h.open(false); h.load();
+  assert.deepEqual([h.state(), h.pressed(), h.log], [[true, true], ['true', 'false'], ['demoframe']]);
+  h.row('0');
+  assert.deepEqual([h.state(), h.inert(), h.log], [[false, false], [], ['demoframe', 'b-dev']]);
+  // on a desktop both buttons are in reach, in either order, and the window may narrow before they close
+  for (const narrow of [false, true]) {
+    const d = home(DESKTOP());
+    d.press('b-set'); d.open(true); d.press('b-sky'); d.row();
+    if (narrow) d.size(390, 844);
+    d.log.length = 0;
+    d.open(false);
+    assert.deepEqual([d.state(), d.log], narrow ? [[true, true], []] : [[false, false], ['b-set']], 'no focus for a button behind the frame');
+    d.row('0');
+    assert.deepEqual([d.state(), d.log[d.log.length - 1]], [[false, false], 'b-sky']);
+  }
+});
+
+test('a row closed while the frame has the whole screen leaves the focus in it', () => {
+  const h = home(DESKTOP());
+  h.press('b-dev'); h.row(); h.full(true); h.row('0');
+  assert.deepEqual([h.log, h.pressed()], [[], ['false', 'false']]);
+  h.full(false); h.press('b-dev'); h.row(); h.row('0');
+  assert.deepEqual(h.log, ['b-dev']);
+});
+
+test('the windows the frame covers are those in which the page gives a row alone its larger controls', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'web/css/display.css'), 'utf8');
+  assert.ok(page.includes('@media ' + /CRAMPED = '([^']+)'/.exec(SITE)[1] + ' {\n  .rv.one {'));
 });
 
 test('the covering frame takes the whole window, unscaled, with nothing of the tablet about it to clip it', () => {

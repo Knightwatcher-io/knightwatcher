@@ -401,17 +401,19 @@ test('the headline is fitted beside the clock, and in an upright window, where t
   const css = fs.readFileSync(path.join(WEB, 'css/display.css'), 'utf8'), at = css.indexOf('@container (orientation: portrait)');
   assert.ok(at > 0);
   assert.match(css.slice(at), /\.hrow \{ display: contents; \}/);
-  assert.doesNotMatch(css.slice(0, at), /display: contents/);
+  assert.doesNotMatch(css.slice(0, at), /\.hrow \{[^}]*display: contents/);
 });
 
 test('on the website\'s copy the review bar is hidden, and a tap does not bring it, unless the address has bar=1', () => {
-  const bar = (hash, visitors) => { const { opts, hooks } = run('https://example.test/demo/?demo' + hash, 'abc123def456', { visitors }).KW; return [opts.bar, hooks.review]; };
-  assert.deepEqual(bar('', true), ['0', false]);
-  assert.deepEqual(bar('#demo=1&bar=0', true), ['0', false], 'the frame on the home page');
-  assert.deepEqual(bar('#bar=dev', true), ['dev', false], 'Your devices');
-  assert.deepEqual(bar('#bar=1', true), ['1', true]);
+  const bar = (hash, visitors) => { const { opts, hooks } = run('https://example.test/demo/?demo' + hash, 'abc123def456', { visitors }).KW; return [opts.bar, hooks.review, hooks.visitors]; };
+  // a value the demo does not know is as none
+  for (const odd of ['#bar=x', '#bar=', '#bar=DEV', '#bar=2']) assert.deepEqual([bar(odd, true), bar(odd, false)], [['0', false, true], ['1', true, false]], odd);
+  assert.deepEqual(bar('', true), ['0', false, true]);
+  assert.deepEqual(bar('#demo=1&bar=0', true), ['0', false, true], 'the frame on the home page');
+  for (const row of ['dev', 'sky']) assert.deepEqual(bar('#bar=' + row, true), [row, false, true], row);
+  assert.deepEqual(bar('#bar=1', true), ['1', true, true]);
   // every other copy, the repository's own and a server's, as ever
-  assert.deepEqual([bar(''), bar('#bar=0')], [['1', true], ['0', true]]);
+  assert.deepEqual([bar(''), bar('#bar=0')], [['1', true, false], ['0', true, false]]);
 });
 
 // ---- The waiting screen, NO SIGNAL at load, and the hint of the hold ---------------------------------
