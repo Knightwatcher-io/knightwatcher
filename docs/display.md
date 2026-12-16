@@ -8,8 +8,8 @@ bundled server in [server.md](./server.md), and how the page is built, for anyon
 
 ## Trying the page
 
-Open `web/index.html` in a browser. With no `state.json` beside it, the page runs the demo on
-invented data ([Modes](#modes)), with a bar of controls for every scene and state.
+Open `web/index.html` in a browser. Opened from disk, the page runs the demo on invented data
+([Modes](#modes)), with a bar of controls for every scene and state.
 
 Press and hold anywhere on the display for two seconds to open the settings screen
 ([The settings screen](#the-settings-screen)). It sets the world, the knight's build, weapon,
@@ -46,17 +46,24 @@ its start page, so that the page comes back after the tablet restarts.
 
 **Demo.** Invented conditions, the review bar, and a loop through every scene and state. The
 quiet scenes take turns a minute each (`DEMO_TURN_MS` in `demo.js`), unless the settings set a
-length, which the demo then uses too. The demo runs
-when the page has never had a valid state file: opened from disk, served with no
-`data/state.json`, or with a stale or unreadable one. A demo that starts so is a real display
-waiting for data: it keeps asking for the state file, the shared settings and its check-in, as
-below. `?demo` in the address forces the demo even when a state file exists, and a forced demo
-asks the display's server nothing: no state file, nothing under `api/` (no shared settings, no
-writes and no display check-in), so the choices made on its screen stay in the browser, as from
-disk ([This browser's own choices](#this-browsers-own-choices)). It still fetches the static
-files beside it: the downloaded packs in `data/packs/` and, on a deployed copy, `version.json`.
-The website's demo runs this way. Browsers refuse to fetch from disk, so from disk the page does
-not try.
+length, which the demo then uses too. The demo runs only when the page is opened from disk or
+`?demo` is in the address; a page served over HTTP without `?demo` never starts it by itself, so
+a real wall never shows invented data (see Waiting, below). `?demo` forces the demo even when a
+state file exists, and a forced demo asks the display's server nothing: no state file, nothing
+under `api/` (no shared settings, no writes and no display check-in), so the choices made on its
+screen stay in the browser, as from disk ([This browser's own choices](#this-browsers-own-choices)).
+It still fetches the static files beside it: the downloaded packs in `data/packs/` and, on a
+deployed copy, `version.json`. The website's demo runs this way, from `/demo/?demo` in its frame.
+Browsers refuse to fetch from disk, so from disk the page does not try.
+
+**Waiting.** Served without `?demo`, the page shows the plain idle scene, with no devices and no
+words, until the first answer for the state file. While there is no `data/state.json`, or the
+fetch fails, the headline is an amber `WAITING`, never the green of all quiet, with
+`for the collector's first report` under it: no quiet line, no readings and no review bar. It
+keeps asking for the state file every five seconds, and for the shared settings, and checks in, as
+in live mode below, and the first valid file puts it live at once, with no reload. A file that is
+stale, has a `schema` other than 1 or cannot be read shows NO SIGNAL instead, from the first answer
+(see No signal, below).
 
 Under strain (`cpu_hot`) has four buttons in the review bar, in the collector's words for
 invented machines: Strain: CPU (`HOST CPU 96%`), Strain: memory (`NAS MEMORY 93%`, the knight
@@ -64,17 +71,18 @@ bloated as it trains), Strain: both (`NAS UNDER STRAIN`, both figures in the det
 several (`3 UNDER STRAIN`). They are one condition, so turning one on turns the others off. The
 demo loop shows the CPU and then the memory, and the memory again beside an attack and a shell.
 
-**The demo's devices.** The demo draws a set of stand-in devices: by default a NAS (`machine`), a
-camera and a router (a kind the page does not name, drawn as the chest), with the pie's place left
-empty. While `pi_silent` is on, a Pi is put in the pie's place, down, its dish empty; the pie has a
+**The demo's devices.** The demo draws a set of stand-in devices: by default a NAS (`machine`) and
+a camera, with the pie's place left empty. While `pi_silent` is on, a Pi is put in the pie's place, down, its dish empty; the pie has a
 place of its own, so nothing else moves. With a Pi in the set, that Pi is the one that goes silent.
 The review bar's **Devices** row changes the set, so that a visitor can see how a display of their
 own would look:
 
 - **Add** puts a device of a kind in the scene at once: Machine (a NAS, a server or a PC, the
-  crystal), Camera (the owl), VM (the flask), Other (such as a router, the chest) or Pi (the pie).
-  Each is named after its kind (NAS, Cam, VM, Router, Pi), with a number where that name is taken
-  (Cam 2). The page's own rule of places holds ([Devices](./page.md#devices)): one Pi, three
+  crystal), Camera (the owl), VM (the flask) or Pi (the pie), the four kinds `config.toml` takes for
+  a `[[device]]` ([configuration.md](./configuration.md)). Each is named after its kind (NAS, Cam,
+  VM, Pi), with a number where that name is taken (Cam 2). The page draws a kind it does not know
+  as a chest, but since no configuration can give one the row does not offer it; a stored set that
+  holds one drops it. The page's own rule of places holds ([Devices](./page.md#devices)): one Pi, three
   cameras high and three other devices on the ground. A kind with no place left has its button
   greyed, and the row says plainly what is full.
 - **A name** is typed in place, and the headline follows it while the device is down. It is kept
@@ -91,11 +99,14 @@ Every change stops the demo loop, and is kept at once in this browser's `localSt
 own key, `knightwatcher.demo-devices`, as `{ "v": 1, "list": [{ "kind", "name", "state" }] }`,
 and restored when the demo starts again; Reset removes the key. Nothing is sent anywhere. Where
 the browser refuses storage, the set lasts until the page is opened again. A stored set the page
-cannot read is ignored, and a device in it with no place left is dropped. The demo loop draws the
-set with every device up, but for its step of `device_down`, which shows a device in every place.
-The address's `dv=` hook takes the set's place while the address holds it, and the row is then
-greyed and says so. The row is in every demo, from disk, served or forced by `?demo`, and never
-in live mode, where the bar is hidden and the devices are the state file's.
+cannot read is ignored, and a device in it with no place left, or of a kind the row does not offer, is
+dropped. A set left with nothing that way gives the default set, and one the visitor emptied stays
+empty. The demo loop draws the
+set with every device up, but for its step of `device_down`, which brings six devices of its own,
+a Pi, two cameras, a VM and two machines, the first machine down. The address's `dv=` hook takes
+the set's place while the address holds it, and the row is then greyed and says so; a kind there
+that the row does not offer is named Device. The row is in every demo, from disk or forced by
+`?demo`, and never on a served wall, where the bar is hidden and the devices are the state file's.
 
 **The demo's sky.** The demo starts with no weather, as a wall without the weather source: night,
 clear and calm. The review bar's **Sky** row sets the time, the weather and the wind. Time is Off
@@ -236,15 +247,30 @@ hides the review bar and drives the display:
 read changes nothing on screen while that last valid file is no older than three of its own
 intervals (its `interval_s`). The page keeps showing it and plays no events.
 
-**No signal.** Once the page has had a valid file, a fetched file that is stale (older than three
-times its `interval_s`) or has a `schema` other than 1 shows NO SIGNAL at once. So does a failed or
-unreadable fetch once the last valid file has passed three of its intervals. The current scene and
-the knight's state stay, under a red `NO SIGNAL` with `collector silent for N min`, counted from
-the newest `generated_at` the page has seen. The next valid file restores live mode.
+**No signal.** A fetched file that is stale (older than three times its `interval_s`) or has a
+`schema` other than 1 shows NO SIGNAL at once, whether or not the page has had a valid file before:
+a page reloaded while the collector is stopped shows NO SIGNAL from its first answer, never the
+demo. A fetched file that cannot be read (it is not JSON, or breaks the contract) does the same
+before the first valid file. After one, a failed fetch or an unreadable file shows it once the last
+valid file has passed three of its intervals. The current scene and the knight's state stay (the
+idle scene when there was none), under a red `NO SIGNAL` with the reason:
 
-**On the tablet.** In live mode there is no visible control. A tap or click on the display
-toggles full screen, and a press and hold of two seconds opens the settings screen (see
-[Settings](#settings)); only a press lifted within half a second counts as a tap. The page asks for a screen wake lock on entering live mode, on every tap,
+- `collector silent for N min` for a stale file or a failed fetch, counted from the newest
+  `generated_at` the page has seen;
+- `the collector's report cannot be read` for a file that cannot be read;
+- `the collector's report is of another version` for a `schema` other than 1.
+
+The next valid file restores live mode.
+
+**On the tablet.** Served, waiting or live, there is no visible control. A tap or click on the
+display toggles full screen, and a press and hold of two seconds opens the settings screen (see
+[Settings](#settings)); only a press lifted within half a second counts as a tap. On a display
+where the settings screen has never been opened, a tap also shows `HOLD ANYWHERE FOR SETTINGS` for
+a minute, in the quiet line, or in place of the waiting screen's second line; never in place of a
+condition's headline or detail, or NO SIGNAL's. In the demo it shows the same way. Once the screen
+has been opened on that display, the hint never shows again: the page keeps that in the browser's
+`localStorage` under `kw-settings-opened`, as it keeps its id under `kw-display` (in memory for the
+page alone where the storage refuses). The page asks for a screen wake lock on entering live mode, on every tap,
 and whenever it becomes visible again, since browsers release the lock when a page is hidden.
 Where the browser refuses either (a wake lock needs a secure context, and full screen a user
 gesture), nothing happens and nothing is logged; [A display on the wall](#a-display-on-the-wall)
@@ -274,10 +300,10 @@ The mapping is the pure function `KW.state.map(file, nowMs)`, whose view carries
 `streaming` is up behind the condition shown. `streamWords(streams, nowMs)` gives the detail line
 for that moment, or null without sessions, and the badge. Beside them,
 `judge(view, lastGood, nowMs)` decides between showing a file, holding the last one, NO SIGNAL and
-the demo, `arrange(list)` puts a list of devices in the places (see
+waiting for the first (it never chooses the demo; `WAITING` holds the waiting screen's words), `arrange(list)` puts a list of devices in the places (see
 [Devices](./page.md#devices)), `listFromHook(text)` reads the address's `dv=` hook into a list
 in the contract's shape, `takeEvents()` picks the events to play and `noSignal()` builds the
-knight's NO SIGNAL state. `versionOf(file)` reads the version out of a parsed `version.json`, and
+knight's NO SIGNAL state, with the reason under it. `versionOf(file)` reads the version out of a parsed `version.json`, and
 `reloadDue(own, fetched, last, nowMs)` decides whether to reload, given the page's own version, the
 fetched one, the record of the last reload and the time. `state.js` loads under Node for the tests.
 
@@ -584,8 +610,9 @@ clock. The pure part of `settings.js` loads under Node for the tests.
 After a quarter of a second a plate reading HOLD FOR SETTINGS shows above the press, with ten
 blocks that fill over the rest of the hold. Lifting early, leaving the display or moving more than
 24 pixels cancels it. A press lifted within half a second is a tap, and its click goes through as
-before: in live mode it toggles full screen, and in the demo with the bar hidden it brings the bar
-back. The click of any other press is swallowed, the one whose hold opened the screen among them,
+before: served it toggles full screen, and in the demo with the bar hidden it brings the bar back;
+until the screen has first been opened on that display it also shows `HOLD ANYWHERE FOR SETTINGS`
+for a minute ([On the tablet](#modes)). The click of any other press is swallowed, the one whose hold opened the screen among them,
 so the screen that has just opened under the finger is not tapped by the release. The display asks
 for no menu, no selection and no scrolling on a long press (`touch-action: none` on `#surface`).
 
@@ -876,15 +903,29 @@ bridge, from Orbit, which cannot act it. Shown in the training yard."), and so i
 with no room for a foe. A choice applies at once, and the scene behind changes if that condition is
 showing.
 
-**Status**, read only: the page's version (the deploy's hash, or `dev`) and a link, Source code
-(AGPL-3.0), to the repository the page, the collector and the server are built from, which opens
-beside the display (`KW.settings.SOURCE`; a fork that changes them points it at its own), how long ago the state file
-was written and how often the collector writes it, the sources in it (all working, or each failing
-one with its error and the time of its last read), the weather (below), whether the collector's usage counts are on
-(On., or Off., with a line saying that `KW_ANALYTICS` in `.env` changes it; "Not known" before a
-state file, or from a collector that does not say; [configuration.md](./configuration.md#usage-counts)),
-then three entries for the world, the decorations left out when there are any, and the packs
-refused, each with its step and reason.
+**Status**, read only: first, **Active now**, every condition of the last valid state file the
+page knows, in the file's order, which is highest first (the headline shows the first, and "+N
+MORE" counts the others at warning or above), each as its headline in its level's colour and when
+it began in the display's clock, with the day and month when that is not today (`VAULT FULL, since
+1 Dec, 21:30`); "None." when there are none, "None known yet." before a valid file and "Not
+known. The display is showing the demo." in the demo. When the last answer was not a valid file,
+under NO SIGNAL or while the page holds on, the entry starts with "As of 21:30, the last
+report.", when the last valid file was written, with the list under it. Before a valid file, one
+that was fetched but could not be used is named, as in "Not known: the last report is stale."
+The page is built again when any of this changes while it is open. Then the page's version (the
+deploy's hash, or `dev`) and a link, Source code (AGPL-3.0), to the repository the page, the
+collector and the server are built from, which opens beside the display (`KW.settings.SOURCE`; a
+fork that changes them points it at its own), how long ago the state file was written and how
+often the collector writes it, in amber with what is wrong when the last answer was not a valid
+file ("It is stale.", or "Read, but stale: last written 21:30." when the page has had no valid
+file), the sources in it (all working, or each failing one with its error and the time of its
+last read; `at the last report`, when the file is not current), the weather (below), whether the collector's usage counts are on (On., or Off., with
+a line saying that `KW_ANALYTICS` in `.env` changes it; "Not known" before a state file, or from
+a collector that does not say; [configuration.md](./configuration.md#usage-counts)), then three
+entries for the world, the decorations left out when there are any, and the packs refused, each
+with its step and reason. Its last line says where to look when something is off, as plain text,
+since a wall's browser should open nothing: `When something is off:
+knightwatcher.io/docs/install/#when-something-is-off`.
 
 The **Weather** entry says what the sky is drawn from, from the last valid state file:
 
@@ -968,9 +1009,10 @@ as `is=` does, over the rotation. Everything chosen on the screen in the demo is
 
 **The calls.** `KW.settings.mount({ store, surface, info, time, keep, decorate, realm, served, buy })`, from `main.js`,
 builds the screen into `#kws` and `#kws-cue` in `index.html`: `surface` is where the hold is
-watched, `info()` gives the status page `{ version, mode, view }`, and `time()` the time the
-knight's preview and the Decorate page's decorations are drawn at, the frozen time when `t=`
-freezes it. `keep`, given under `dc=` and `null` otherwise, is `{ entry(world), set(world, entry) }`,
+watched, `info()` gives the status page `{ version, mode, view, last }`, `view` the last valid
+file and `last` the last answer, `{ kind, problem, at }`, and `time()` the time the knight's
+preview and the Decorate page's decorations are drawn at, the frozen time when `t=` freezes it.
+`keep`, given under `dc=` and `null` otherwise, is `{ entry(world), set(world, entry) }`,
 which the Decorate page reads and writes in place of the store's keep; `decorate` is the page's
 hooks, `{ scene, pick, drag }`, from `ds=`, `dp=` and `dg=`; `realm()` gives the realm in use,
 the state file's or the demo's with the address's `rp=`, `ro=` and `rk=` over it, `served()`

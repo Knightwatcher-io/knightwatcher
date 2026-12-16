@@ -44,7 +44,7 @@ with the same mix (`devices-court`), `device_down` in the camp (`device-down`) a
 outlined (`places-yard`).
 
 The other shots vary their devices, so that the set does not show the Pi everywhere. A shot with
-no `dv=` shows the demo's own set: a NAS, a camera and a router, with the pie's place empty
+no `dv=` shows the demo's own set: a NAS and a camera, with the pie's place empty
 ([The demo's devices](./display.md#modes)). The shots of `pi_silent` (`on-pi`,
 `scene-pi-battlement`, `ref-camp-pi`, and `orbit-pi` in the worlds' set) show that set with the
 Pi put in the pie's place, its dish empty. The rest take one of five sets named at the top of
@@ -541,7 +541,7 @@ of the house in `settings`, which draws it whatever the devices.
 
 | Picture | Shows | Address | Devices |
 |---|---|---|---|
-| `ev-fly` | the knight swatting the flies of a blocked advert on the battlement | `t=470&is=battlement&f=6&sw=1` | the demo's own: NAS, Cam, Router |
+| `ev-fly` | the knight swatting the flies of a blocked advert on the battlement | `t=470&is=battlement&f=6&sw=1` | the demo's own: NAS, Cam |
 | `ev-goblin` | the goblin, the pot-thief, bonked on the battlement at the greatsword's hit | `t=1657&is=battlement&e=goblin` | two cameras and a VM |
 | `ev-crate` | the crate on its parachute at the camp, with the demo's invented title in the caption | `t=1700&is=camp&e=crate` | a camera, a NAS and a VM |
 | `ev-pie` | `PI SILENT`: the knight puzzled over the empty pie dish in the house | `t=2300&on=pi` | the demo's own, with the Pi in the pie's place |

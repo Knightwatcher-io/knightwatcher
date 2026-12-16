@@ -760,6 +760,72 @@
     return [['quiet', 'Not known: the state file does not say.']];
   }
 
+  /* The last line of the status page: where the docs say what to do when something is off. */
+  const HELP_LINE = 'When something is off: knightwatcher.io/docs/install/#when-something-is-off';
+
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /* A moment in the display's local time, with the date when that is not nowMs's. */
+  function whenWords(ms, hours, nowMs) {
+    const now = new Date(nowMs), d = new Date(ms), c = clock(d.getHours(), d.getMinutes(), hours), t = c.time + (c.half ? ' ' + c.half : '');
+    const today = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    return today ? t : d.getDate() + ' ' + MONTHS[d.getMonth()] + ', ' + t;
+  }
+  /* Whether the page shows its last valid file as current: not once a later answer was anything
+     else, while that file is held as well as under NO SIGNAL. */
+  const isCurrent = last => !last || last.kind === 'live';
+  /* The status page's first entry, the conditions active now, from the last valid state file as
+     KW.state.map reads it (view, or null before one), the page's mode, the display's clock (24 or
+     12), the time nowMs and last, the last answer for the state file as main.js keeps it ({ kind,
+     problem, at }, or null for none): { lines, items }. lines are [class, text] said of the whole:
+     first, unless the page is live on that file, when the report was written, then None, or why
+     none is known. items are [class, text], one for each condition in the file's order, which
+     is highest first: its headline (or its id, for one without) and when it began in the
+     display's local time, with the date when that is not today's. The class is the level's colour
+     on the display (KW.state.LEVELS). The page's +N MORE counts some of them; this is where they
+     can be read. */
+  function activeLines(view, mode, hours, nowMs, last) {
+    if (!view) {
+      const why = { stale: 'Not known: the last report is stale.', malformed: 'Not known: the last report cannot be read.', schema: 'Not known: the last report is of another version.' }[last ? last.problem : ''];
+      return { lines: [['quiet', mode === 'demo' ? 'Not known. The display is showing the demo.' : why || 'None known yet.']], items: [] };
+    }
+    const list = Array.isArray(view.active) ? view.active : [], current = isCurrent(last), lines = [];
+    if (!current) lines.push(['quiet', 'As of ' + whenWords(view.generatedAt, hours, nowMs) + ', the last report.']);
+    if (!list.length) lines.push([current ? 'ok' : 'quiet', 'None.']);
+    return { lines, items: list.map(c => [c.st, (c.hl || c.file) + (typeof c.since === 'number' ? ', since ' + whenWords(c.since, hours, nowMs) : '')]) };
+  }
+
+  /* The status page's words on the state file beside how long ago the last valid one was written,
+     from the same arguments: lines of [class, text], how often the collector writes it and what was
+     wrong with the last answer, or, before a valid file, what was read if anything. */
+  function fileLines(view, mode, hours, nowMs, last) {
+    const problem = last ? last.problem : '';
+    if (!view) {
+      if (mode === 'demo') return [['quiet', 'None. The display is showing the demo, on invented data.']];
+      if (problem === 'stale') return [['warn', 'Read, but stale: last written ' + whenWords(last.at, hours, nowMs) + '.']];
+      if (problem === 'malformed') return [['warn', 'Fetched, but it cannot be read.']];
+      if (problem === 'schema') return [['warn', 'Read, but it is of another version than this page knows.']];
+      return [['warn', 'None read yet.']];
+    }
+    const every = view.intervalS + (view.intervalS === 1 ? ' second.' : ' seconds.');
+    if (isCurrent(last)) return [['quiet', 'The collector writes it every ' + every]];
+    return [['warn', { stale: 'It is stale.', malformed: 'The last one fetched cannot be read.', schema: 'The last one fetched is of another version than this page knows.' }[problem] || 'The last fetch of it failed.'],
+      ['quiet', 'The collector was writing it every ' + every]];
+  }
+
+  /* Whether the settings screen has ever been opened on this display, kept in the browser's
+     storage under OPENED_KEY as the display's id is (KW.state.DISPLAY_KEY), and in memory for this
+     page where the storage refuses. Until it has, a tap shows how to reach it (main.js). */
+  const OPENED_KEY = 'kw-settings-opened';
+  let openedHere = false;
+  function wasOpened(storage) {
+    if (openedHere) return true;
+    try { const s = storage(); return !!s && s.getItem(OPENED_KEY) === '1'; } catch (e) { return false; }
+  }
+  function markOpened(storage) {
+    openedHere = true;
+    try { const s = storage(); if (s) s.setItem(OPENED_KEY, '1'); } catch (e) { /* refused: the page remembers it until it is reloaded */ }
+  }
+
   /* The status page's entry for the weather, from the last valid state file as KW.state.map reads
      it (view, or null before one), the page's mode, the display's clock (24 or 12), sky, what
      KW.state.skyOf makes of view now (for its stale) at nowMs, and the display's temperature unit
@@ -1191,7 +1257,7 @@
   }
 
   const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, SECTIONS, LEVEL_SECTIONS, KEEP, WISHES, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
-    isLong, isPart, itemId, itemChoices, itemsOf, buildsOf, buildName, buildChoices, lookOf, builtIn, worldOf, worldParts, offered, clean, resolve, knightLook, greyed, engineInput, clock, usageLines,
+    isLong, isPart, itemId, itemChoices, itemsOf, buildsOf, buildName, buildChoices, lookOf, builtIn, worldOf, worldParts, offered, clean, resolve, knightLook, greyed, engineInput, clock, usageLines, activeLines, fileLines, HELP_LINE, OPENED_KEY, wasOpened, markOpened,
     WEATHER_WORDS, WIND_WORDS, RAIN_WORDS, WEATHER_CREDIT, weatherOn, creditOn, weatherLines, displayWords,
     load, save, sharedOf, create, connect, pageWorld };
   KW.settings = api;
@@ -1201,8 +1267,8 @@
   /* ---- The screen ----------------------------------------------------------------------------------
      Built over the display by mount(o), from the markup in index.html (#kws and #kws-cue). o: store,
      the store above; surface, the display, where a press and hold opens the screen; info(), what the
-     status page reads: { version, mode, view }, view being the last valid state file as KW.state.map
-     gives it, or null; time(), the time the knight's preview is drawn at. Nothing here is drawn
+     status page reads: { version, mode, view, last }, view being the last valid state file as
+     KW.state.map gives it, or null, and last the last answer for the file (main.js); time(), the time the knight's preview is drawn at. Nothing here is drawn
      until the screen opens, so a page whose screen stays closed looks as it did before. */
 
   /* The hold, the tap and the idle close. A press lifted before TAP_MS is a tap. After CUE_AFTER_MS
@@ -2836,9 +2902,18 @@
       } },
       status: { label: 'Status', scope: 'What this display knows. Read only.', build(list) {
         const s = K.status || { base: null, refused: [], source: 'code', note: '' }, info = o.info(), view = info.view;
+        st.said = saidOf(info);
         const stat = (label, fill) => { const d = el('dl', 'kws-stat'); d.appendChild(el('dt', '', label)); const dd = el('dd'); fill(dd); d.appendChild(dd); list.appendChild(d); };
         const line = (dd, cls, text) => { const p = el('div', cls, text); dd.appendChild(p); return p; };
         const hhmm = ms => { const d = new Date(ms), c = clock(d.getHours(), d.getMinutes(), store.now().values.display.clock); return c.time + (c.half ? ' ' + c.half : ''); };
+        // first, what is active now: the headline and the conditions its +N MORE counts
+        stat('Active now', dd => {
+          const a = activeLines(view, info.mode, store.now().values.display.clock, Date.now(), info.last);
+          for (const [cls, text] of a.lines) line(dd, cls, text);
+          if (!a.items.length) return;
+          const ul = el('ul', 'kws-active'); dd.appendChild(ul);
+          for (const [cls, text] of a.items) ul.appendChild(el('li', cls, text));
+        });
         stat('Version', dd => {
           const p = line(dd, '', 'Page '); p.appendChild(el('code', '', info.version));
           line(dd, 'quiet', info.version === 'dev' ? 'The repository\'s own copy, which never checks for a new version.' : 'It reloads by itself when a new version is deployed.');
@@ -2846,16 +2921,16 @@
           line(dd, 'quiet', '').appendChild(src);
         });
         stat('State file', dd => {
-          if (!view) { line(dd, info.mode === 'demo' ? 'quiet' : 'warn', info.mode === 'demo' ? 'None. The display is showing the demo, on invented data.' : 'None read yet.'); return; }
-          const p = line(dd, 'ok', ''); p.id = 'kws-fresh'; fresh();
-          line(dd, 'quiet', 'The collector writes it every ' + view.intervalS + (view.intervalS === 1 ? ' second.' : ' seconds.'));
+          if (view) { const p = line(dd, isCurrent(info.last) ? 'ok' : 'warn', ''); p.id = 'kws-fresh'; fresh(); }
+          for (const [cls, text] of fileLines(view, info.mode, store.now().values.display.clock, Date.now(), info.last)) line(dd, cls, text);
         });
         stat('Sources', dd => {
           const src = view ? view.sources : [];
           if (!src.length) { line(dd, 'quiet', view ? 'The state file lists none.' : 'None known.'); return; }
-          const bad = src.filter(x => !x.ok);
-          if (!bad.length) { line(dd, 'ok', 'All ' + src.length + ' working.'); return; }
-          line(dd, 'warn', (src.length - bad.length) + ' of ' + src.length + ' working. Failing:');
+          // a report that is not current says how the sources were, not how they are
+          const bad = src.filter(x => !x.ok), now = isCurrent(info.last), then = now ? '' : ' at the last report';
+          if (!bad.length) { line(dd, now ? 'ok' : 'quiet', 'All ' + src.length + ' working' + then + '.'); return; }
+          line(dd, 'warn', (src.length - bad.length) + ' of ' + src.length + ' working' + then + '. Failing:');
           const ul = el('ul'); dd.appendChild(ul);
           for (const x of bad) {
             const li = el('li'); li.appendChild(el('code', '', x.name));
@@ -2941,6 +3016,8 @@
             ul.appendChild(li);
           }
         });
+        // where to look when something is off, as plain text: a wall's browser opens nothing
+        list.appendChild(el('p', 'kws-line kws-calm', HELP_LINE));
       } }
     };
     function fresh() {
@@ -2950,6 +3027,11 @@
       const text = 'Written ' + (n < 120 ? n + (n === 1 ? ' second' : ' seconds') : Math.round(n / 60) + ' minutes') + ' ago.';
       if (p.textContent !== text) p.textContent = text;
     }
+    /* What the status page says of the state file, beside its age: the last answer and the
+       conditions. The page is built again when it changes while open, so that conditions are not
+       shown as current after the signal is lost. */
+    const saidOf = i => JSON.stringify([i.last ? [i.last.kind, i.last.problem, i.last.kind === 'live' ? null : i.last.at] : null, i.view ? i.view.active : null]);
+    function statusTick() { if (st.page === 'status' && st.said !== saidOf(o.info())) render(); }
     const monOf = r => engineInput(r, K.basePack(), 0);
 
     /* The rail, built once. */
@@ -3008,7 +3090,7 @@
       if (!st.open) return;
       const kn = $('kws-knights'); if (kn) drawKnights(kn, o.time());
       if (decorOn()) paintDecor(o.time()); else ghost.hidden = true;
-      fresh();
+      statusTick(); fresh();
     }
     requestAnimationFrame(loop);
     // changed says whether a choice was made while the screen was open; closing then reloads the
@@ -3028,6 +3110,8 @@
       // the Decorate page opens on the scene shown, nothing in hand
       Object.assign(dc, { scene: null, pick: null, drag: null, press: null, page: 0, note: '' });
       st.notes = {}; st.open = true; changed = false; kws.hidden = false; hideCue(); touch(); render();
+      // once opened on this display, a tap no longer says how to reach the screen (main.js)
+      markOpened(() => window.localStorage);
       clearInterval(idleTimer); idleTimer = setInterval(idleTick, 250);
       // the dialog takes the focus, so that the keyboard starts inside it, without a ring
       kws.querySelector('.kws-panel').focus({ preventScroll: true });

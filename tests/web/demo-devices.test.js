@@ -1,5 +1,5 @@
 // Tests for the demo's devices, web/js/demo.js: the default set, the review bar's Devices panel (add
-// by kind, name, remove, up and down, the page's limits of places, the set kept in this browser's
+// by each kind a household can configure, name, remove, up and down, the page's limits of places, the set kept in this browser's
 // storage and restored, Reset), device_down's words and the adverts' short count held to the
 // collector's, the Pi added for pi_silent, the address's dv= hook and the demo loop taking the set's
 // place, nothing sent anywhere, and nothing done once the demo has stopped for live mode. Run with:
@@ -132,7 +132,7 @@ function start(o = {}) {
 
 // ---- The default set ---------------------------------------------------------------------------
 
-test('the panel offers every kind the page draws, and nothing else', () => {
+test('the panel offers every kind a household can configure, each of which the page draws, and nothing else', () => {
   // the page's own drawings of the kinds, from props.js in a sandbox of the drawing scripts
   const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
   const box = vm.createContext({ window: {}, document: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) }, console });
@@ -140,32 +140,37 @@ test('the panel offers every kind the page draws, and nothing else', () => {
     if (box.window.KW) box.KW = box.window.KW;
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   }
+  // the kinds config.toml takes for a [[device]], from the settings' schema
+  const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'collector/settings-schema.json'), 'utf8'));
+  const configured = schema.tables.find(t => t.table === 'device').settings.find(x => x.key === 'kind').values;
   const s = start();
-  assert.deepEqual(Object.keys(s.D.KINDS).sort(), Object.keys(box.window.KW.props.KINDS).sort());
-  assert.deepEqual(Object.keys(s.D.KINDS), ['machine', 'camera', 'vm', 'box', 'pi']);
-  assert.deepEqual(Object.values(s.D.KINDS).map(k => k.name), ['NAS', 'Cam', 'VM', 'Router', 'Pi']);
-  // one add button for each, in that order
-  assert.deepEqual(s.devs().querySelectorAll('button').filter(b => /^add:/.test(b.dataset.key)).map(b => b.textContent), ['Machine', 'Camera', 'VM', 'Other', 'Pi']);
+  assert.deepEqual(Object.keys(s.D.KINDS).sort(), configured.slice().sort());
+  for (const k of Object.keys(s.D.KINDS)) assert.ok(Object.prototype.hasOwnProperty.call(box.window.KW.props.KINDS, k), k);
+  assert.deepEqual(Object.keys(s.D.KINDS), ['machine', 'camera', 'vm', 'pi']);
+  assert.deepEqual(Object.values(s.D.KINDS).map(k => k.name), ['NAS', 'Cam', 'VM', 'Pi']);
+  // one add button for each, in that order, and none for the chest of a kind no configuration gives
+  assert.deepEqual(s.devs().querySelectorAll('button').filter(b => /^add:/.test(b.dataset.key)).map(b => b.textContent), ['Machine', 'Camera', 'VM', 'Pi']);
+  assert.ok(!/\bbox:|'Other'|Router/.test(DEMO), 'demo.js offers no other kind');
 });
 
-test('the demo starts with a NAS, a camera and a router, the Pi absent, in three places', () => {
+test('the demo starts with a NAS and a camera, the Pi absent, in two places', () => {
   const s = start();
-  assert.deepEqual(plain(s.D.DEFAULT_SET), [{ kind: 'machine', name: 'NAS' }, { kind: 'camera', name: 'Cam' }, { kind: 'box', name: 'Router' }]);
-  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'box:Router']);
-  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'g2:box']);
+  assert.deepEqual(plain(s.D.DEFAULT_SET), [{ kind: 'machine', name: 'NAS' }, { kind: 'camera', name: 'Cam' }]);
+  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam']);
+  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera']);
   assert.deepEqual(s.words(), ['', '']);
   // nothing is stored until the visitor changes something
   assert.equal(s.stored(), null);
   // the panel: a chip for each, with its kind, its name and Down not pressed
   const chips = s.devs().children.filter(e => e.className.startsWith('dev'));
   assert.deepEqual(chips.map(c => [c.children[0].textContent, c.children[1].value, c.children[2].getAttribute('aria-pressed')]),
-    [['Machine', 'NAS', 'false'], ['Camera', 'Cam', 'false'], ['Other', 'Router', 'false']]);
+    [['Machine', 'NAS', 'false'], ['Camera', 'Cam', 'false']]);
 });
 
 test('device_down from the address names the NAS, which shows down, and the knight looks to it', () => {
   const s = start({ hash: { on: 'device' } });
   assert.deepEqual(s.words(), ['NAS DOWN', 'no answer for 6 min']);
-  assert.deepEqual(s.placed(), ['g1:machine!', 'h1:camera', 'g2:box']);
+  assert.deepEqual(s.placed(), ['g1:machine!', 'h1:camera']);
   assert.equal(s.engine.input.w.place, 'g1');
   // shown down for this page alone: nothing stored
   assert.equal(s.stored(), null);
@@ -173,15 +178,15 @@ test('device_down from the address names the NAS, which shows down, and the knig
 
 test('pi_silent puts the Pi in the pie\'s place, down, and moves nothing else', () => {
   const s = start({ hash: { on: 'pi' } });
-  assert.deepEqual(s.placed(), ['pie:pi!', 'g1:machine', 'h1:camera', 'g2:box']);
+  assert.deepEqual(s.placed(), ['pie:pi!', 'g1:machine', 'h1:camera']);
   assert.deepEqual(s.words(), ['PI SILENT', 'no heartbeat from the Raspberry Pi for 22 min']);
   // the silent Pi raises pi_silent alone, not device_down
   assert.equal(s.KW.opts.on, 'pi_silent');
   // with a Pi of the set's own, that Pi is the silent one, and no second is put in
   s.key('add:pi').click();
-  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'g2:box', 'pie:pi!']);
+  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'pie:pi!']);
   s.cond('pi_silent').click();
-  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'g2:box', 'pie:pi']);
+  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'pie:pi']);
 });
 
 // ---- The panel ------------------------------------------------------------------------------------
@@ -191,11 +196,12 @@ test('a device is added by kind, named after its kind, placed at once and kept',
   s.key('add:camera').click();
   s.key('add:camera').click();
   s.key('add:vm').click();
-  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'box:Router', 'camera:Cam 2', 'camera:Cam 3', 'vm:VM']);
-  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'g2:box', 'h2:camera', 'h3:camera', 'g3:vm']);
+  s.key('add:vm').click();
+  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'camera:Cam 2', 'camera:Cam 3', 'vm:VM', 'vm:VM 2']);
+  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'h2:camera', 'h3:camera', 'g2:vm', 'g3:vm']);
   assert.deepEqual(plain(s.stored()), { v: 1, list: [
-    { kind: 'machine', name: 'NAS', state: 'up' }, { kind: 'camera', name: 'Cam', state: 'up' }, { kind: 'box', name: 'Router', state: 'up' },
-    { kind: 'camera', name: 'Cam 2', state: 'up' }, { kind: 'camera', name: 'Cam 3', state: 'up' }, { kind: 'vm', name: 'VM', state: 'up' }] });
+    { kind: 'machine', name: 'NAS', state: 'up' }, { kind: 'camera', name: 'Cam', state: 'up' },
+    { kind: 'camera', name: 'Cam 2', state: 'up' }, { kind: 'camera', name: 'Cam 3', state: 'up' }, { kind: 'vm', name: 'VM', state: 'up' }, { kind: 'vm', name: 'VM 2', state: 'up' }] });
   // the focus stays on the add button while it is enabled, and goes to the new name when it is not
   assert.equal(s.doc.activeElement.dataset.key, 'name:5');
 });
@@ -204,6 +210,8 @@ test('a name is typed in place, cleaned, and kept to the room its kind\'s word l
   const s = start();
   // the room: 16 characters less the word and a space; the pie's SILENT leaves 9
   assert.deepEqual(['machine', 'camera', 'vm', 'box', 'pi'].map(s.D.nameMax), [11, 11, 11, 11, 9]);
+  // a kind the panel does not offer, from the address's dv=, is named as a device
+  assert.deepEqual(plain(s.D.named([{ kind: 'box' }, { kind: 'x' }])).map(e => e.name), ['Device', 'Device 2']);
   assert.equal(s.key('name:0').maxLength, 11);
   const input = s.type(0, '  Store\u0007room \n NAS  ');
   assert.equal(s.D.devices()[0].name, 'Store room');
@@ -228,9 +236,10 @@ test('a name is typed in place, cleaned, and kept to the room its kind\'s word l
 
 test('a device is removed, and the focus goes to the next control left', () => {
   const s = start();
+  s.key('add:vm').click();
   s.key('remove:1').click();
-  assert.deepEqual(s.names(), ['machine:NAS', 'box:Router']);
-  assert.deepEqual(s.placed(), ['g1:machine', 'g2:box']);
+  assert.deepEqual(s.names(), ['machine:NAS', 'vm:VM']);
+  assert.deepEqual(s.placed(), ['g1:machine', 'g2:vm']);
   assert.equal(s.doc.activeElement.dataset.key, 'remove:1');
   s.key('remove:1').click();
   assert.equal(s.doc.activeElement.dataset.key, 'remove:0');
@@ -244,8 +253,9 @@ test('a device is removed, and the focus goes to the next control left', () => {
 
 test('a device set down raises device_down with the collector\'s words, and up again clears it', () => {
   const s = start();
+  s.key('add:vm').click();
   s.key('down:1').click();
-  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam!', 'box:Router']);
+  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam!', 'vm:VM']);
   assert.equal(s.KW.opts.on, 'device_down');
   assert.equal(s.cond('device_down').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(s.words(), ['CAM DARK', 'no answer for 6 min']);
@@ -253,10 +263,10 @@ test('a device set down raises device_down with the collector\'s words, and up a
   assert.equal(s.key('down:1').getAttribute('aria-pressed'), 'true');
   assert.equal(s.doc.activeElement.dataset.key, 'down:1');
   s.key('down:2').click();
-  assert.deepEqual(s.words(), ['2 DOWN', 'Cam, Router']);
-  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera!', 'g2:box!']);
+  assert.deepEqual(s.words(), ['2 DOWN', 'Cam, VM']);
+  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera!', 'g2:vm!']);
   s.key('down:1').click();
-  assert.deepEqual(s.words(), ['ROUTER DOWN', 'no answer for 6 min']);
+  assert.deepEqual(s.words(), ['VM DOWN', 'no answer for 6 min']);
   s.key('down:2').click();
   assert.equal(s.KW.opts.on, '');
   assert.deepEqual(s.words(), ['', '']);
@@ -267,20 +277,20 @@ test('the conditions\' Device down and Clear follow the set', () => {
   const s = start();
   // on with nothing down: the first device goes down
   s.cond('device_down').click();
-  assert.deepEqual(s.names(), ['machine:NAS!', 'camera:Cam', 'box:Router']);
+  assert.deepEqual(s.names(), ['machine:NAS!', 'camera:Cam']);
   assert.deepEqual(s.words(), ['NAS DOWN', 'no answer for 6 min']);
   // off: every device up
-  s.key('down:2').click();
+  s.key('down:1').click();
   s.cond('device_down').click();
-  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'box:Router']);
+  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam']);
   assert.equal(s.KW.opts.on, '');
   // Clear sets every device up with the conditions
   s.key('down:0').click(); s.cond('cpu_hot').click();
   assert.equal(s.KW.opts.on, 'device_down,cpu_hot');
   s.clear().click();
-  assert.deepEqual([s.KW.opts.on, s.names().join(' ')], ['', 'machine:NAS camera:Cam box:Router']);
+  assert.deepEqual([s.KW.opts.on, s.names().join(' ')], ['', 'machine:NAS camera:Cam']);
   // with no device at all, Device down says what it needs
-  for (let i = 0; i < 3; i++) s.key('remove:0').click();
+  for (let i = 0; i < 2; i++) s.key('remove:0').click();
   s.cond('device_down').click();
   assert.equal(s.KW.opts.on, '');
   assert.equal(s.note(), 'Device down needs a device: add one first.');
@@ -288,29 +298,37 @@ test('the conditions\' Device down and Clear follow the set', () => {
 
 test('the page\'s limits: one Pi, three cameras high, three other devices on the ground, and the panel says when full', () => {
   const s = start();
-  const enabled = () => ['machine', 'camera', 'vm', 'box', 'pi'].filter(k => !s.key('add:' + k).disabled);
+  const enabled = () => ['machine', 'camera', 'vm', 'pi'].filter(k => !s.key('add:' + k).disabled);
   s.key('add:pi').click();
-  assert.deepEqual(enabled(), ['machine', 'camera', 'vm', 'box']);
+  assert.deepEqual(enabled(), ['machine', 'camera', 'vm']);
   assert.equal(s.note(), 'Full: the pie\'s place, which holds one Pi.');
   s.key('add:camera').click(); s.key('add:camera').click();
-  assert.deepEqual(enabled(), ['machine', 'vm', 'box']);
+  assert.deepEqual(enabled(), ['machine', 'vm']);
   assert.equal(s.note(), 'Full: the pie\'s place, which holds one Pi and the three high places for cameras.');
-  s.key('add:vm').click();
+  s.key('add:vm').click(); s.key('add:vm').click();
   assert.deepEqual(enabled(), []);
   assert.equal(s.note(), 'Every place is full: one Pi, three cameras and three other devices are all a scene can show.');
-  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'g2:box', 'pie:pi', 'h2:camera', 'h3:camera', 'g3:vm']);
+  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'pie:pi', 'h2:camera', 'h3:camera', 'g2:vm', 'g3:vm']);
   // a disabled button does nothing, and the rule is the page's own (KW.state.arrange)
-  s.key('add:box').click();
+  s.key('add:vm').click();
   assert.equal(s.D.devices().length, 7);
   for (const kind of Object.keys(s.D.KINDS)) assert.equal(s.D.fits(s.D.devices(), kind), false);
-  // a stored set beyond the limits keeps what has a place, and drops the rest
-  const list = ['pi', 'pi', 'camera', 'camera', 'camera', 'camera', 'machine', 'vm', 'box', 'machine', 'toaster'].map((kind, i) => ({ kind, name: 'D' + i, state: 'up' }));
-  assert.deepEqual(plain(s.D.readSet(JSON.stringify({ v: 1, list }))).map(d => d.name), ['D0', 'D2', 'D3', 'D4', 'D6', 'D7', 'D8']);
+  // a stored set beyond the limits keeps what has a place, and drops the rest, a kind the panel
+  // does not offer among them (a set kept while it offered the router's chest)
+  const list = ['pi', 'pi', 'camera', 'camera', 'camera', 'camera', 'machine', 'box', 'vm', 'machine', 'vm', 'toaster'].map((kind, i) => ({ kind, name: 'D' + i, state: 'up' }));
+  assert.deepEqual(plain(s.D.readSet(JSON.stringify({ v: 1, list }))).map(d => d.name), ['D0', 'D2', 'D3', 'D4', 'D6', 'D8', 'D9']);
+});
+
+test('a stored set of nothing but kinds the panel does not offer gives the default set, and one emptied on purpose stays empty', () => {
+  const s = start(), stored = list => start({ seed: { [KEY]: JSON.stringify({ v: 1, list }) } }).names();
+  assert.equal(s.D.readSet(JSON.stringify({ v: 1, list: [{ kind: 'box', name: 'Router', state: 'up' }] })), null);
+  assert.deepEqual(plain(s.D.readSet(JSON.stringify({ v: 1, list: [] }))), []);
+  assert.deepEqual(stored([{ kind: 'box', name: 'Router', state: 'up' }]), ['machine:NAS', 'camera:Cam']);
+  assert.deepEqual(stored([]), []);
 });
 
 test('the set is kept in this browser and restored when the demo starts again', () => {
   const first = start();
-  first.key('remove:2').click();
   first.key('add:vm').click();
   first.type(2, 'Build box');
   first.key('down:2').click();
@@ -323,7 +341,7 @@ test('the set is kept in this browser and restored when the demo starts again', 
 
 test('a stored text the panel cannot read is ignored, and refused storage changes nothing but keeping', () => {
   for (const text of ['not json', '{"v":2,"list":[]}', '{"v":1}', '[]', 'null']) {
-    assert.deepEqual(start({ seed: { [KEY]: text } }).names(), ['machine:NAS', 'camera:Cam', 'box:Router'], text);
+    assert.deepEqual(start({ seed: { [KEY]: text } }).names(), ['machine:NAS', 'camera:Cam'], text);
   }
   // entries the panel cannot read are dropped one by one
   const s = start({ seed: { [KEY]: JSON.stringify({ v: 1, list: [null, { kind: 'printer', name: 'P' }, { kind: 'camera', name: 7 },
@@ -331,11 +349,11 @@ test('a stored text the panel cannot read is ignored, and refused storage change
   assert.deepEqual(s.names(), ['camera:Gate cam!', 'vm:VM', 'pi:Pie of th']);
   // refused storage: the default set, and every control still works
   const r = start({ storage: refusing });
-  assert.deepEqual(r.names(), ['machine:NAS', 'camera:Cam', 'box:Router']);
-  r.key('add:pi').click(); r.key('down:3').click();
+  assert.deepEqual(r.names(), ['machine:NAS', 'camera:Cam']);
+  r.key('add:pi').click(); r.key('down:2').click();
   assert.deepEqual(r.words(), ['PI SILENT', 'no answer for 6 min']);
   r.key('reset').click();
-  assert.deepEqual(r.names(), ['machine:NAS', 'camera:Cam', 'box:Router']);
+  assert.deepEqual(r.names(), ['machine:NAS', 'camera:Cam']);
 });
 
 test('Reset goes back to the default set and forgets the stored one', () => {
@@ -343,10 +361,10 @@ test('Reset goes back to the default set and forgets the stored one', () => {
   s.key('remove:0').click(); s.key('add:pi').click(); s.key('down:0').click();
   assert.notEqual(s.stored(), null);
   s.key('reset').click();
-  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'box:Router']);
+  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam']);
   assert.equal(s.stored(), null);
   assert.equal(s.KW.opts.on, '');
-  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'g2:box']);
+  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera']);
   assert.equal(s.doc.activeElement.dataset.key, 'reset');
 });
 
@@ -354,18 +372,18 @@ test('every change from the panel stops the demo loop, which draws the set every
   const s = start({ hash: { demo: '1' } });
   // the loop's steps without devices of their own draw the set, every device up
   s.D.tick(0);
-  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera', 'g2:box']);
+  assert.deepEqual(s.placed(), ['g1:machine', 'h1:camera']);
   assert.equal(s.note(), 'The demo loop draws every device up; a change here stops it.');
   // its device_down step brings its own devices, the machine named NAS
   let t = 0; while (s.KW.opts.on !== 'device_down') { t += 60000; s.D.tick(t); }
   assert.deepEqual(s.words(), ['NAS DOWN', 'no answer for 6 min']);
-  assert.deepEqual(s.placed(), ['pie:pi', 'h1:camera', 'h2:camera', 'g1:machine!', 'g2:vm', 'g3:box']);
+  assert.deepEqual(s.placed(), ['pie:pi', 'h1:camera', 'h2:camera', 'g1:machine!', 'g2:vm', 'g3:machine']);
   // its pi_silent step draws the set with the Pi put in
   while (s.KW.opts.on !== 'pi_silent') { t += 60000; s.D.tick(t); }
-  assert.deepEqual(s.placed(), ['pie:pi!', 'g1:machine', 'h1:camera', 'g2:box']);
+  assert.deepEqual(s.placed(), ['pie:pi!', 'g1:machine', 'h1:camera']);
   s.key('down:0').click();
   assert.equal(s.KW.opts.demo, '0');
-  assert.deepEqual(s.placed(), ['pie:pi!', 'g1:machine!', 'h1:camera', 'g2:box']);
+  assert.deepEqual(s.placed(), ['pie:pi!', 'g1:machine!', 'h1:camera']);
   assert.equal(s.KW.opts.on, 'pi_silent,device_down');
 });
 
@@ -376,11 +394,12 @@ test('the address\'s dv= hook takes the set\'s place: its devices named by kind,
   assert.ok(s.devs().all().filter(e => e.dataset.key).every(e => e.disabled));
   assert.equal(s.note(), 'The address\'s dv= sets the devices; open the page without it to change them here.');
   // the set is untouched, and device_down stays as the address has it
-  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'box:Router']);
+  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam']);
   assert.equal(s.KW.opts.on, 'device_down');
-  // names by kind, numbered where the kind repeats, for the words of several down
-  assert.deepEqual(plain(s.D.named(s.KW.state.listFromHook('camera!,camera!,x!,machine-,machine!'))).map(e => e.name), ['Cam', 'Cam 2', 'Router', 'NAS', 'NAS 2']);
-  assert.deepEqual(plain(s.D.downWords(s.D.named(s.KW.state.listFromHook('camera!,camera!,x!,machine-,machine!')))), { hl: '4 DOWN', sub: 'Cam, Cam 2, Router, NAS 2' });
+  // names by kind, numbered where the kind repeats, for the words of several down; a kind the
+  // panel does not offer is a device
+  assert.deepEqual(plain(s.D.named(s.KW.state.listFromHook('camera!,camera!,x!,machine-,machine!'))).map(e => e.name), ['Cam', 'Cam 2', 'Device', 'NAS', 'NAS 2']);
+  assert.deepEqual(plain(s.D.downWords(s.D.named(s.KW.state.listFromHook('camera!,camera!,x!,machine-,machine!')))), { hl: '4 DOWN', sub: 'Cam, Cam 2, Device, NAS 2' });
 });
 
 // ---- Nothing sent, nothing in live mode -----------------------------------------------------------
@@ -404,7 +423,7 @@ test('once the demo has stopped for live mode, the panel changes nothing', () =>
   s.cond('device_down').click();
   assert.equal(JSON.stringify(s.stored()), before);
   assert.equal(s.engine.input, input);
-  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'box:Router', 'camera:Cam 2']);
+  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'camera:Cam 2']);
 });
 
 // ---- Held to the collector --------------------------------------------------------------------------
@@ -489,7 +508,7 @@ test('bar=dev shows the review bar\'s Devices row alone, at load or on a change 
   assert.equal(s.KW.opts.demo, '1', 'the demo loop goes on');
   // the row works as ever: a change stops the loop and is kept
   s.key('add:camera').click();
-  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'box:Router', 'camera:Cam 2']);
+  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'camera:Cam 2']);
   assert.equal(s.KW.opts.demo, '0');
   // bar=0 hides the bar again, and bar=1 shows all of it
   s.hashTo('#bar=0');

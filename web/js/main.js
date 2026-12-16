@@ -1,7 +1,8 @@
 /* Knightwatcher: start-up. Reads the address, starts the knight from the packs the page ships with
    and adds the downloaded ones from data/packs/, applies the settings and mounts their screen, sizes
    the canvas to the screen, keeps the clock and the words over the scene, runs the frames, chooses
-   between the demo and live data, keeps the shared settings in step with the server, and reloads
+   between the demo (from disk or ?demo alone), waiting for the state file and live data, says once
+   how to reach the settings, keeps the shared settings in step with the server, and reloads
    the page when a new version of it has been deployed. A forced demo, ?demo in the address, asks
    the display's server nothing.
    docs/display.md describes the modes, the settings and the address's test hooks. */
@@ -266,11 +267,20 @@
      otherwise, so that every display shows the same stream; and the badge while a higher
      condition hides streaming. Without sessions the detail is the collector's. */
   const streamClock = () => (freeze ? KW.hooks.t : Date.now());
-  const subOf = t => (t.id === 'streaming' && t.streams ? ST.streamWords(t.streams, streamClock()).line || t.sub : t.sub);
+  /* How to reach the settings: on a display where the settings screen has never been opened, a
+     tap shows HINT for HINT_MS in the quiet line, or in the waiting screen's second line, and never
+     in place of a condition's headline or NO SIGNAL. Once the screen has been opened here
+     (KW.settings.wasOpened), never again. */
+  const HINT = 'HOLD ANYWHERE FOR SETTINGS', HINT_MS = 60 * 1000;
+  let hintUntil = -1, hintShown = false;
+  const hintOn = () => performance.now() < hintUntil && !KW.settings.wasOpened(() => window.localStorage);
+  const subOf = t => (t.wait && hintOn() ? HINT : t.id === 'streaming' && t.streams ? ST.streamWords(t.streams, streamClock()).line || t.sub : t.sub);
   let capTimer = 0, lastShow = null, quietSrc = ''; if (freeze) cap.style.transition = 'none';
   /* The quiet line fitted to its box: built at the most characters that fit its width, so that
      the world's words drop whole parts from the end rather than the box cutting one. */
   function fitQuiet() {
+    hintShown = hintOn();
+    if (hintShown) { quiet.textContent = HINT; return; }
     let shownText = quietAt(quietSrc);
     quiet.textContent = shownText;
     if (!surface.classList.contains('quiet') || !quiet.clientWidth) return;
@@ -298,8 +308,17 @@
       streamsEl.style.display = t.behind ? 'inline-block' : 'none'; streamsEl.textContent = ST.streamWords(t.streams || null, 0).badge; streamsEl.className = t.more.n ? 'after' : '';
       requestAnimationFrame(fit);
     },
-    /* Moves the detail line on to the stream of the moment; called every second. */
-    streamTick() { if (lastShow && lastShow.hl) { const t = subOf(lastShow); if (sub.textContent !== t) sub.textContent = t; } },
+    /* Moves the detail line on to the stream of the moment, and puts the hint up or takes it down
+       in the quiet line; called every second. */
+    streamTick() {
+      if (lastShow && lastShow.hl) { const t = subOf(lastShow); if (sub.textContent !== t) sub.textContent = t; }
+      else if (hintOn() !== hintShown) fitQuiet();
+    },
+    /* A tap on the display: the hint, on a display that has never opened the settings. */
+    hint() {
+      if (KW.settings.wasOpened(() => window.localStorage)) return;
+      hintUntil = performance.now() + HINT_MS; KW.ui.streamTick();
+    },
     /* Shows the last state again, after the headline size changed. */
     again() { if (lastShow) KW.ui.show(lastShow); },
     /* What the engine's input takes from the settings, with ownMs the length of each quiet scene
@@ -350,20 +369,24 @@
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit);
 
   /* ---- Modes ---------------------------------------------------------------------------------
-     wait: served over HTTP, before the first answer for the state file. The quiet scene, no words.
-     demo: no valid state file yet, opened from disk, or ?demo in the address. A demo the page
-           starts itself, for want of a valid state file, keeps asking for one; a forced one asks
-           nothing (talks, above).
+     wait: served over HTTP, until the first valid state file. The plain idle scene, with no words
+           before the first answer, then WAITING for the collector's first report (KW.state.WAITING)
+           while there is no file or the fetch fails, and NO SIGNAL with the reason for a file that is
+           stale, of an unknown schema or not readable. Served, the page never starts the demo by
+           itself.
+     demo: opened from disk, or ?demo in the address. It asks nothing (talks, above).
      live: a valid state file has arrived. A fetch that fails, or a file that cannot be read, keeps
            the last valid state until that file is older than three of its intervals. From then,
            and at once for a stale file or an unknown schema, the last scene stays under NO SIGNAL
-           until a valid file comes back. A tap on the display toggles full screen, and the page
-           keeps the screen awake where the browser allows. */
+           until a valid file comes back.
+     Served (wait and live), a tap on the display toggles full screen, and the page keeps the
+     screen awake where the browser allows. */
   /* How long each quiet scene lasts while they take turns in live mode. */
   const LIVE_TURN_MS = 10 * 60 * 1000;
 
   function showOnce(t) { const key = JSON.stringify(t); if (key !== shown) { shown = key; KW.ui.show(t); } }
-  function startDemo() { mode = 'demo'; Demo.start(); settle(); E.invalidate(); fit(); Demo.hooks(); }
+  /* The engine's input while waiting: the plain idle scene, with no devices, since none is known. */
+  const waitInput = () => Object.assign({ w: ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: [], tv: false, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
   /* Shows a valid view's state; its events are played separately. */
   function showLive(v) {
     E.input = Object.assign({ w: v.w || ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: v.devices, tv: v.tv, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
@@ -371,11 +394,15 @@
     showOnce(v.w ? { st: v.w.st, hl: v.w.hl, sub: v.w.sub, quiet: '', more: v.more, id: v.w.file, streams: v.streams, behind: v.streamsBehind, temp, rain }
       : { st: 'ok', hl: '', sub: '', quiet: quietOf(v), more: { n: 0, crit: false }, temp, rain });
   }
+  /* The last answer for the state file, for the status page: { kind, problem, at }, judge's kind,
+     the view's problem ('' for none) and when that file was written in ms, or null where it does
+     not say; null before the first answer and in the demo. */
+  let last = null;
   function onView(v) {
     if (sync) sync.poll();
     const j = ST.judge(v, lastGood, Date.now());
+    last = { kind: j.kind, problem: v.problem, at: v.generatedAt };
     if (j.kind === 'live') {
-      if (mode === 'demo') Demo.stop();
       if (mode !== 'live') { mode = 'live'; E.reset(); document.body.classList.add('nobar'); keepAwake(); }
       lastGood = v; store.defaults(v.defaults); showLive(v);
       // the realm: the ledger's figures, and what is owned and placed by the knight
@@ -386,21 +413,22 @@
         if (e.act === 'flies') { const t = performance.now(); for (let i = 0; i < e.count; i++) E.addFly(t + i * 40); }
         else E.fireEvent(e.act, captionOf(e));
       }
-    } else if (j.kind === 'demo') {
-      if (mode !== 'demo') startDemo();
+    } else if (j.kind === 'wait') {
+      const W = ST.WAITING;
+      showOnce({ st: W.st, hl: W.hl, sub: W.sub, quiet: '', more: { n: 0, crit: false }, wait: true });
     } else if (j.kind === 'hold') {
       showLive(lastGood);
     } else {
-      const w = ST.noSignal(lastGood.w, j.ageS);
+      const w = ST.noSignal(lastGood ? lastGood.w : null, j.ageS, v.problem);
       E.input = Object.assign({}, E.input, { w, is: E.scene() || 'auto' });
       showOnce({ st: w.st, hl: w.hl, sub: w.sub, quiet: '', more: { n: 0, crit: false } });
     }
   }
 
-  /* ---- Live mode on the tablet: full screen on a tap, and the screen kept awake ---------------
+  /* ---- A served wall: full screen on a tap, and the screen kept awake -------------------------
      Both fail quietly where the browser refuses, as it does outside a secure context. */
   function keepAwake() {
-    if (mode !== 'live' || wakeLock || asking || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
+    if (mode === 'demo' || wakeLock || asking || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
     asking = true;
     try {
       navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }, () => {})
@@ -414,8 +442,13 @@
       if (p && p.catch) p.catch(() => {});
     } catch (e) { /* refused */ }
   }
-  // Only a real tap may ask for full screen; a scripted click would be refused by the browser.
-  surface.addEventListener('click', e => { if (mode === 'live' && e.isTrusted) { toggleFullScreen(); keepAwake(); } });
+  // Only a real tap may ask for full screen; a scripted click would be refused by the browser. A
+  // tap also says how to reach the settings, in every mode, until they have been opened here.
+  surface.addEventListener('click', e => {
+    if (!e.isTrusted) return;
+    KW.ui.hint();
+    if (mode !== 'demo') { toggleFullScreen(); keepAwake(); }
+  });
   document.addEventListener('visibilitychange', keepAwake);
 
   /* ---- New versions of the page ---------------------------------------------------------------
@@ -479,7 +512,7 @@
     E.draw(now);
     if (mode === 'demo') Demo.note(E.note);
   }
-  E.input = Object.assign({ w: ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: [{ place: 'pie', kind: 'pi', ok: true, alert: true }], tv: false, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
+  E.input = waitInput();
   if (fromDisk || forceDemo) { mode = 'demo'; Demo.start(); settle(); }
   else { document.body.classList.add('nobar'); showOnce({ st: 'ok', hl: '', sub: '', quiet: '', more: { n: 0, crit: false } }); }
   fit();
@@ -499,7 +532,7 @@
     entry: world => dcEntry(world),
     set(world, entry) { dcOwn[world] = entry; settle(); E.invalidate(); }
   };
-  const screen = KW.settings.mount({ store, surface, info: () => ({ version: ownVersion, mode, view: lastGood }), time: () => (freeze ? KW.hooks.t : performance.now()),
+  const screen = KW.settings.mount({ store, surface, info: () => ({ version: ownVersion, mode, view: lastGood, last }), time: () => (freeze ? KW.hooks.t : performance.now()),
     keep: keepHook, decorate: decorHooks,
     realm: () => realmNow(store.now().world ? store.now().world.id : 'medieval'), served: () => talks && store.mode() === 'server', buy: buyRequest });
 

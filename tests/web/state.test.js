@@ -104,6 +104,20 @@ test('the badge counts the other conditions at warning or critical', () => {
   assert.deepEqual(w.more, { n: 1, crit: true });
 });
 
+test('every known condition is listed for the status page, in the file\'s order, with when it began', () => {
+  const c = [cond('attack', 'critical'), cond('volcano', 'critical'), Object.assign(cond('disk_full', 'warning'), { since: '2026-01-14T03:00:00Z' }),
+    Object.assign(cond('check:ups', 'warning', 'ON BATTERY'), { as: 'wan_down' }), Object.assign(cond('night', 'sleep', ''), { since: 'not a time' })];
+  const v = ST.map(file({ conditions: c }), at(0));
+  assert.deepEqual(v.active, [
+    { file: 'attack', id: 'attack', level: 'critical', st: 'crit', hl: 'ATTACK', since: GEN },
+    { file: 'disk_full', id: 'disk_full', level: 'warning', st: 'warn', hl: 'DISK_FULL', since: Date.parse('2026-01-14T03:00:00Z') },
+    { file: 'check:ups', id: 'wan_down', level: 'warning', st: 'warn', hl: 'ON BATTERY', since: GEN },
+    { file: 'night', id: 'night', level: 'sleep', st: 'sleep', hl: '', since: null }]);
+  // the badge counts the ones after the first at warning or above, which the list names
+  assert.deepEqual(v.more, { n: 2, crit: false });
+  assert.deepEqual(ST.map(file({ conditions: [] }), at(0)).active, []);
+});
+
 test('a schema other than 1 is refused', () => {
   for (const schema of [2, 0, '1', undefined]) assert.equal(ST.map(file({ schema }), at(0)).problem, 'schema');
 });
@@ -418,18 +432,51 @@ test('no signal keeps the knight\'s state under a red headline', () => {
   assert.equal(ST.noSignal(null, -30).sub, 'collector silent for 0 min');
 });
 
+test('no signal says the collector is silent only when it is: a report it wrote that the page cannot use is named as that', () => {
+  const sub = problem => ST.noSignal(null, 425, problem).sub;
+  assert.equal(sub('stale'), 'collector silent for 7 min');
+  assert.equal(sub('unreachable'), 'collector silent for 7 min');
+  assert.equal(sub('malformed'), 'the collector\'s report cannot be read');
+  assert.equal(sub('schema'), 'the collector\'s report is of another version');
+  // before any valid file, where the file does not say when it was written
+  assert.equal(ST.noSignal(null, null, 'schema').sub, 'the collector\'s report is of another version');
+});
+
 test('a valid view carries the interval it was written at', () => {
   assert.equal(ST.map(EXAMPLE, at(0)).intervalS, 30);
   assert.equal(ST.map(file({ interval_s: 12.5 }), at(0)).intervalS, 12.5);
 });
 
-test('a valid file is shown, and before the first one the page runs the demo', () => {
+test('a valid file is shown; before the first one the page waits, and never starts the demo by itself', () => {
   const good = ST.map(EXAMPLE, at(0));
   assert.deepEqual(ST.judge(good, null, at(0)), { kind: 'live', ageS: 0 });
   assert.equal(ST.judge(ST.map(EXAMPLE, at(20)), good, at(20)).kind, 'live');
-  for (const v of [{ ok: false, problem: 'unreachable', generatedAt: null }, ST.map(EXAMPLE, at(91)), ST.map(file({ schema: 2 }), at(0)), ST.map(null, at(0))]) {
-    assert.deepEqual(ST.judge(v, null, at(0)), { kind: 'demo', ageS: null });
+  // no file, or a fetch that failed: WAITING for the collector's first report
+  assert.deepEqual(ST.judge({ ok: false, problem: 'unreachable', generatedAt: null }, null, at(0)), { kind: 'wait', ageS: null });
+  // a file that was fetched but breaks the contract, or is not JSON: NO SIGNAL at once
+  for (const v of [{ ok: false, problem: 'malformed', generatedAt: null }, ST.map(null, at(0)), ST.map(file({ interval_s: 0 }), at(0)), ST.map(file({ generated_at: 'soon' }), at(0))]) {
+    assert.equal(v.problem, 'malformed');
+    assert.equal(ST.judge(v, null, at(0)).kind, 'silent');
   }
+  assert.deepEqual(JSON.parse(JSON.stringify(ST.WAITING)), { st: 'warn', hl: 'WAITING', sub: 'for the collector\'s first report' });
+  assert.ok(Object.isFrozen(ST.WAITING));
+  // no kind of first answer starts the demo
+  for (const v of [{ ok: false, problem: 'unreachable', generatedAt: null }, ST.map(EXAMPLE, at(91)), ST.map(file({ schema: 2 }), at(0)), ST.map(null, at(0))]) {
+    assert.notEqual(ST.judge(v, null, at(0)).kind, 'demo');
+  }
+});
+
+test('a stale file or an unknown schema before any valid one is NO SIGNAL, with the file\'s own age', () => {
+  // the collector stopped and the page reloaded: the file left behind, 7 minutes old
+  const stale = ST.map(EXAMPLE, at(7 * 60 + 5));
+  assert.equal(stale.problem, 'stale');
+  assert.deepEqual(ST.judge(stale, null, at(7 * 60 + 5)), { kind: 'silent', ageS: 425 });
+  assert.equal(ST.noSignal(null, 425).sub, 'collector silent for 7 min');
+  assert.equal(ST.noSignal(null, 425).st, 'crit');
+  // an unknown schema: its own age where it says when it was written, and none where it does not
+  assert.deepEqual(ST.judge(ST.map(file({ schema: 2 }), at(130)), null, at(130)), { kind: 'silent', ageS: 130 });
+  const none = ST.judge(ST.map(file({ schema: 2, generated_at: 'soon' }), at(0)), null, at(0));
+  assert.deepEqual(none, { kind: 'silent', ageS: null });
 });
 
 test('a failed or unreadable fetch keeps the last valid state while that file is young enough', () => {

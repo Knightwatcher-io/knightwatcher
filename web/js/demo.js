@@ -1,7 +1,7 @@
 /* Knightwatcher: the demo. Invented conditions, a bar of controls for reviewing every scene and
    state, a set of stand-in devices a visitor may change in the bar's Devices panel, and a loop that
-   shows them in turn. The page runs it when it has never had a valid state file, or when the
-   address carries ?demo. Every name, address and figure here is invented, and nothing here sends
+   shows them in turn. The page runs it when opened from disk or when the address carries ?demo, and
+   never by itself on a served wall. Every name, address and figure here is invented, and nothing here sends
    anything anywhere: the panel's set is kept in this browser alone. */
 (function (KW) {
   'use strict';
@@ -80,7 +80,7 @@
     { on: '', is: 'yard', dur: 8000 }, { on: '', is: 'yard', dur: 8000, sky: ['day', 'snow'] }, { on: '', is: 'smithy', dur: 31000 },
     { on: 'ssh_session', dur: 9000 }, { on: 'cpu_hot', dur: 7000 }, { on: 'mem', dur: 7000 },
     { on: 'streaming', dur: 12000 }, { on: 'container_unhealthy', dur: 7000 }, { on: 'backup_overdue', dur: 7000 }, { on: '', is: 'house', dur: 6500, ev: 'feast' },
-    { on: 'disk_full', dur: 8000 }, { on: 'pi_silent', dur: 7000 }, { on: 'device_down', is: 'camp', dur: 8000, dv: 'pi,camera,camera,machine!,vm,box' },
+    { on: 'disk_full', dur: 8000 }, { on: 'pi_silent', dur: 7000 }, { on: 'device_down', is: 'camp', dur: 8000, dv: 'pi,camera,camera,machine!,vm,machine' },
     { on: 'updating', dur: 8000 }, { on: 'wan_down', dur: 6500 }, { on: '', is: 'battlement', dur: 9000, sky: ['night', 'thunder', 'strong'] },
     { on: 'attack,mem,ssh_session', dur: 8000 }, { on: 'night', dur: 8000 } ];
 
@@ -121,18 +121,19 @@
      live mode draws the state file's devices. The address's dv= hook and the demo loop's step of
      devices take its place while they apply. */
   const SET_KEY = 'knightwatcher.demo-devices';
-  /* Every kind the page draws (KW.props.KINDS), in the panel's order: its label, what it stands
-     for, and the name a new one is given. box is the drawing of every kind the page does not name,
-     a router among them. */
+  /* Every kind a household can configure (docs/configuration.md), in the panel's order: its label,
+     what it stands for, and the name a new one is given. The page also draws a kind it does not
+     name, as a chest (KW.props.KINDS's box), but no configuration can give one, so the panel does
+     not offer it; the address's dv= hook still may, and such a device is named OTHER_NAME. */
   const KINDS = {
     machine: { label: 'Machine', what: 'a NAS, a server or a PC, drawn as a scrying crystal on the ground', name: 'NAS' },
     camera: { label: 'Camera', what: 'a camera, drawn as an owl high up', name: 'Cam' },
     vm: { label: 'VM', what: 'a virtual machine, drawn as a flask on the ground', name: 'VM' },
-    box: { label: 'Other', what: 'any other device, such as a router, drawn as a chest on the ground', name: 'Router' },
     pi: { label: 'Pi', what: 'a Raspberry Pi, drawn as the pie; one has a place', name: 'Pi' } };
-  /* The set the demo starts with, and Reset goes back to: a NAS, a camera and a router. The pie's
-     place is left empty, so that the Pi comes only with pi_silent, as the empty dish. */
-  const DEFAULT_SET = [{ kind: 'machine', name: 'NAS' }, { kind: 'camera', name: 'Cam' }, { kind: 'box', name: 'Router' }];
+  const OTHER_NAME = 'Device';
+  /* The set the demo starts with, and Reset goes back to: a NAS and a camera. The pie's place is
+     left empty, so that the Pi comes only with pi_silent, as the empty dish. */
+  const DEFAULT_SET = [{ kind: 'machine', name: 'NAS' }, { kind: 'camera', name: 'Cam' }];
   /* The headline's word for a device down, by kind, as the collector writes it (KIND_WORDS in
      collector/conditions.py), and the longest name that leaves room for it in the headline's 16
      characters, so that a name from the panel is never cut. DETAIL_MAX is the detail line's
@@ -142,14 +143,15 @@
   const nameMax = kind => HEADLINE_MAX - wordOf(kind).length - 1;
   const chars = s => Array.from(s);
   const clip = (s, n) => (chars(s).length <= n ? s : chars(s).slice(0, n - 1).join('').trimEnd() + '…');
-  const kindIn = kind => (Object.prototype.hasOwnProperty.call(KINDS, kind) ? kind : 'box');
+  const kindIn = kind => (Object.prototype.hasOwnProperty.call(KINDS, kind) ? kind : null);
+  const baseName = kind => (kindIn(kind) ? KINDS[kind].name : OTHER_NAME);
   /* A name as typed, fit to show: control characters made spaces, runs of white space one space,
      and no longer than its kind leaves room for. */
   const cleanName = (text, kind) => chars(String(text).replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').split(/\s+/).filter(Boolean).join(' ')).slice(0, nameMax(kindIn(kind))).join('').trim();
   /* The name a new device of a kind is given beside those already in the list: the kind's own,
      or with a number after it where that is taken (Cam, Cam 2), ignoring case. */
   function freshName(list, kind) {
-    const k = kindIn(kind), base = KINDS[k].name, taken = new Set(list.filter(e => e && typeof e.name === 'string').map(e => e.name.toLowerCase()));
+    const k = kindIn(kind), base = baseName(kind), taken = new Set(list.filter(e => e && typeof e.name === 'string').map(e => e.name.toLowerCase()));
     for (let n = 1; ; n++) { const name = n === 1 ? base : cleanName(base + ' ' + n, k); if (!taken.has(name.toLowerCase()) || n > 99) return name; }
   }
   /* Whether a device of a kind would be drawn after those of the list, by the page's own rule of
@@ -157,7 +159,8 @@
   const fits = (list, kind) => ST.arrange(list.concat([{ kind }])).at[list.length] !== null;
   /* The set read from its stored text, { v: 1, list: [{ kind, name, state }] }, or null when the
      text is not that. A kind the panel does not offer, a name that is not a string or a device with
-     no place left is dropped, and an empty name is given its kind's. */
+     no place left is dropped, and an empty name is given its kind's. A list that drops to nothing is
+     null too, so that the default stands; one stored empty is a set the visitor emptied. */
   function readSet(text) {
     let j; try { j = JSON.parse(text); } catch (e) { return null; }
     if (!j || typeof j !== 'object' || j.v !== 1 || !Array.isArray(j.list)) return null;
@@ -166,7 +169,7 @@
       if (!e || typeof e !== 'object' || !Object.prototype.hasOwnProperty.call(KINDS, e.kind) || typeof e.name !== 'string' || !fits(devSet, e.kind)) continue;
       devSet.push({ kind: e.kind, name: cleanName(e.name, e.kind) || freshName(devSet, e.kind), state: e.state === 'down' ? 'down' : 'up' });
     }
-    return devSet;
+    return devSet.length || !j.list.length ? devSet : null;
   }
   const defaultSet = () => DEFAULT_SET.map(d => ({ kind: d.kind, name: d.name, state: 'up' }));
   /* The set this browser keeps, or the default where it keeps none or storage is refused. */
@@ -567,7 +570,7 @@
     TIMES, DEMO, READ_BY_WEATHER, READ_TEXTS, readings: () => readingsNow(),
     /* The devices, for the tests: the kinds and the default set, the rules the panel keeps, and
        the panel's set as it stands. */
-    SET_KEY, KINDS, DEFAULT_SET, nameMax, cleanName, freshName, fits, readSet, loadSet, listOf, named, downWords, fullNote,
+    SET_KEY, KINDS, OTHER_NAME, DEFAULT_SET, nameMax, cleanName, freshName, fits, readSet, loadSet, listOf, named, downWords, fullNote,
     devices: () => (devSet ? devSet.map(d => Object.assign({}, d)) : null),
     note(text) { if (swatNote) swatNote.textContent = text; }
   };

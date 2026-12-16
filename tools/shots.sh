@@ -39,7 +39,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ -n "${KW_CAPPED:-}" ]] || exec "$root/tools/capped.sh" "$0" "$@"
 
 # Sets of devices for the address's dv= hook, so that the shots show more than one setup. A shot
-# with no dv= shows the demo's own set: a NAS, a camera and a router, with the Pi put in the pie's
+# with no dv= shows the demo's own set: a NAS and a camera, with the Pi put in the pie's
 # place, its dish empty, only while pi_silent is on. docs/shots.md says which shot has which set.
 PI="dv=pi"                            # the Pi alone, where the pie is the point
 PI_MIX="dv=pi,camera,machine"         # the Pi with a camera and a machine

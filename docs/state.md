@@ -322,8 +322,8 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
 
 ## Fields
 
-- **`schema`** is `1`. A page that meets a number it does not know shows NO SIGNAL once it has had
-  a valid file; see [page.md](./page.md). Fields added later without changing it, such as
+- **`schema`** is `1`. A page that meets a number it does not know shows NO SIGNAL at once, saying
+  that the report is of another version; see [display.md](./display.md#modes). Fields added later without changing it, such as
   `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
   `facts.weather.temp_c` and `facts.weather.rain`, the parts `rain`, `snow`, `sleet` and `reading`
   of `quiet_parts`, `defaults.display.lightning`, `defaults.display.temperature`,
