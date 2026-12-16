@@ -452,8 +452,8 @@ Version 0.14.0, which moves it to format `[1, 8]`, takes the counting corner out
 hangs in every scene and its drawing, moves the decor places to bare walls, and takes the nail's dot
 off the four mounted decorations; it was signed on 16 December. Version 0.15.0, which moves it to
 format `[1, 9]`, adds the five creatures, the stages they play in three scenes, the thirteen trophies
-with their six places in the house and the lectern, and moves the house's tally; it awaits its
-signature. The pack holds every scene as data, its sky, light and ground
+with their six places in the house and the lectern, and moves the house's tally; it was signed
+on 16 December. The pack holds every scene as data, its sky, light and ground
 among it, the sky set `sky.medieval`, the three
 monarchs, the goblin, the fly and the mouser cat as its cast, the devices and the television as the
 prop set `props.medieval`, the word set `words.medieval`, the overlay `overlay.phosphor`, the preset
