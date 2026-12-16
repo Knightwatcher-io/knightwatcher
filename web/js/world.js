@@ -2233,7 +2233,7 @@
     sc.key = s => key(s) + decorKey(name, s);
     sc.paint = s => { if (paint) paint(s); decorParts(name, 'still', 0, s); };
     if (layer) sc.paintLayer = (s, i) => { layer(s, i); if (i === n - 1) decorParts(name, 'still', 0, s); };
-    sc.draw = (t, s) => { decorParts(name, 'moving', t / 1000, s); hangTick(name, t, s); draw(t, s); };
+    sc.draw = (t, s) => { if (hang.live.size && !bare && !(s && s.picture)) hangLive(name, t, s); decorParts(name, 'moving', t / 1000, s); hangTick(name, t, s); draw(t, s); };
     if (Number.isFinite(sc.cost)) { const cost = sc.cost; Object.defineProperty(sc, 'cost', { get: () => cost + movingCostIn(name), enumerable: true, configurable: true }); }
   }
 
@@ -2248,13 +2248,20 @@
      hears of any hang at once, and so do all with time frozen or where the browser asks for less
      motion. Each display plays its own.
 
+     sky.js paints the backdrop that has a new trophy over many frames, and the one before stands in
+     meanwhile (s.stale). So one that has landed is drawn here as well, under the moving layers, until
+     no backdrop stands in for another. It is drawn in the backdrop's own light all the way
+     (KW.sky.lit), so that nothing shows as the backdrop takes it over.
+
      known holds the ids of the trophies earned when useKeep() last heard, null until it first does,
      and queue those whose moment is still to come; list is what hangs in the trophy places, in the
      order earned, each { id, scene, p }, p as placedIn has it. t0 is when the first of the queue
-     began to drop, null while it waits, landed whether it is on its nail, and seen the last frame's
-     time. The address's tn=, KW.hooks.hang, holds the last trophy that hangs at that many ms. */
+     begins to drop, often a time to come, and null while it waits; landed is whether it is on its
+     nail, live holds the ids of those that have landed and are still drawn here, lit what KW.sky.lit
+     keeps for them, and seen is the last frame's time. The address's tn=, KW.hooks.hang, holds the
+     last trophy that hangs at that many ms. */
   const HANG = Object.freeze({ drop: 26, land: 420, past: 2, rest: 560, end: 1300, lead: 600, gap: 250, glint: 13, arms: [[-19, 2, 1], [20, 16, 0.75], [-15, 34, 0.6]] });
-  const hang = { known: null, queue: [], list: [], t0: null, landed: false, seen: -Infinity };
+  const hang = { known: null, queue: [], list: [], t0: null, landed: false, live: new Set(), lit: new Map(), seen: -Infinity };
   const heldAt = () => (KW.hooks && Number.isFinite(KW.hooks.hang) ? KW.hooks.hang : null);
   /* The trophies earned now, by id and in order: the new ones join the queue. */
   function hangHeard(ids) {
@@ -2273,13 +2280,20 @@
     shownIn.clear();
     for (const [scene, L] of placedIn) shownIn.set(scene, off.size ? freeze(L.filter(p => !off.has(p))) : L);
   }
+  /* The trophy x, dy below its nail: its still part in the backdrop's light, 8 pixels of room round
+     its box, or as it was drawn where tn= holds it or the scene has no sky. */
+  function drawNailed(x, t, dy) {
+    const { p } = x, w = 2 * Math.ceil(p.dec.box[0] / 2) + 16, still = y => decorPart(x.scene, p, 'still', t / 1000, y);
+    if (fallen.has(p.long) || (heldAt() === null && KW.sky && KW.sky.lit(hang.lit, p.place + '=' + p.long, p.x - w / 2, p.y - 8, w, p.dec.box[1] + 16, dy, () => still(0)))) return;
+    still(dy);
+  }
   /* The trophy x, ms into being hung, in its scene: on its way down, and the glint as it takes the
      nail, three arms that open and close. One that has landed is in the backdrop. */
   function drawHang(x, ms, t, up) {
     const { scene, p } = x;
     if (up) {
       const q = Math.max(0, Math.min(1, ms / HANG.land)), dy = ms < HANG.land ? Math.round(-HANG.drop * (1 - q * q)) : ms < HANG.rest ? HANG.past : 0;
-      decorPart(scene, p, 'still', t / 1000, dy); decorPart(scene, p, 'moving', t / 1000, dy);
+      drawNailed(x, t, dy); decorPart(scene, p, 'moving', t / 1000, dy);
     }
     if (ms < HANG.land || ms >= HANG.end || fallen.has(p.long)) return;
     const r = Math.round(HANG.glint * Math.sin((ms - HANG.land) / (HANG.end - HANG.land) * Math.PI));
@@ -2287,6 +2301,15 @@
       const a = Math.max(1, Math.round(r * k)), gx = p.x + dx, gy = p.y + dy;
       D.Rh(gx - a, gy, 2 * a + 1, 1, '#fff6cf'); D.Rh(gx, gy - a, 1, 2 * a + 1, '#fff6cf'); D.Rh(gx - 1, gy - 1, 3, 3, '#ffffff');
     }
+  }
+  /* The trophies of the scene name that have landed, on their nails until the backdrop has them. */
+  function hangLive(name, t, s) {
+    for (const id of hang.live) {
+      const x = hang.list.find(q => q.id === id);
+      if (x && x.scene !== name) continue;
+      if (x && s && s.stale) drawNailed(x, t, 0); else hang.live.delete(id);
+    }
+    if (!hang.live.size) hang.lit.clear();
   }
   const grave = w => !!w && (w.lv >= 3 || w.level === 'warning' || w.level === 'critical');
   /* Each frame of the scene name at t in the engine's state s: the moment of the first trophy of the
@@ -2302,6 +2325,7 @@
     const on = !s.fading && !grave(s.w) && !api.covered, away = t < hang.seen || t - hang.seen > 1000;
     hang.seen = t;
     if (!on || away) {
+      if (!hang.live.size) hang.lit.clear();
       if (hang.landed) hang.queue.shift();
       if (hang.t0 !== null || hang.landed) { hang.t0 = null; hang.landed = false; hangShow(); }
       if (!on) return;
@@ -2310,10 +2334,13 @@
     if (hang.t0 === null) hang.t0 = t + HANG.lead;
     const ms = t - hang.t0;
     if (ms < 0) return;
-    if (ms >= HANG.end) { hang.queue.shift(); hang.landed = false; hang.t0 = hang.queue.length ? t + HANG.gap : null; hangShow(); return; }
-    // the backdrop of this frame is painted already, so the frame it lands in still draws it here
+    // the backdrop of this frame is painted already, so the frame it lands in still draws it here,
+    // a slow one that is past the glint as well
+    const lands = ms >= HANG.rest && !hang.landed;
     drawHang(x, ms, t, !hang.landed);
-    if (ms >= HANG.rest && !hang.landed) { hang.landed = true; hangShow(); }
+    if (lands) { hang.landed = true; hang.live.add(x.id); }
+    if (ms >= HANG.end) { hang.queue.shift(); hang.landed = false; hang.t0 = hang.queue.length ? t + HANG.gap : null; }
+    if (lands || ms >= HANG.end) hangShow();
   }
 
   /* The decor places of the scene name, as KW.scenes holds it, or null where it draws none: a code

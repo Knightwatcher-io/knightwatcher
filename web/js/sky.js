@@ -887,14 +887,15 @@
      scene's paint whole, with the phase's grade and the weather's on every colour it paints (none in
      a window's room); then the haze, the wet ground, the snow lying a few ledges at a time, and
      the light pass. Each slice paints into the backdrop's canvas and puts the context back, since the
-     frame draws between them. */
-  function* paintBg(cv, sc, parts, s, S) {
+     frame draws between them. at is where the canvas's corner lies in a backdrop's, for a canvas of a
+     part of it (lit). */
+  function* paintBg(cv, sc, parts, s, S, at = [0, 0]) {
     const c = cv.getContext('2d'), P = phaseOf(S), W = weatherOf(S), win = !!parts.sky.window;
     const g = win || S.phase === 'night' ? null : P.grade, wg = win ? null : weatherGrade(W, S.phase), gk = JSON.stringify(g) + JSON.stringify(wg);
     const graded = (g || wg) && FS;
     const into = (f, grade) => {
       const keep0 = D.getCtx();
-      D.setCtx(c); c.setTransform(1, 0, 0, 1, V.X0 + 16, V.Y0);
+      D.setCtx(c); c.setTransform(1, 0, 0, 1, V.X0 + 16 - at[0], V.Y0 - at[1]);
       if (grade && graded) Object.defineProperty(c, 'fillStyle', { configurable: true, get() { return FS.get.call(this); }, set(v) { FS.set.call(this, gradeOf(v, g, wg, gk)); } });
       try { f(); } finally { if (grade && graded) delete c.fillStyle; c.setTransform(1, 0, 0, 1, 0, 0); D.setCtx(keep0); }
     };
@@ -916,7 +917,28 @@
         into(() => snowGround(P, S.sd)); yield;
       }
     }
-    yield* lightPass(cv, parts, S);
+    yield* lightPass(cv, parts, S, at);
+  }
+  /* Draws what paint draws in the box w by h from (x, y) of the scene's grid, dy below it, as the
+     backdrop would have it now: graded, lit and blended alike, so that a thing drawn here and then
+     painted in the backdrop does not change. held is a Map of the caller's, which keeps the canvases
+     under id and is emptied by it. Returns false, with nothing drawn, for a scene without a sky. */
+  function lit(held, id, x, y, w, h, dy, paint) {
+    const parts = st.parts; if (!parts || !parts.sky) return false;
+    const main = D.getCtx(), a0 = main.globalAlpha;
+    layers().forEach(([S0, wgt], i) => {
+      const S = bgState(S0), key = id + bgKey('', S);
+      if (!held.has(key)) {
+        const cv = mk(w, h), job = paintBg(cv, { paint }, parts, null, S, [x + V.X0 + 16, y + V.Y0]);
+        // what follows the painting falls on what was painted alone
+        job.next(); cv.getContext('2d').globalCompositeOperation = 'source-atop';
+        while (!job.next().done) { /* to the end */ }
+        held.set(key, cv);
+      }
+      main.globalAlpha = i ? wgt : 1; main.drawImage(held.get(key), x, y + dy);
+    });
+    main.globalAlpha = a0;
+    return true;
   }
   /* Snow lying: a cap on each ledge as deep as the snow, at most LIMITS.ledgeWidth wide, and a
      slope's along its length. */
@@ -956,8 +978,8 @@
   }
   /* The lights painted into the backdrop as pixels, screen-blended and dithered: the golden wash, the
      lamps' pools on the walls and the floor, and the window's light with its panes on the floor. */
-  function* lightPass(cv, parts, S) {
-    const sky = parts.sky, light = parts.light, P = phaseOf(S), W = weatherOf(S), ox = V.X0 + 16, oy = V.Y0, list = [], win = !!sky.window;
+  function* lightPass(cv, parts, S, at) {
+    const sky = parts.sky, light = parts.light, P = phaseOf(S), W = weatherOf(S), ox = V.X0 + 16 - at[0], oy = V.Y0 - at[1], list = [], win = !!sky.window;
     const gold = goldOf(parts, S), sun = sunPlace(P, sky, S, V), G = SET.light;
     if (!win && gold > 0 && sun) list.push({ kind: 'wash', x: sun.x + ox, col: rgb(G.gold[0]), k: G.gold[1] * gold });
     const indoor = light && light.indoor;
@@ -994,11 +1016,11 @@
         for (let x = Math.max(0, Math.floor(xa)); x < Math.min(w, xb); x++) {
           const p = (y * w + x) * 4; if (px[p + 3] === 0) continue;
           let k;
-          if (L.kind === 'wash') { const u = 1 - Math.min(1, Math.abs(x - L.x) / (w * 0.9)); k = L.k * u * u; }
+          if (L.kind === 'wash') { const u = 1 - Math.min(1, Math.abs(x - L.x) / ((V.LW + 32) * 0.9)); k = L.k * u * u; }
           else if (L.kind === 'radial') { const dx = (x - L.x) / L.rx, dy = (y - L.y) / L.ry; k = L.k * Math.exp(-(dx * dx + dy * dy) * 1.6); }
           else k = inQuad(L.pts, x, y) ? L.k : 0;
           if (k < 0.004) continue;
-          const t = BAYER[(y & 3) * 4 + (x & 3)] - 0.5;
+          const t = BAYER[((y + at[1]) & 3) * 4 + ((x + at[0]) & 3)] - 0.5;
           for (let ch = 0; ch < 3; ch++) px[p + ch] = clamp(Math.round(255 - (255 - px[p + ch]) * (1 - L.col[ch] / 255 * k) + t), 0, 255);
         }
         meter.px += Math.max(0, Math.min(w, xb) - Math.max(0, Math.floor(xa)));
@@ -1243,8 +1265,8 @@
     });
   }
   /* The backdrop, painted per state with its grade, two blended while a fade runs, the boxes that
-     sway redrawn in bands. Returns false for a scene without a sky, whose backdrop the engine paints
-     as before. */
+     sway redrawn in bands. Where the last one shown stands in for one still being painted, s.stale is
+     set. Returns false for a scene without a sky, whose backdrop the engine paints as before. */
   function backdrop(key, sc, s, sway) {
     const parts = st.parts; if (!parts || !parts.sky || failedNow(curName)) return false;
     main = D.getCtx();
@@ -1254,7 +1276,7 @@
       L.forEach(([S0, wgt], i) => {
         const k = bgKey(key, bgState(S0));
         let cv = canvasFor('bg', k, () => makeBg(sc, parts, s, S0), false);
-        if (!cv) cv = fallback.bg; else if (i === L.length - 1) fallback.bg = cv;
+        if (!cv) { cv = fallback.bg; s.stale = true; } else if (i === L.length - 1) fallback.bg = cv;
         if (!cv) return;
         const g0 = main.globalAlpha, top = i === L.length - 1;
         main.globalAlpha = i ? wgt : 1;
@@ -1674,7 +1696,7 @@
       D.getCtx().clearRect(Math.round(x), Math.round(y), Math.round(val(b.w, V)), Math.round(val(b.h, V)));
     },
     // the frame
-    frame, under, backdrop, mid, shadows, figure, over, counted, meter, fail,
+    frame, under, backdrop, lit, mid, shadows, figure, over, counted, meter, fail,
     /* The light that casts a shadow at x in the state S of the scene's parts, for the tests: the
        strongest of the sun, the moon, the open sky's (soft), the lamps and fires, and the flash. */
     lightOf: (parts, S, x) => lightAt(parts, S, x, null), AMBIENT_PHASE,

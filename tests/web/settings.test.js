@@ -2254,6 +2254,26 @@ test('a world with no places for the trophies has no wall: no button, no HANG IT
   assert.deepEqual([m.focus('bs|wall'), text(m.main, '.krl-place').includes('HANG IT')], [null, false]);
 });
 
+test('a trophy earned while the settings are open waits behind them, and is hung once they have closed', () => {
+  const given = { now: beasts(4, 2) }, m = mounted(given), house = m.KW.scenes.house, long = T('rats.1'), o = m.KW.knight.pose('idle', 0, false), pack = m.KW.pack, draw = pack.drawDecoration;
+  o.floor = m.KW.view.HFL; o.x = house.spot; m.KW.draw.setCtx(quietCtx());
+  const s = () => ({ w: m.KW.state.IDLE, devices: [], places: house.places, tv: false, set: null, spot: house.spot, kx: house.spot, o, phase: 'night', fair: true, fading: false, still: false, patron: { id: 'a', skin: null, hair: null, robe: null } });
+  let t = 0, drops = [];
+  // each frame of the house behind the screen: whether it hangs there, and where it is drawn as it drops
+  pack.drawDecoration = (dec, part, x, y, ...more) => { if (part === 'still' && dec.milestone === 'rats.1') drops.push(y); return draw(dec, part, x, y, ...more); };
+  const run = ms => { for (const to = t + ms; t < to; t += 50) house.draw(t, s()); return house.key(s()).includes(long); };
+  try {
+    run(1000); m.screen.open('wall');
+    given.now = beasts(4, 3); m.lay(); m.screen.realm(); m.wait(400); drops = [];
+    assert.ok(Object.values(hungNow(m)).includes(long), 'the screen shows it');
+    assert.deepEqual([run(5000), drops.length], [false, 0], 'the house does not');
+    m.screen.close();
+    assert.equal(run(500), false, 'nor at once');
+    assert.equal(run(2000), true);
+    assert.ok(drops.length > 8 && drops[0] < drops.at(-1), 'it drops on to its nail');
+  } finally { pack.drawDecoration = draw; }
+});
+
 test('the page behind is told that the settings cover it, for as long as they do', () => {
   const m = mounted({ now: beasts(4, 2) });
   assert.equal(m.W.covered, false);
