@@ -1178,10 +1178,14 @@
     const o = K.pose(w.id === 'streaming' ? 'idle' : w.id, t, !!w.mem); o.floor = HFL;
     o.helmet = inp.helmet === 'on' ? true : inp.helmet === 'off' ? false : sc.helmet !== false;
     if (sc.sword === false) o.sword = false;
-    if (ev && (serious || !hosts(scene, ev.type))) ev = null;
+    // an event that has run its length is over for the whole frame, the patrol's too
+    if (ev && (serious || !hosts(scene, ev.type) || t - ev.t0 >= ev.dur)) ev = null;
+    // a swat that is over by the time of this frame is over for the patrol as well; the swat's own
+    // block below ends it
+    const swatOver = !!swat && (!funOK || (swat.shots ? t - swat.t0 > swat.shots[swat.shots.length - 1].t + VOLLEY.after[0] + VOLLEY.after[1] : Math.floor((t - swat.t0) / 900) >= swat.segs.length));
 
     // the patrol, and what each stop is for; paused while an event or the swat plays
-    const pt = patrol(t, sc, w, inBed, !!ev || !!swat, o);
+    const pt = patrol(t, sc, w, inBed, !!ev || (!!swat && !swatOver), o);
     let here = null;
     if (pt) {
       kx = pt.x; here = pt.here;
@@ -1228,7 +1232,7 @@
       }
     } else if (!freeze && funOK && !ev && flies.some(f => !f.dead && t - f.born > 1300) && t - lastSwat > 30000) startSwat(t);
     let p = 0; const type = ev && ev.type;
-    if (ev) { p = (t - ev.t0) / ev.dur; if (p >= 1) ev = null; }
+    if (ev) p = (t - ev.t0) / ev.dur;
     const live = ev ? type : null, el = ev ? t - ev.t0 : 0, crX = crateX(sc, kx);
     // a foe comes up from behind whatever the scene puts in its way, or out of the ground; the
     // knight stands still for it (no bob), glares, strikes and is pleased when it has gone
