@@ -596,6 +596,7 @@ class LoopbackTest(unittest.TestCase):
                 ("night", None, "sleep"),
             ],
         )
+        self.assertNotIn("fifths", state["conditions"][0], "a check has no disk to measure")
         self.assertEqual(contract.validate(state), [])
 
     def test_the_level_is_the_borrowed_conditions(self):

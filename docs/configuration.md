@@ -1733,13 +1733,32 @@ sleep_times = 0              # nothing earned at night
 bought stay where they hang, and the Decorate page still moves them. The collector leaves the realm
 file as it is, so turning it on again resumes from the same purse, with nothing paid for the time it
 was off. `open = true` makes every item free to place: the
-knight stops shopping and nothing is bought, while earning and renown go on, so turning it off
-again finds the purse as it would have been.
+knight stops shopping and nothing is bought, while earning, renown and the milestones go on, so
+turning it off again finds the purse as it would have been.
 
 ```toml
 [realm]
 enabled = false
 ```
+
+The realm also keeps a bestiary and the trophies of thirteen milestones, which have no settings of
+their own. What can be met follows the sources in use, with a check of `[[sources.json]]` counting
+as the condition it borrows:
+
+| Source | What it brings |
+|---|---|
+| `security` | goblins, one for each ban, and the troll, an attack |
+| `adblock` | flies, one for each advert blocked |
+| `host` with a disk in `disks` | rats, a full disk |
+| `containers` | the ghost, a container unhealthy, stuck restarting or failed |
+| `wan` | the crow, the internet down |
+| `streams` | the first stream |
+| `sonarr`, `radarr`, `lidarr`, `[[sources.imports]]` | the thousandth crate |
+| `backup` | the five hundredth backup, and a year with none overdue |
+| `wan` or `security` | a month with no critical condition |
+
+[collector.md](./collector.md#the-bestiary) says how each is counted. They are kept while the realm
+is off, when nothing is counted, and no wall shows them yet.
 
 ## The accounts
 

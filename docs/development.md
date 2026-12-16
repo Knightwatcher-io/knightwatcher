@@ -23,8 +23,9 @@ collector/           the collector: Python, standard library only (overlay.py re
                      between polls, heartbeat.py sends the usage counts, displays.py reads and
                      counts the server's displays.json, orders.py answers the walls' orders)
   realm/             the realm: file.py the realm file, earn.py the earning rules, pure, whose
-                     numbers tools/realm-sim.py tunes, catalogue.py and shop.py the shop and its
-                     rates, place.py where the knight hangs what it buys
+                     numbers tools/realm-sim.py tunes, bestiary.py the creatures met and the
+                     milestones, pure, catalogue.py and shop.py the shop and its rates, place.py
+                     where the knight hangs what they buy
   sources/           one module per source, and KindSource for the sections read through a kind
   kinds/             one module per kind: the shape of a sort of reading, its facts and events;
                      check.py compiles each [[sources.json]] entry into a provider of its own

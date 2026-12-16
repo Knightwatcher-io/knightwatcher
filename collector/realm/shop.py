@@ -3,7 +3,9 @@ placing, the realm file's writes, and the `realm` section of state.json (docs/st
 
 At each poll, with the realm on:
 
-1. earn.step pays the wage and the bounties for what the poll saw (collector/realm/earn.py);
+1. earn.step pays the wage and the bounties for what the poll saw (collector/realm/earn.py), and
+   bestiary.step takes in the creatures met and the milestones earned
+   (collector/realm/bestiary.py);
 2. each order of the bundled server's orders.json not answered yet is applied, oldest first
    (collector/orders.py), and answered: bought, short, owned, unknown or open. An item the owner
    buys goes to the stores;
@@ -23,13 +25,14 @@ the rates the Economy tab shows. A value of settings.json that config.toml's own
 is dropped, key by key, as the page drops it. settings.json is read again only when it changes.
 
 With the realm off ([realm] enabled = false) nothing is earned, bought or written, and an order is
-answered `off`, in state.json alone. What is owned and where the knight placed it stay in the
-section, from the realm file, which is read again only when it changes; a file that cannot be used
-is left where it is, and the section says nothing of either. With everything open ([realm] open =
-true) earning goes on, the knight does not shop, and an order is answered `open`. The realm file is
-written at most once a minute while only wages accrue, and at once after a purchase, an order
-answered, a placement dropped and the local day's turn, which also writes the day's copy; and on a
-clean stop (close()). A crash loses at most a minute of wages.
+answered `off`, in state.json alone. What is owned, where the knight placed it and the trophies stay
+in the section, from the realm file, which is read again only when it changes; a file that cannot be
+used is left where it is, and the section says nothing of any of them. With everything open ([realm]
+open = true) earning and the milestones go on, the knight does not shop, and an order is answered
+`open`. The realm file is written at most once a minute while only wages and counts accrue, and at
+once after a purchase, an order answered, a placement dropped, a creature met for the first time, a
+trophy earned and the local day's turn, which also writes the day's copy; and on a clean stop
+(close()). A crash loses at most a minute of wages and counts.
 
 Only the loop earns. With once (the command line's --once) the section is written from the file as
 it stands: nothing is earned, bought, answered or written.
@@ -49,8 +52,9 @@ from typing import Any
 from collector import orders as orders_mod
 from collector import schema, text
 from collector.config import check_defaults
+from collector.kinds import kind_of
+from collector.realm import bestiary, earn, place
 from collector.realm import catalogue as catalogue_mod
-from collector.realm import earn, place
 from collector.realm import file as realm_file
 from collector.store import atomic_write, read_small
 
@@ -128,6 +132,72 @@ def rates(config_economy: Mapping[str, Any], shared: Mapping[str, Any]) -> dict[
     return {**PAGE_DEFAULTS, **config_economy, **shared}
 
 
+# The bestiary's sources ----------------------------------------------------------------------
+
+
+# The condition that meets each of four creatures, and the source that raises it.
+RAISED_BY = {
+    "disk_full": "host",
+    "container_unhealthy": "containers",
+    "attack": "security",
+    "wan_down": "wan",
+}
+# The two conditions of level critical.
+CRITICAL = ("attack", "wan_down")
+
+
+def raisers(config: Any, cid: str) -> list[str]:
+    """The sources in use that could raise a condition of RAISED_BY, itself or as a check of
+    [[sources.json]] that borrows it. The host raises disk_full only with a disk to watch."""
+    on = config.sources
+    name = RAISED_BY[cid]
+    own = [name] if name in on and (cid != "disk_full" or on[name]["disks"]) else []
+    return own + [
+        check
+        for check, settings in on.items()
+        if kind_of(check) == "check" and settings["test"] and settings["as"] == cid
+    ]
+
+
+def reach(config: Any) -> dict[str, bool]:
+    """Whether a source in use could bring each milestone (docs/state.md, realm.bestiary)."""
+    on = config.sources
+    can = {cid: bool(raisers(config, cid)) for cid in RAISED_BY}
+    crates = any(kind_of(name) == "imports" for name in on)
+    return {
+        "goblin.1": "security" in on,
+        "stream.1": "streams" in on,
+        "rats.1": can["disk_full"],
+        "ghost.1": can["container_unhealthy"],
+        "troll.1": can["attack"],
+        "crow.1": can["wan_down"],
+        "goblin.100": "security" in on,
+        "flies.1m": "adblock" in on,
+        "crates.1000": crates,
+        "backups.500": "backup" in on,
+        "backups.year": "backup" in on,
+        "watch.100": True,
+        "calm.month": any(can[cid] for cid in CRITICAL),
+    }
+
+
+def look_from_state(state: Mapping[str, Any], poll: earn.Poll, config: Any) -> bestiary.Look:
+    """What the bestiary takes from the state the collector is about to write, beside the Poll."""
+    facts, sources = state.get("facts") or {}, state.get("sources") or {}
+    watching = [name for cid in CRITICAL for name in raisers(config, cid)]
+    return bestiary.Look(
+        at=poll.at,
+        day=poll.day,
+        interval_s=poll.interval_s,
+        conditions=poll.conditions,
+        events=poll.events,
+        streams=poll.streams,
+        blocked=(facts.get("adblock") or {}).get("blocked_today"),
+        last_ok=(facts.get("backup") or {}).get("last_ok"),
+        able=any((sources.get(name) or {}).get("ok") is True for name in watching),
+    )
+
+
 # The shop ------------------------------------------------------------------------------------
 
 
@@ -203,9 +273,11 @@ def section(
     order: Sequence[str],
     off: Sequence[str],
     problem: str | None,
+    book: Mapping[str, Any],
+    reached: Mapping[str, bool],
     admin: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """The `realm` section of state.json for a realm in use."""
+    """The `realm` section of state.json for a realm in use, with book its bestiary."""
     purse = realm["purse"]["crowns"]
     rate = whole_rate(earn.hourly(r, conditions, devices))
     shops = not is_open and r.get("knight_shops", True)
@@ -230,12 +302,18 @@ def section(
         ],
         "admin": copy.deepcopy(admin),
         "problem": problem,
+        "bestiary": bestiary.shown(book, reached),
     }
 
 
 def kept(realm: Mapping[str, Any]) -> dict[str, Any]:
-    """What of a realm the walls draw, on or off: the items owned, and the knight's placements."""
-    return {"owned": owned_items(realm), "knight": copy.deepcopy(realm.get("knight", {}))}
+    """What of a realm the walls draw, on or off: the items owned, the knight's placements and the
+    trophies."""
+    return {
+        "owned": owned_items(realm),
+        "knight": copy.deepcopy(realm.get("knight", {})),
+        "trophies": bestiary.trophies(realm.get("bestiary")),
+    }
 
 
 # The keeper ----------------------------------------------------------------------------------
@@ -477,8 +555,8 @@ class Keeper:
         del self._off[realm_file.ANSWERED_MAX :]
 
     def _read_kept(self, now: dt.datetime) -> dict[str, Any]:
-        """What is owned and where the knight placed it, for the section with the realm off. The
-        file is read and mended in memory alone: nothing is written or set aside."""
+        """What is owned, where the knight placed it and the trophies, for the section with the
+        realm off. The file is read and mended in memory alone: nothing is written or set aside."""
         seen = _signature(self.path)
         if seen != self._kept_seen:
             self._kept_seen = seen
@@ -487,7 +565,7 @@ class Keeper:
             if how not in ("ok", "missing"):
                 log.warning(
                     "realm: off, and the realm file is %s (%s); left as it is, and the walls "
-                    "draw nothing bought",
+                    "draw nothing bought or earned",
                     how,
                     "; ".join(said),
                 )
@@ -558,6 +636,9 @@ class Keeper:
             home.order,
             home.off,
             self.problem,
+            # none yet in a file of 0.7.0 that --once shows as it stands
+            self.realm.get("bestiary") or bestiary.start(now),
+            reach(config),
             self.admin_answer,
         )
 
@@ -573,7 +654,7 @@ class Keeper:
         turned = before is not None and realm["today"]["day"] != before
         if turned:
             log.info("realm: a new day, %s; renown %d", day, earn.renown(realm))
-        changed = False
+        changed = self._keep_bestiary(realm, state, poll, config)
 
         # The owner's orders, oldest first, each once.
         done = {a["id"] for a in realm.get("answered", ())} | self._off_ids
@@ -630,6 +711,23 @@ class Keeper:
         due = self._saved_at is None or abs((now - self._saved_at).total_seconds()) >= WRITE_EVERY_S
         if changed or turned or due:
             self._save(now, day_turned=turned)
+
+    def _keep_bestiary(self, realm: dict[str, Any], state, poll: earn.Poll, config) -> bool:
+        """Takes the poll into the realm's bestiary, and says whether a first meeting or a trophy
+        is to be written at once. A fault in it is logged and leaves the bestiary as it was: the
+        purse does not wait for it."""
+        try:
+            look = look_from_state(state, poll, config)
+            book, met, earned = bestiary.step(realm.get("bestiary"), look)
+        except Exception:
+            log.exception("realm: the bestiary's step failed")
+            return False
+        realm["bestiary"] = book
+        for creature in met:
+            log.info("realm: met the %s for the first time", creature)
+        for milestone in earned:
+            log.info("realm: trophy earned: %s", milestone)
+        return bool(met or earned)
 
     def _place(self, realm, world_name: str, item: str, home: Household, config) -> tuple | None:
         world = self.catalogue.world(world_name)

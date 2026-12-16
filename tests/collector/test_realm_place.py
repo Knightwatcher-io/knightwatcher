@@ -1,6 +1,6 @@
 """Where the knight puts what it buys (collector/realm/place.py): the quiet scenes first, a free
-place, the owner's taking it, `away`, and the same answers as the page's fitsPlace on the medieval
-pack's places.
+place, the owner's taking it, `away`, a trophy place left to the trophies, and the same answers as
+the page's fitsPlace on the medieval pack's places.
 
 tests/collector/fixtures/places.json holds the medieval pack's decor places, a set of decorations'
 boxes and the names web/js/pack.js's fitsPlace says fit each place, written from the page; a change
@@ -49,6 +49,29 @@ class FitsPlaceTest(unittest.TestCase):
         want = {s: {n: vars(p) for n, p in places.items()} for s, places in world.places.items()}
         self.assertEqual({s: p for s, p in want.items() if p}, fixture["places"])
         self.assertEqual(WORLD.places, world.places, "the priced fixture has the shipped places")
+
+
+class TrophyTest(unittest.TestCase):
+    def test_a_trophy_place_takes_nothing_bought_and_a_trophy_is_never_for_sale(self):
+        sheet = {"name": "Sheet", "milestone": "ghost.1", "fits": ["trophy"], "box": [16, 16]}
+        pack = {
+            "id": "kw.medieval",
+            "format": [1, 8],
+            "decorations": {
+                "mug": {"name": "Mug", "fits": ["hang"], "box": [16, 16], "price": 40},
+                "trophy.ghost.1": sheet,
+                "trophy.crow.1": {**sheet, "milestone": "crow.1", "price": 40},
+            },
+            "scenes": {"house": {"decor": {"trophy1": {"kind": "trophy", "w": 32, "h": 40}}}},
+            "worlds": {"world.medieval": {"scenes": {"quiet": ["house"]}}},
+        }
+        cat, said = catalogue.from_packs([pack])
+        self.assertEqual(said, ["kw.medieval/trophy.crow.1: is a trophy and priced, so not sold"])
+        self.assertEqual(cat.prices, {"kw.medieval/mug": 40})
+        world = cat.world("medieval")
+        self.assertEqual(world.places["house"], {"trophy1": Place("trophy", 32, 40)})
+        mug = cat.decorations["kw.medieval/mug"]
+        self.assertIsNone(place.place(world, mug, None, {}), "to the stores")
 
 
 class PlaceTest(unittest.TestCase):

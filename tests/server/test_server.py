@@ -422,6 +422,13 @@ class SettingsApiTest(ServerCase):
         self.assertEqual(self.s.put({"look": {"tabard": "teal"}})[2]["keep"], keep)
         self.assertEqual(self.s.put({"keep": {}})[2]["keep"], {})
 
+    def test_six_trophies_placed_and_one_away_are_taken_as_they_are(self):
+        ids = ("goblin.1", "ghost.1", "stream.1", "rats.1", "crow.1", "goblin.100")
+        hung = {f"trophy{i}": f"kw.medieval/trophy.{mid}" for i, mid in enumerate(ids, 1)}
+        world = {"placed": {"house": hung}, "away": ["kw.medieval/trophy.troll.1"]}
+        status, _, body = self.s.put({"v": 1, "keep": {"medieval": world}})
+        self.assertEqual((status, body["keep"]), (200, {"medieval": world}))
+
     def test_a_keep_out_of_form_is_refused_with_every_problem(self):
         horn, shield = "kw.medieval/horn", "kw.medieval/shield"
         many = {f"kw.example/world.w{i}": {} for i in range(17)}

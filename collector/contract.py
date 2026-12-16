@@ -9,6 +9,7 @@ from typing import Any
 from collector import SCHEMA, text
 from collector.config import CONDITION_IDS, DEFAULT_TABLES, LONG_NAME, check_defaults
 from collector.kinds.streams import NAME_MAX, SESSION_KEYS, SESSIONS_MAX
+from collector.realm import bestiary
 
 LEVELS = {"critical", "warning", "work", "quiet", "sleep"}
 EVENT_TYPES = {"ad_blocked", "ip_banned", "import", "backup_done"}
@@ -67,8 +68,10 @@ STRAIN_RESOURCES = ("cpu", "memory")
 # most characters a long name the realm writes may have (collector/realm/shop.py).
 REALM_KEYS = {
     "on", "open", "purse", "earned", "rate", "ledger", "renown", "owned", "knight", "wish",
-    "today", "orders", "admin", "problem",
+    "today", "orders", "admin", "problem", "bestiary", "trophies",
 }  # fmt: skip
+# What the off form has beside `on` and `orders`, the three together or not at all.
+REALM_KEPT = {"owned", "knight", "trophies"}
 REALM_RESULTS = ("bought", "short", "owned", "unknown", "off", "open")
 REALM_ORDERS_MAX = 8
 REALM_LONG_MAX = 80
@@ -446,22 +449,89 @@ def _realm_knight(knight: Any) -> list[str]:
     return [] if ok else ["realm.knight is not placements of long names by world, scene and place"]
 
 
+def _realm_bestiary(b: Any, trophies: Any) -> list[str]:
+    """Check realm.bestiary: the creatures met, in the bestiary's order, and the milestones ahead,
+    in theirs, none of them earned."""
+    if (
+        not isinstance(b, dict)
+        or set(b) != {"since", "met", "ahead"}
+        or not _ts(b["since"])
+        or not isinstance(b["met"], list)
+        or not isinstance(b["ahead"], list)
+    ):
+        return ["realm.bestiary is not an object of since, met and ahead"]
+    p: list[str] = []
+    order = -1
+    for i, m in enumerate(b["met"]):
+        if (
+            not isinstance(m, dict)
+            or set(m) != {"id", "first", "count"}
+            or m["id"] not in bestiary.CREATURES[order + 1 :]
+            or not _ts(m["first"])
+            or not _whole(m["count"], 1, bestiary.MOST)
+        ):
+            p.append(f"realm.bestiary.met[{i}] is not a creature met, when first and how often")
+        else:
+            order = bestiary.CREATURES.index(m["id"])
+    ids = list(bestiary.FIGURES)
+    order = -1
+    for i, a in enumerate(b["ahead"]):
+        if (
+            not isinstance(a, dict)
+            or set(a) != {"id", "have", "of", "reach"}
+            or a["id"] not in ids[order + 1 :]
+            or not _whole(a["of"], 1, bestiary.MOST)
+            or a["of"] != bestiary.FIGURES[a["id"]]
+            or not _whole(a["have"], 0, a["of"] - 1)
+            or not isinstance(a["reach"], bool)
+        ):
+            p.append(
+                f"realm.bestiary.ahead[{i}] is not a milestone ahead, how far and whether in reach"
+            )
+        else:
+            order = ids.index(a["id"])
+    given = trophies if isinstance(trophies, list) else []
+    earned = [t.get("id") for t in given if isinstance(t, dict)]
+    if any(isinstance(a, dict) and a.get("id") in earned for a in b["ahead"]):
+        p.append("realm.bestiary lists a milestone that is earned")
+    return p
+
+
+def _realm_trophies(trophies: Any) -> list[str]:
+    most = len(bestiary.MILESTONES)
+    if not isinstance(trophies, list) or len(trophies) > most:
+        return [f"realm.trophies is not a list of at most {most}"]
+    p = [
+        f"realm.trophies[{i}] is not a milestone and when it was earned"
+        for i, t in enumerate(trophies)
+        if not isinstance(t, dict)
+        or set(t) != {"id", "at"}
+        or not bestiary.is_milestone(t["id"])
+        or not _ts(t["at"])
+    ]
+    if not p and len({t["id"] for t in trophies}) != len(trophies):
+        p.append("realm.trophies lists a milestone twice")
+    return p
+
+
 def _realm(r: Any) -> list[str]:
-    """Check `realm`, the knight's purse and shop: off, with what is owned and the knight's
-    placements where the realm file gives them; on with every field; or on with the file left
+    """Check `realm`, the knight's purse and shop: off, with what is owned, the knight's placements
+    and the trophies where the realm file gives them; on with every field; or on with the file left
     alone (on, open, problem and admin alone)."""
     if not isinstance(r, dict) or not isinstance(r.get("on"), bool):
         return ["realm is not an object with on, true or false"]
     p: list[str] = []
     if not r["on"]:
-        if set(r) - {"on", "orders", "owned", "knight"}:
-            p.append("realm is off and has a key other than on, orders, owned and knight")
-        if ("owned" in r) != ("knight" in r):
-            p.append("realm is off and gives one of owned and knight without the other")
+        if set(r) - {"on", "orders"} - REALM_KEPT:
+            p.append("realm is off and has a key other than on, orders, owned, knight and trophies")
+        if 0 < len(REALM_KEPT & set(r)) < len(REALM_KEPT):
+            p.append("realm is off and gives owned, knight and trophies in part")
         if "owned" in r:
             p += _realm_owned(r["owned"])
         if "knight" in r:
             p += _realm_knight(r["knight"])
+        if "trophies" in r:
+            p += _realm_trophies(r["trophies"])
         if "orders" in r:
             p += _realm_orders(r["orders"])
         return p
@@ -518,6 +588,8 @@ def _realm(r: Any) -> list[str]:
         p.append("realm.today is not an object of crowns and the wages among them")
     p += _realm_orders(r["orders"])
     p += _realm_admin(r["admin"])
+    p += _realm_bestiary(r["bestiary"], r["trophies"])
+    p += _realm_trophies(r["trophies"])
     if r["problem"] is not None and not _text(r["problem"], 200):
         p.append("realm.problem is not null or text of 1 to 200")
     return p
@@ -562,6 +634,11 @@ def validate(state: Any) -> list[str]:
         d = c.get("detail")
         if not isinstance(d, str) or len(d) > text.DETAIL_MAX:
             p.append(f"{w}.detail is longer than {text.DETAIL_MAX}")
+        if "fifths" in c:
+            if cid != "disk_full":
+                p.append(f"{w}.fifths is on a condition that is not disk_full")
+            elif not _whole(c["fifths"], 1, 5):
+                p.append(f"{w}.fifths is not a whole number from 1 to 5")
     ids = [c.get("id") for c in conditions if isinstance(c, dict)]
     if len(ids) != len(set(ids)):
         p.append("conditions lists an id twice")

@@ -638,6 +638,27 @@ class EachConditionTest(unittest.TestCase):
         self.assertEqual(ids(out), ["disk_full"])
         self.assertEqual(out[0]["detail"], "/data at 91% · 640 GB free")
 
+    def test_disk_full_says_how_many_fifths_of_the_way_to_full_the_fullest_disk_has_come(self):
+        def full(pct, threshold=90.0):
+            disks = [{"mount": m, "pct": p, "free_gb": 64} for m, p in (("/a", 3.0), ("/b", pct))]
+            h = Harness({"conditions": {"disk_full": {"pct": threshold}}})
+            return h, h.poll(host=host(disks=disks))
+
+        self.assertEqual(full(89.9)[1], [])
+        for pct, want in (
+            (90.0, 1), (91.9, 1), (92.0, 2), (94.0, 3), (96.0, 4), (97.9, 4), (98.0, 5), (100.0, 5),
+        ):  # fmt: skip
+            self.assertEqual(full(pct)[1][0]["fifths"], want, pct)
+        self.assertEqual(full(100.0, 100.0)[1][0]["fifths"], 5)
+        for pct, want in ((0.5, 1), (20.3, 1), (20.4, 2), (40.3, 3), (60.2, 4), (80.1, 5)):
+            self.assertEqual(full(pct, 0.5)[1][0]["fifths"], want, pct)
+        # held through a failed read, and below the threshold until it clears, with its words
+        h, out = full(95.0)
+        room = [{"mount": "/b", "pct": 40.0, "free_gb": 640}]
+        for reading in (None, host(disks=room)):
+            held = h.poll(host=reading)[0]
+            self.assertEqual((held["fifths"], held["detail"]), (3, out[0]["detail"]))
+
     def test_backup_overdue_after_thirty_hours(self):
         h = Harness()
         last = T0 - dt.timedelta(hours=29)

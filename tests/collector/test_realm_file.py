@@ -1,7 +1,8 @@
 """The realm file (collector/realm/file.py): read and written, unknown keys kept, a newer version
 left alone, a damaged file set aside and the day's copy used, the 1 MiB cap, and a field out of
-range mended. Every figure, name and time here is invented."""
+range mended, the bestiary's section among them. Every figure, name and time here is invented."""
 
+import copy
 import datetime as dt
 import json
 import os
@@ -52,6 +53,33 @@ def realm(**over) -> dict:
     }
     out.update(over)
     return out
+
+
+# The same realm's bestiary. realm() has none, as a file written by 0.7.0.
+BESTIARY = {
+    "since": "2026-12-20T18:00:04Z",
+    "last": "2026-12-23T14:20:31Z",
+    "met": {
+        "goblin": {"first": "2026-12-20T19:02:31Z", "count": 14},
+        "fly": {"first": "2026-12-20T18:00:14Z", "count": 41873},
+        "ghost": {"first": "2026-12-22T03:11:50Z", "count": 2, "up": False, "gone_s": 600},
+    },
+    "flies": 1204,
+    "counts": {"crates": 21, "backups": 3},
+    "streaks": {"watch": 2, "calm": 2, "backup": 2},
+    "day": {
+        "day": "2026-12-23",
+        "whole": True,
+        "able": True,
+        "calm": True,
+        "backup": True,
+        "overdue": False,
+    },
+    "trophies": [
+        {"id": "goblin.1", "at": "2026-12-20T19:02:31Z"},
+        {"id": "ghost.1", "at": "2026-12-22T03:11:50Z"},
+    ],
+}
 
 
 class Folder(unittest.TestCase):
@@ -131,6 +159,144 @@ class ReadTest(Folder):
         got, how, _ = realm_file.parse(realm_file.dump(realm(v=2)), T0)
         self.assertEqual((got, how), (None, "newer"))
         self.assertEqual(realm_file.check(realm(v=2)), ["v is not 1"])
+
+
+class BestiaryTest(Folder):
+    """The section in the file: mended part by part, and never the purse's trouble."""
+
+    def read(self, book) -> tuple[dict, list[str]]:
+        """The realm read with book for its bestiary, the rest of it untouched; and the lines."""
+        given = realm(bestiary=book)
+        got, how, said = realm_file.parse(json.dumps(given).encode(), T0)
+        self.assertEqual(how, "ok")
+        self.assertEqual({k: v for k, v in got.items() if k != "bestiary"}, realm())
+        self.assertEqual(realm_file.check(given), said, "a restore is refused with the same lines")
+        realm_file.dump(got)
+        return got.get("bestiary"), said
+
+    def test_the_section_reads_back_the_same_and_a_file_without_one_is_whole(self):
+        path = self.write(realm_file.FILE, realm(bestiary=BESTIARY))
+        self.assertEqual(realm_file.read(path, T0), (realm(bestiary=BESTIARY), "ok", []))
+        self.assertEqual(self.read(BESTIARY), (BESTIARY, []))
+        # as 0.7.0 writes it
+        self.assertEqual(realm_file.parse(realm_file.dump(realm()), T0), (realm(), "ok", []))
+        self.assertNotIn("bestiary", realm_file.empty(T0))
+
+    def test_keys_it_does_not_know_are_kept(self):
+        book = copy.deepcopy(BESTIARY)
+        book["wolves"] = [1]
+        book["counts"]["feasts"] = 4
+        book["met"]["ghost"]["name"] = "Old Tom"
+        self.assertEqual(self.read(book), (book, []))
+
+    def test_each_part_out_of_form_is_mended_alone_and_named(self):
+        ghost, day = BESTIARY["met"]["ghost"], BESTIARY["day"]
+
+        def put(path, value):
+            return lambda b: path(b).update(value)
+
+        met, counts, streaks = ((lambda b, k=k: b[k]) for k in ("met", "counts", "streaks"))
+        whole = "is not a whole number from 0"
+        for change, line, after in (
+            (put(met, {"wolf": ghost}), "bestiary.met.wolf is not a creature met", {}),
+            *(
+                (
+                    put(met, {"ghost": bad}),
+                    "bestiary.met.ghost is not a creature met",
+                    {"met": {k: v for k, v in BESTIARY["met"].items() if k != "ghost"}},
+                )
+                for bad in (
+                    None,
+                    {**ghost, "first": "2026-13-41T03:11:50Z"},
+                    {**ghost, "count": 0},
+                    {**ghost, "count": 10**15 + 1},
+                    {**ghost, "up": 1},
+                    {**ghost, "gone_s": 601},
+                    {"first": ghost["first"], "count": 2},
+                )
+            ),
+            *(
+                (
+                    put(counts, {"crates": bad}),
+                    f"bestiary.counts.crates {whole}",
+                    {"counts": {"crates": 0, "backups": 3}},
+                )
+                for bad in (-1, 1.5, "21", True, None, 10**15 + 1)
+            ),
+            (
+                put(streaks, {"calm": -2}),
+                f"bestiary.streaks.calm {whole}",
+                {"streaks": {"watch": 2, "calm": 0, "backup": 2}},
+            ),
+            *(
+                (
+                    lambda b, v=bad: b.update(flies=v),
+                    "bestiary.flies is not null or a whole number from 0",
+                    {"flies": None},
+                )
+                for bad in (-1, "1204", False)
+            ),
+            *(
+                (
+                    lambda b, v=bad: b.update(day=v),
+                    "bestiary.day is not a day watched",
+                    {"day": None},
+                )
+                for bad in (
+                    None,
+                    [],
+                    {**day, "day": "2026-02-30"},
+                    {**day, "calm": "yes"},
+                    {"day": 1},
+                )
+            ),
+            *(
+                (
+                    lambda b, v=bad: b["trophies"].append(v),
+                    "bestiary.trophies[2] is not a milestone and when",
+                    {},
+                )
+                for bad in (
+                    "troll.1",
+                    {"id": ["troll.1"], "at": "2026-12-22T03:11:50Z"},
+                    {"id": "wolf.1", "at": "2026-12-22T03:11:50Z"},
+                    {"id": "troll.1"},
+                    {"id": "goblin.1", "at": "2026-12-22T03:11:50Z"},
+                )
+            ),
+            (lambda b: b.update(met=[]), "bestiary.met is not the creatures met", {"met": {}}),
+            (lambda b: b.pop("trophies"), "bestiary.trophies is not a list", {"trophies": []}),
+        ):
+            book = copy.deepcopy(BESTIARY)
+            change(book)
+            with self.subTest(line=line, book=book):
+                got, said = self.read(book)
+                self.assertEqual(said, [line])
+                self.assertEqual({"day": None, **got}, {**BESTIARY, **after})
+
+    def test_one_beyond_use_starts_again_and_the_purse_stands(self):
+        deep = []
+        for _ in range(400):
+            deep = [deep]
+        for book in (
+            None,
+            [],
+            "x",
+            7,
+            {},
+            {**BESTIARY, "since": None},
+            {**BESTIARY, "last": "yesterday"},
+            {**BESTIARY, "last": "2026-02-30T10:00:00Z"},
+            # what could not be written again, and would keep the purse from the disk
+            {**BESTIARY, "wolves": "\ud800"},
+            {**BESTIARY, "\ud800": 1},
+            {**BESTIARY, "wolves": deep},
+        ):
+            self.assertEqual(
+                self.read(book),
+                (None, ["bestiary is not as the bestiary keeps it, so it starts again"]),
+                str(book)[:60],
+            )
 
 
 class AdminFileTest(unittest.TestCase):

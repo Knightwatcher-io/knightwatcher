@@ -6,11 +6,11 @@ collector's packs folder (<out>/packs/index.json, served as data/packs/) names. 
 once as the collector starts: a new image, or a pack added to or taken from the packs folder,
 takes effect at the next start. A price is a whole number from 1 to 999,999, given by a pack of
 format 1.7 or later; a pack before 1.7 sells nothing, and neither does a decoration its own world
-gives away (its preset's keep.free).
+gives away (its preset's keep.free) or that is a trophy (it fits a `trophy` place).
 
 A downloaded pack is read by the page's rules (web/js/knight.js, fetchPacks, and pack.js,
 gather): an index of at most 16 KiB naming at most 32 files, each a plain pack file's name of at
-most 64 characters listed once, each file at most 512 KiB and never through a link. Of two packs
+most 64 characters listed once, each file at most 1 MiB and never through a link. Of two packs
 with one id, the higher version is read, and the shipped one where the versions are equal; at
 most 32 packs are read in all. The collector, with the standard library alone, cannot check a
 signature, so a downloaded pack's prices are read unchecked: a wall refuses a pack whose
@@ -48,11 +48,11 @@ DECOR_FORMAT = (1, 6)
 PRICE_FORMAT = (1, 7)
 # The page's json step takes no number of a million or more, so no pack can price higher.
 PRICE_MAX = 999_999
-# The most of a pack file that is read: the packs' own limit is 512 KiB, and a shipped file is
-# read to twice that, so that the shipped packs are never left out by a near miss.
-PACK_MAX = 1024 * 1024
+# The most of a pack file that is read: a downloaded pack may be 1 MiB, and a shipped file is read
+# to twice that, so that the shipped packs are never left out by a near miss.
+PACK_MAX = 2 * 1024 * 1024
 # A downloaded pack and its index, as the page fetches them (web/js/knight.js, INDEX).
-DOWNLOADED_MAX = 512 * 1024
+DOWNLOADED_MAX = 1024 * 1024
 INDEX_MAX = 16 * 1024
 INDEX_FILES = 32
 INDEX_NAME = 64
@@ -60,7 +60,8 @@ PACK_FILE = re.compile(r"[a-z0-9](?:[a-z0-9_-]|\.(?!\.))*\.pack\.json")
 VERSION = re.compile(r"(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})")
 # The most packs read at once (web/js/pack.js, LIMITS.packs).
 PACKS_MAX = 32
-KINDS = ("hang", "surface", "floor")
+# The kinds of decor place. A trophy place takes a trophy alone, which is earned and never sold.
+KINDS = ("hang", "surface", "floor", "trophy")
 
 
 @dataclass(frozen=True)
@@ -184,7 +185,9 @@ def from_packs(packs: list[dict]) -> tuple[Catalogue, list[str]]:
             price = d.get("price")
             if price is None or fmt < PRICE_FORMAT:
                 continue
-            if not _whole(price, 1, PRICE_MAX):
+            if "trophy" in dec.fits:
+                said.append(f"{long}: is a trophy and priced, so not sold")
+            elif not _whole(price, 1, PRICE_MAX):
                 said.append(f"{long}: price is not a whole number from 1 to {PRICE_MAX:,}")
             elif did in free_here:
                 said.append(f"{long}: priced and free in a world of its pack, so not sold")

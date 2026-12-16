@@ -1,7 +1,7 @@
 """The knight's shopping and the realm at each poll (collector/realm/shop.py): the wish list's rule,
 the head only, waiting during a fault, one a poll, knight_shops off, everything open, the stores
 when nothing fits, the household's rates and wish list from settings.json, the realm file's
-writes, and the section state.json carries.
+writes, the bestiary built after the earning, and the section state.json carries.
 
 The shop is the priced fixture pack of tests/collector/fixtures/realm/, at the first shop's prices,
 which the shipped kw.medieval gives too; a downloaded pack sells as well, read from the packs folder
@@ -15,8 +15,10 @@ import tempfile
 import unittest
 import unittest.mock
 
+from test_realm_file import BESTIARY
+
 from collector import contract
-from collector.realm import catalogue, earn, shop
+from collector.realm import bestiary, catalogue, earn, shop
 from collector.realm import file as realm_file
 from kw_helpers import make_config
 
@@ -37,7 +39,7 @@ HUNG = {
     ],
     "knight": {"medieval": {"camp": {"decor2": TANKARD}}},
 }
-SHOWN = {"on": False, "owned": [TANKARD, BIRDCAGE], "knight": HUNG["knight"]}
+SHOWN = {"on": False, "owned": [TANKARD, BIRDCAGE], "knight": HUNG["knight"], "trophies": []}
 
 
 class WishListTest(unittest.TestCase):
@@ -124,13 +126,18 @@ class Harness(unittest.TestCase):
         # a new modification time, whatever the file system's resolution
         os.utime(path, ns=(0, int(self.at.timestamp() * 1e9) + len(json.dumps(sections))))
 
-    def poll(self, after_s=10, conditions=(), events=(), devices=0) -> dict:
+    def poll(self, after_s=10, conditions=(), events=(), devices=0, sources=None, **facts) -> dict:
         self.at += dt.timedelta(seconds=after_s)
         state = {
             "interval_s": 10,
             "conditions": list(conditions),
             "events": list(events),
-            "facts": {"devices": {"list": [{}] * devices} if devices else None, "streams": None},
+            "facts": {
+                "devices": {"list": [{}] * devices} if devices else None,
+                "streams": None,
+                **facts,
+            },
+            "sources": sources or {},
         }
         section = self.keeper.step(state, self.at, self.config)
         problems = contract._realm(section)
@@ -299,7 +306,7 @@ class EarningTest(Harness):
             self.assertEqual(len(reads), 1, "read once while the file stands")
             # replaced by hand: read again
             self.seed(412)
-            self.assertEqual(self.poll(), {"on": False, "owned": [], "knight": {}})
+            self.assertEqual(self.poll(), {"on": False, "owned": [], "knight": {}, "trophies": []})
             self.poll()
             self.assertEqual(len(reads), 2)
         os.remove(os.path.join(self.var, realm_file.FILE))
@@ -315,7 +322,8 @@ class EarningTest(Harness):
         purse = s["purse"]
         self.off()
         # at once, on the first poll with it off
-        self.assertEqual(self.poll(), {"on": False, "owned": s["owned"], "knight": s["knight"]})
+        kept = {k: s[k] for k in ("owned", "knight", "trophies")}
+        self.assertEqual(self.poll(), {"on": False, **kept})
         before = self.stat()
         for _ in range(3):
             self.poll(after_s=600, events=[IP_BANNED])
@@ -380,6 +388,168 @@ class EarningTest(Harness):
         self.assertEqual(s["renown"], {"score": 32, "days": 3, "fixes": 2})
         self.assertEqual(set(s), contract.REALM_KEYS)
         self.assertIsNone(s["admin"])
+
+
+class BestiaryTest(Harness):
+    """The bestiary at each poll: after the earning, in the realm file, and in the section."""
+
+    def setUp(self):
+        super().setUp()
+        self.settings(economy={"knight_shops": False})
+
+    def ban(self, n=1) -> dict:
+        """n bans raised at the next poll, ten seconds on."""
+        at = text_iso(self.at + dt.timedelta(seconds=10))
+        return {"seq": 1, "type": "ip_banned", "at": at, "count": n, "text": ""}
+
+    def book(self) -> dict:
+        return self.realm_on_disk()["bestiary"]
+
+    def test_a_file_of_0_7_0_starts_the_section_at_the_first_poll_and_earns_as_before(self):
+        self.seed(50, earned=90, renown={"days": 3, "fixes": 2}, **HUNG)
+        self.assertNotIn("bestiary", self.realm_on_disk())
+        s = self.poll(conditions=[UNWELL], streams={"count": 1})
+        book = self.book()
+        self.assertEqual((book["since"], book["last"]), (text_iso(self.at),) * 2)
+        self.assertFalse(book["day"]["whole"])
+        # a condition up already is met then, and so is a stream playing; nothing earlier counts
+        self.assertEqual(
+            s["bestiary"]["met"], [{"id": "ghost", "first": text_iso(self.at), "count": 1}]
+        )
+        self.assertEqual([t["id"] for t in s["trophies"]], ["stream.1", "ghost.1"])
+        self.assertEqual(len(s["bestiary"]["ahead"]), 11)
+        self.assertEqual(book["streaks"], {"watch": 0, "calm": 0, "backup": 0})
+        self.assertEqual((s["purse"], s["earned"], s["renown"]["days"]), (50, 90, 3))
+
+    def test_a_first_meeting_and_a_trophy_are_written_at_once_and_a_count_waits(self):
+        self.poll()
+        self.assertEqual(self.book()["met"], {})
+        with self.assertLogs("collector", "INFO") as said:
+            self.poll(events=[self.ban()])
+        self.assertEqual(self.book()["met"]["goblin"]["count"], 1)
+        self.assertEqual(self.book()["trophies"], [{"id": "goblin.1", "at": text_iso(self.at)}])
+        lines = [line.split(":", 2)[2] for line in said.output]
+        self.assertIn("realm: met the goblin for the first time", lines)
+        self.assertIn("realm: trophy earned: goblin.1", lines)
+        for _ in range(5):
+            s = self.poll(events=[self.ban()])
+        self.assertEqual(s["bestiary"]["met"][0]["count"], 6, "in the section at once")
+        self.assertEqual(self.book()["met"]["goblin"]["count"], 1, "and on disk within a minute")
+        self.poll()
+        self.assertEqual(self.book()["met"]["goblin"]["count"], 6)
+        # a fly met earns nothing, and is written all the same
+        self.poll(adblock={"blocked_today": 10})
+        self.poll(adblock={"blocked_today": 12})
+        self.assertEqual(self.book()["met"]["fly"], {"first": text_iso(self.at), "count": 2})
+
+    def test_what_it_takes_from_the_state(self):
+        self.config = self.make(
+            {
+                "sources": {
+                    "wan": {},
+                    "json": [
+                        check("line", "wan_down"),
+                        check("raid", "disk_full"),
+                        {
+                            "name": "sun",
+                            "url": "http://192.0.2.7/",
+                            "path": "$.w",
+                            "show": "{value}W",
+                        },
+                    ],
+                }
+            }
+        )
+        ok = {"ok": True, "at": "2026-12-23T18:00:00Z", "error": ""}
+        failed = {**ok, "ok": False, "error": "HTTP 500"}
+        for sources, able in (
+            ({}, False),
+            ({"wan": failed, "json:raid": ok, "json:sun": ok}, False),
+            ({"wan": failed, "json:line": ok}, True),
+        ):
+            self.keeper.realm = None
+            self.seed(0)
+            self.poll(sources=sources, backup={"last_ok": "2026-12-23T03:12:00Z", "age_h": 14.8})
+            self.assertEqual(self.book()["day"]["able"], able, sources)
+            self.assertTrue(self.book()["day"]["backup"])
+        self.poll(after_s=60, sources={"wan": ok}, backup={"last_ok": None, "age_h": None})
+        self.assertTrue(self.book()["day"]["backup"], "once is enough for the day")
+
+    def test_the_milestones_in_reach_are_those_a_source_in_use_could_bring(self):
+        lidarr = {"name": "songs", "from": "lidarr", "url": "http://192.0.2.7/"}
+        env = {f"KW_{n}_API_KEY": "0" * 8 for n in ("SONARR", "TAUTULLI", "LIDARR")}
+        env |= {"KW_ADGUARD_USERNAME": "robin", "KW_ADGUARD_PASSWORD": "0" * 8}
+        sun = {"name": "sun", "url": "http://192.0.2.7/", "path": "$.w", "show": "{value}W"}
+        always = {"watch.100"}
+        for sources, want in (
+            ({}, set()),
+            ({"security": {}}, {"goblin.1", "goblin.100", "troll.1", "calm.month"}),
+            ({"wan": {}}, {"crow.1", "calm.month"}),
+            ({"containers": {"url": "http://192.0.2.7/"}}, {"ghost.1"}),
+            ({"host": {"disks": []}}, set()),
+            ({"host": {"disks": [{"path": "/host/data", "mount": "/data"}]}}, {"rats.1"}),
+            ({"json": [check("raid", "disk_full")]}, {"rats.1"}),
+            ({"json": [check("pod", "container_unhealthy")]}, {"ghost.1"}),
+            ({"json": [check("hits", "attack")]}, {"troll.1", "calm.month"}),
+            ({"json": [check("line", "wan_down")]}, {"crow.1", "calm.month"}),
+            ({"json": [check("tapes", "backup_overdue")]}, set()),
+            ({"json": [sun]}, set()),
+            ({"streams": {"url": "http://192.0.2.7/"}}, {"stream.1"}),
+            ({"adblock": {"url": "http://192.0.2.7/"}}, {"flies.1m"}),
+            ({"sonarr": {"url": "http://192.0.2.7/"}}, {"crates.1000"}),
+            ({"imports": [lidarr]}, {"crates.1000"}),
+            ({"backup": {}}, {"backups.500", "backups.year"}),
+        ):
+            got = shop.reach(make_config({"sources": sources}, env))
+            self.assertEqual(list(got), list(bestiary.FIGURES))
+            self.assertEqual({m for m, r in got.items() if r}, always | want, sources)
+
+    def test_a_fault_in_the_bestiary_costs_the_purse_nothing(self):
+        self.settings(economy={"knight_shops": False, "wage": 360, "device_wage": 0})
+        self.seed(10, bestiary=BESTIARY)
+        self.poll()
+        with (
+            unittest.mock.patch.object(bestiary, "step", side_effect=KeyError("met")),
+            self.assertLogs("collector", "ERROR") as said,
+        ):
+            s = self.poll()
+        self.assertEqual(len(said.output), 1)
+        self.assertEqual(s["purse"], 11, "ten seconds at 360 an hour")
+        self.assertEqual(s["trophies"], BESTIARY["trophies"])
+        # and a section broken on disk starts again, with the purse read as it stands
+        self.keeper.close(self.at)
+        self.seed(10, bestiary={"since": 4})
+        self.keeper = shop.Keeper(self.var, self.out, self.server, catalogue=CAT)
+        s = self.poll()
+        self.assertEqual((s["purse"], s["problem"], s["trophies"]), (10, None, []))
+        self.assertEqual(os.listdir(self.var), [realm_file.FILE], "not set aside")
+
+    def test_a_restart_in_a_spell_and_the_realm_off_for_a_while(self):
+        self.poll(conditions=[UNWELL])
+        self.keeper.close(self.at)
+        self.keeper = shop.Keeper(self.var, self.out, self.server, catalogue=CAT)
+        for _ in range(18):  # the container has to be unwell for three minutes again
+            self.poll()
+        s = self.poll(conditions=[UNWELL])
+        self.assertEqual(s["bestiary"]["met"][0]["count"], 1)
+        self.config = self.make({"realm": {"enabled": False}})
+        off = self.poll(events=[self.ban()])
+        self.assertEqual(off["trophies"], s["trophies"])
+        book = self.book()
+        self.poll(after_s=3600, conditions=[UNWELL])
+        self.assertEqual(self.book(), book, "nothing is counted")
+        self.config = self.make({})
+        s = self.poll(conditions=[UNWELL])
+        self.assertEqual([(m["id"], m["count"]) for m in s["bestiary"]["met"]], [("ghost", 1)])
+        self.assertFalse(self.book()["day"]["whole"], "a gap")
+
+    def test_once_shows_a_file_without_the_section_as_one_with_nothing_in_it(self):
+        self.seed(412)
+        self.keeper = shop.Keeper(self.var, self.out, self.server, catalogue=CAT, once=True)
+        s = self.poll(conditions=[UNWELL])
+        self.assertEqual((s["bestiary"]["met"], s["trophies"]), ([], []))
+        self.assertEqual(len(s["bestiary"]["ahead"]), 13)
+        self.assertNotIn("bestiary", self.realm_on_disk())
 
 
 class AdminTest(Harness):
@@ -448,6 +618,39 @@ class AdminTest(Harness):
             },
         )
 
+    def test_the_trophies_go_with_a_reset_and_come_and_go_with_a_restore(self):
+        self.settings(economy={"knight_shops": False})
+        ids = [t["id"] for t in BESTIARY["trophies"]]
+
+        def shown(s) -> list[str]:
+            return [t["id"] for t in s["trophies"]]
+
+        self.seed(10, bestiary=BESTIARY)
+        self.assertEqual(shown(self.poll()), ids)
+        self.act("reset")
+        s = self.poll()
+        self.assertEqual((s["trophies"], s["bestiary"]["met"]), ([], []))
+        self.assertEqual(s["bestiary"]["since"], text_iso(self.at))
+        kept = self.previous()
+        self.assertEqual([t["id"] for t in kept["bestiary"]["trophies"]], ids)
+        # the file before, restored by hand, brings them back, its old `last` a gap
+        kept["bestiary"]["last"] = kept["bestiary"]["since"]
+        self.act("restore", kept, oid="a" * 32)
+        s = self.poll()
+        self.assertEqual(shown(s), ids)
+        self.assertEqual(s["bestiary"]["met"][0]["count"], 14)
+        self.assertEqual(self.realm_on_disk()["bestiary"]["streaks"]["watch"], 0)
+        # a file of 0.7.0 has none, so they go; one with a bad trophy is refused by name
+        self.act("restore", realm_file.empty(T0), oid="b" * 32)
+        self.assertEqual(shown(self.poll()), [])
+        self.assertEqual([t["id"] for t in self.previous()["bestiary"]["trophies"]], ids)
+        bad = {**kept, "bestiary": {**BESTIARY, "trophies": [{"id": "wolf.1"}]}}
+        self.act("restore", bad, oid="e" * 32)
+        self.assertEqual(
+            self.poll()["admin"]["reason"],
+            "the realm file was refused: bestiary.trophies[0] is not a milestone and when",
+        )
+
     def test_an_action_replaces_a_newer_file_and_waits_while_the_realm_is_off(self):
         self.seed(10, v=2)
         self.assertEqual(self.poll()["problem"], realm_file.NEWER)
@@ -474,6 +677,19 @@ class AdminTest(Harness):
 
 def text_iso(t):
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def check(name: str, borrows: str) -> dict:
+    """An entry of [[sources.json]] that borrows a condition."""
+    return {
+        "name": name,
+        "url": "http://192.0.2.7/",
+        "path": "$.state",
+        "test": "equals",
+        "value": "down",
+        "headline": name.upper(),
+        "as": borrows,
+    }
 
 
 def extra_pack(pid="kw.extra", version="1.0.0", price=75, **more) -> dict:
@@ -564,8 +780,11 @@ class DownloadedPacksTest(unittest.TestCase):
         self.assertIn("at most 32 are read", said[0])
         self.put("index.json", json.dumps({"packs": ["extra.pack.json"], "pad": "x" * 16 * 1024}))
         self.assertEqual(self.read()[0].prices, PRICES)
-        big = extra_pack(pad="x" * 512 * 1024)
-        self.put("big.pack.json", big)
+        # a pack may be 1 MiB
+        self.index("big.pack.json")
+        self.put("big.pack.json", extra_pack(pad="x" * 1000 * 1024))
+        self.assertEqual(self.read()[0].prices, {**PRICES, "kw.extra/lantern": 75})
+        self.put("big.pack.json", extra_pack(pad="x" * 1024 * 1024))
         os.symlink(
             os.path.join(self.packs, "extra.pack.json"), os.path.join(self.packs, "link.pack.json")
         )

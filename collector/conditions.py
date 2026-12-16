@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import math
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -233,6 +234,17 @@ def _named(name: str, word: str) -> str:
 
 def _pct(value: float) -> str:
     return f"{value:.0f}%"
+
+
+def disk_fifths(used: float, threshold: float) -> int:
+    """How many fifths of the way from the threshold to a full disk a disk has come, the one it is
+    in counted: 1 at the threshold, 5 from the last fifth and wherever the threshold is 100. At 90:
+    92 is 2, 94 is 3, 96 is 4 and 98 is 5."""
+    if threshold >= 100:
+        return 5
+    # rounded, so that a disk exactly at the start of a fifth is in it
+    come = math.floor(round(5 * (used - threshold) / (100 - threshold), 9))
+    return min(5, max(1, 1 + come))
 
 
 def _pairs_said(pairs: list[tuple[str, Pair]]) -> str:
@@ -822,6 +834,9 @@ class Conditions:
             if cid == "device_down":
                 # Where the page finds the devices: their positions in facts.devices.list.
                 entry["devices"] = [d["index"] for d in shown.context]
+            if cid == "disk_full":
+                pct = self.config.conditions["disk_full"]["pct"]
+                entry["fifths"] = disk_fifths(shown.context["pct"], pct)
             if cid == "cpu_hot":
                 entry["since"] = text.iso(
                     min(p.since for m in shown.context for _, p in m["pairs"])

@@ -229,7 +229,8 @@ through its clearing period.
 A spike of a few seconds moves a 30-second average little, so it raises nothing, while a CPU
 pinned for 30 seconds raises `cpu_hot` on the poll that completes the window. A brief dip keeps
 the condition up as long as the average stays within the band. `disk_full` is a level and is
-judged on the latest reading.
+judged on the latest reading; its `fifths` ([state.md](./state.md#fields)) says how far the disk it
+names has come from the threshold to full.
 
 The host source keeps the samples behind these averages: the time, the busy and total CPU
 jiffies, and the available memory. It keeps enough for the window and one more read. The window
@@ -765,18 +766,21 @@ section from the file as it stands and writes no realm file, and `--probe`, `--c
 from `memory.json` so that a reset of one never touches the other. It holds the purse, in whole
 crowns and millionths carried, every crown ever earned, the renown's two counts, every item owned
 with when and by whom it was bought (`knight` or `owner`), where the knight placed its items, the
-day on watch and what the bounties follow, the day's earnings by earner, and the answers to the
-last 64 orders. Keys it does not know are kept as they are, so a later release can add to it. It
-is written whole, to a temporary name and renamed into place: at most once a minute while only
-wages accrue, at once after a purchase, an order answered or a placement dropped, at the local
-day's turn, and as the collector stops cleanly. A crash loses at most a minute of wages. At the
+day on watch and what the bounties follow, the day's earnings by earner, the answers to the last 64
+orders, and the bestiary (below). Keys it does not know are kept as they are, so a later release can
+add to it. It is written whole, to a temporary name and renamed into place: at most once a minute
+while only wages and counts accrue, at once after a purchase, an order answered, a placement
+dropped, a creature met for the first time or a trophy earned, at the local day's turn, and as the
+collector stops cleanly. A crash loses at most a minute of wages and counts. At the
 day's turn it is also copied to `realm.yesterday.json` beside it. Each write also copies it to
 `realm.json` in the output folder, mode 644, for the admin page's download; it holds no name,
 address or credential.
 
 **A file that cannot be used.** At start the file is read and checked (`collector/realm/file.py`).
 A field out of its range, such as crowns earned below 0, is mended, that field alone, and logged as
-`realm: realm file mended: earned is below 0`. A file that is not JSON, not an object, has a
+`realm: realm file mended: earned is below 0`. The bestiary is mended part by part in the same way,
+and one that cannot be used at all starts again by itself: whatever is wrong with it, the purse
+stands. A file that is not JSON, not an object, has a
 field of the wrong type or is larger than 1 MiB is damaged: it is renamed aside as
 `realm.damaged-<UTC time>.json`, kept, and the day's copy is used in its place, or a new realm
 when that will not do either. A file of a later version than this collector knows is left exactly
@@ -809,13 +813,15 @@ the rates and the wish list, and the collector does the arithmetic.
 **The shop** is every decoration of a pack in `web/packs/` at format 1.7 or later that has a
 price and is not free in its world (`collector/realm/catalogue.py`); a pack of an older format
 sells nothing. The downloaded packs that `out/packs/index.json` names sell too, read by the
-page's rules for the index and its files. The collector cannot check a signature, so it reads
-their prices unchecked; a wall refuses a pack whose signature fails, and an item bought from it
-stays in the stores, owned but not drawn, until a pack that gives it loads. Both kinds are read
-once, as the collector starts, so a new image or a pack added to or taken from `out/packs/`
-takes effect at the collector's next start. The wish list is the shop less what is owned and what is struck (`wishes.off` of
-the shared settings): first the items of `wishes.order`, in that order, then the rest by price and
-then by name. At each poll, after earning:
+page's rules for the index and its files, up to 1 MiB a pack. The collector cannot check a
+signature, so it reads their prices unchecked; a wall refuses a pack whose signature fails or that
+is over its own limit ([packs.md](./packs.md#limits)), and an item bought from it stays in the
+stores, owned but not drawn, until a pack that gives it loads. Both kinds are read once, as the
+collector starts, so a new image or a pack added to or taken from `out/packs/` takes effect at the
+collector's next start. A decoration that fits a `trophy` place is a trophy: it is earned, and never
+sold whatever its pack says. The wish list is the shop less what is owned and what is struck
+(`wishes.off` of the shared settings): first the items of `wishes.order`, in that order, then the
+rest by price and then by name. At each poll, after earning:
 
 1. each order in the bundled server's `orders.json` that has not been answered is applied, oldest
    first (`collector/orders.py`), and answered in `realm.orders`: `bought`, `short` when the purse
@@ -828,18 +834,93 @@ then by name. At each poll, after earning:
    active. It places the item in the world in use: the first free place that fits, in the quiet
    scenes in the order they take turns, then battlement, camp, house, yard, cellar, smithy and
    court, the same fit as the page's (`collector/realm/place.py`). A place the owner has used, or
-   that the world's own layout fills, is not free. With no place free the item goes to the stores.
+   that the world's own layout fills, is not free, and a place for trophies takes nothing bought.
+   With no place free the item goes to the stores.
+
+### The bestiary
+
+The realm also keeps which creatures the household has met, and the trophies of thirteen milestones
+(`collector/realm/bestiary.py`). It is worked out at each poll, after the earning, and kept in the
+realm file's `bestiary`; `state.json` gives it in `realm.bestiary` and `realm.trophies`
+([state.md](./state.md#fields)). Nothing on the walls shows it yet. A fault in it is logged and
+never stops the earning.
+
+| Creature | What meets it | What is counted |
+|---|---|---|
+| `goblin` | an `ip_banned` event | each address it names |
+| `fly` | `facts.adblock.blocked_today` rising | each advert blocked |
+| `rat` | `disk_full` | each spell of it |
+| `ghost` | `container_unhealthy`: unhealthy, stuck restarting or failed | each spell of it, however many containers it names |
+| `troll` | `attack` | each spell of it |
+| `crow` | `wan_down` | each spell of it |
+
+A check of `[[sources.json]]` counts as the condition it borrows, and the two up together are one
+spell. Every condition in the list counts, whichever is first.
+
+**Ten minutes apart.** A condition that comes back within ten minutes of clearing is the same
+spell. The ten minutes are the time the collector watched it stay away, at most three intervals a
+poll, so a restart, a stop of a day or a jump of the clock in the middle of a spell does not start
+a new one. A container has to be unwell for `for_s` again after a restart, so with `for_s` above 600
+a restart can count a second spell.
+
+**The flies** are the rise of `blocked_today` since the last poll. A figure below the last one has
+started again at midnight, so all of it is new. The first figure, and the first after a gap of the
+kind that ends a day on watch, are only noted: what was blocked meanwhile is not counted.
+
+| Milestone | Earned when | Needs |
+|---|---|---|
+| `goblin.1` | the first goblin is met | `security` |
+| `stream.1` | a stream plays | `streams` |
+| `rats.1` | the first rat is met | `host` with a disk listed, or a check borrowing `disk_full` |
+| `ghost.1` | the first ghost is met | `containers`, or a check borrowing `container_unhealthy` |
+| `troll.1` | the first troll is met | `security`, or a check borrowing `attack` |
+| `crow.1` | the first crow is met | `wan`, or a check borrowing `wan_down` |
+| `goblin.100` | 100 goblins | `security` |
+| `flies.1m` | 1,000,000 adverts blocked | `adblock` |
+| `crates.1000` | 1,000 crates, the `count` of each `import` | `sonarr`, `radarr`, `lidarr` or an entry of `[[sources.imports]]` |
+| `backups.500` | 500 backups, the `count` of each `backup_done` | `backup` |
+| `backups.year` | 365 days in a row with no backup overdue | `backup` |
+| `watch.100` | 100 days in a row on watch | nothing |
+| `calm.month` | 30 days in a row with no critical condition | `wan`, `security`, or a check borrowing `attack` or `wan_down` |
+
+Trophies earned at one poll are given in that order. A milestone with no source in use that could
+bring it has `reach` false, and what it has counted stays.
+
+**The streaks** count whole days: local days the collector ran through from their start without a
+gap between polls longer than five minutes or three intervals, whichever is longer, as for the day
+bonus. A day is judged at the first poll of the next one, and the day the collector starts on never
+counts. The nights the clocks change are one day each, and a clock put back judges no day twice.
+
+- `watch.100`: a gap puts it to 0 at once.
+- `calm.month`: a critical condition puts it to 0 at once, and that day does not count at its own
+  midnight either, so the count goes on from the day after. A day counts only if `wan`, `security`
+  or the source of a check that borrows `attack` or `wan_down` answered during it.
+- `backups.year`: `backup_overdue`, or a check borrowing it, does the same. A day counts only if the
+  backup source knew of a finished backup during it. The collector sees a backup that is late; it
+  cannot see one that failed and was run again in time.
+
+A day that was not watched whole, or that nothing could judge, neither adds to the last two nor
+puts them to 0.
+
+Counting begins at the first poll of a release with the bestiary. Nothing before it counts, though a
+condition already up, or a stream already playing, is met then. A collector of 0.7.1 run on the same
+file keeps the section as it is and counts nothing.
+
+### The realm off and open
 
 With the realm off nothing is earned, bought or written, and an order from a wall is answered `off`
 in `state.json` alone and never applied, even once the realm is on again. What is owned stays where
 it hangs: the collector reads the realm file at the first poll with the realm off, and again only
-when the file changes, and gives its items and the knight's placements in `realm.owned` and
-`realm.knight`, so that the walls draw them still and the Decorate page moves them. A field out of
-its range is mended in memory, as at a start, and the file keeps it. A file that is missing, damaged
-or from a later version gives neither and is left where it is, set aside only once the realm is on
-again; `--once` does the same. With everything open
-(`[realm] open = true`) earning and renown go on, the knight does not shop, and an order is
-answered `open`.
+when the file changes, and gives its items, the knight's placements and the trophies in
+`realm.owned`, `realm.knight` and `realm.trophies`, so that the walls draw the items still and the
+Decorate page moves them. A field out of its range is mended in memory, as at a start, and the file
+keeps it. A file that is missing, damaged or from a later version gives none of the three and is left
+where it is, set aside only once the realm is on again; `--once` does the same. The bestiary counts
+nothing meanwhile, and the time the realm was off is a gap like any other. With everything open
+(`[realm] open = true`) earning, renown and the milestones go on, the knight does not shop, and an
+order is answered `open`.
+
+### Restore, reset and the log
 
 **Restore and reset.** The admin page's Restore the realm and Reset the realm reach the collector
 through `realm-admin.json` in the bundled server's folder, beside `orders.json`: one action, with
@@ -850,11 +931,12 @@ the restored file, or an empty realm, is written at once with `admin` set to the
 answer is `realm.admin` in `state.json`, `ok` true, or false with the reason. A restored file is
 checked as the realm file is at start; one with any problem, even one that would be mended, is
 refused whole and the realm left as it was. A reset clears the purse, every crown earned, the
-renown, what is owned and the knight's placements, and keeps the orders already answered so that
-none is applied twice. Either one replaces a file of a newer version, and the first poll after
-pays no wage for the time before. `realm.previous.json` is one step of undo: to go back, restore
-it from the admin page. An action made while the realm is off waits until it is on; `--once`
-applies none.
+renown, what is owned, the knight's placements, the trophies and the bestiary, and keeps the orders
+already answered so that none is applied twice. A restored file brings its own trophies and counts,
+the time since it was written a gap; one from before the bestiary has none, so the trophies in use
+go. Either one replaces a file of a newer version, and the first poll after pays no wage for the
+time before. `realm.previous.json` is one step of undo: to go back, restore it from the admin page.
+An action made while the realm is off waits until it is on; `--once` applies none.
 
 **The log** says what the realm did, at info, in lines a replay of the day can be built from
 (`tools/realm-sim.py --replay`):
@@ -866,6 +948,8 @@ realm: order 6f1c0b9e2d4a47e88a3e1c5d7b9f0a12 for kw.medieval/birdcage: bought
 realm: the knight bought kw.medieval/tankard for 40; placed in camp decor2
 realm: kw.medieval/tankard in camp decor2 taken by the owner; to the stores
 realm: a new day, 2026-12-24; renown 33
+realm: met the ghost for the first time
+realm: trophy earned: ghost.1
 realm: reset from the admin page applied (c03e5a71f9d24b6c8e0a2b4d6f8a1c3e); the file before is in realm.previous.json
 ```
 
