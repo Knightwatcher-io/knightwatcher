@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 
 from test_server import Running
@@ -105,6 +106,10 @@ class ServedStateTest(unittest.TestCase):
         with open(os.path.join(s.out, "state.json"), "w") as fh:
             json.dump({"schema": 1, "realm": {"on": True, "orders": [{"id": A}]}}, fh)
         self.assertEqual(s.request("GET", "/data/state.json")[0], 200)
+        # The server drops the order after it has sent the file, so a moment may pass.
+        until = time.monotonic() + 5
+        while s.httpd.orders.waiting() and time.monotonic() < until:
+            time.sleep(0.01)
         self.assertEqual(s.httpd.orders.waiting(), [])
         with open(os.path.join(s.data, "orders.json"), "rb") as fh:
             self.assertEqual(shared.parse(fh.read()), ([], []))
