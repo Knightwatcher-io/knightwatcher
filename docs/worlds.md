@@ -9,8 +9,9 @@ presets, and what happens when the settings mix parts of different worlds; forma
 adds weapons and foes that fire; format 1.3, which adds a scene's quench and bellows; format 1.4,
 which adds the patrol and the television; format 1.5, which adds the sky, the weather, the
 light and the shadows; format 1.6, which draws decorations in a scene's decor places and adds
-a preset's `keep`; format 1.7, which adds the realm's part, prices and the money's name; and format
-1.8, which adds the tally, where each scene shows the purse. Format 1.0, the checks and signing, which hold for every pack, are in
+a preset's `keep`; format 1.7, which adds the realm's part, prices and the money's name; format
+1.8, which adds the tally, where each scene shows the purse; and format 1.9, which adds creatures,
+stages, trophies and the lectern, all of them checked and none drawn yet. Format 1.0, the checks and signing, which hold for every pack, are in
 [packs.md](./packs.md).
 
 | Part | Section | Described in |
@@ -25,6 +26,7 @@ a preset's `keep`; format 1.7, which adds the realm's part, prices and the money
 | the decorations a household places in the scenes, and those its world owns from the start | `decorations`, a scene's `decor`, a preset's `keep` | [below](#format-16), [packs.md](./packs.md#decorations) |
 | what the realm's shop sells and the money's name | a decoration's `price`, a word set's `currency` | [below](#format-17), [packs.md](./packs.md#the-realm-in-format-17) |
 | the tally, which shows the purse in each scene | a scene's `realm`, a prop set's `tally` | [below](#format-18), [scenes.md](./scenes.md#the-tally), [cast.md](./cast.md#the-tallys-drawing) |
+| creatures and what they do while a scene acts a condition, trophies, and the lectern (read and not drawn yet) | `cast`, a scene's `stages`, a decoration's `milestone`, a scene's `realm`, a prop set's `lectern` | [below](#format-19), [scenes.md](./scenes.md#stages), [packs.md](./packs.md#trophies-in-format-19) |
 | the watcher's body, outfit and colours | `builds`, `items`, `swatches` | [packs.md](./packs.md) |
 
 The page ships one world, the medieval world, in its own pack, `kw.medieval`, beside the base pack
@@ -55,9 +57,9 @@ refused or throws, is in [world-loading.md](./world-loading.md); a small world m
 Format 1.1 adds the sections a world needs: the scenes, the supporting cast, the drawings of the
 devices, shared shape groups, flavour words, the overlay's look and presets that name one of each.
 The library reads `[1, 1]` beside `[1, 0]`, [`[1, 2]`](#format-12), [`[1, 3]`](#format-13),
-[`[1, 4]`](#format-14), [`[1, 5]`](#format-15), [`[1, 6]`](#format-16), [`[1, 7]`](#format-17) and
-[`[1, 8]`](#format-18), and refuses `[1, 9]` and anything newer at the `format` step
-(`pack.format: is 1.9, newer than this engine's 1.8`). It checks
+[`[1, 4]`](#format-14), [`[1, 5]`](#format-15), [`[1, 6]`](#format-16), [`[1, 7]`](#format-17),
+[`[1, 8]`](#format-18) and [`[1, 9]`](#format-19), and refuses `[1, 10]` and anything newer at the
+`format` step (`pack.format: is 1.10, newer than this engine's 1.9`). It checks
 every new section by the same steps as the rest, in the same order, and keeps it as data in the
 loaded pack's `data`.
 
@@ -120,6 +122,7 @@ colour.
 | a foe | 8 000 for each pose, its parts included |
 | a critter | 200 for each frame and for what falls |
 | a pet | 8 000 for each pose of each coat, its stamp's shapes |
+| a creature | 8 000 for each pose |
 | a kind | 4 000 for each state's still part, 600 for its moving part and its own lamp |
 
 From format 1.6 each decor place of a scene adds a reserve to its still layers and to its frame
@@ -518,6 +521,42 @@ in use draws there: 164 shapes and 5 132 fills, for the drawing (up to 32 shapes
 and the two figures (up to 132 rectangles). Nothing of it is drawn in a frame. Like the decor
 places' reserve it is added before the caps are applied, and the loaded pack's `world.scenes` gives
 it as `realm: { still: { n, cost } }`.
+
+## Format 1.9
+
+Format 1.9 adds what a world needs for creatures that come while a condition is acted, and for the
+record a household keeps of them. **The page reads and checks a pack of 1.9 and draws none of what
+1.9 adds.** No shipped pack uses it: the medieval world's is of 1.8. So a pack author can write to
+the format and have it checked, and the wall shows such a world as it would without these fields.
+What 1.9 adds:
+
+- **The cast role `creature`**: a sprite, its feet and up to 12 poses
+  ([cast.md](./cast.md#the-cast)). A preset names none.
+- **A scene's `stages`**: for `attack`, `wan_down`, `container_unhealthy` or `disk_full`, the
+  creatures that come, their keys, and the pet's part ([scenes.md](./scenes.md#stages)).
+- **A trophy**, a decoration with a `milestone`, and the decor place kind `trophy` it hangs in
+  ([packs.md](./packs.md#trophies-in-format-19)).
+- **The lectern**: a scene's `realm.lectern`, beside its tally, and a prop set's `lectern`
+  ([scenes.md](./scenes.md#the-lectern), [cast.md](./cast.md#the-lecterns-drawing)).
+
+As before, a pack of an older format that gives any of them is refused at `fields` by name, a pack of
+1.1 to 1.8 reads exactly as before, and a page of 1.8 refuses a pack of 1.9 at the `format` step. A
+page of 1.8 also takes at most 512 KiB, where this one takes 1 MiB, so it refuses a larger pack at
+`size` before it reads the format. `tests/web/format-1.9.test.js` checks every rule of the format.
+
+### What a scene of 1.9 keeps room for
+
+- **A trophy place** keeps 64 shapes and 8 000 fills in the still layers, as any decor place does,
+  and nothing in a frame, since a trophy has no moving part.
+- **The lectern** keeps 64 shapes and 2 000 fills in the still layers beside the tally's 164 and
+  5 132, whatever its drawing costs, and nothing in a frame. The loaded pack's `world.scenes` gives
+  the two together as `realm: { still: { n, cost } }`.
+- **A stage** draws each player from a canvas painted once, so in a frame a player is 1 shape and 1
+  blit, and a player with a `glow` 1 glow and 1 blit more. Of a stage's players for the day and those
+  for the night the larger number counts, and the scene's stages are added together, since one may be
+  leaving as another comes. With the scene's own frame, the weather and the reserves they keep to
+  the 400 shapes, 24 glows and 256 blits of [Costs and limits](#costs-and-limits). `world.scenes`
+  gives them as `stages: { n, blits, glows }`.
 
 ## Words and the overlay
 
@@ -969,7 +1008,7 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 457 143 bytes unsigned, against the 512 KiB a
+court counts none of them. The whole file weighs 457 143 bytes unsigned, against the 1 MiB a
 pack may; the cat's stamps are 106 KB of it, the lamps' 15 KB and the starter set's decorations
 26 KB, and the ten priced decorations and the tally add 36 KB. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each

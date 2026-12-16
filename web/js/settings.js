@@ -1782,7 +1782,7 @@
   }
   /* A decor place's box on the grid, [x0, y0, x1, y1]: an item hangs from the middle of a hang
      place's top, and stands on the middle of any other's foot (pack.js, decorOrigin). */
-  const placeBox = pl => (pl.kind === 'hang' ? [pl.x - pl.w / 2, pl.y, pl.x + pl.w / 2, pl.y + pl.h] : [pl.x - pl.w / 2, pl.y - pl.h, pl.x + pl.w / 2, pl.y]);
+  const placeBox = pl => (KW.pack.hangs(pl.kind) ? [pl.x - pl.w / 2, pl.y, pl.x + pl.w / 2, pl.y + pl.h] : [pl.x - pl.w / 2, pl.y - pl.h, pl.x + pl.w / 2, pl.y]);
   /* A place's button over the scene drawn at s CSS pixels to the grid pixel: at least TOUCH by
      TOUCH about the box's middle, with the box itself, inner, inside it; in CSS pixels. */
   const TOUCH = 48;
@@ -1797,7 +1797,7 @@
     let best = null, bd = Infinity;
     for (const p of Object.keys(places)) {
       if (!open(p)) continue;
-      const pl = places[p], top = pl.kind === 'hang' ? pl.y : pl.y - box[1], d = Math.hypot(pl.x - g[0], top + box[1] / 2 - g[1]);
+      const pl = places[p], top = KW.pack.hangs(pl.kind) ? pl.y : pl.y - box[1], d = Math.hypot(pl.x - g[0], top + box[1] / 2 - g[1]);
       if (d < bd) { bd = d; best = p; }
     }
     return best;

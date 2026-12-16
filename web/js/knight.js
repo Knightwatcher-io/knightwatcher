@@ -717,7 +717,8 @@
   /* ---- Loading the packs ------------------------------------------------------------------------
      start() reads the packs that ship with the page, add() the ones fetchPacks() fetched, and each
      time the packs in use are gathered again and the look resolved (rebuild). Every pack goes
-     through KW.pack.read with the same options: a signature is required unless the page is 'dev'.
+     through KW.pack.readOnce with the same options: a signature is required unless the page is 'dev',
+     and a text already read, here or by KW.world.start(), is not read again.
      The rules of docs/library.md, "When packs fail", in order:
 
      1. A pack refused by read(), turned away by gather(), or whose list throws while drawing goes
@@ -823,7 +824,7 @@
       Object.assign(PK, { A: lib.newAnchors(), Vs: lib.newValues(), hA: lib.newAnchors(), hV: lib.newValues(), rA: lib.newAnchors(), rV: lib.newValues(),
         from: lib.ANCHORS.map(n => RIG.anchors[n] || null), drop: lib.RANGE.drop, bloat: lib.RANGE.bloat,
         iDrop: lib.VALUE.drop, iBloat: lib.VALUE.bloat, iStepL: lib.VALUE.stepL, iStepR: lib.VALUE.stepR, iSway: lib.VALUE.sway });
-      for (const t of Array.isArray(texts) ? texts : []) PK.entries.push({ result: lib.read(t, PK.readOpts), file: null });
+      for (const t of Array.isArray(texts) ? texts : []) PK.entries.push({ result: lib.readOnce(t, PK.readOpts), file: null });
     }
     rebuild(); report();
     return st;
@@ -837,7 +838,7 @@
     for (const r of Array.isArray(g.refused) ? g.refused : []) PK.extra.push(refusal(r, r && r.file));
     for (const f of Array.isArray(g.files) ? g.files : []) {
       if (!isObj(f)) continue;
-      PK.entries.push({ result: PK.lib ? PK.lib.read(f.text, PK.readOpts) : { ok: false, step: 'size', reason: 'the pack library is not loaded' }, file: typeof f.file === 'string' ? f.file : null });
+      PK.entries.push({ result: PK.lib ? PK.lib.readOnce(f.text, PK.readOpts) : { ok: false, step: 'size', reason: 'the pack library is not loaded' }, file: typeof f.file === 'string' ? f.file : null });
     }
     rebuild(); report();
     return PK.st;
@@ -864,7 +865,7 @@
      off after four seconds. root is the way from the page to the folder data/ lies in: '' for the
      display (the default), '../' for the admin page at admin/, and nothing else. A missing index
      (404) means no packs and is silent. Returns { files: [{ file, text }], refused }, which add()
-     takes, and which KW.world.start() reads again; nothing is read here. */
+     takes, and KW.world.start() after it; nothing is read here. */
   const PACK_DIR = 'data/packs/', CUT_MS = 4000;
   const INDEX = Object.freeze({ files: 32, bytes: 16 * 1024, name: 64 });
   /* A pack file's name: lower-case letters, digits, '-' and '_', dots between them but never two in
@@ -888,6 +889,7 @@
     });
     return { ok: true, files, refused };
   }
+  const sizeWords = n => (n < 1024 * 1024 ? n / 1024 + ' KiB' : n / 1048576 + ' MiB');
   /* One fetch as text: { ok: true, text }, { missing: true } for a 404, or { ok: false, reason }. */
   async function fetchText(get, url, max) {
     const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), CUT_MS);
@@ -896,10 +898,10 @@
       if (r.status === 404) return { missing: true };
       if (!r.ok) return { ok: false, reason: 'the server answered ' + r.status };
       const len = Number(r.headers && typeof r.headers.get === 'function' ? r.headers.get('content-length') : NaN);
-      if (len > max) return { ok: false, reason: 'the file is larger than ' + max / 1024 + ' KiB' };
+      if (len > max) return { ok: false, reason: 'the file is larger than ' + sizeWords(max) };
       const text = await r.text();
       if (typeof text !== 'string') return { ok: false, reason: 'the file could not be read as text' };
-      if (text.length > max) return { ok: false, reason: 'the file is larger than ' + max / 1024 + ' KiB' };
+      if (text.length > max) return { ok: false, reason: 'the file is larger than ' + sizeWords(max) };
       return { ok: true, text };
     } catch (e) {
       return { ok: false, reason: ctl.signal.aborted ? 'no answer within four seconds' : 'the file could not be fetched' };
@@ -919,7 +921,7 @@
     const list = packIndex(v);
     if (!list.ok) { no('index.json', 'index', list.reason); return out; }
     out.refused.push(...list.refused);
-    const max = KW.pack && KW.pack.LIMITS ? KW.pack.LIMITS.text : 512 * 1024;
+    const max = KW.pack && KW.pack.LIMITS ? KW.pack.LIMITS.text : 1024 * 1024;
     const got = await Promise.all(list.files.map(f => fetchText(get, dir + f, max)));
     got.forEach((g, i) => {
       if (g.ok) out.files.push({ file: list.files[i], text: g.text });

@@ -8,7 +8,7 @@ The engine draws a pack's shapes with the primitives of `draw.js` (`Rh`, `Rv`, `
 This page is for anyone making a pack. It describes format 1.0 as the library implements it: the
 file, the pack's fields, colours, builds, the rig the items hang on, the slots, items and
 decorations; then the checks every pack passes and how a pack is signed, which hold for formats
-1.1 to 1.8 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
+1.1 to 1.9 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
 scenes in [scenes.md](./scenes.md) and the cast and the devices in [cast.md](./cast.md). The fields
 format 1.2 adds to a weapon are in [Weapons that fire](#weapons-that-fire), and what else 1.2 adds
 in [Format 1.2](./worlds.md#format-12). Format 1.3 adds a scene's quench and bellows
@@ -25,6 +25,9 @@ counting corner and a prop set's ledger and coffer
 ([The realm in format 1.7](#the-realm-in-format-17), [Format 1.7](./worlds.md#format-17)).
 Format 1.8 takes the counting corner out and gives a scene and a prop set the tally
 ([The tally in format 1.8](#the-tally-in-format-18), [Format 1.8](./worlds.md#format-18)).
+Format 1.9 adds the cast role `creature`, a scene's `stages`, trophies with their places, and the
+lectern ([Trophies in format 1.9](#trophies-in-format-19), [Format 1.9](./worlds.md#format-19)). The
+page reads and checks 1.9, draws none of what it adds yet, and no shipped pack uses it.
 
 `web/js/pack.js` is the library that reads packs. It checks a pack's text whole and either returns
 the pack or refuses it with the step and the field at fault, turns a look into flat lists of
@@ -69,7 +72,7 @@ A pack file is UTF-8 JSON holding an envelope:
 | `id` | string | `^[a-z][a-z0-9-]{1,31}(\.[a-z0-9-]{1,31}){0,3}$`, such as `kw.base` |
 | `name` | string | 1 to 48 characters, one line |
 | `version` | string | `major.minor.patch`, each 0 to 999, no leading zeros |
-| `format` | `[1, minor]` | the minor no higher than the engine's, which is 8: `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]`, `[1, 7]` or `[1, 8]` |
+| `format` | `[1, minor]` | the minor no higher than the engine's, which is 9: `[1, 0]` to `[1, 9]` |
 | `licence` | string | 1 to 200 characters, one line |
 | `provides` | array | each of `builds`, `items`, `palettes`, `swatches`, `decorations` (and in 1.1 `scenes`, `cast`, `props`, `words`, `overlays`, `worlds`, `sounds`, `stamps`, and in 1.5 `skies`) at most once: exactly the sections that are present and not empty |
 | `palettes` | object | the pack's own colour sets |
@@ -528,7 +531,7 @@ A decoration is a small picture a scene shows in one of its places.
 | Field | Rule |
 |---|---|
 | `name` | 1 to 48 characters |
-| `fits` | 1 to 3 of `hang`, `surface`, `floor`, each once |
+| `fits` | 1 to 3 of `hang`, `surface`, `floor`, each once; from format 1.9 a trophy's is `trophy` alone ([Trophies in format 1.9](#trophies-in-format-19)) |
 | `box` | `[w, h]`, whole numbers, at most 240 by 240 |
 | `groups` | up to 8, `{"flame": {"pivot": [x, y]}}` |
 | `shapes` | 1 to 64 shapes, pairs only, no named values; a shape may name its group as `"g": "flame"` |
@@ -606,7 +609,7 @@ the shape's points do, and a `pix` shape's size does not scale. A group whose `s
 track drives takes the track's colour at `t`. After its first call for a decoration,
 `drawDecoration` allocates nothing but a driven colour's text when that colour changes.
 `decorOrigin(decoration, place)` says where the box's top middle goes in a place: on the nail,
-`[x, y]`, of a `hang` place, and `[x, y - h]` for any other, so that the box stands on the place's
+`[x, y]`, of a `hang` or a `trophy` place, and `[x, y - h]` for any other, so that the box stands on the place's
 foot, `h` being the box's height.
 
 The engine paints a placed decoration's still part into the scene's backdrop after the scene's last
@@ -680,6 +683,59 @@ its drawing costs ([The tally's reserve](./worlds.md#the-tallys-reserve)). The c
 A page of format 1.7 or before refuses a pack of 1.8 at `format`. A pack of 1.7 reads here by 1.7's
 rules, its counting corner checked and not drawn; a `tally` in it is an unknown key at `fields`.
 
+### Trophies in format 1.9
+
+A trophy is a decoration with a `milestone`, the count or the date a household reaches to earn it.
+It goes in a place of the kind `trophy` and nowhere else:
+
+```json
+{
+  "name": "Ghost's sheet",
+  "milestone": "ghost.1",
+  "fits": ["trophy"],
+  "box": [32, 40],
+  "shapes": [{ "k": "rect", "p": [-12, 6], "w": 24, "h": 28, "fill": "@base.w" }]
+}
+```
+
+**The page checks a trophy and its places today and hangs none.** No shipped pack has one, the
+Decorate page does not offer them, and a trophy place in a scene stays bare.
+
+- `milestone` is one of thirteen, the list the collector counts by (`MILESTONES` in `pack.js`, held
+  to `collector/realm/bestiary.py` by a test): `goblin.1`, `stream.1`, `rats.1`, `ghost.1`,
+  `troll.1`, `crow.1`, `goblin.100`, `flies.1m`, `crates.1000`, `backups.500`, `backups.year`,
+  `watch.100` and `calm.month`. The list is closed: a milestone the page does not know is refused.
+- `fits` is `["trophy"]` exactly when there is a `milestone`.
+- A trophy has no `price`, no `anim` and no `groups`, and is in no preset's `keep.free`.
+- A pack gives at most one trophy to a milestone, and may leave any of them out.
+- A scene's `decor` may hold places of the kind `trophy`, each hung from its nail as a `hang` place
+  is. A pack has them in one scene at most, and six of them at most.
+
+The rest is a decoration of 1.6: an even width, every pixel in the box, and colours from `@base` and
+the pack's own palettes. `compile` keeps the `milestone` on the compiled decoration. The checks and
+reasons:
+
+| Step | Rule | A reason |
+|---|---|---|
+| `fields` | `milestone` is one of the list | `pack.decorations["trophy.ghost.1"].milestone: must be one of "goblin.1", "stream.1", ...` |
+| `rules` | a trophy fits a trophy place alone | `pack.decorations["trophy.ghost.1"].fits: a trophy fits a trophy place and nothing else` |
+| `rules` | nothing else fits one | `pack.decorations.horn.fits: fits a trophy place, which takes a decoration with a milestone` |
+| `rules` | no price | `pack.decorations["trophy.ghost.1"].price: a trophy is earned, so it has no price` |
+| `rules` | no `anim` and no `groups` | `pack.decorations["trophy.ghost.1"].anim: a trophy has no moving part` |
+| `rules` | one trophy to a milestone | `pack.decorations["trophy.ghost.1"].milestone: ghost.1 already has a trophy, trophy.sheet` |
+| `rules` | not given away by a preset | `pack.worlds["world.medieval"].keep.free[4]: names "trophy.ghost.1", a trophy, which is earned` |
+| `rules` | trophy places in one scene | `pack.scenes.camp.decor.trophy1: the trophy places are in house already` |
+| `rules` | six of them at most | `pack.scenes.house.decor: must hold at most 6 trophy places, not 7` |
+
+A pack before 1.9 is refused for either, at `fields`:
+`pack.decorations.horn.milestone: is not a field here`, and for the kind, in a decoration's `fits` or
+on a place, `"trophy" is a place kind of format 1.9, and this pack is of format 1.8`.
+
+The rest of 1.9 is world data: the creatures ([cast.md](./cast.md#the-cast)), the stages
+([scenes.md](./scenes.md#stages)) and the lectern ([scenes.md](./scenes.md#the-lectern),
+[cast.md](./cast.md#the-lecterns-drawing)). A page of 1.8 or before refuses a pack of 1.9 at
+`format`, and a pack of 1.8 or before reads here exactly as before.
+
 ## The checks
 
 `read()` checks a pack fully, in this order, and stops at the first failure. A pack that fails is
@@ -688,14 +744,14 @@ sections, as [Format 1.1](./worlds.md#format-11) sets out, and `compile` compile
 
 | Step | What it checks |
 |---|---|
-| `size` | the input is text of at most 512 KiB, counted in UTF-8 bytes |
+| `size` | the input is text of at most 1 MiB, counted in UTF-8 bytes |
 | `json` | nesting no deeper than 12 and no key twice in one object, checked on the raw text before parsing; then `JSON.parse`; then every number finite, below 1,000,000 in size and with at most 3 decimals, every string and key free of unpaired surrogates, and no key `__proto__`, `constructor` or `prototype` anywhere, `ext` and `companions` included |
 | `envelope` | the file holds a JSON object; `kwpack` is 1 and `pack` an object, both present; `sig`, when present, is an object; no other key |
 | `signature` | the signature, against the key named by `kid` |
-| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]`, `[1, 7]` or `[1, 8]` |
+| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]`, `[1, 7]`, `[1, 8]` or `[1, 9]` |
 | `fields` | every field against its table, with no unknown keys outside `ext` and `companions`: types, ranges, multiples of 1/8, id patterns, text lengths, rising band fractions, and the counts the tables give |
 | `references` | every `@set.entry` exists and is the right kind, every anchor is one the slot allows (a stowed view's one of `neck`, `hipL`, `hipR` and `hip`), every named value is on the list and allowed where it is, `dir: "frame"` appears only in a part of a `main` item, every `g` is a declared group, every palette track names a hex entry of the pack's own palettes, each build's head item exists with slot `head`, every default exists, and a decoration of format 1.6 names no colour of the user's sets |
-| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing; and in format 1.6 each decoration's box is of an even width, holds every pixel its shapes paint and has its moving shapes last, at most 16 of them costing at most 400 ([Decorations in format 1.6](#decorations-in-format-16)); and in format 1.7 the counting corner on the grid and clear of the decor places, its drawings inside their boxes, and no priced decoration given away ([The realm in format 1.7](#the-realm-in-format-17)); and in format 1.8 the same of the tally and its drawing ([The tally in format 1.8](#the-tally-in-format-18)) |
+| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing; and in format 1.6 each decoration's box is of an even width, holds every pixel its shapes paint and has its moving shapes last, at most 16 of them costing at most 400 ([Decorations in format 1.6](#decorations-in-format-16)); and in format 1.7 the counting corner on the grid and clear of the decor places, its drawings inside their boxes, and no priced decoration given away ([The realm in format 1.7](#the-realm-in-format-17)); and in format 1.8 the same of the tally and its drawing ([The tally in format 1.8](#the-tally-in-format-18)); and in format 1.9 the trophies and their places ([Trophies in format 1.9](#trophies-in-format-19)), the stages' keys ([scenes.md](./scenes.md#stages)), a creature's feet in its sprite, and the lectern and its drawings as the tally's |
 | `counts` | the per-pack counts and costs below; that the base pack's default look, with each of its builds, draws at most 1200 shapes and costs at most 40 000; and that its default plume fits its default helmet |
 | `compile` | every item and decoration compiles |
 
@@ -712,7 +768,7 @@ text, and a page must show it as text, never as markup.
 
 | What | Limit |
 |---|---|
-| file | 512 KiB |
+| file | 1 MiB (512 KiB on a page that reads only up to format 1.8) |
 | depth of nesting in the JSON | 12 |
 | packs loaded at once | 32 |
 | items per pack | 256 (companion items included) |
@@ -731,6 +787,8 @@ text, and a page must show it as text, never as markup.
 | a decoration's price, from format 1.7 | a whole number from 1 to 999,999 |
 | the counting corner's drawings, in format 1.7 alone | the ledger 32 shapes and a cost of 8000; the coffer 32 shapes and a cost of 3000 |
 | the tally's drawing, from format 1.8 | 32 shapes and a cost of 5000 |
+| the lectern's drawing, from format 1.9 | the stand with any one book, 64 shapes and a cost of 2000 |
+| trophy places, from format 1.9 | 6, in one scene |
 | keyframe period | 0.2 to 600 seconds |
 | rest view | 64 shapes, a box of 240 by 240 |
 | one frame of the knight | 1200 shapes, counted when a look is compiled |

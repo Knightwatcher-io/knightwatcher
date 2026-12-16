@@ -361,7 +361,7 @@ for (const [name, make] of Object.entries(POSES)) {
 const RULES = [
   // 3.11 the format
   ['format: the major version must be 1', 'format', p => { p.format = [2, 0]; }, "pack.format: is major version 2, and this engine reads major version 1"],
-  ['format: a minor version newer than the engine\'s is refused', 'format', p => { p.format = [1, 9]; }, "pack.format: is 1.9, newer than this engine's 1.8"],
+  ['format: a minor version newer than the engine\'s is refused', 'format', p => { p.format = [1, 10]; }, "pack.format: is 1.10, newer than this engine's 1.9"],
   ['format: must be two whole numbers', 'format', p => { p.format = [1]; }, "pack.format: must be [major, minor], two whole numbers"],
   ['format: must not be a string', 'format', p => { p.format = '1.0'; }, "pack.format: must be [major, minor], two whole numbers"],
   ['format: is required', 'format', p => { delete p.format; }, "pack.format: must be [major, minor], two whole numbers"],
@@ -667,16 +667,16 @@ test('input that is not text is refused at the size step', () => {
   }
 });
 
-test('a file of 512 KiB passes the size step and one byte more does not; 600 KiB is refused', () => {
+test('a file of 1 MiB passes the size step and one byte more does not; 1,200 KiB is refused', () => {
   const text = envText(BASE());
   const pad = n => text + ' '.repeat(n - Buffer.byteLength(text));
-  assert.equal(PK.read(pad(512 * 1024), OPTS).ok, true);
-  const r = PK.read(pad(512 * 1024 + 1), OPTS);
-  assert.deepEqual([r.ok, r.step], [false, 'size']);
-  assert.equal(PK.read(pad(600 * 1024), OPTS).step, 'size');
+  assert.equal(PK.read(pad(1024 * 1024), OPTS).ok, true);
+  const r = PK.read(pad(1024 * 1024 + 1), OPTS);
+  assert.deepEqual([r.ok, r.step, r.reason], [false, 'size', 'the file is larger than 1 MiB']);
+  assert.equal(PK.read(pad(1200 * 1024), OPTS).step, 'size');
   // counted in UTF-8 bytes, not characters: 2-byte characters past the limit
-  const wide = text + ' '.repeat(512 * 1024 - Buffer.byteLength(text) - 1) + 'é';
-  assert.equal(Buffer.byteLength(wide), 512 * 1024 + 1);
+  const wide = text + ' '.repeat(1024 * 1024 - Buffer.byteLength(text) - 1) + 'é';
+  assert.equal(Buffer.byteLength(wide), 1024 * 1024 + 1);
   assert.equal(PK.read(wide, OPTS).step, 'size');
 });
 

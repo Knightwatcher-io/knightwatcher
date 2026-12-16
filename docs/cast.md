@@ -50,9 +50,24 @@ Each member has a `role` and a `name` (1 to 48 characters).
   fly is at the top of the leap, from the feet, facing right; `take`, `land` and `lift`, from 0 to
   256, how far behind that the pet takes off, how far past it the pet lands, and the least height of
   the leap. Every number is a multiple of 1/8.
+- **A creature**, from format 1.9, has `sprite` (`size` at most 256 by 256, `feet` a pair of whole
+  numbers inside it) and `poses`, 1 to 12 named lists of 1 to 128 shapes, drawn from the feet as a
+  foe's are. Each pose costs at most 8 000 fills. Creatures are what a scene's `stages` move about
+  while a condition is acted ([scenes.md](./scenes.md#stages)).
 
-Inside a member, the user's sets may be named only through its `sets`: a foe, a critter or a pet
-names none.
+**No wall draws a creature yet.** The page reads and checks the role, and no shipped pack has one. A
+pack before 1.9 is refused for it by name (`pack.cast["creature.rat"].role: "creature" is a cast role
+of format 1.9, and this pack is of format 1.8`). A preset names a patron, a foe, a critter and a pet
+and never a creature, so a world without one is complete. The reasons a creature can be refused for:
+
+| Step | A reason |
+|---|---|
+| `fields` | `pack.cast["creature.rat"].poses: must hold 1 to 12 poses, not 0` |
+| `rules` | `pack.cast["creature.rat"].sprite.feet: must lie in the sprite` |
+| `counts` | `pack.cast["creature.rat"].poses.run0: costs up to 9140 fills, more than 8000` |
+
+Inside a member, the user's sets may be named only through its `sets`: a foe, a critter, a pet or a
+creature names none.
 
 **Drawn and dressed.** An entry of a patron's palettes may be `{ "drawn": colour, "dressed": colour,
 "set": name }`: the colour `drawn` while the user has chosen nothing for the bound set `set` names,
@@ -278,10 +293,11 @@ lacks.
 
 ## The devices
 
-A prop set is `{ name, kinds, tv, tally }`, `name` 1 to 48 characters, `kinds` giving one
+A prop set is `{ name, kinds, tv, tally, lectern }`, `name` 1 to 48 characters, `kinds` giving one
 or more of `pi`, `camera`, `machine`, `vm` and `box`, in format 1.4 an optional `tv`, its television
 ([The television](#the-television)), and in format 1.8 an optional `tally`, the slate that shows the
-realm's purse ([The tally's drawing](#the-tallys-drawing)); format 1.7 has `ledger` and `coffer` in
+realm's purse ([The tally's drawing](#the-tallys-drawing)), and in format 1.9 an optional `lectern`
+([The lectern's drawing](#the-lecterns-drawing)); format 1.7 has `ledger` and `coffer` in
 its place ([The counting corner](#the-counting-corner)). A kind has `name` (1 to 48 characters), `mark` (1 to 184) and
 the two states `up` and `gone`, each `{ still, moving, lamp }` with `still` required and each of
 `still` and `moving` 1 to 128 shapes. A state with no `lamp` shows no light, as every medieval
@@ -448,6 +464,28 @@ gives one, no scene shows a tally.
 
 The medieval world's is a slate, `#0b0d11`, scuffed in `#14171c`, in a wooden frame hung by two
 cords from a nail: 12 shapes and 75 fills.
+
+## The lectern's drawing
+
+A prop set of format 1.9 may give `lectern`, the drawing of a reading stand with the household's
+book of creatures on it ([scenes.md](./scenes.md#the-lectern)): `{ stand, books }`. `stand` is a list
+of 1 to 64 shapes, and `books` exactly seven such lists, one for each number of creatures met, 0 to
+6, so the book fills as the household meets them. Both are drawn from the top left of the engine's
+fixed box, 54 by 100, whose bottom middle is the lectern's foot, the stand first and the book over
+it. **The page checks the drawing and draws no lectern yet**, and the medieval world's set gives
+none.
+
+A set may give it with or without a `tally`. The checks and reasons:
+
+| Step | Rule | A reason |
+|---|---|---|
+| `fields` | seven books | `pack.props["props.medieval"].lectern.books: must hold 7 to 7 entries, not 6` |
+| `rules` | every pixel inside the box | `pack.props["props.medieval"].lectern.books[6][3]: paints 0 -4 20 12, outside the lectern's box, 0 0 54 100, from its top left` |
+| `counts` | the stand and any one book at most 64 shapes together | `pack.props["props.medieval"].lectern.books[6]: draws 70 shapes with the stand, tiles and stamps counted out, more than 64` |
+| `counts` | and at most 2 000 fills | `pack.props["props.medieval"].lectern.books[2]: costs up to 2021 fills with the stand, more than 2000` |
+
+The loaded pack's `world.props[set]` gives it as `{ n, cost }`, the stand with its largest book. In a
+pack before 1.9 it is an unknown key at `fields`.
 
 ## The counting corner
 

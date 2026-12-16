@@ -125,6 +125,7 @@ speech bubble twice each, the gear at rest, and the house and the smithy); see
 | Function | Returns |
 |---|---|
 | `read(text, opts)` | the loaded pack, or `{ ok: false, step, reason, id }` |
+| `readOnce(text, opts)` | what `read` gives, with each text read once ([One read of each text](#one-read-of-each-text)) |
 | `canonical(value)` | the canonical form, as a string; throws a `TypeError` on anything but a plain object, an array, a string, a finite number, a boolean or `null` (a `Map`, `Set` or `Date` included) |
 | `message(pack)` | the signed bytes, a `Uint8Array` |
 | `gather(results)` | `{ packs, rejected, superseded }`: the packs in use as a `Map` by id |
@@ -134,7 +135,8 @@ speech bubble twice each, the gear at rest, and the house and the smithy); see
 | `animate(decoration, t)` | `{ groups, pal }` at `t` seconds |
 | `fitsPlace(decoration, place)` | whether the decoration may go in the place |
 | `drawDecoration(decoration, part, ox, oy, t, prims)` | nothing; calls the primitives for the `'still'` or `'moving'` part of a decoration of format 1.6, its box's top middle at `[ox, oy]`, `t` seconds into its clock ([packs.md](./packs.md#decorations-in-format-16)) |
-| `decorOrigin(decoration, place)` | `[x, y]`, where the decoration's box's top middle goes in the place: the nail of a `hang` place, and the box's height above the foot of any other |
+| `decorOrigin(decoration, place)` | `[x, y]`, where the decoration's box's top middle goes in the place: the nail of a `hang` or a `trophy` place, and the box's height above the foot of any other |
+| `hangs(kind)` | whether a decor place of the kind holds what it takes from its nail, `hang` and `trophy`, or stands it on its foot |
 | `newAnchors()`, `newValues()` | the two arrays `draw` reads |
 | `shapeBox(pack, shape)` | the box a world shape paints, `[x0, y0, x1, y1]`, at the ends of its values; the scene compiler takes the middle of a target's group from it |
 
@@ -168,7 +170,7 @@ before. The lists are the same for either: no list holds the stowed view yet.
 `animate(decoration, t)` takes a `t` that is not a finite number, or is negative, as 0, and returns
 finite values and well-formed colours for every `t`.
 
-Constants: `FORMAT` (`[1, 7]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
+Constants: `FORMAT` (`[1, 9]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
 `ANCHORS`, `ANCHOR`, `FRAME_SX`, `FRAME_SY`, `FRAME_FL`, `VALUES`, `VALUE`, `MEASURES`, `TORSO`, `BASE`, `KEYS`,
 `ORDERS`, for format 1.1 `WORLD_LIMITS`, `WORLD_LISTS` (the closed lists: conditions, round acts,
 hosts, predicates, marks, triggers, effects, roles, exits, foe poses, fonts, device kinds and their
@@ -186,7 +188,20 @@ layers, and 16 shapes and 400 fills in a frame), and for format 1.7 `REALM` (a d
 1 to 999,999; the currency's words, at most 16 characters; and the boxes, caps and room of 1.7's
 counting corner, which is read and not drawn), and for format 1.8 `TALLY` (the tally's box, 84 by
 54; its drawing's caps, 32 shapes and 5000 fills; and the room a scene keeps for it, 164 shapes and
-5132 fills still).
+5132 fills still), and for format 1.9 `LECTERN` (the lectern's box, 54 by 100; its seven books; its
+drawing's caps, 64 shapes and 2000 fills, which are also the room a scene keeps for it),
+`MILESTONES` (the thirteen a trophy may be for, the collector's list), `TROPHY_PLACES` (6) and
+`STAGE_LISTS` (the conditions a stage may be for, the cast's roles with `creature`, a decoration's
+place kinds with `trophy`, and a stage's limits).
+
+### One read of each text
+
+At a start the knight and the world each take every pack's text, and reading the medieval world's
+pack takes about a tenth of a second under Node on a desktop, and longer on a small display.
+`readOnce(text, opts)` keeps what `read` gave, so `KW.knight.start`, `KW.knight.add` and
+`KW.world.start` share one read of each text. A kept result is given back only for exactly the same text, read on the same terms: whether an unsigned pack is allowed, the keys, and
+the verifier. A changed file is always read and its signature checked again. A refusal is kept as a
+read is. The last 32 texts are kept, the most packs a page loads at once.
 
 ## The verifier
 
@@ -219,7 +234,7 @@ The cofactored `[8][S]B = [8]R + [8][k]A` would also accept a signature whose tw
 a point of small order, which takes a key or an `R` given a small-order component on purpose; this
 verifier refuses those, and so does `node:crypto`.
 
-One signature over 500 KiB takes about 15 ms under Node, and one over 15 KiB about 2 ms.
+One signature over 1 000 KiB takes about 35 ms under Node, and one over 15 KiB about 2 ms.
 
 ## On the page
 
@@ -448,7 +463,7 @@ page draws those scenes, devices and the cast from it, builds the quiet line and
 words and takes the colours of the words over the scene from its overlay, on a `dev` page, and on a
 deployed page while it is signed; a copy changed after signing is refused by a deployed page, which
 shows the collector's own words in `display.css`'s colours. Its preset is the page's own level of
-the settings ([display.md](./display.md#worlds)). It weighs 457 KB of the 512 KiB a pack may, 106 KB
+the settings ([display.md](./display.md#worlds)). It weighs 457 KB of the 1 MiB a pack may, 106 KB
 of it the cat's stamps and 15 KB the lamps' stamps. [worlds.md](./worlds.md) describes it, the scene
 compiler that reads it, and how its scenes are held equal to the code's.
 
@@ -582,7 +597,7 @@ Served over HTTP, in every mode, the page fetches `data/packs/index.json` once a
 itself, and then every file it names from `data/packs/`, as text: never as script, never from
 anywhere else, each with `cache: "no-store"`, no redirects followed, and the same four-second
 cut-off as `state.json`. `KW.knight.fetchPacks(fetch)` does the fetching and `KW.knight.add()` the
-reading, through the same `read()` as the carriers; `KW.knight.packIndex(value)` checks a parsed
+reading, through the same `readOnce()` as the carriers; `KW.knight.packIndex(value)` checks a parsed
 index. The admin page, one level down at `admin/`, fetches the same folder beside the walls with
 `KW.knight.fetchPacks(fetch, '../')`; `'../'` is the only other root it takes, and anything else
 fetches from beside the page. A page opened from disk fetches nothing and shows the packs it ships
@@ -591,8 +606,8 @@ once.
 
 When any pack came, the page starts the world again at once with every text, those it ships with
 and the downloaded ones, so that a downloaded world pack is read by the scene compiler under the
-same rules: a downloaded `kw.medieval` of a higher version takes the place of the shipped one, and a
-pack holding presets or prop sets joins the catalogue ([world-loading.md](./world-loading.md#downloaded-world-packs)).
+same rules, and no text already read for the knight is read again: a downloaded `kw.medieval` of a
+higher version takes the place of the shipped one, and a pack holding presets or prop sets joins the catalogue ([world-loading.md](./world-loading.md#downloaded-world-packs)).
 A downloaded pack refused at any step is reported by the knight alone, once, whether it is the
 knight's or a world's.
 
@@ -603,7 +618,7 @@ in the status:
 |---|---|---|
 | `index` | the index cannot be fetched (`the server answered 500`, `no answer within four seconds`), is not JSON, or breaks a rule above as a whole; nothing else is fetched | `index.json` |
 | `index` | one name breaks a rule; the other names are still fetched | the name, cut to 64 characters, or `null` when it is not a string |
-| `fetch` | a named file is missing, cannot be fetched or is over 512 KiB | the name |
+| `fetch` | a named file is missing, cannot be fetched or is over 1 MiB (`the file is larger than 1 MiB`) | the name |
 | a step of `read()` | the file is refused by the checks | the name, with `id` once the envelope gives one |
 
 A downloaded pack with the base pack's id replaces the shipped one when its version is higher, as

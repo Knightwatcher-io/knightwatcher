@@ -88,7 +88,7 @@ function before15(p) {
 function edited(edit) {
   const env = JSON.parse(TEXT);
   edit(env.pack);
-  // written without spaces: pretty-printed, the pack with its patrons passes the 512 KiB a pack may
+  // written without spaces: pretty-printed, the pack with its patrons passes the 1 MiB a pack may
   // weigh
   return JSON.stringify(env) + '\n';
 }
@@ -167,14 +167,10 @@ test('the medieval world\'s pack reads clean: kw.medieval 0.14.0, format 1.8, th
   assert.deepEqual(plain(r.world.scenes.smithy), { still: { n: 339, cost: 15300, weather: 0 }, frame: indoors(54, 2053, 4, 36), decor: decor(1), realm: REALM });
   assert.deepEqual(plain(r.world.scenes.house), { still: { n: 358, cost: 71163, weather: 0 }, frame: { n: 52, cost: 2146, glows: 9, weather: { cost: 1474, glows: 2 }, blits: 47, visits: 1076109 }, decor: decor(1), realm: REALM });
   assert.deepEqual(plain(r.world.scenes.court), { still: { n: 413, cost: 50743, weather: 0 }, frame: indoors(19, 904, 8, 40), decor: decor(2), realm: REALM });
-  // the whole file, against the 512 KiB a pack may weigh: since 0.7.0 the cat's stamps take it past
-  // half of that, to about 346 000 bytes with the redesigned devices, 352 000 with the smithy's
-  // bellows, 365 000 with the pot-thief goblin, 384 000 with the devices' rests and the
-  // television, three quarters of it, 393 000 with the sky set and the scenes' skies, lights and
-  // grounds of format 1.5, 421 000 with the starter set of decorations, the decor places and the
-  // keep of format 1.6, and 457 000 with the ten priced decorations of format 1.7 and the tally of
-  // 1.8, past 85 per cent, so the line the file must stay under is now nine tenths
-  assert.ok(Buffer.byteLength(SHIPPED) < 512 * 1024 * 0.9, Buffer.byteLength(SHIPPED) + ' bytes');
+  // the whole file, against the 1 MiB a pack may weigh: 457 000 bytes, with the cat's stamps, the sky
+  // set of format 1.5, the decorations of 1.6 and 1.7 and the tally of 1.8. The line it must stay
+  // under is nine tenths of the limit
+  assert.ok(Buffer.byteLength(SHIPPED) < 1024 * 1024 * 0.9, Buffer.byteLength(SHIPPED) + ' bytes');
   // a deployed page refuses it unsigned
   assert.deepEqual([PK.read(TEXT).ok, PK.read(TEXT).step, PK.read(TEXT).reason], [false, 'signature', MISSING]);
 });

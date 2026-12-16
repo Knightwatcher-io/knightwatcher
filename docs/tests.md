@@ -13,7 +13,7 @@ shorter commands below leave the wrapper out.
 | `tests/web/base-pack.test.js` | the shipped base pack: its contents, the free options, builds and items as designed, and whether it ships signed |
 | `tests/web/base-read.test.js` | the base pack's whole read, its signed bytes and its stored looks against the copy first stored before format 1.1 |
 | `tests/web/demo-devices.test.js` | the demo's devices: the default set, the Devices row's add, name, remove, up and down, the page's limits of places, the set kept and restored, Reset, `device_down`'s words and the adverts' short count held to the collector's, the Pi put in for `pi_silent`, `dv=` and the demo loop taking the set's place, nothing sent, and nothing done once the demo has stopped; Under strain's four entries in the collector's words, `mem`, `swap` and `memory_tight` bloated, one shown at a time; `bar=dev`, the Devices row alone, at load or on a change of the hash; a tap bringing back a hidden review bar, and not on the website's copy; the Sky row, which sets the time, the weather and the wind (off by default) and writes them into the address, and the demo loop's four skies, each with its own time and weather and no weather in its other steps; the Readings group, off by default, its invented readings by the weather chosen, `rg=` in the address and the readings' hooks, and the loop's skies showing the readings and its other steps none |
-| `tests/web/ed25519.test.js` | the verifier against RFC 8032's vectors and `node:crypto` |
+| `tests/web/ed25519.test.js` | the verifier against RFC 8032's vectors and `node:crypto`, and the time one signature takes over 1 000 KiB |
 | `tests/web/effects.test.js` | each effect's cost against what it draws, `pack.js` holding effects to their tables, a glow as strong as the three discs it replaced, `glowScale` applied to its alpha before its sprite is chosen, and the sprites kept bounded |
 | `tests/web/fire.test.js` | format 1.2: the fields and rules of weapons and foes that fire, the aim and `fire()`, and the shot effects |
 | `tests/web/fire-barrel.test.js` | no arm or gauntlet over a barrel or a shield's face, frame by frame, through the aim, `fire()`, the swat's volley and the attack |
@@ -22,15 +22,16 @@ shorter commands below leave the wrapper out.
 | `tests/web/foe-fires.test.js` | a foe that fires: its pose `aim` compiled and played in place of the taunt, its shot at 1 350 missing over the head group or stopped at the shield, the foe on the right, and the flinch |
 | `tests/web/format-1.1.test.js` | the world sections of format 1.1: one refused copy of the world fixture for each rule |
 | `tests/web/format-1.5.test.js` | format 1.5: the sky sets, a preset's sky, a scene's sky, light and ground, the sky mark and the predicates, refused by name before 1.5; one refused copy of its fixture for each rule, each count at its edge, and the weather's costs ([The pack library's tests](#the-pack-librarys-tests)) |
+| `tests/web/format-1.9.test.js` | format 1.9: a creature, the stages with their players, keys and the pet's part, the trophies and their places, and the lectern, each read clean in one invented pack, refused with its reason for each rule, and refused by name in a pack of 1.8; what each keeps room for in a scene's counts; the milestones against the collector's list; and a library of 1.8 refusing 1.9 ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.8.test.js` | format 1.8: the tally's nail on the grid and clear of the decor places; its drawing within its box and caps; 1.7's corner refused in 1.8 and the tally in 1.7; the room it keeps in a scene's counts; a library of 1.7 refusing 1.8; a scene with the realm off and on; the board under the decorations; the figures' widths, their minute, their hold through an alert and the frozen shot; the figures' font, its zero apart from its 8; a tally that throws; and the contrast of the total and the rate in each phase and weather ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.7.test.js` | format 1.7: the shipped pack's realm part read clean; a price's range and never on an item its own world gives away; the currency's words; a pack of 1.7 with a counting corner read by 1.7's rules and drawn without it; the ledger and the coffer together within their boxes and caps; older packs and pages; the knight's placements under the owner's; and what was bought still drawn with the realm off ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.6.test.js` | format 1.6: the decor places anchored, of an even width, on the grid and apart; a decoration held to its box with its moving part last and its colours its own; a preset's `keep` at each step; each place's reserve in its scene's counts; a 1.5 pack's decor and decorations read and unused; and `drawDecoration` and `decorOrigin` against a recording context ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/knight.test.js` | the knight call by call against the stored record, the arm and blade checks, the gear at rest, the training pose bloated under strain short of memory |
 | `tests/web/knight-free-classic.test.js`, `knight-free-broad.test.js`, `knight-free-slim.test.js` | the free items' checks of `knight.test.js`, one build each in a process of its own |
-| `tests/web/loading.test.js` | the downloaded packs, the refusals and the knight drawn from code |
+| `tests/web/loading.test.js` | the downloaded packs, a file over 1 MiB among them, the refusals and the knight drawn from code |
 | `tests/web/main.test.js` | `main.js`'s calls to the display's server in each mode (a forced demo asks nothing under `api/` and no state file, with the sky's hooks too); served, WAITING before a first state file and NO SIGNAL with its reason for one that is stale, of another schema or not readable, never the demo, and each answer passed to the status page; the tap's hint on how to reach the settings, for a minute and never once opened; the hash listener that opens the settings screen, `tod=` in its three forms, `wx=`, `wn=`, `wxa=` and `lt=` reaching the sky, and a live file's weather reaching it under the hooks; a live file's temperature reaching the readout under the clock, alone while quiet, with rain on the way under a quiet-level, work or sleep condition, none at a warning, a critical condition or a stale reading, and the demo's hooks doing nothing live; the quiet line fitted to its box on each show, on a resize and when a font loads; the headline fitted beside the clock, or to the whole width of an upright window; the review bar hidden on the website's copy without `bar=1`; `tu=`, and the demo's `tc=`, `rn=`, `rd=` and `rg=` read, a bad one warned, with nothing asked of the server; `KW.world.useKeep` given the saved keep's entry for the world in use, and under `dc=` its placements alone, a bad item warned; the Decorate page's hooks `ds=`, `dp=` and `dg=` passed to the settings screen, and under `dc=` the keep hook that changes what `dc=` placed on that display alone; the realm's hooks, and a live file's realm on and then off reaching `KW.world.useRealm` and `useKeep` |
 | `tests/web/orbit.test.js`, `orbit-body.test.js`, `orbit-parts.test.js`, `orbit-swap.test.js` | the test world: read and drawn, its body at the ends of the ranges, its devices, cast and overlay, and the whole swap ([The test world](#the-test-world)) |
-| `tests/web/pack.test.js` | the pack library and format 1.0 |
+| `tests/web/pack.test.js` | the pack library, format 1.0 and the 1 MiB a file may weigh |
 | `tests/web/patrol.test.js` | the knight's patrol: the side-step walk and the rig's gait, the plan of stops from the time alone and `pt=`, the yard's training and the smithy's quench at their stops, the visits to the television, a warning holding and resuming, an act walking the knight to its place, an event pausing it; the set in every scene, from the pack as from code, the goblin and the crate coming as with it off and drawn in front of it; and the night with a stream |
 | `tests/web/pet.test.js` | the mouser cat from the pack against the code, and the engine's catch |
 | `tests/web/decor-places.test.js` | every decoration that fits a decor place of the medieval world's pack hangs or stands on the wall, trunk or edge named for it, with no furniture behind it, and the scene's moving layers, the devices, the television and the gear at rest stay out of it; and the same of each scene's tally, with every shield and weapon, and clear of the words at the largest headline |
@@ -47,7 +48,7 @@ shorter commands below leave the wrapper out.
 | `tests/web/world.test.js` | the scene compiler and the medieval world's pack |
 | `tests/web/world-scenes-acts.test.js`, `world-scenes-acts-house.test.js` | the checks of `world-scenes.test.js` that the yard and the smithy, and the house and the court, act as the code scenes do, frame by frame, in processes of their own |
 | `tests/web/world-cast.test.js`, `world-knight.test.js`, `world-props.test.js`, `world-scenes.test.js`, `world-words.test.js` | the medieval world's cast, the house and the smithy with the knight's gear, devices, scenes, and words and overlay, each from the pack against the code; the decorations placed in the scenes, where they draw, the layout and what it leaves out, one that throws, and `decorationOf` by long name; the page's own words for rain on the way and the readings, the quiet line fitted to a limit, and the rain words for the readout |
-| `tests/web/world-loading.test.js` | the medieval world's pack refused, missing, failing to compile or throwing while drawing |
+| `tests/web/world-loading.test.js` | the medieval world's pack refused, missing, failing to compile or throwing while drawing; and each text read once for the knight and the world together, a changed one read again |
 | `tests/web/world-mix.test.js` | parts mixed across worlds, on the settings screen and the admin page |
 | `tests/web/worlds.test.js` | worlds as presets, the catalogue, the resolution rule and the devices per kind |
 | `tests/tools/capped.test.js` | `tools/capped.sh` with no systemd user session: a script that caps itself as `tools/shots.sh` does runs once with `KW_CAPPED` set, a `KW_CAPPED` already set is kept, and the command's exit code is the wrapper's |
@@ -1020,8 +1021,8 @@ exact reason it expects; accepts each limit at its edge; checks the costs the co
 against figures worked by hand; signs a 1.1 pack with a key made for the run and checks that the
 signature holds over a pretty-printed, minified or reordered copy and breaks at a changed value in
 any new section; checks that a `[1, 0]` pack still refuses every new section, that its world
-fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 7]` and that
-`[1, 8]` and `[1, 9]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
+fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 9]` and that
+`[1, 10]` and `[1, 11]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
 the reader mangled copies and values of the wrong type, none of which may throw. It checks too that
 the world's pack changes no look: `resolve()` gives the same with it loaded as without.
 
@@ -1030,7 +1031,7 @@ the world's pack changes no look: `resolve()` gives the same with it loaded as w
 code's `sky.medieval`; a preset that names it and takes every other part from another pack; an
 outdoor scene with a sky, a light and a ground, the sky mark and the phase's predicates; a scene
 that sees its sky through a window; and a cellar with a light alone. The test reads it clean, with
-the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 7]` and refuses `[1, 8]` at the
+the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 9]` and refuses `[1, 10]` at the
 format, and a pack of 1.1 to 1.4 as before; refuses the new fields, the sky mark and the new
 predicates by name in 1.1 to 1.4; checks the closed lists against the sky library's; reads a scene
 with a sky or a light by its own costs alone where the sky library cannot be had; refuses one copy
@@ -1094,8 +1095,21 @@ for the phase and half the weather's, and holds their contrast at every phase to
 weather, the total's and the rate's: 4.5 and 4.3 to 1 clear and cloudy, 4.5 and 3.5 overcast, 4.3
 and 3.3 in rain, 4.4 and 3.5 in snow.
 
+`tests/web/format-1.9.test.js` checks format 1.9 ([worlds.md](./worlds.md#format-19)) on the shipped
+medieval pack, unsigned in memory and made a pack of 1.9 by additions written in the test: two
+creatures, stages in the cellar and on the battlement, thirteen trophies and six places for them, and
+the lectern in the house with its drawing. It reads that whole, then refuses one changed copy of it
+for each rule with the exact reason. It refuses each addition by name in a pack of 1.8, reads the
+shipped pack the same as a copy of it marked 1.9, and holds a library of 1.8 to refusing 1.9 at the
+format. It adds up what the trophy places, the lectern and a stage's players take of a scene's
+counts, and reads a scene filled to each cap and refuses one past it. It reads the milestones out of
+`collector/realm/bestiary.py` and holds the page's list to them, in their order. Nothing is drawn in
+it, since the page draws none of 1.9 yet. That each shipped text is read once for the knight and the
+world is `tests/web/world-loading.test.js`'s, which counts the reads of a start, of a start again
+with a downloaded pack, and of a text that changed.
+
 `tests/web/fire.test.js` checks format 1.2. On the library: the test world's copy of 1.2 is its
-generator's and reads on `dev` terms; formats 1.0 to 1.8 read and 1.9 is refused at the format;
+generator's and reads on `dev` terms; formats 1.0 to 1.9 read and 1.10 is refused at the format;
 each field 1.2 adds on a `main` item, and a foe's `fires` and `aim`, is refused at `fields` in a
 pack of 1.0 or 1.1; each rule of `use` (what a weapon that fires or is both must give, what a swung
 one may not, the muzzle on the barrel), each field's range and kind, a stowed view's anchors, a foe

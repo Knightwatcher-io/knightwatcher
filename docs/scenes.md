@@ -1,6 +1,6 @@
 # Scenes as data
 
-For anyone making a world pack: a scene of format 1.1 as data, with the parts formats 1.3, 1.4, 1.5 and 1.6 add. It gives the shapes, coordinates
+For anyone making a world pack: a scene of format 1.1 as data, with the parts later formats add. It gives the shapes, coordinates
 and terms the world sections share, the fields of a scene, its sky, light and ground, how the page
 compiles a scene and acts it out, and how the medieval world's scenes were written from their code. The sections of format
 1.1, its costs and limits, and the presets that name scenes are in [worlds.md](./worlds.md); the
@@ -122,7 +122,8 @@ loaded`).
 | `quench`, `bellows` | optional, format 1.3 and later: the parts of the smith's quiet act and of the CPU running hot ([worlds.md](./worlds.md#format-13)) |
 | `tv` | optional, format 1.4 and later: where the television stands while something streams, `{ x, stand, watch }` (below) |
 | `sky`, `light`, `ground` | optional, format 1.5: where the scene's sky shows, what lights it and casts shadows, and where weather lands ([The sky, the light and the ground](#the-sky-the-light-and-the-ground)) |
-| `realm` | optional, format 1.8: where the tally hangs, `{ tally: { x, y } }` ([The tally](#the-tally)) |
+| `realm` | optional, format 1.8: where the tally hangs, `{ tally: { x, y } }` ([The tally](#the-tally)), and from format 1.9 an optional `lectern` beside it ([The lectern](#the-lectern)) |
+| `stages` | optional, format 1.9: what creatures do in the scene while it acts a condition ([Stages](#stages)). Checked, and not played yet |
 | `foe` | optional: where a foe may stand |
 | `crate` | optional: the stretch of floor an import's crate may land on |
 | `pole` | optional: 1 to 16 shapes |
@@ -204,6 +205,11 @@ grid` and `pack.scenes.camp.decor.decor2: overlaps decor1`. A scene of a pack be
 `decor` read as before and not used: it was not written to these rules, and its counts keep no room
 for its places.
 
+From format 1.9 a place may have the kind `trophy`, for a trophy the household has earned
+([packs.md](./packs.md#trophies-in-format-19)). It hangs from its nail as a `hang` place does and
+keeps the same rules. One scene of a pack may hold them, and at most six. The page checks them today
+and hangs nothing there.
+
 ### The tally
 
 In a pack of format 1.8 a scene may give `realm`, `{ tally: { x, y } }`: the nail the tally hangs
@@ -223,6 +229,121 @@ and the watcher are drawn over the tally, so keep it clear of the places too: no
 A scene of a pack of format 1.7 gives `{ ledger, coffer }` there instead, the boxes of the counting
 corner. They are checked as 1.7 checks them ([worlds.md](./worlds.md#format-17)), and the page
 draws nothing there.
+
+### The lectern
+
+In a pack of format 1.9 a scene's `realm` may give `lectern` beside its `tally`,
+`{ tally: { x, y }, lectern: { x, y } }`: the foot of a reading stand, where the household's book of
+creatures is to lie. `tally` is required as before. The lectern's box is the engine's, 54 wide and
+100 high, standing on the foot as a `floor` place does, so on the grid it is `[x - 27, y - 100]` to
+`[x + 27, y]`. At `rules` it lies on the grid and clear of the tally and of every decor place:
+`pack.scenes.house.realm.lectern: lies outside the grid`, `pack.scenes.house.realm.lectern: overlaps
+the tally`, `pack.scenes.house.realm.lectern: overlaps decor1`. Its drawing is the prop set's
+([cast.md](./cast.md#the-lecterns-drawing)), and the scene's counts keep room for it
+([worlds.md](./worlds.md#what-a-scene-of-19-keeps-room-for)). **The page checks the lectern and draws
+none yet**, and no shipped scene has one.
+
+### Stages
+
+In a pack of format 1.9 a scene may give `stages`: for a condition it acts, the creatures that come
+in, what they do while the condition lasts, and how they leave. **The page checks stages and plays
+none of them yet.** No shipped scene has one, and a scene that gives one looks as it would without.
+What follows is what the format says each field is for.
+
+`stages` is an object by condition, and the conditions are `attack`, `wan_down`,
+`container_unhealthy` and `disk_full`. The scene's `can` must list each one it gives.
+
+```json
+{
+  "stages": {
+    "wan_down": {
+      "players": [
+        {
+          "who": "creature.crow",
+          "when": "day",
+          "on": [
+            [0, { "R": 1, "c": 100 }, 216, ["fly0", "fly1", 130]],
+            [850, 870, 216, ["fly0", "fly1", 130]],
+            [1450, 752, 232, "look"]
+          ],
+          "loop": {
+            "period": 9000,
+            "keys": [[0, 752, 232, "look"], [900, 752, 232, "back"], [9000, 752, 232, "look"]]
+          },
+          "off": [
+            [0, 752, 232, "look"],
+            [1700, { "R": 1, "c": 100 }, 216, ["fly0", "fly1", 130], { "flip": true }]
+          ]
+        }
+      ]
+    }
+  }
+}
+```
+
+A stage:
+
+| Field | | Rule |
+|---|---|---|
+| `players` | required | 1 to 6, drawn in their order, the first lowest |
+| `tv` | optional | `false` alone: the television the engine stands there is put away while the stage plays. The scene must have a `tv` whose `stand` is not `none` |
+| `pet` | optional | the pet's part, below |
+
+A player:
+
+| Field | | Rule |
+|---|---|---|
+| `who` | required | a `creature` of this pack's cast |
+| `on`, `off` | required | how it comes and how it leaves: 1 to 32 keys, the first at 0, the last at most 3 000 ms |
+| `loop` | required | what it does between, `{ period, keys }`: `period` whole, 1 000 to 30 000 ms, and 2 to 32 keys, the first at 0 and the last at `period` |
+| `min` | optional | 1 to 5, and 1 when left out: how far the condition has gone, in fifths, before this player comes |
+| `when` | optional | `day` or `night`: the player plays in that light alone |
+| `front` | optional | `true` alone: drawn in front of the devices on the floor, behind the figures |
+| `behind` | optional | 1 to 8 ranges `[x0, x1, y]`, whole numbers from -2 048 to 2 048, `x0` less than `x1`: between `x0` and `x1` nothing of it shows below `y`, and outside every range nothing of it shows |
+| `bob` | optional | `[px, ms]`, whole, 1 to 8 and 500 to 10 000: a slow rise and fall on the loop |
+| `glow` | optional | `[dx, dy, r, colour, alpha]`, drawn under it: `dx` and `dy` whole, -256 to 256; `r` whole, 1 to 256; a hex colour or a reference; `alpha` 0 to 1 |
+
+A **key** is `[ms, x, y, pose]` or `[ms, x, y, pose, { flip, alpha }]`, the place of the creature's
+feet at a moment:
+
+- `ms` is whole, and each key is later than the one before.
+- `x` is whole, -256 to 1 216, or an edge of the screen, `{ "L": 1, "c": n }` for the left and
+  `{ "R": 1, "c": n }` for the right, `n` whole from -256 to 256. Use an edge for a creature that
+  comes from outside: a wide screen shows more than the 960 by 600 grid, and a creature that starts
+  just past x 960 would appear there out of nothing.
+- `y` is whole, -256 to 856.
+- `pose` is a pose of `who`, or `[a, b, ms]`, two of them by turns every 40 to 5 000 ms.
+- `flip` is `true` alone, and `alpha` 0 to 1, 1 when left out.
+- Between two keys the place and the alpha run straight from one to the next, and the pose and the
+  flip hold until the next key.
+
+The three lists must join up, so that nothing jumps: the loop's last key repeats its first (the same
+`x`, `y`, `flip`, `alpha` and pose, the first of the two where a pose is by turns), and the last key
+of `on` is where the loop starts. The last key of `off` is free.
+
+**The pet's part** is `{ on, loop, off }` by the same rules, with keys `[ms, pose]`, each pose one of
+the eleven every pet has ([cast.md](./cast.md#the-cast)). The loop must end in the pose it starts
+with, and `on` in that pose too.
+
+The reasons a stage is refused for, past those of a wrong range or number:
+
+| Step | A reason |
+|---|---|
+| `fields` | `pack.scenes.cellar.stages.disk_full.players[0].on[2]: must be [ms, x, y, pose] or [ms, x, y, pose, { flip, alpha }]` |
+| `fields` | `pack.scenes.cellar.stages.disk_full.players[0].on[0][1]: must be a whole number, or the screen's edge, { L: 1, c } or { R: 1, c }` |
+| `references` | `pack.scenes.cellar.stages.disk_full.players[0].who: names "creature.bat", which is not a creature of this pack's cast` |
+| `references` | `pack.scenes.cellar.stages.disk_full.players[0].on[0][3]: names "hop", which creature.rat has no pose for` |
+| `rules` | `pack.scenes.cellar.stages.attack: the scene does not act attack: its can does not list it` |
+| `rules` | `pack.scenes.cellar.stages.disk_full.tv: the scene has no television to put away` |
+| `rules` | `pack.scenes.cellar.stages.disk_full.players[0].off[0]: must be at 0, as the first key is` |
+| `rules` | `pack.scenes.cellar.stages.disk_full.players[0].on[1]: must come later than the key before it` |
+| `rules` | `pack.scenes.cellar.stages.disk_full.players[0].loop.keys: must end at its period, 16000, where it starts` |
+| `rules` | `pack.scenes.cellar.stages.disk_full.players[0].on: must end where the loop starts` |
+| `counts` | `pack.scenes.cellar.stages: draws 401 shapes in one frame with the rest of the scene and its reserves, more than 400` |
+
+How a stage counts toward a scene's frame is in
+[worlds.md](./worlds.md#what-a-scene-of-19-keeps-room-for). In a pack before 1.9 `stages` is an
+unknown key at `fields`.
 
 **The act parts.** `bed` is `{ head, blanket, zeds }`, `blanket` a group of a layer; `screen`
 `{ group, glow: [x, y, r] }`; `seat` `{ x, y, bubble, turn, mouth }`, `turn` and `mouth` in ms;

@@ -1818,7 +1818,7 @@
         const id = idOf(t);
         if (id === null || id === BASE_PACK) continue;
         let r;
-        try { r = lib.read(t, readOpts); } catch (e) { r = { ok: false, id, step: 'size', reason: 'the pack could not be read: ' + message(e) }; }
+        try { r = lib.readOnce(t, readOpts); } catch (e) { r = { ok: false, id, step: 'size', reason: 'the pack could not be read: ' + message(e) }; }
         results.push(r);
       }
       const g = lib.gather(results);

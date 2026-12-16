@@ -190,7 +190,7 @@ test('each file the index names is fetched as text from data/packs/, and a bad n
 
 test('a file that cannot be fetched is refused with its name, and the others still come', async () => {
   const files = { 'gone.pack.json': undefined, 'err.pack.json': answer(500, ''), 'slow.pack.json': 'hang', 'net.pack.json': 'fail',
-    'big.pack.json': answer(200, '{}', { 'content-length': String(512 * 1024 + 1) }), 'huge.pack.json': 'x'.repeat(512 * 1024 + 1), 'ok.pack.json': EXTRA };
+    'big.pack.json': answer(200, '{}', { 'content-length': String(1024 * 1024 + 1) }), 'huge.pack.json': 'x'.repeat(1024 * 1024 + 1), 'ok.pack.json': EXTRA };
   const { K } = sandbox(), map = { [IDX]: index(Object.keys(files)) };
   for (const [n, f] of Object.entries(files)) if (f !== undefined) map['data/packs/' + n] = f;
   const got = plain(await K.fetchPacks(server(map).get));
@@ -200,14 +200,14 @@ test('a file that cannot be fetched is refused with its name, and the others sti
     { id: null, file: 'err.pack.json', step: 'fetch', reason: 'the server answered 500' },
     { id: null, file: 'slow.pack.json', step: 'fetch', reason: 'no answer within four seconds' },
     { id: null, file: 'net.pack.json', step: 'fetch', reason: 'the file could not be fetched' },
-    { id: null, file: 'big.pack.json', step: 'fetch', reason: 'the file is larger than 512 KiB' },
-    { id: null, file: 'huge.pack.json', step: 'fetch', reason: 'the file is larger than 512 KiB' }]);
+    { id: null, file: 'big.pack.json', step: 'fetch', reason: 'the file is larger than 1 MiB' },
+    { id: null, file: 'huge.pack.json', step: 'fetch', reason: 'the file is larger than 1 MiB' }]);
 });
 
 test('a downloaded file that fails a step of read() is refused with its file name, and its id once it is known', async () => {
   const s = page(true);
   const cases = [
-    ['size.pack.json', '\u00e9'.repeat(300 * 1024), null, 'size'],
+    ['size.pack.json', '\u00e9'.repeat(600 * 1024), null, 'size'],
     ['json.pack.json', '{"kwpack": 1,', null, 'json'],
     ['envelope.pack.json', JSON.stringify({ kwpack: 2, pack: {} }), null, 'envelope'],
     ['signature.pack.json', SIGN.withSig(EXTRA, { alg: 'ed25519', kid: 'test1', value: 'A'.repeat(86) + '==' }), 'test.extra', 'signature'],
