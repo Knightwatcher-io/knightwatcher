@@ -3,7 +3,7 @@ import unittest
 from typing import ClassVar
 from unittest import mock
 
-from collector import conditions
+from collector import conditions, text
 from collector.conditions import Conditions
 from collector.kinds import streams as streams_source
 from collector.sources import Reading
@@ -1049,6 +1049,97 @@ class DeviceDownTest(unittest.TestCase):
                 "seen": False,
                 "since": "2026-01-15T21:00:00Z",
             },
+        )
+
+    def reconfigured(self, h, *devices):
+        """The harness's configuration taken up again with these devices."""
+        h.c.reconfigure(make_config({"device": list(devices)}))
+
+    def test_a_device_added_while_running_counts_from_the_poll_it_was_first_watched_at(self):
+        h = Devices([device("NAS")])
+        for _ in range(100):  # 1000 s of the collector running
+            h.poll(NAS=YES)
+        self.reconfigured(h, device("NAS"), device("Vault", host="192.0.2.41"))
+        for _ in range(18):  # watched from 1000 s: silent for less than 180 s
+            self.assertEqual(ids(h.poll(NAS=YES, Vault=NO)), [])
+        out = h.poll(NAS=YES, Vault=NO)  # 1180 s
+        self.assertEqual(down(out)["headline"], "VAULT DOWN")
+        self.assertEqual(down(out)["detail"], "not answered since it was set up 3 min ago")
+        self.assertFalse(h.facts(1)["seen"])
+        # the words move on with the clock, from the same start
+        self.assertEqual(
+            down(h.poll(NAS=YES, Vault=NO))["detail"], "not answered since it was set up 3 min ago"
+        )
+        for _ in range(15):
+            out = h.poll(NAS=YES, Vault=NO)
+        # a reconfigure that keeps the device keeps its start
+        self.reconfigured(h, device("Vault", host="192.0.2.41"), device("NAS"))
+        for _ in range(15):
+            out = h.poll(NAS=YES, Vault=NO)
+        self.assertEqual(down(out)["detail"], "not answered since it was set up 8 min ago")
+
+    def test_a_renamed_device_or_one_with_a_new_check_is_set_up_again(self):
+        for later in (
+            device("Vault", host="192.0.2.40"),  # renamed
+            device("NAS", host="192.0.2.99"),  # a new check
+        ):
+            with self.subTest(later=later["name"]):
+                h = Devices([device("NAS")])
+                for _ in range(100):
+                    h.poll(NAS=NO)
+                self.reconfigured(h, later)
+                key = later["name"]
+                for _ in range(18):
+                    h.poll(**{key: NO})
+                self.assertEqual(
+                    down(h.poll(**{key: NO}))["detail"],
+                    "not answered since it was set up 3 min ago",
+                )
+
+    def test_a_device_there_from_the_start_keeps_its_words_and_its_start(self):
+        h = Devices([device("NAS")])
+        for _ in range(100):
+            h.poll(NAS=NO)  # down already, 1000 s from the start
+        self.assertEqual(
+            down(h.poll(NAS=NO))["detail"], "not answered since the collector started 16 min ago"
+        )
+        # a device added beside it, and a reconfigure that changes nothing else for it
+        self.reconfigured(h, device("NAS"), device("Vault", host="192.0.2.41"))
+        for _ in range(20):
+            out = h.poll(NAS=NO, Vault=YES)
+        self.assertEqual(down(out)["detail"], "not answered since the collector started 20 min ago")
+        # a reconfigure before the first poll is a start, whatever it is told
+        h = Devices([device("NAS")])
+        self.reconfigured(h, device("NAS"), device("Vault", host="192.0.2.41"))
+        for _ in range(19):
+            out = h.poll(NAS=YES, Vault=NO)
+        self.assertEqual(down(out)["detail"], "not answered since the collector started 3 min ago")
+
+    def test_the_short_form_and_the_longest_words_fit(self):
+        longest = "Abcdefghijklmnopqrst"  # 20 characters, cut in the headline
+        for held in (3570, 47 * 3600, 20000 * 86400):  # 59 min, 47 h, 20000 d
+            with self.subTest(held=text.duration(held)):
+                h = Devices([device("NAS")])
+                h.poll(NAS=YES)  # 0 s
+                self.reconfigured(h, device("NAS"), device(longest, "vm", every_s=60))
+                h.t = 60
+                self.assertIsNone(down(h.poll(NAS=YES, **{longest: NO})))  # watched from 60 s
+                h.t = 60 + held
+                c = down(h.poll(NAS=YES, **{longest: NO}))
+                self.assertEqual(len(c["headline"]), 16)
+                self.assertEqual(
+                    c["detail"],
+                    f"{longest} · not answered in {text.duration(held)} since set up",
+                )
+                self.assertLessEqual(len(c["detail"]), text.DETAIL_MAX)
+        h = Devices([device("NAS")])
+        h.poll(NAS=YES)
+        self.reconfigured(h, device("NAS"), device("Kitchen cam", "camera", every_s=10))
+        for _ in range(19):
+            out = h.poll(NAS=YES, Kitchen_cam=NO)
+        self.assertEqual(
+            (down(out)["headline"], down(out)["detail"]),
+            ("KITCHEN CAM DARK", "not answered since it was set up 3 min ago"),
         )
 
     def test_unknown_until_the_first_check_finishes(self):

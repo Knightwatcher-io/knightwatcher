@@ -374,8 +374,10 @@ The headline is the name and a word for the kind: `SILENT` for `pi`, `DARK` for 
 | a camera | `GATE CAM DARK` | `no answer for 12 min` |
 | a `[[device]]` of kind `pi` | `PI SILENT` | `no answer for 3 min` |
 | any kind, never answered since the start | `NAS DOWN` | `not answered since the collector started 5 min ago` |
+| any kind, added, renamed or given a new check while the collector runs, never answered since | `NAS DOWN` | `not answered since it was set up 5 min ago` |
 | a name too long for the headline | `GATEHOUSE… DARK` | `Gatehouse camera · no answer for 12 min` |
 | the same, never answered | `GATEHOUSE… DARK` | `Gatehouse camera · not answered in 5 min since start` |
+| the same, set up while the collector runs | `GATEHOUSE… DARK` | `Gatehouse camera · not answered in 5 min since set up` |
 | several down | `3 DOWN` | `NAS, Gate cam, Buildbox` |
 | several, names too long | `6 DOWN` | `Back garden cam 0, Back garden cam 1, Back garden cam 2 +3` |
 

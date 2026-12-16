@@ -499,12 +499,14 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
     another kind, up to 200 characters; a page treats a kind it does not know as a plain device.
   - `state`: `up`, `down` or `unknown`. `down` means silent for at least the device's
     `down_after_s`, and is when its prop changes. `unknown` means the device has not answered
-    since the collector started and has not been silent long enough to be down, which includes
+    since the collector started (or since it was set up, for one added, renamed or given a new
+    check while the collector runs) and has not been silent long enough to be down, which includes
     the time before its first check finishes. A device that has answered and has been silent for
     less than its `down_after_s` is still `up`.
   - `alert`: whether the device raises `device_down` (`pi_silent` for the Pi of `[sources.pi]`)
     while it is down.
-  - `seen`: whether it has answered since the collector started.
+  - `seen`: whether it has answered since the collector started, or since it was set up for one
+    added, renamed or given a new check while the collector runs.
   - `since`: when the present state began, as a UTC timestamp: the answer that made it `up`, the
     start of the silence for `down` (the first check that went unanswered, which is earlier than
     the moment it was judged down), and `null` for `unknown`.
