@@ -90,10 +90,12 @@ page edit. A file of a kind `FEED_KINDS` has no heading for stops the build, nam
 
 The demo is the real page, framed at `/demo/?demo#demo=1&bar=0` near the top of the home page,
 drawn at 1280 by 800 and scaled to the frame, so it keeps its own layout at every width. At a
-phone's width its settings would be too small to use, so in a window up to 900 wide or 500 tall, or
-under a finger, the frame covers the whole window at its own size while the demo's settings are
-open, and goes back as they close (`site.js`, and `.over` in `site.css`). This asks the browser for
-nothing, so it works on an iPhone, which refuses full screen to a frame.
+phone's width its settings and the two rows of controls below would be too small to use, so in a
+window up to 900 wide or 500 tall, or under a finger, the frame covers the whole window at its own
+size while the settings or a row are open, and goes back once both are closed (`site.js`, and
+`.over` in `site.css`). This asks the browser for nothing, so it works on an iPhone, which refuses
+full screen to a frame. The display's page gives a row larger controls in the same windows
+(`web/css/display.css`), so the two sets of limits change together.
 
 - **The stamp.** The build stamps `demo/` as `tools/deploy.sh` stamps a deployed copy: the
   `kw-version` meta tag, `?v=` on every local script and stylesheet, and `version.json`. The
@@ -112,11 +114,16 @@ nothing, so it works on an iPhone, which refuses full screen to a frame.
   `set=knight` to the frame's hash, and the page's own listener opens the settings screen without a
   reload ([The address](../docs/display.md#the-address)). Your devices sets `bar=dev` in the
   frame's hash, which shows the review bar's Devices row alone (add, name, set down or remove the
-  demo's stand-in devices), and a second press sets `bar=0` to hide it again; the button reads the
-  frame's hash each time, so it follows whatever the demo did since.
+  demo's stand-in devices), and Sky and weather sets `bar=sky`, which shows its Sky row alone (the
+  time of day, the weather, the wind and the readings). One row shows at a time. A second press, or
+  DONE in the row, sets `bar=0` to hide it again. The page writes that into its hash with no event,
+  so `site.js` watches `data-bar` on the body of the page in the frame, which names the row open,
+  and sets the two buttons' `aria-pressed` from it.
 - **The review bar.** It is a developer's panel, so a visitor never meets it: with the `kw-visitors`
-  tag the page hides it and a tap does not bring it, in the frame or at `/demo/?demo`. Add `#bar=1`
-  to the address, `/demo/?demo#bar=1`, to have it.
+  tag the page hides it and a tap does not bring it, in the frame or at `/demo/?demo`; a row shown
+  alone, and its DONE, do not bring it either. Add `#bar=1` to the address, `/demo/?demo#bar=1`, to
+  have it. Once it is hidden with its own buttons the address keeps `bar=1`, so a tap or a reload
+  shows it again.
 
 ## The docs
 

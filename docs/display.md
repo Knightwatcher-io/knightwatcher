@@ -56,6 +56,8 @@ It still fetches the static files beside it: the downloaded packs in `data/packs
 deployed copy, `version.json`. The website's demo runs this way, from `/demo/?demo` in its frame.
 The website's copy also carries a `kw-visitors` meta tag, which its build adds: there the review
 bar is hidden and a tap does not bring it, unless the address has `bar=1` (The address, below).
+The website's Your devices and Sky and weather buttons show one row of the bar alone, with a DONE
+button that hides it again.
 Browsers refuse to fetch from disk, so from disk the page does not try.
 
 **Waiting.** Served without `?demo`, the page shows the plain idle scene, with no devices and no
@@ -1249,8 +1251,8 @@ down is used.
 | `h=` | the helmet: `auto` (off in the house and the smithy), `on`, `off`. Without it the settings' helmet indoors chooses between `auto` and `on` |
 | `hs=` | the headline size: `s`, `m`, `l`. Without it the settings' headline size |
 | `bar=0` | hides the review bar. A tap on the display brings it back, but not on the website's copy |
-| `bar=1` | shows the review bar. Only the website's copy needs it, since every other copy shows the bar without `bar=`; with it a tap brings the bar back there too |
-| `bar=dev` | shows the review bar's Devices row alone, the rest of the bar hidden; the website's Your devices button sets its demo frame's hash so. `bar=` is also read on a change of the hash, as `0`, `1` (the whole bar) or `dev` |
+| `bar=1` | shows the review bar. Only the website's copy needs it, since every other copy shows the bar without `bar=`; with it a tap brings the bar back there too, and the address keeps `bar=1` once the bar is hidden with its own buttons, so that a reload shows it again |
+| `bar=dev`, `bar=sky` | shows the review bar's Devices row or its Sky row alone, with a DONE button that sets `bar=0`; the website's Your devices and Sky and weather buttons set its demo frame's hash so. In a window up to 900 wide or 500 tall, or under a finger, the row has larger controls and scrolls within a share of the height. `bar=` is also read on a change of the hash, as `0`, `1` (the whole bar), `dev` or `sky`, and the body's `data-bar` says which is shown |
 | `demo=1` | runs the demo loop |
 | `t=` | freezes time at that many ms, `t=0` included, for screenshots |
 | `e=` | plays an event: `goblin`, `crate`, `feast` |

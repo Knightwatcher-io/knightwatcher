@@ -14,17 +14,21 @@
   /* ---- The address: display options and the test hooks ------------------------------------- */
   /* The website's copy of the page carries the kw-visitors meta tag (site/build.mjs). There the review
      bar, a developer's panel, is hidden unless the address asks for it with bar=1, and only then does
-     a tap bring it back once hidden: KW.hooks.review. */
+     a tap bring it back once hidden: KW.hooks.review. KW.hooks.visitors says whether this is that
+     copy, where the demo keeps an address's bar=1 once the bar is hidden. */
   const visitors = !!document.querySelector('meta[name="kw-visitors"]');
   /* S holds the demo's settings and the display options the engine and the words read. The helmet
      (h) and the headline size (hs) come from the settings below unless the address names them;
      fixed holds those it names with a value in OPTS, and the review bar adds to it when one of its
      buttons sets them, so that the demo writes them back into the address. */
-  const S = KW.opts = { on: '', is: 'auto', h: 'auto', hs: 'm', bar: visitors ? '0' : '1', demo: '0' };
+  const BAR = visitors ? '0' : '1';
+  const S = KW.opts = { on: '', is: 'auto', h: 'auto', hs: 'm', bar: BAR, demo: '0' };
   const OPTS = KW.OPTS = { is: { auto: 'Take turns', battlement: 'Battlement', camp: 'Camp', house: 'House', yard: 'Training yard', smithy: 'Smithy' }, h: { auto: 'Off indoors', on: 'On', off: 'Off' }, hs: { s: 'S', m: 'M', l: 'L' } };
   const given = {};
   H0.slice(1).split('&').forEach(kv => { const [k, v] = kv.split('='); if (k in S && v != null) S[k] = given[k] = decodeURIComponent(v); });
   for (const k of Object.keys(OPTS)) if (!(S[k] in OPTS[k])) S[k] = Object.keys(OPTS[k])[0];
+  // a bar= the demo does not know is as none: it never gives a visitor the whole bar
+  if (!['0', '1', 'dev', 'sky'].includes(S.bar)) S.bar = BAR;
   const fixed = new Set(['h', 'hs'].filter(k => given[k] !== undefined && given[k] in OPTS[k]));
   // a value may be a long name, "<pack>/<id>", so it may hold a slash
   const hv = k => (H0.match(new RegExp('[#&]' + k + '=([\\w./-]+)')) || [])[1];
@@ -38,7 +42,7 @@
   const tHook = hv('t') == null ? NaN : +hv('t');
   const dvHook = (H0.match(/[#&]dv=([^&]*)/) || [])[1];
   KW.hooks = { hv, frozen: Number.isFinite(tHook), t: Number.isFinite(tHook) ? tHook : 0, kx: hv('kx'), pt: hv('pt'),
-    pl: hv('pl') === '1', fl: ST.failedFromHook(decodeURIComponent((H0.match(/[#&]fl=([^&]*)/) || [])[1] || '')), dv: dvHook == null ? null : ST.listFromHook(dvHook), fixed, review: !visitors || given.bar === '1' };
+    pl: hv('pl') === '1', fl: ST.failedFromHook(decodeURIComponent((H0.match(/[#&]fl=([^&]*)/) || [])[1] || '')), dv: dvHook == null ? null : ST.listFromHook(dvHook), fixed, visitors, review: !visitors || given.bar === '1' };
   const freeze = KW.hooks.frozen;
   /* The sky's hooks, in both modes: tod= the sky's clock, HH:MM, HH:MM:SS or YYYY-MM-DDTHH:MM[:SS]
      in the display's local time, which stays there with t= and runs on from there without it; wx=

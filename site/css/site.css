@@ -36,6 +36,8 @@ code { font-family: var(--mono); font-size: .9em; color: var(--gold-l); overflow
   color: var(--gold-l); background: #120e19; border: 2px solid var(--gold-dd); box-shadow: 4px 4px 0 #000; white-space: nowrap; }
 .btn:hover { color: #fff; border-color: var(--gold); }
 .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; }
+/* a button whose row of the demo is open stays in */
+.btn[aria-pressed="true"] { color: #fff; background: var(--line); border-color: var(--gold); transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; }
 .btn.primary { color: var(--ink); background: var(--gold); border-color: var(--gold-l); box-shadow: 4px 4px 0 #000, inset 0 -3px 0 var(--gold-d); }
 .btn.primary:hover { background: #ffc233; color: var(--ink); }
 .btn svg { width: 20px; height: 20px; flex: none; display: block; }
@@ -94,7 +96,10 @@ html.covered .tablet { clip-path: none; }
 }
 @keyframes f1 { 0%, 49% { visibility: visible; } 50%, 100% { visibility: hidden; } }
 @keyframes f2 { 0%, 49% { visibility: hidden; } 50%, 100% { visibility: visible; } }
-.demo-ctl { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 16px; margin: 30px auto 0; }
+.demo-ctl { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 16px; margin: 30px auto 0; position: relative; z-index: 1; }
+/* four buttons of one width, two by two, and on a phone one above the other */
+@media (max-width: 960px) { .demo-ctl { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); } .demo-ctl .btn { justify-content: center; } }
+@media (max-width: 580px) { .demo-ctl { grid-template-columns: minmax(0, 260px); } }
 .demo-note { max-width: 40em; margin: 18px auto 0; text-align: center; color: var(--text2); font-size: 15px; background: rgba(11,9,16,.82); padding: 8px 14px; border: 2px solid #000; }
 
 /* ---- Sections -------------------------------------------------------------------------------- */

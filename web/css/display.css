@@ -1,5 +1,6 @@
 /* Knightwatcher: the display. The scene fills the screen and the words lie over it. The review bar
-   above it is shown in the demo alone, and on the website's copy only with bar=1 in the address. */
+   above it is shown in the demo alone, and on the website's copy only with bar=1 in the address, or
+   one of its rows alone. */
 @font-face { font-family: "VT323"; src: url("../fonts/VT323-Regular.ttf") format("truetype"); font-display: swap; }
 
 html, body { margin: 0; height: 100%; background: #000; }
@@ -8,7 +9,9 @@ body { display: flex; flex-direction: column; font: 13px/1.4 -apple-system, "Seg
 /* ---- The review bar, outside the mocked surface ------------------------------------------ */
 .rv { background: #f3f1ec; color: #1d1d1f; border-bottom: 1px solid #c9c5bc; padding: 6px 12px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
 .rv .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.rv .grp > span { font-weight: 600; margin-right: 2px; color: #55524b; }
+/* The Sky row's four parts, each a label and its buttons, run on in one line of the whole bar. */
+.rv .part { display: contents; }
+.rv .grp > span, .rv .part > span { font-weight: 600; margin-right: 2px; color: #55524b; }
 .rv .grp > em { font-style: normal; color: #55524b; margin-left: 4px; }
 .rv button { font: inherit; border: 1px solid #a9a49a; background: #fff; color: #1d1d1f; padding: 3px 8px; border-radius: 4px; cursor: pointer; }
 .rv button[aria-pressed="true"] { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
@@ -28,6 +31,40 @@ body { display: flex; flex-direction: column; font: 13px/1.4 -apple-system, "Seg
 .rv summary { cursor: pointer; font-weight: 600; color: #55524b; }
 .rv .notes { margin: 6px 0 2px; max-width: 1100px; columns: 2 420px; column-gap: 28px; }
 .rv .notes p { margin: 0 0 6px; break-inside: avoid; }
+/* One of its rows alone, under bar=dev or bar=sky: the row, and DONE at its right. */
+.rv.one { flex-wrap: nowrap; align-items: stretch; }
+.rv.one > .grp { flex: 1 1 0; min-width: 0; }
+.rv.one .part { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rowhead { order: 1; flex: none; display: flex; align-items: flex-start; }
+.rowhead b { display: none; }
+/* That row in a small window or under a finger, the windows in which the website's frame covers the
+   page (CRAMPED in site/js/site.js): every control at least 44 pixels each way, a name in letters of
+   16, below which an iPhone zooms the page into the field, and the row scrolled within a share of the
+   height, so that the scene stays in view and DONE in reach. Each label starts a line. */
+@media (max-width: 900px), (max-height: 500px), (pointer: coarse) {
+  .rv.one { box-sizing: border-box; max-height: 60%; padding: 8px 12px 0; gap: 8px 12px; font-size: 16px; }
+  /* the room inside its edge is for the focus ring, which a scrolled box would cut */
+  .rv.one > .grp { gap: 8px; align-content: start; margin: -3px -3px 0; padding: 3px 3px 10px; overflow-y: auto; overscroll-behavior: contain; }
+  .rv.one button { min-width: 44px; min-height: 44px; padding: 4px 10px; touch-action: manipulation; }
+  .rowhead button { font-weight: 600; }
+  .rv.one .part { display: grid; flex: 1 1 100%; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .rv.one .part > span { grid-column: 1 / -1; margin-bottom: -4px; }
+  .rv.one .part > button { padding: 4px 2px; font-size: 15px; white-space: nowrap; }
+  .rv.one .devs > span, .rv.one .devs > em { flex-basis: 100%; margin-left: 0; }
+  .rv.one .dev { flex: 1 1 300px; min-width: 0; max-width: 420px; box-sizing: border-box; gap: 8px; padding: 5px 5px 5px 10px; }
+  .rv.one .dev > i { flex: 0 0 4.6em; margin: 0; }
+  .rv.one .dev input { flex: 1 1 0; min-width: 0; box-sizing: border-box; height: 44px; font-size: 16px; }
+}
+/* On a phone on its side the scene has half the height. */
+@media (max-height: 500px) { .rv.one { max-height: 50%; } }
+/* On an upright phone the head is a line of its own over the row, the title at its left. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .rv.one { flex-direction: column; }
+  .rv.one > .grp { flex: 0 1 auto; min-height: 0; }
+  .rowhead { order: 0; align-items: center; justify-content: space-between; }
+  .rowhead b { display: block; font-size: 18px; }
+  .rv.one .devs > span:first-child { display: none; }
+}
 body.nobar .rv { display: none; }
 body.nobar { cursor: none; }
 

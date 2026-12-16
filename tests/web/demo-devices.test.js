@@ -74,7 +74,7 @@ const refusing = { getItem() { throw new Error('refused'); }, setItem() { throw 
 
 /* Starts the demo in a sandbox. o: { hash: the address's demo settings, dv: the dv= hook's text,
    readings: the readings' hooks as KW.state.readingsHooks reads them, review: whether a tap may
-   bring the review bar back (true without it), storage }. Returns the
+   bring the review bar back (true without it), visitors: the website's copy, storage }. Returns the
    sandbox's parts and what was sent. */
 function start(o = {}) {
   const doc = makeDocument(), sent = [], shown = [], hashes = [];
@@ -101,7 +101,7 @@ function start(o = {}) {
   KW.opts = Object.assign({ on: '', is: 'auto', h: 'auto', hs: 'm', bar: '1', demo: '0' }, o.hash || {});
   KW.OPTS = {};
   KW.hooks = { hv: () => undefined, frozen: true, t: 0, dv: o.dv == null ? null : KW.state.listFromHook(o.dv), fixed: new Set(),
-    review: o.review !== false, readings: o.readings || { temp: null, rain: null, texts: null, rg: null } };
+    review: o.review !== false, visitors: !!o.visitors, readings: o.readings || { temp: null, rain: null, texts: null, rg: null } };
   KW.engine = engine;
   KW.ui = { extras: () => ({}), show: t => shown.push(t), quietText() {} };
   // rain on the way in the page's words (KW.world.rainWords), the first rain, snow or sleet part
@@ -126,7 +126,10 @@ function start(o = {}) {
     note: () => doc.documentElement.all().find(e => e.id === 'devs').lastChild.textContent,
     type(i, text) { const input = key('name:' + i); input.value = text; input.fire('input'); return input; },
     hashTo(h) { ctx.location.hash = h; for (const f of listeners.hashchange || []) f(); },
-    // which of the review bar's rows show: the Devices row by its id, the rest by their own
+    // the head of a row shown alone: its title and its DONE button
+    title: () => doc.documentElement.all().find(e => e.id === 'rowhead').children[0].textContent,
+    done: () => doc.documentElement.all().find(e => e.id === 'rowhead').querySelector('button'),
+    // which of the review bar's rows show, by their ids
     rows: () => doc.byId.rv.children.filter(c => c.style.display !== 'none').map(c => c.id || c.tagName.toLowerCase())
   };
 }
@@ -502,52 +505,79 @@ test('turning one of Under strain\'s buttons on turns the others off', () => {
     ['Strain: CPU', 'Strain: memory', 'Strain: both', 'Strain: several']);
 });
 
-// ---- bar=dev, for the website's Your devices button --------------------------------------------
+// ---- One row alone, for the website's Your devices and Sky and weather buttons -------------------
 
-test('bar=dev shows the review bar\'s Devices row alone, at load or on a change of the hash', () => {
+test('bar=dev and bar=sky show one row of the review bar alone with its DONE, at load or on a change of the hash', () => {
   const all = ['conds', 'evs', 'demo', 'full', 'hide', 'sky', 'devs', 'details'];
-  const s = start({ hash: { bar: '0', demo: '1' } });
-  assert.equal(s.doc.body.className, 'nobar');
-  assert.deepEqual(s.rows(), all);
-  // the website sets the frame's hash; the demo takes up bar= and keeps the rest
-  s.hashTo('#on=&is=auto&bar=dev&demo=1');
-  assert.equal(s.KW.opts.bar, 'dev');
-  assert.equal(s.doc.body.className, '');
-  assert.deepEqual(s.rows(), ['devs']);
-  assert.equal(s.KW.opts.demo, '1', 'the demo loop goes on');
-  // the row works as ever: a change stops the loop and is kept
-  s.key('add:camera').click();
-  assert.deepEqual(s.names(), ['machine:NAS', 'camera:Cam', 'camera:Cam 2']);
-  assert.equal(s.KW.opts.demo, '0');
-  // bar=0 hides the bar again, and bar=1 shows all of it
-  s.hashTo('#bar=0');
-  assert.equal(s.doc.body.className, 'nobar');
-  s.hashTo('#bar=1');
-  assert.equal(s.doc.body.className, '');
-  assert.deepEqual(s.rows(), all);
-  // a value it does not know, or none, changes nothing
-  s.hashTo('#bar=devices');
-  s.hashTo('#demo=1');
-  assert.equal(s.KW.opts.bar, '1');
-  // given at load, as the address
-  assert.deepEqual(start({ hash: { bar: 'dev' } }).rows(), ['devs']);
-  // nothing once the demo has stopped for live mode
-  const live = start({ hash: { bar: '0' } });
-  live.D.stop();
-  live.hashTo('#bar=dev');
-  assert.equal(live.KW.opts.bar, '0');
+  for (const [bar, row, title, press] of [['dev', 'devs', 'Your devices', 'add:camera'], ['sky', 'sky', 'Sky and weather', 'wx:snow']]) {
+    const s = start({ hash: { bar: '0', demo: '1' } });
+    const open = () => [s.KW.opts.bar, s.doc.body.dataset.bar, s.doc.body.className, /\bone\b/.test(s.doc.byId.rv.className)];
+    assert.deepEqual([open(), s.rows()], [['0', '0', 'nobar', false], all]);
+    // the website sets the frame's hash; the demo takes up bar= and keeps the rest
+    s.hashTo('#on=&is=auto&bar=' + bar + '&demo=1');
+    assert.deepEqual([open(), s.rows()], [[bar, bar, '', true], ['rowhead', row]]);
+    assert.equal(s.title(), title);
+    assert.equal(s.KW.opts.demo, '1', 'the demo loop goes on');
+    // the row works as ever, and DONE outlives the change that draws the row again, its focus too
+    const done = s.done();
+    s.key(press).click();
+    assert.equal(s.KW.opts.demo, '0');
+    done.focus(); s.cond('attack').click();
+    assert.deepEqual([s.done() === done, s.doc.activeElement === done, s.rows()], [true, true, ['rowhead', row]]);
+    // DONE hides the bar, in the page and in the address
+    done.click();
+    assert.deepEqual(open(), ['0', '0', 'nobar', false]);
+    assert.match(s.hashes[s.hashes.length - 1], /&bar=0(&|$)/);
+    // bar=1 shows all of the bar, without DONE, and the other row takes the place of this one
+    s.hashTo('#bar=1');
+    assert.deepEqual([open(), s.rows()], [['1', '1', '', false], all]);
+    s.hashTo('#bar=' + (bar === 'dev' ? 'sky' : 'dev'));
+    assert.deepEqual(s.rows(), ['rowhead', bar === 'dev' ? 'sky' : 'devs']);
+    // a value it does not know, or none, changes nothing
+    s.hashTo('#bar=1'); s.hashTo('#bar=devices'); s.hashTo('#demo=1');
+    assert.equal(s.KW.opts.bar, '1');
+    // given at load, as the address
+    assert.deepEqual(start({ hash: { bar } }).rows(), ['rowhead', row]);
+    // nothing once the demo has stopped for live mode
+    const live = start({ hash: { bar: '0' } });
+    live.D.stop();
+    live.hashTo('#bar=' + bar);
+    assert.equal(live.KW.opts.bar, '0');
+  }
+});
+
+test('the Devices row is built again only for a change of its own, and keeps its place in the scroll when it is', () => {
+  const s = start({ hash: { bar: 'dev', demo: '1' } }), name = s.key('name:0');
+  name.focus();
+  // the demo loop's steps leave the row as it stands, so that a phone's keyboard stays up over a name
+  s.D.tick(0); s.D.tick(60000);
+  assert.ok(s.key('name:0') === name, 'not built again');
+  // a browser drops the scroll of an element it empties
+  let top = 0; const devs = s.devs();
+  Object.defineProperty(devs, 'scrollTop', { get: () => top, set: v => { top = v; } });
+  Object.defineProperty(devs, 'textContent', { set() { for (const c of this.children) c.parent = null; this.children = []; top = 0; } });
+  top = 120;
+  s.key('down:1').click();
+  assert.ok(s.key('name:0') !== name, 'built again');
+  assert.equal(top, 120);
 });
 
 test('a tap brings back a hidden review bar, but on the website\'s copy only once bar=1 was asked for', () => {
   const tap = s => { s.doc.byId.surface.fire('click'); return s.KW.opts.bar; };
   assert.equal(tap(start({ hash: { bar: '0' } })), '1');
-  const s = start({ hash: { bar: '0', demo: '1' }, review: false });
+  const s = start({ hash: { bar: '0', demo: '1' }, review: false, visitors: true });
+  const inHash = () => /[#&]bar=(\w+)/.exec(s.hashes[s.hashes.length - 1])[1];
   assert.deepEqual([tap(s), tap(s), s.doc.body.className], ['0', '0', 'nobar']);
-  // Your devices shows its row and a tap neither adds to it nor brings the bar once it is put away
-  s.hashTo('#bar=dev');
-  assert.deepEqual([tap(s), s.rows()], ['dev', ['devs']]);
-  s.hashTo('#bar=0');
-  assert.equal(tap(s), '0');
+  // a row alone is shown, and a tap neither adds to it nor brings the bar once it is put away, by
+  // the website's button or by DONE
+  for (const [bar, row] of [['dev', 'devs'], ['sky', 'sky']]) {
+    s.hashTo('#bar=' + bar);
+    assert.deepEqual([tap(s), s.rows()], [bar, ['rowhead', row]]);
+    s.hashTo('#bar=0');
+    assert.equal(tap(s), '0');
+    s.hashTo('#bar=' + bar); s.done().click();
+    assert.deepEqual([tap(s), inHash(), s.KW.hooks.review], ['0', '0', false]);
+  }
   // a developer's bar=1, in the hash, gives the bar and its tap
   s.hashTo('#bar=1');
   assert.deepEqual([s.KW.opts.bar, s.doc.body.className], ['1', '']);
@@ -556,13 +586,37 @@ test('a tap brings back a hidden review bar, but on the website\'s copy only onc
   assert.equal(tap(s), '1');
 });
 
+test('on the website\'s copy an address that asked for the bar keeps bar=1 once the bar is hidden, for a reload', () => {
+  const inHash = s => /[#&]bar=(\w+)/.exec(s.hashes[s.hashes.length - 1])[1];
+  for (const button of ['hide', 'full']) {
+    const s = start({ hash: { bar: '1' }, visitors: true });
+    s.doc.byId[button].click();
+    assert.deepEqual([s.KW.opts.bar, s.doc.body.className, inHash(s)], ['0', 'nobar', '1'], button);
+    // the demo's next writing of the address keeps it, and another key put beside it brings no bar
+    s.D.refresh();
+    s.hashTo('#bar=1&set=knight');
+    assert.deepEqual([s.KW.opts.bar, inHash(s)], ['0', '1'], button);
+    // an address that asks for none, or for a row, is taken at its word
+    s.hashTo('#bar=0');
+    assert.deepEqual([s.KW.opts.bar, inHash(s)], ['0', '0'], button);
+    s.hashTo('#bar=1'); s.doc.byId[button].click(); s.hashTo('#bar=sky'); s.done().click();
+    assert.deepEqual([s.KW.opts.bar, inHash(s)], ['0', '0'], button);
+    // every other copy writes bar=0, and so does a visitor's whose address never asked
+    for (const o of [{}, { visitors: true, review: false }]) {
+      const t = start(Object.assign({ hash: { bar: '1' } }, o));
+      t.doc.byId[button].click();
+      assert.deepEqual([t.KW.opts.bar, inHash(t)], ['0', '0'], button);
+    }
+  }
+});
+
 // ---- The Sky row, and the demo loop's skies --------------------------------------------------------
 
 test('the Sky row sets the time, the weather and the wind, Off by default, and writes them into the address', () => {
   const s = start(), row = s.doc.documentElement.all().find(e => e.id === 'sky');
-  const pressed = () => row.children.filter(b => b.attrs['aria-pressed'] === 'true').map(b => b.dataset.key);
-  assert.deepEqual(row.children.filter(e => e.tagName === 'SPAN').map(e => e.textContent), ['Time', 'Weather', 'Wind', 'Readings']);
-  assert.deepEqual(row.children.filter(e => e.tagName === 'BUTTON').map(e => e.textContent), ['Off', 'Dawn', 'Day', 'Dusk', 'Night', 'Live clock',
+  const pressed = () => row.all().filter(b => b.attrs['aria-pressed'] === 'true').map(b => b.dataset.key);
+  assert.deepEqual(row.all().filter(e => e.tagName === 'SPAN').map(e => e.textContent), ['Time', 'Weather', 'Wind', 'Readings']);
+  assert.deepEqual(row.all().filter(e => e.tagName === 'BUTTON').map(e => e.textContent), ['Off', 'Dawn', 'Day', 'Dusk', 'Night', 'Live clock',
     'Clear', 'Cloud', 'Overcast', 'Fog', 'Drizzle', 'Rain', 'Heavy rain', 'Sleet', 'Snow', 'Thunder', 'Calm', 'Breezy', 'Strong', 'Off', 'On']);
   // the Readings group is pressed apart from the sky's: Off throughout below
   const sky = () => plain(s.D.sky()), hash = () => s.hashes[s.hashes.length - 1];
@@ -600,7 +654,7 @@ test('the Sky row sets the time, the weather and the wind, Off by default, and w
 
 test('the Readings group shows invented readings by the sky\'s weather, stops the loop, and writes rg= into the address', () => {
   const s = start(), row = s.doc.documentElement.all().find(e => e.id === 'sky'), hash = () => s.hashes[s.hashes.length - 1];
-  const pressed = () => row.children.filter(b => b.attrs['aria-pressed'] === 'true').map(b => b.dataset.key).filter(k => k.startsWith('rg:'));
+  const pressed = () => row.all().filter(b => b.attrs['aria-pressed'] === 'true').map(b => b.dataset.key).filter(k => k.startsWith('rg:'));
   // off by default: no temperature, no rain on the way and no readings, as a wall without them
   assert.deepEqual([s.readings(), pressed(), s.D.readings()], [[null, '', 'quiet backup up ads'], ['rg:0'], null]);
   s.key('rg:1').click();
