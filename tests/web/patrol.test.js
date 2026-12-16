@@ -324,3 +324,13 @@ test('a stream at night: the knight sleeps in the house, the set on, its light o
   const off = mm => { const log = []; mm.KW.draw.setCtx(context(log)); mm.KW.scenes.house.over(2300, { w: condition(mm, 'night'), tv: false }); return log.length; };
   assert.ok(off(m) < over(m).length, 'no light with the set off');
 });
+
+test('at a frozen time after an event or a swat has run its length, the first frame draws the knight as the second does', () => {
+  for (const [what, scene, start] of [['goblin', 'camp', E => E.fireEvent('goblin')], ['crate', 'camp', E => E.fireEvent('crate')], ['swat', 'camp', E => { E.addFly(-5000); E.startSwat(0); }]]) {
+    const m = page(true), E = engine(m, null, scene);
+    m.KW.hooks.t = 9000; start(E);
+    const first = at(m, 9000), second = at(m, 9000);
+    assert.ok(first && second, what + ': the knight is drawn');
+    assert.deepEqual(first, second, what + ': the same pose in the first frame and the second');
+  }
+});
