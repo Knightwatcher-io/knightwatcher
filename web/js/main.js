@@ -38,7 +38,7 @@
   const tHook = hv('t') == null ? NaN : +hv('t');
   const dvHook = (H0.match(/[#&]dv=([^&]*)/) || [])[1];
   KW.hooks = { hv, frozen: Number.isFinite(tHook), t: Number.isFinite(tHook) ? tHook : 0, kx: hv('kx'), pt: hv('pt'),
-    pl: hv('pl') === '1', dv: dvHook == null ? null : ST.listFromHook(dvHook), fixed, review: !visitors || given.bar === '1' };
+    pl: hv('pl') === '1', fl: ST.failedFromHook(decodeURIComponent((H0.match(/[#&]fl=([^&]*)/) || [])[1] || '')), dv: dvHook == null ? null : ST.listFromHook(dvHook), fixed, review: !visitors || given.bar === '1' };
   const freeze = KW.hooks.frozen;
   /* The sky's hooks, in both modes: tod= the sky's clock, HH:MM, HH:MM:SS or YYYY-MM-DDTHH:MM[:SS]
      in the display's local time, which stays there with t= and runs on from there without it; wx=
@@ -286,10 +286,17 @@
   overlay(); ovReady = true;
   /* The quiet line and an event's caption: built from the collector's parts in the world's words,
      or the collector's own text (KW.world.quietLine and caption). The quiet line is given as
-     { parts, own }, the parts and the collector's own line, and fitted to its box (fitQuiet,
-     below); a text is shown as it is. */
-  const quietOf = v => ({ parts: v.quietParts, own: v.quietLine });
-  const quietAt = (q, limit) => (typeof q === 'string' ? q : !q ? '' : KW.world ? KW.world.quietLine(q.parts, q.own, limit) : q.own || '');
+     { parts, own, failed }, the parts, the collector's own line and the sources that have failed
+     (KW.state.failedSources), of which the one whose turn it is, failedAt, is named; and it is
+     fitted to its box (fitQuiet, below). A text is shown as it is. */
+  let failedAt = 0;
+  const failedNow = () => ST.failedTurn((quietSrc && quietSrc.failed || []).length, streamClock());
+  const quietOf = v => ({ parts: v.quietParts, own: v.quietLine, failed: failed.list });
+  const quietAt = (q, limit) => {
+    if (typeof q === 'string' || !q) return q || '';
+    const w = ST.withFailed(q, (q.failed || [])[failedAt]);
+    return KW.world ? KW.world.quietLine(w.parts, w.own, limit) : w.own || '';
+  };
   const captionOf = e => (KW.world ? KW.world.caption(e.type, e.parts, e.text) : e.text);
   /* The streams' words (KW.state.streamWords): the detail line while streaming is shown, each
      stream in turn by the clock, the frozen time of t= for screenshots and the wall clock
@@ -310,6 +317,7 @@
   function fitQuiet() {
     hintShown = hintOn();
     if (hintShown) { quiet.textContent = HINT; return; }
+    failedAt = failedNow();
     let shownText = quietAt(quietSrc);
     quiet.textContent = shownText;
     if (!surface.classList.contains('quiet') || !quiet.clientWidth) return;
@@ -323,7 +331,7 @@
        own (check:<name> for a check acted as streaming, whose detail is its own), the streams the
        file reports (KW.state.map's streams) and behind, whether streaming is up behind it.
        With no headline the screen is quiet and shows the quiet line instead of the detail: quiet
-       is { parts, own } (quietOf) or a text. temp, the temperature now in degrees Celsius, and
+       is { parts, own, failed } (quietOf) or a text. temp, the temperature now in degrees Celsius, and
        rain, rain on the way in the quiet line's words, make the readout under the clock
        (KW.state.readout), which has none at a warning or a critical level. */
     show(t) {
@@ -337,11 +345,11 @@
       streamsEl.style.display = t.behind ? 'inline-block' : 'none'; streamsEl.textContent = ST.streamWords(t.streams || null, 0).badge; streamsEl.className = t.more.n ? 'after' : '';
       requestAnimationFrame(fit);
     },
-    /* Moves the detail line on to the stream of the moment, and puts the hint up or takes it down
-       in the quiet line; called every second. */
+    /* Moves the detail line on to the stream of the moment and the quiet line to the failed source
+       of the moment, and puts the hint up or takes it down in the quiet line; called every second. */
     streamTick() {
       if (lastShow && lastShow.hl) { const t = subOf(lastShow); if (sub.textContent !== t) sub.textContent = t; }
-      else if (hintOn() !== hintShown) fitQuiet();
+      else if (hintOn() !== hintShown || (!hintShown && failedNow() !== failedAt)) fitQuiet();
     },
     /* A tap on the display: the hint, on a display that has never opened the settings. */
     hint() {
@@ -429,13 +437,15 @@
      the view's problem ('' for none) and when that file was written in ms, or null where it does
      not say; null before the first answer and in the demo. */
   let last = null;
+  /* The sources that have failed, of the last valid state file (KW.state.failedSources). */
+  let failed = { list: [], since: {} };
   function onView(v) {
     if (sync) sync.poll();
     const j = ST.judge(v, lastGood, Date.now());
     last = { kind: j.kind, problem: v.problem, at: v.generatedAt };
     if (j.kind === 'live') {
       if (mode !== 'live') { mode = 'live'; E.reset(); document.body.classList.add('nobar'); keepAwake(); }
-      lastGood = v; store.defaults(v.defaults); showLive(v);
+      lastGood = v; failed = ST.failedSources(v, failed.since); store.defaults(v.defaults); showLive(v);
       // the realm: the tally's figures, and what is owned and placed by the knight
       if (realmSync(store.now().world ? store.now().world.id : 'medieval')) { settle(); E.invalidate(); }
       if (screen && typeof screen.realm === 'function') screen.realm();

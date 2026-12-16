@@ -32,7 +32,7 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `tvOf(name)` | one prop set's television, or the reason it cannot give one, without touching `KW.tv` |
 | `drawingOf(name, kind)` | one prop set's drawing of one kind, or the reason it cannot, without touching `KW.kinds` |
 | `quietLine(parts, text, limit)`, `caption(type, parts, text)` | the quiet line and an event's caption the page shows: built from the parts in the words in use, or `text` as it is; the quiet line within `limit` characters, at most `QUIET_MAX`, whole parts dropped from the end to fit ([worlds.md](./worlds.md#the-words-and-the-overlay-on-the-page)) |
-| `PAGE_QUIET`, `rainWords(parts)` | the page's own templates for the quiet line's parts no word set words (rain, snow, sleet and a reading), and rain on the way in those words for the readout under the clock, or `''` |
+| `PAGE_QUIET`, `rainWords(parts)` | the page's own templates for the quiet line's parts no word set words (rain, snow, sleet, a reading and a failed source), and rain on the way in those words for the readout under the clock, or `''` |
 | `words`, `overlay` | the word set and the overlay in use: what the last `start` found, or the one `useWords` or `useOverlay` put in use since, or `null` before it |
 | `useWords(name)`, `useOverlay(name)` | put in use the word set or the overlay the settings choose: `'medieval'` for the base world's, or another pack's by its long name ([Other worlds](./worlds.md#other-worlds)) |
 | `useSky(name)`, `sky` | put in use the sky set of the world the settings choose, `'medieval'` or a preset's long name, and say which: `{ source, set }`, `pack` with the set's long name, or `code` with `null` ([The sky set](#the-sky-set)) |

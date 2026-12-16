@@ -1444,9 +1444,11 @@
   const text = v => (typeof v === 'string' ? v : '');
   /* The parts of the quiet line no word set can word, since a pack's quiet templates are for the
      four kinds of QUIET_PARTS alone (KW.pack): rain on the way and the household's readings, in
-     the collector's own words, the page's for every world. A word set's templates for a kind come
+     the collector's own words, and a source that has failed, which the page adds itself
+     (KW.state.withFailed), the page's for every world. A word set's templates for a kind come
      first, should a later format allow them. */
-  const PAGE_QUIET = { rain: ['RAIN {at}'], snow: ['SNOW {at}'], sleet: ['SLEET {at}'], reading: ['{text}'] };
+  const PAGE_QUIET = { rain: ['RAIN {at}'], snow: ['SNOW {at}'], sleet: ['SLEET {at}'], reading: ['{text}'],
+    failed: ['{text}'] };
   const RAIN_KINDS = ['rain', 'snow', 'sleet'];
   /* The quiet line the page shows: built from the collector's quiet_parts in the words in use, or
      the collector's quiet_line as it is. limit is how many characters the line's box holds, at

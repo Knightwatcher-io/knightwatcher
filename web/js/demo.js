@@ -286,8 +286,9 @@
     return { parts, text: KW.world.join(parts, COLLECTOR_QUIET, KW.world.QUIET_MAX) };
   }
   /* The quiet line and an event's caption, shown as live mode shows them: the line as its parts and
-     the collector's own text, which main.js fits to its box. */
-  const idleLine = () => { const q = quietFor(ads, readingsNow()); return { parts: q.parts, own: q.text }; };
+     the collector's own text, which main.js fits to its box, and the failed sources of
+     the address's fl=. */
+  const idleLine = () => { const q = quietFor(ads, readingsNow()); return { parts: q.parts, own: q.text, failed: KW.hooks ? KW.hooks.fl : [] }; };
   const captionOf = type => { const e = EVENTS[type]; return KW.world.caption(e.type, e.parts, e.text); };
   /* The entries on, highest first, each id once: of Under strain's entries the first on. */
   const active = () => { const on = S.on.split(',').filter(Boolean), ids = new Set(); return CONDS.filter(c => on.includes(c.key) && !ids.has(c.id) && ids.add(c.id)); };
