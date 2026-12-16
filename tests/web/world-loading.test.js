@@ -119,7 +119,7 @@ function page(texts, dev, edit, opts) {
   return s;
 }
 /* The pack's text with its pack changed by edit, written without spaces (pretty-printed, the pack
-   passes the 512 KiB a pack may weigh). */
+   passes the 1 MiB a pack may weigh). */
 function edited(edit) {
   const env = JSON.parse(TEXT);
   edit(env.pack);
@@ -545,6 +545,53 @@ test('main.js and the admin page start the world again with every text once the 
   assert.ok(AJS.indexOf('K.add(got)') > 0 && AJS.indexOf(restart) > AJS.indexOf('K.add(got)'));
   assert.ok(AJS.includes('K.fetchPacks((url, init) => fetch(url, init), \'../\')'), 'the admin page fetches data/packs/ beside the walls');
   assert.ok(AJS.includes('KW.world.start(KW.packText, own === \'dev\')'));
+});
+
+// ---- One read of each text ------------------------------------------------------------------------------
+
+test('a start reads each shipped text once for the knight and the world together, and a later start with a downloaded pack reads that pack alone', () => {
+  const s = sandbox(), lib = s.KW.pack, reads = [];
+  s.KW.pack = Object.assign({}, lib, { read(t, o) { reads.push(JSON.parse(t).pack.id); return lib.read(t, o); } });
+  const texts = [BASE_TEXT, TEXT], look = { look: {} };
+  assert.equal(s.KW.knight.start(texts, true, look).source, 'pack');
+  assert.equal(s.W.start(texts, true).source, 'pack');
+  assert.deepEqual(reads, ['kw.base', 'kw.medieval']);
+  // as main.js and admin.js do once data/packs/ is fetched: add(), then the world from every text
+  const more = edited(p => { p.id = 'test.more'; });
+  s.KW.knight.add({ files: [{ file: 'more.pack.json', text: more }], refused: [] });
+  s.W.start(texts.concat(more), true);
+  assert.deepEqual(reads, ['kw.base', 'kw.medieval', 'test.more']);
+  // a changed text is read, whatever its id, and so is the same text on other terms
+  const changed = edited(p => { p.scenes.cellar.name = 'Vault'; });
+  s.W.start([BASE_TEXT, changed], true);
+  assert.deepEqual(reads.slice(3), ['kw.medieval']);
+  s.W.start([BASE_TEXT, changed], false);
+  assert.deepEqual([reads.slice(4), s.W.status.source], [['kw.medieval'], 'code']);
+});
+
+test('readOnce gives read()\'s own result, frozen, refusals too, and keeps the last 32 texts', () => {
+  const { KW } = sandbox(), real = KW.pack, o = { allowUnsigned: true };
+  let reads = 0;
+  const lib = KW.pack = Object.assign({}, real, { read(t, opts) { reads++; return real.read(t, opts); } });
+  const a = lib.readOnce(TEXT, o);
+  assert.equal(a.ok, true);
+  assert.equal(lib.readOnce(TEXT, { allowUnsigned: true }), a);
+  assert.deepEqual([reads, Object.isFrozen(a)], [1, true]);
+  assert.deepEqual(plain(lib.readOnce(TEXT)), { ok: false, step: 'signature', reason: MISSING, id: 'kw.medieval' });
+  const bad = lib.readOnce('not json', o);
+  assert.deepEqual([bad.step, lib.readOnce('not json', o) === bad], ['json', true]);
+  assert.equal(reads, 3);
+  // neither what is no text nor a verifier or keys of the caller's own is taken for another
+  assert.equal(lib.readOnce(null, o).step, 'size');
+  lib.readOnce(TEXT, { allowUnsigned: true, verify: () => true });
+  lib.readOnce(TEXT, { allowUnsigned: true, keys: {} });
+  assert.equal(reads, 6);
+  for (let i = 0; i < lib.LIMITS.packs; i++) lib.readOnce('no ' + i, o);
+  assert.equal(reads, 38);
+  lib.readOnce('no 0', o);
+  assert.equal(reads, 38);
+  lib.readOnce(TEXT, o);
+  assert.equal(reads, 39);
 });
 
 // ---- The admin page ------------------------------------------------------------------------------------

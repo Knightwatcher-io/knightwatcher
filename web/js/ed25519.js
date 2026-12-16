@@ -13,7 +13,7 @@
   /* ---- SHA-512 (FIPS 180-4) --------------------------------------------------------------------- */
 
   /* A 64-bit word is held as two 32-bit integers, high and low, in plain numbers. BigInt would read
-     more simply, but every BigInt operation allocates, and a pack of 512 KiB is 4,096 blocks of 80
+     more simply, but every BigInt operation allocates, and a pack of 1 MiB is 8,192 blocks of 80
      rounds each; with pairs of numbers the hash of such a pack takes milliseconds. */
   const TWO32 = 4294967296;
 

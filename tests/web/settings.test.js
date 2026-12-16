@@ -1161,7 +1161,8 @@ test('the status page\'s Weather entry: off, the reading in the display\'s clock
    plain value of this realm. */
 const SCREEN = (() => {
   const box = vm.createContext({ window: {}, document: {}, console: { info() {}, warn() {} } });
-  vm.runInContext(fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), box, { filename: 'js/settings.js' });
+  // pack.js before it, as the page loads them: it says which places hang what they hold
+  for (const f of ['js/pack.js', 'js/settings.js']) vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   const scr = box.window.KW.settings.screen;
   return new Proxy(scr, { get: (o, k) => (typeof o[k] === 'function' ? (...a) => { const v = o[k](...a); return v === undefined ? v : plain(v); } : o[k]) });
 })();
@@ -1652,6 +1653,10 @@ test('the Decorate page at the four sizes: the rail\'s nine entries fit it, no b
     assert.ok(b.arrow <= row && b.arrow >= SCREEN.TOUCH && b.reset >= SCREEN.TOUCH, JSON.stringify(b));
     assert.ok(2 * b.name * .95 + counts[i] <= row, JSON.stringify([b, row, counts[i]]));
   }
+
+  // a box hangs from the nail of a hang place and of a trophy place, and stands on any other's foot
+  const boxOf = kind => SCREEN.placeBox({ kind, x: 100, y: 200, w: 32, h: 40 });
+  assert.deepEqual(['hang', 'trophy', 'floor', 'surface'].map(boxOf), [[84, 200, 116, 240], [84, 200, 116, 240], [84, 160, 116, 200], [84, 160, 116, 200]]);
 
   // the places: at the scene's scale at each size, min(W / 960, H / 600), every place of every
   // scene has a touch area of at least TOUCH both ways, its box inside it at the scale, centred,

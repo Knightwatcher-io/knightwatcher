@@ -9,7 +9,7 @@
 
   /* ---- The format's constants -------------------------------------------------------------- */
 
-  /* The newest format this library reads. It reads [1, 0] to [1, 8]: 1.1 adds the world sections
+  /* The newest format this library reads. It reads [1, 0] to [1, 9]: 1.1 adds the world sections
      (docs/worlds.md, Format 1.1), which are checked and kept as data; the scene compiler, world.js,
      draws from them. 1.2 adds the fields of a weapon that fires, on a main item, and of a foe that
      fires (docs/packs.md, Weapons that fire). 1.3 adds a scene's quench and bellows, and the named
@@ -25,15 +25,18 @@
      its counting corner (where the ledger and the coffer stand) and a prop set the two drawings,
      and keeps room in each scene's counts for the corner (docs/packs.md, The realm). 1.8 takes the
      corner and its two drawings out and gives a scene a tally, the board with the purse on it that
-     hangs in its still layers, and a prop set the tally's drawing (docs/scenes.md, The tally). */
-  const FORMAT = Object.freeze([1, 8]);
+     hangs in its still layers, and a prop set the tally's drawing (docs/scenes.md, The tally). 1.9
+     adds the cast role creature (docs/cast.md), a scene's stages, where creatures play while a
+     condition is acted, a trophy, the decoration with a milestone that goes in a trophy place, and
+     the lectern beside the tally (docs/scenes.md). The page checks these and draws none of them yet. */
+  const FORMAT = Object.freeze([1, 9]);
   /* Signed ahead of the pack's canonical form, so that a signature made for anything else cannot
      pass as a pack's. */
   const PREFIX = 'knightwatcher pack v1\n';
   /* The pack whose builds and defaults every look falls back on. */
   const BASE_ID = 'kw.base';
   const LIMITS = Object.freeze({
-    text: 512 * 1024, depth: 12, packs: 32, items: 256, parts: 16, partShapes: 128, itemShapes: 400,
+    text: 1024 * 1024, depth: 12, packs: 32, items: 256, parts: 16, partShapes: 128, itemShapes: 400,
     polyPoints: 16, pixSide: 64, pixShape: 4096, pixPack: 160000, pixKeys: 24, sets: 16, setEntries: 32,
     swatches: 32, bands: 8, builds: 4, decorations: 64, decorShapes: 64, groups: 8, tracks: 16, keys: 32,
     restShapes: 64, box: 240, lookShapes: 1200, itemCost: 8000, lookCost: 40000, decorCost: 8000, reason: 300, quote: 40 });
@@ -64,6 +67,18 @@
      pixels, a shape and a fill each. Nothing of it is drawn in a frame. */
   const TALLY = Object.freeze({ box: Object.freeze([84, 54]), drawing: Object.freeze({ shapes: 32, cost: 5000 }),
     reserve: Object.freeze({ still: Object.freeze({ n: 164, cost: 5132 }) }) });
+  /* Format 1.9's lectern: its box, fixed by the engine, w by h, standing on its foot, the box's bottom
+     middle, as a floor place does; how many drawings of its book a prop set gives, one for each
+     number of creatures met, 0 to 6; the most shapes and fills the stand and any one book may take
+     together; and what a scene with a lectern keeps room for in its still layers. */
+  const LECTERN = Object.freeze({ box: Object.freeze([54, 100]), books: 7, drawing: Object.freeze({ shapes: 64, cost: 2000 }),
+    reserve: Object.freeze({ still: Object.freeze({ n: 64, cost: 2000 }) }) });
+  /* Format 1.9's milestones, each of which a pack may give one trophy: the collector's own list
+     (collector/realm/bestiary.py), in its order. */
+  const MILESTONES = Object.freeze(['goblin.1', 'stream.1', 'rats.1', 'ghost.1', 'troll.1', 'crow.1', 'goblin.100', 'flies.1m', 'crates.1000',
+    'backups.500', 'backups.year', 'watch.100', 'calm.month']);
+  /* The most trophy places a pack may have, all in one scene. */
+  const TROPHY_PLACES = 6;
   /* The farthest apart two anchors of one frame may lie, which the cost of a shape spanning two
      anchors assumes. The rig in knight.js keeps them within 273 of each other in every pose. */
   const ANCHOR_SPAN = 400;
@@ -131,6 +146,11 @@
   const KEYS = Object.freeze({ get kw1() { return base64('L6J33tuj/6eKJTc+T6hHVATAS0m1bJnsgdOSgYYtxf4='); } });
 
   const FITS = ['hang', 'surface', 'floor'];
+  /* Format 1.9 adds the trophy place, which a decoration with a milestone alone fits. */
+  const FITS_19 = FITS.concat(['trophy']);
+  /* Whether a place of this kind is given by its nail, the top middle of its box, and what goes in it
+     hangs from there; any other is given by its foot, the bottom middle. */
+  const hangs = kind => kind === 'hang' || kind === 'trophy';
   const KINDS = ['rect', 'ell', 'rrect', 'poly', 'strip', 'pix'];
   const CHANNELS = ['dx', 'dy', 'scale', 'alpha', 'show'];
   const EASES = ['step', 'linear', 'smooth'];
@@ -596,14 +616,25 @@
       vk(k[1], idx(p, 1));
     });
   }
-  /* A decoration. m7 is whether the pack is of format 1.7, which alone takes price: a decoration
-     with one is for sale, and one without is not. */
-  function decoration(v, path, m7) {
-    obj(v, path, ['name', 'fits', 'box', 'groups', 'shapes', 'anim'].concat(m7 ? ['price'] : []), ['name', 'fits', 'box', 'shapes']);
+  /* A word of a closed list that format 1.9 adds, in a pack of an older one: refused by name. what
+     says which list, such as 'a cast role'. */
+  function since19(v, path, word, what, minor) {
+    if (minor < 9 && v === word) fail(path, quote(v) + ' is ' + what + ' of format 1.9, and this pack is of format 1.' + minor);
+  }
+  /* The kind of a decor place, or of the place a decoration fits. */
+  function placeKind(v, path, minor) {
+    since19(v, path, 'trophy', 'a place kind', minor);
+    oneOf(v, path, minor >= 9 ? FITS_19 : FITS);
+  }
+  /* A decoration. minor is the pack's minor format: 1.7 or later alone takes price, and a decoration
+     with one is for sale; 1.9 alone milestone, and a decoration with one is a trophy. */
+  function decoration(v, path, minor) {
+    obj(v, path, ['name', 'fits', 'box', 'groups', 'shapes', 'anim'].concat(minor >= 7 ? ['price'] : [], minor >= 9 ? ['milestone'] : []), ['name', 'fits', 'box', 'shapes']);
     text(v.name, key(path, 'name'), 1, 48);
     if (has(v, 'price')) int(v.price, key(path, 'price'), REALM.price[0], REALM.price[1]);
+    if (has(v, 'milestone')) oneOf(v.milestone, key(path, 'milestone'), MILESTONES);
     const fp = key(path, 'fits');
-    arr(v.fits, fp, 1, FITS.length).forEach((f, i) => { oneOf(f, idx(fp, i), FITS); if (v.fits.indexOf(f) !== i) fail(idx(fp, i), 'appears twice'); });
+    arr(v.fits, fp, 1, (minor >= 9 ? FITS_19 : FITS).length).forEach((f, i) => { placeKind(f, idx(fp, i), minor); if (v.fits.indexOf(f) !== i) fail(idx(fp, i), 'appears twice'); });
     box(v.box, key(path, 'box'), 512);
     if (has(v, 'groups')) {
       const gp = key(path, 'groups');
@@ -629,7 +660,7 @@
   const PACK_KEYS_11 = PACK_KEYS.concat(WORLD_SECTIONS), PROVIDES_11 = PROVIDES.concat(WORLD_SECTIONS);
   /* Format 1.5's section, the sky sets, listed in provides as the others are. */
   const PACK_KEYS_15 = PACK_KEYS_11.concat(['skies']), PROVIDES_15 = PROVIDES_11.concat(['skies']);
-  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 7]. */
+  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 9]. */
   const is11 = pack => pack.format[1] >= 1;
   /* Whether a pack is of format 1.2 or later, which adds the fields of weapons and foes that fire. */
   const is12 = pack => pack.format[1] >= 2;
@@ -649,6 +680,9 @@
   /* Whether a pack is of format 1.8, which has a scene's tally and a prop set's drawing of it in
      place of 1.7's counting corner. */
   const is18 = pack => pack.format[1] >= 8;
+  /* Whether a pack is of format 1.9, which adds the cast role creature, a scene's stages, trophies
+     and their places, and the lectern. */
+  const is19 = pack => pack.format[1] >= 9;
   /* The sections a pack may provide, by its format. */
   const providable = pack => (is15(pack) ? PROVIDES_15 : is11(pack) ? PROVIDES_11 : PROVIDES);
   function fields(pack) {
@@ -716,7 +750,7 @@
     }
     if (has(pack, 'decorations')) {
       const dp = key(P, 'decorations');
-      for (const d of table(pack.decorations, dp, LOCAL_ID, 0, Infinity, 'decorations')) decoration(pack.decorations[d], key(dp, d), is17(pack));
+      for (const d of table(pack.decorations, dp, LOCAL_ID, 0, Infinity, 'decorations')) decoration(pack.decorations[d], key(dp, d), pack.format[1]);
     }
     if (has(pack, 'companions') && !isObj(pack.companions)) fail(key(P, 'companions'), 'must be an object');
     if (has(pack, 'ext') && !isObj(pack.ext)) fail(key(P, 'ext'), 'must be an object');
@@ -1093,6 +1127,7 @@
       }
       if (is16(pack)) decorRules(pack, v, dp);
     }
+    if (is19(pack)) trophyRules(pack);
     if (is11(pack)) worldRules(pack);
   }
 
@@ -1270,6 +1305,24 @@
     if (n > DECOR_LIMITS.movingShapes) fail(dp, 'its moving part holds ' + n + ' shapes, more than ' + DECOR_LIMITS.movingShapes);
     if (cost > DECOR_LIMITS.movingCost) fail(dp, 'its moving part costs up to ' + cost + ' fills, more than ' + DECOR_LIMITS.movingCost);
   }
+  /* The trophies (format 1.9): a decoration with a milestone fits a trophy place alone, and nothing
+     else fits one; it is earned, so it has no price, and it hangs still; and each milestone has one
+     trophy at most. */
+  function trophyRules(pack) {
+    const dp = key('pack', 'decorations'), of = {};
+    for (const d of Object.keys(pack.decorations || {})) {
+      const v = pack.decorations[d], p = key(dp, d);
+      if (!has(v, 'milestone')) {
+        if (v.fits.includes('trophy')) fail(key(p, 'fits'), 'fits a trophy place, which takes a decoration with a milestone');
+        continue;
+      }
+      if (v.fits.length !== 1 || v.fits[0] !== 'trophy') fail(key(p, 'fits'), 'a trophy fits a trophy place and nothing else');
+      if (has(v, 'price')) fail(key(p, 'price'), 'a trophy is earned, so it has no price');
+      for (const k of ['anim', 'groups']) if (has(v, k)) fail(key(p, k), 'a trophy has no moving part');
+      if (has(of, v.milestone)) fail(key(p, 'milestone'), v.milestone + ' already has a trophy, ' + of[v.milestone]);
+      of[v.milestone] = d;
+    }
+  }
   function counts(pack) {
     const P = 'pack', items = pack.items || {}, ids = Object.keys(items), sums = {};
     if (ids.length > LIMITS.items) fail(key(P, 'items'), 'holds ' + ids.length + ' items, more than ' + LIMITS.items);
@@ -1366,6 +1419,9 @@
   /* The cast: roles, the engine's exits (all of them cartoon ones), the poses the foe player asks
      for, the patron's anchors, the critter's frames and the pet's poses. */
   const ROLES = ['patron', 'foe', 'critter', 'pet'];
+  /* Format 1.9's role, a creature that a scene's stages play. It is in no preset's cast, which names
+     a member of each of ROLES: a world's creatures are those its scenes' stages name. */
+  const ROLES_19 = ROLES.concat(['creature']);
   const EXITS = ['poof'];
   const FOE_POSES = ['stand', 'climb', 'taunt0', 'taunt1', 'brace', 'hit'];
   /* The seventh pose, of a foe that fires (format 1.2), which the engine plays in place of the taunt;
@@ -1378,6 +1434,13 @@
   /* The pet's poses, as the engine's catch asks for them (engine.js): resting, settling after a
      catch, alert (two frames), stalking (two), the pounce, the landing, pleased, walking (two). */
   const PET_POSES = ['rest', 'settle', 'alert0', 'alert1', 'stalk0', 'stalk1', 'pounce', 'land', 'pleased', 'walk0', 'walk1'];
+  /* A scene's stages (format 1.9): the conditions a stage may be for, and the limits of one. players
+     and keys are the most of each a stage and a list of keys hold; way is the longest a way on or off
+     takes, in ms; period a loop's least and greatest; min the greatest number a player may wait for;
+     behind the most ranges a player has; x, y and edge the range of a key's place on the grid and of
+     its distance from a screen edge; and poses the most poses a creature has. */
+  const STAGED = ['attack', 'wan_down', 'container_unhealthy', 'disk_full'];
+  const STAGE_LIMITS = freeze({ players: 6, keys: 32, way: 3000, period: [1000, 30000], min: 5, behind: 8, x: [-256, 1216], y: [-256, 856], edge: 256, poses: 12 });
   /* The fonts the engine ships. No font data travels in a pack. */
   const FONTS = ['vt323'];
   /* The kinds of device, the class the engine gives each, and each class's box: the most any kind
@@ -1440,7 +1503,7 @@
     // and ground may hold
     skies: 4, blits: 256, visits: 4000000, laidLedges: 128, laidCasters: 96, ledgeWidth: 2912, stops: 8, fall: 4, flashKeys: 8, lights: 8, casters: 32, ledges: 64, puddles: 8, sway: 4, swayRows: 600, smoke: 4 });
   /* Where a shape of the world sections is, for the reasons. */
-  const WWHERE = { still: 'a still layer', moving: 'a moving layer', over: 'an over layer', pole: 'a pole', stamp: 'a stamp', patron: 'the cast', foe: 'the cast', critter: 'the cast', pet: 'the cast', prop: 'a prop' };
+  const WWHERE = { still: 'a still layer', moving: 'a moving layer', over: 'an over layer', pole: 'a pole', stamp: 'a stamp', patron: 'the cast', foe: 'the cast', critter: 'the cast', pet: 'the cast', creature: 'the cast', prop: 'a prop' };
   const LAYERED = ['still', 'moving', 'over'];
 
   /* ---- Step 5 for 1.1: fields ---- */
@@ -1761,24 +1824,89 @@
   /* The part of a scene format 1.7 adds: the realm's, which holds its counting corner in 1.7, where
      the ledger and the coffer stand, and its tally's nail from 1.8. */
   const SCENE_KEYS_17 = ['realm'];
+  /* The part of a scene format 1.9 adds: the creatures that play in it, by condition. */
+  const SCENE_KEYS_19 = ['stages'];
+  /* A scene's stages (format 1.9), by condition: the creatures that play while the scene acts it, each
+     with a way on, a loop and a way off; tv false, which puts the scene's television away meanwhile;
+     and the pet's part. Whether the keys run on from each other, and whom and what they name, is
+     checked at rules and at references. */
+  function sceneStages(v, path) {
+    const L = STAGE_LIMITS, one = (x, p, want) => { if (x !== want) fail(p, 'must be ' + want + ', or left out'); };
+    obj(v, path, STAGED, []);
+    // a pose, or two of them by turns, [a, b, ms]
+    const pose = (x, p, named) => {
+      if (!Array.isArray(x)) { named(x, p); return; }
+      if (x.length !== 3) fail(p, 'must be a pose, or two by turns, [a, b, ms]');
+      named(x[0], idx(p, 0)); named(x[1], idx(p, 1)); int(x[2], idx(p, 2), 40, 5000);
+    };
+    // a place across the screen: a column of the grid, or a distance from an edge of the screen
+    const across = (x, p) => {
+      if (Number.isInteger(x)) { int(x, p, L.x[0], L.x[1]); return; }
+      const ks = isObj(x) ? Object.keys(x) : [], e = has(isObj(x) ? x : {}, 'L') ? 'L' : 'R';
+      if (ks.length !== 2 || !ks.includes('c') || x[e] !== 1) fail(p, 'must be a whole number, or the screen\'s edge, { L: 1, c } or { R: 1, c }');
+      int(x.c, key(p, 'c'), -L.edge, L.edge);
+    };
+    // a key of a creature's, and of the pet's, its time at most max
+    const placed = max => (k, p) => {
+      if (!Array.isArray(k) || k.length < 4 || k.length > 5) fail(p, 'must be [ms, x, y, pose] or [ms, x, y, pose, { flip, alpha }]');
+      int(k[0], idx(p, 0), 0, max); across(k[1], idx(p, 1)); int(k[2], idx(p, 2), L.y[0], L.y[1]); pose(k[3], idx(p, 3), (x, q) => id(x, q, LOCAL_ID));
+      if (k.length < 5) return;
+      const q = idx(p, 4);
+      obj(k[4], q, ['flip', 'alpha'], []);
+      if (has(k[4], 'flip')) one(k[4].flip, key(q, 'flip'), true);
+      if (has(k[4], 'alpha')) num(k[4].alpha, key(q, 'alpha'), 0, 1);
+    };
+    const posed = max => (k, p) => {
+      if (!Array.isArray(k) || k.length !== 2) fail(p, 'must be [ms, pose]');
+      int(k[0], idx(p, 0), 0, max); pose(k[1], idx(p, 1), (x, q) => oneOf(x, q, PET_POSES));
+    };
+    // the way on, the loop and the way off
+    const part = (x, p, form) => {
+      for (const k of ['on', 'off']) arr(x[k], key(p, k), 1, L.keys).forEach((z, i) => form(L.way)(z, idx(key(p, k), i)));
+      const lp = key(p, 'loop'), kp = key(lp, 'keys');
+      obj(x.loop, lp, ['period', 'keys'], ['period', 'keys']);
+      int(x.loop.period, key(lp, 'period'), L.period[0], L.period[1]);
+      arr(x.loop.keys, kp, 2, L.keys).forEach((z, i) => form(L.period[1])(z, idx(kp, i)));
+    };
+    for (const c of Object.keys(v)) {
+      const st = v[c], sp = key(path, c), pp = key(sp, 'players');
+      obj(st, sp, ['players', 'tv', 'pet'], ['players']);
+      if (has(st, 'tv')) one(st.tv, key(sp, 'tv'), false);
+      arr(st.players, pp, 1, L.players).forEach((a, i) => {
+        const p = idx(pp, i);
+        obj(a, p, ['who', 'on', 'loop', 'off', 'min', 'when', 'front', 'behind', 'bob', 'glow'], ['who', 'on', 'loop', 'off']);
+        id(a.who, key(p, 'who'), LOCAL_ID);
+        part(a, p, placed);
+        if (has(a, 'min')) int(a.min, key(p, 'min'), 1, L.min);
+        if (has(a, 'when')) oneOf(a.when, key(p, 'when'), ['day', 'night']);
+        if (has(a, 'front')) one(a.front, key(p, 'front'), true);
+        if (has(a, 'behind')) arr(a.behind, key(p, 'behind'), 1, L.behind).forEach((b, j) => tuple(b, idx(key(p, 'behind'), j), '[x0, x1, y]', [gridInt, gridInt, gridInt]));
+        if (has(a, 'bob')) tuple(a.bob, key(p, 'bob'), '[px, ms]', [inInt(1, 8), inInt(500, 10000)]);
+        if (has(a, 'glow')) tuple(a.glow, key(p, 'glow'), '[dx, dy, r, colour, alpha]', [inInt(-256, 256), inInt(-256, 256), inInt(1, 256), plainColour, inNum(0, 1)]);
+      });
+      if (has(st, 'pet')) { obj(st.pet, key(sp, 'pet'), ['on', 'loop', 'off'], ['on', 'loop', 'off']); part(st.pet, key(sp, 'pet'), posed); }
+    }
+  }
   /* A scene. minor is the pack's minor format: 1.3 or later alone takes the parts of SCENE_KEYS_13,
-     1.4 SCENE_KEYS_14 and the round act quench, 1.5 SCENE_KEYS_15 and 1.7 SCENE_KEYS_17,
-     whose realm is the tally's nail from 1.8. */
+     1.4 SCENE_KEYS_14 and the round act quench, 1.5 SCENE_KEYS_15, 1.7 SCENE_KEYS_17, whose realm is
+     the tally's nail from 1.8 and may give the lectern's foot from 1.9, and 1.9 SCENE_KEYS_19. */
   function scene(v, path, minor) {
     const m4 = minor >= 4;
-    obj(v, path, SCENE_KEYS.concat(minor >= 3 ? SCENE_KEYS_13 : [], m4 ? SCENE_KEYS_14 : [], minor >= 5 ? SCENE_KEYS_15 : [], minor >= 7 ? SCENE_KEYS_17 : []), SCENE_REQ);
+    obj(v, path, SCENE_KEYS.concat(minor >= 3 ? SCENE_KEYS_13 : [], m4 ? SCENE_KEYS_14 : [], minor >= 5 ? SCENE_KEYS_15 : [], minor >= 7 ? SCENE_KEYS_17 : [], minor >= 9 ? SCENE_KEYS_19 : []), SCENE_REQ);
     const f = k => key(path, k);
     if (has(v, 'realm')) {
-      // format 1.8: the tally's nail, the top middle of its box on the grid, as a hang place's; 1.7:
-      // the foot of each of the corner's two, its bottom middle, as a floor place's
+      // format 1.8: the tally's nail, the top middle of its box on the grid, as a hang place's; from
+      // 1.9 the lectern's foot beside it, which a scene may leave out; 1.7: the foot of each of the
+      // corner's two, its bottom middle, as a floor place's
       const p = f('realm'), ks = minor >= 8 ? ['tally'] : ['ledger', 'coffer'];
-      obj(v.realm, p, ks, ks);
-      for (const k of ks) {
+      obj(v.realm, p, minor >= 9 ? ks.concat(['lectern']) : ks, ks);
+      for (const k of Object.keys(v.realm)) {
         const q = key(p, k);
         obj(v.realm[k], q, ['x', 'y'], ['x', 'y']);
         int(v.realm[k].x, key(q, 'x'), 0, 960); int(v.realm[k].y, key(q, 'y'), 0, 600);
       }
     }
+    if (has(v, 'stages')) sceneStages(v.stages, f('stages'));
     if (has(v, 'sky')) sceneSky(v.sky, f('sky'));
     if (has(v, 'light')) sceneLight(v.light, f('light'));
     if (has(v, 'ground')) sceneGround(v.ground, f('ground'));
@@ -1810,7 +1938,7 @@
     if (has(v, 'decor')) for (const d of table(v.decor, f('decor'), LOCAL_ID, 0, DECOR_LIMITS.places, 'places')) {
       const p = key(f('decor'), d), x = v.decor[d];
       obj(x, p, ['kind', 'x', 'y', 'w', 'h'], ['kind', 'x', 'y', 'w', 'h']);
-      oneOf(x.kind, key(p, 'kind'), FITS);
+      placeKind(x.kind, key(p, 'kind'), minor);
       int(x.x, key(p, 'x'), 0, 960); int(x.y, key(p, 'y'), 0, 600); int(x.w, key(p, 'w'), 1, LIMITS.box); int(x.h, key(p, 'h'), 1, LIMITS.box);
     }
     if (has(v, 'bed')) {
@@ -1913,6 +2041,7 @@
     checks.forEach((c, i) => c(v[i], idx(path, i)));
   }
   const inNum = (lo, hi) => (v, p) => num(v, p, lo, hi), inInt = (lo, hi) => (v, p) => int(v, p, lo, hi);
+  const gridInt = inInt(-WORLD_LIMITS.offset, WORLD_LIMITS.offset);
   /* [colour, strength]: a hex colour and how strong it is, 0 to 1. */
   const tint = (v, path) => tuple(v, path, '[colour, strength]', [hexColour, inNum(0, 1)]);
   /* A scalar of a scene's sky, light or ground: a number, or a term object of c and the screen's
@@ -2144,10 +2273,18 @@
   }
   const CAST_KEYS = { patron: ['role', 'name', 'box', 'anchors', 'sets', 'own', 'palettes', 'still', 'states'],
     foe: ['role', 'name', 'sprite', 'h', 'w', 'mid', 'crown', 'exit', 'parts', 'poses'], critter: ['role', 'name', 'groups', 'alpha', 'frames', 'dead'],
-    pet: ['role', 'name', 'sprite', 'coats', 'spots', 'paw', 'take', 'land', 'lift'] };
+    pet: ['role', 'name', 'sprite', 'coats', 'spots', 'paw', 'take', 'land', 'lift'], creature: ['role', 'name', 'sprite', 'poses'] };
   const CAST_REQ = { patron: ['role', 'name', 'box', 'anchors', 'still', 'states'],
     foe: ['role', 'name', 'sprite', 'h', 'w', 'mid', 'crown', 'exit', 'parts', 'poses'], critter: ['role', 'name', 'frames', 'dead'],
-    pet: ['role', 'name', 'sprite', 'coats', 'spots', 'paw', 'take', 'land', 'lift'] };
+    pet: ['role', 'name', 'sprite', 'coats', 'spots', 'paw', 'take', 'land', 'lift'], creature: ['role', 'name', 'sprite', 'poses'] };
+  /* A sprite's size and its feet, the point in it that stands on the floor. */
+  function spriteField(v, path) {
+    obj(v, path, ['size', 'feet'], ['size', 'feet']);
+    box(v.size, key(path, 'size'), WORLD_LIMITS.sprite);
+    const fp = key(path, 'feet');
+    if (!Array.isArray(v.feet) || v.feet.length !== 2) fail(fp, 'must be a pair [x, y]');
+    int(v.feet[0], idx(fp, 0), 0, WORLD_LIMITS.sprite); int(v.feet[1], idx(fp, 1), 0, WORLD_LIMITS.sprite);
+  }
   /* A pet's spot in a scene: where it rests and faces, the floors it walks near its spot and the
      lane elsewhere, and the point a fly comes down to for the catch; and in a scene with a bed, the
      same while the watcher is in bed. Each on the 960 by 600 grid, in whole pixels. */
@@ -2167,12 +2304,14 @@
     int(v.lane, f('lane'), 0, 600);
     if (has(v, 'bed')) petSpot(v.bed, f('bed'), true);
   }
-  /* A cast member. m2 is whether the pack is of format 1.2, in which alone a foe may fire: its fires
-     and its pose aim. */
-  function castMember(v, path, m2) {
+  /* A cast member. minor is the pack's minor format: from 1.2 alone a foe may fire, with its fires and
+     its pose aim, and from 1.9 alone a member may be a creature. */
+  function castMember(v, path, minor) {
+    const m2 = minor >= 2;
     if (!isObj(v)) fail(path, 'must be an object');
     if (!has(v, 'role')) fail(key(path, 'role'), 'is missing');
-    oneOf(v.role, key(path, 'role'), ROLES);
+    since19(v.role, key(path, 'role'), 'creature', 'a cast role', minor);
+    oneOf(v.role, key(path, 'role'), minor >= 9 ? ROLES_19 : ROLES);
     obj(v, path, CAST_KEYS[v.role].concat(v.role === 'foe' && m2 ? ['fires'] : []), CAST_REQ[v.role]);
     const f = k => key(path, k), where = { where: v.role };
     text(v.name, f('name'), 1, 48);
@@ -2204,11 +2343,7 @@
       obj(v.states, f('states'), MOUTHS, MOUTHS);
       for (const m of MOUTHS) shapeList(v.states[m], key(f('states'), m), 1, LIMITS.partShapes, where);
     } else if (v.role === 'foe') {
-      const sp = f('sprite');
-      obj(v.sprite, sp, ['size', 'feet'], ['size', 'feet']);
-      box(v.sprite.size, key(sp, 'size'), WORLD_LIMITS.sprite);
-      if (!Array.isArray(v.sprite.feet) || v.sprite.feet.length !== 2) fail(key(sp, 'feet'), 'must be a pair [x, y]');
-      int(v.sprite.feet[0], idx(key(sp, 'feet'), 0), 0, WORLD_LIMITS.sprite); int(v.sprite.feet[1], idx(key(sp, 'feet'), 1), 0, WORLD_LIMITS.sprite);
+      spriteField(v.sprite, f('sprite'));
       int(v.h, f('h'), 1, WORLD_LIMITS.sprite); int(v.w, f('w'), 1, WORLD_LIMITS.sprite); int(v.mid, f('mid'), 0, WORLD_LIMITS.sprite);
       arr(v.crown, f('crown'), 1, 32).forEach((q, i) => pair(q, idx(f('crown'), i), -WORLD_LIMITS.sprite, WORLD_LIMITS.sprite));
       oneOf(v.exit, f('exit'), EXITS);
@@ -2227,11 +2362,7 @@
         shapeList(pose.shapes, key(p, 'shapes'), 0, LIMITS.partShapes, where);
       }
     } else if (v.role === 'pet') {
-      const sp = f('sprite');
-      obj(v.sprite, sp, ['size', 'feet'], ['size', 'feet']);
-      box(v.sprite.size, key(sp, 'size'), WORLD_LIMITS.sprite);
-      if (!Array.isArray(v.sprite.feet) || v.sprite.feet.length !== 2) fail(key(sp, 'feet'), 'must be a pair [x, y]');
-      int(v.sprite.feet[0], idx(key(sp, 'feet'), 0), 0, WORLD_LIMITS.sprite); int(v.sprite.feet[1], idx(key(sp, 'feet'), 1), 0, WORLD_LIMITS.sprite);
+      spriteField(v.sprite, f('sprite'));
       for (const c of table(v.coats, f('coats'), LOCAL_ID, 1, WORLD_LIMITS.coats, 'coats')) {
         const cp = key(f('coats'), c);
         obj(v.coats[c], cp, ['name', 'poses'], ['name', 'poses']);
@@ -2242,6 +2373,9 @@
       for (const n of table(v.spots, f('spots'), LOCAL_ID, 1, WORLD_LIMITS.spots, 'spots')) petSpot(v.spots[n], key(f('spots'), n), false);
       pair(v.paw, f('paw'), -WORLD_LIMITS.sprite, WORLD_LIMITS.sprite);
       for (const k of ['take', 'land', 'lift']) eighth(v[k], f(k), 0, WORLD_LIMITS.sprite);
+    } else if (v.role === 'creature') {
+      spriteField(v.sprite, f('sprite'));
+      for (const n of table(v.poses, f('poses'), LOCAL_ID, 1, STAGE_LIMITS.poses, 'poses')) shapeList(v.poses[n], key(f('poses'), n), 1, LIMITS.partShapes, where);
     } else {
       if (has(v, 'groups')) groupTable(v.groups, f('groups'), 512);
       if (has(v, 'alpha')) for (const g of table(v.alpha, f('alpha'), LOCAL_ID, 1, LIMITS.groups, 'groups')) num(v.alpha[g], key(f('alpha'), g), 0, 1);
@@ -2275,9 +2409,11 @@
      of its foot on the floor and h, how high above the floor it holds the set's foot. m8 is whether
      it is of format 1.8, which takes the tally's drawing, tally, { shapes } in its box (TALLY.box)
      from the box's top left; m7 is whether it is of 1.7, which alone takes the counting corner's two,
-     ledger and coffer, each { shapes } in its box (REALM.box); a set gives both or neither. */
-  function propSet(v, path, m4, m7, m8) {
-    obj(v, path, ['name', 'kinds'].concat(m4 ? ['tv'] : [], m8 ? ['tally'] : m7 ? ['ledger', 'coffer'] : []), ['name', 'kinds']);
+     ledger and coffer, each { shapes } in its box (REALM.box); a set gives both or neither. m9 is
+     whether it is of format 1.9, which takes the lectern's, lectern, { stand, books } in its box
+     (LECTERN.box): the stand, and over it the book as it is with 0 to 6 creatures met. */
+  function propSet(v, path, m4, m7, m8, m9) {
+    obj(v, path, ['name', 'kinds'].concat(m4 ? ['tv'] : [], m8 ? ['tally'] : m7 ? ['ledger', 'coffer'] : [], m9 ? ['lectern'] : []), ['name', 'kinds']);
     text(v.name, key(path, 'name'), 1, 48);
     for (const k of PANELS) {
       if (!has(v, k)) continue;
@@ -2286,6 +2422,12 @@
       shapeList(v[k].shapes, key(q, 'shapes'), 1, panel(k).drawing.shapes, { where: 'prop' });
     }
     if (has(v, 'ledger') !== has(v, 'coffer')) fail(key(path, has(v, 'ledger') ? 'ledger' : 'coffer'), 'is given without the ' + (has(v, 'ledger') ? 'coffer' : 'ledger') + ': a prop set gives the counting corner\'s two drawings together');
+    if (has(v, 'lectern')) {
+      const q = key(path, 'lectern'), bp = key(q, 'books'), n = LECTERN.drawing.shapes;
+      obj(v.lectern, q, ['stand', 'books'], ['stand', 'books']);
+      shapeList(v.lectern.stand, key(q, 'stand'), 1, n, { where: 'prop' });
+      arr(v.lectern.books, bp, LECTERN.books, LECTERN.books).forEach((b, i) => shapeList(b, idx(bp, i), 1, n, { where: 'prop' }));
+    }
     if (has(v, 'tv')) {
       const tp = key(path, 'tv'), x = v.tv;
       obj(x, tp, ['name', 'still', 'moving', 'stands'], ['name', 'still', 'stands']);
@@ -2402,8 +2544,8 @@
     sec('stamps', (v, p) => shapeList(v, p, 1, WORLD_LIMITS.stampShapes, { where: 'stamp' }), 'stamps');
     sec('skies', skySet, 'sky sets');
     sec('scenes', (v, p) => scene(v, p, pack.format[1]), 'scenes');
-    sec('cast', (v, p) => castMember(v, p, is12(pack)), 'members');
-    sec('props', (v, p) => propSet(v, p, is14(pack), is17(pack), is18(pack)), 'prop sets');
+    sec('cast', (v, p) => castMember(v, p, pack.format[1]), 'members');
+    sec('props', (v, p) => propSet(v, p, is14(pack), is17(pack), is18(pack), is19(pack)), 'prop sets');
     sec('words', (v, p) => wordsSet(v, p, is17(pack)), 'word sets');
     sec('overlays', overlay, 'overlays');
     sec('worlds', (v, p) => preset(v, p, is15(pack), is16(pack)), 'worlds');
@@ -2412,6 +2554,13 @@
 
   /* ---- Walking the world sections ---- */
 
+  /* Calls fn(shapes, path, i) for the lists of a prop set's lectern: its stand, i -1, and each book. */
+  function eachLecternList(v, path, fn) {
+    if (!v.lectern) return;
+    const p = key(path, 'lectern');
+    fn(v.lectern.stand, key(p, 'stand'), -1);
+    v.lectern.books.forEach((b, i) => fn(b, idx(key(p, 'books'), i), i));
+  }
   /* Calls fn(shape, path, ctx) for every shape of the world sections, a tile's own shapes after
      it. ctx: { where, scene, layer, groups, tile, member, kind }. */
   function eachWorldShape(pack, fn) {
@@ -2438,6 +2587,8 @@
       } else if (v.role === 'critter') {
         for (const x of FLAPS) list(v.frames[x], key(key(cp, 'frames'), x), Object.assign({ groups: v.groups || {} }, c));
         list(v.dead, key(cp, 'dead'), c);
+      } else if (v.role === 'creature') {
+        for (const x of Object.keys(v.poses)) list(v.poses[x], key(key(cp, 'poses'), x), c);
       }
       // a pet's poses are stamps, walked with the stamps
     }
@@ -2458,6 +2609,8 @@
       const v = pack.props[n][k];
       if (v) list(v.shapes, key(key(key(key(P, 'props'), n), k), 'shapes'), { where: 'prop', kind: k });
     }
+    // the lectern's stand and its books (format 1.9)
+    for (const n of Object.keys(pack.props || {})) eachLecternList(pack.props[n], key(key(P, 'props'), n), (shapes, p) => list(shapes, p, { where: 'prop', kind: 'lectern' }));
   }
   /* Calls fn(scalar, path, alpha) for every scalar of a world shape. */
   function eachWScalar(s, fn, path) {
@@ -2590,12 +2743,28 @@
     const part = { patron: 'seat', bubble: 'seat', sleeper: 'bed', target: 'target', sky: 'sky' }[s.k];
     if (part && !has(sc, part)) fail(key(path, 'k'), 'the ' + s.k + ' mark needs the scene\'s ' + part);
   }
+  /* Whom a scene's stages name, a creature of the pack's cast, the poses of its keys, and the colour
+     of its glow, which is named as in a shape of the creature's. */
+  function stageRefs(pack, v, path) {
+    for (const c of Object.keys(v)) v[c].players.forEach((a, i) => {
+      const p = idx(key(key(path, c), 'players'), i), m = pack.cast && has(pack.cast, a.who) ? pack.cast[a.who] : null;
+      if (!m || m.role !== 'creature') fail(key(p, 'who'), 'names ' + quote(a.who) + ', which is not a creature of this pack\'s cast');
+      const pose = (x, q) => { if (!has(m.poses, x)) fail(q, 'names ' + quote(x) + ', which ' + a.who + ' has no pose for'); };
+      const keys = (ks, q) => ks.forEach((k, j) => {
+        const r = idx(idx(q, j), 3);
+        if (Array.isArray(k[3])) { pose(k[3][0], idx(r, 0)); pose(k[3][1], idx(r, 1)); } else pose(k[3], r);
+      });
+      keys(a.on, key(p, 'on')); keys(a.loop.keys, key(key(p, 'loop'), 'keys')); keys(a.off, key(p, 'off'));
+      if (a.glow) wrefColour(pack, a.glow[3], idx(key(p, 'glow'), 3), true, { where: 'creature', member: m });
+    });
+  }
   function worldReferences(pack) {
     const P = 'pack';
     eachWorldShape(pack, (s, p, ctx) => worldShapeRefs(pack, s, p, ctx));
     for (const n of Object.keys(pack.scenes || {})) {
       const v = pack.scenes[n], sp = key(key(P, 'scenes'), n), groups = sceneGroups(v);
       const group = (g, p) => { if (!has(groups, g)) fail(p, 'names a group, ' + quote(g) + ', that no layer of the scene declares'); };
+      if (v.stages) stageRefs(pack, v.stages, key(sp, 'stages'));
       if (v.bed) group(v.bed.blanket, key(key(sp, 'bed'), 'blanket'));
       if (v.screen) group(v.screen.group, key(key(sp, 'screen'), 'group'));
       if (v.target) group(v.target.group, key(key(sp, 'target'), 'group'));
@@ -2869,9 +3038,52 @@
     if (sc.foe && sc.foe.wall && !(sc.foe.wall.high[0] < sc.foe.wall.period)) fail(key(key(key(sp, 'foe'), 'wall'), 'high'), 'the width must be less than the period');
     if (sc.target && !(sc.target.hitAt < sc.target.every)) fail(key(key(sp, 'target'), 'hitAt'), 'must be less than every');
   }
-  /* A decor place's box on the grid, [x0, y0, x1, y1]: x and y are a hang place's nail, the top
-     middle of the place, and any other place's foot, its bottom middle (format 1.6). */
-  const placeBox = pl => (pl.kind === 'hang' ? [pl.x - pl.w / 2, pl.y, pl.x + pl.w / 2, pl.y + pl.h] : [pl.x - pl.w / 2, pl.y - pl.h, pl.x + pl.w / 2, pl.y]);
+  /* A scene's stages (format 1.9): each for a condition the scene acts, tv only where the engine stands
+     a television, and the keys of every part running on from each other: each list starts at 0 and its
+     times rise, a loop ends at its period as it starts, and the way on ends as the loop starts, so
+     that nothing jumps. The way off may end anywhere, since the creature is taken away after it. */
+  function stageRules(sc, sp) {
+    // what a key shows, its time and the second of two poses left out: its place, its flip and its
+    // alpha for a creature, and the pose alone for the pet
+    const first = x => (Array.isArray(x) ? x[0] : x);
+    const placed = k => canonical([k[1], k[2], first(k[3]), !!(k[4] && k[4].flip), k[4] && has(k[4], 'alpha') ? k[4].alpha : 1]), posed = k => first(k[1]);
+    const times = (ks, p) => ks.forEach((k, i) => {
+      if (!i && k[0] !== 0) fail(idx(p, 0), 'must be at 0, as the first key is');
+      if (i && !(k[0] > ks[i - 1][0])) fail(idx(p, i), 'must come later than the key before it');
+    });
+    const part = (a, p, shows) => {
+      const ks = a.loop.keys, kp = key(key(p, 'loop'), 'keys'), last = x => x[x.length - 1];
+      times(a.on, key(p, 'on')); times(ks, kp); times(a.off, key(p, 'off'));
+      if (last(ks)[0] !== a.loop.period || shows(last(ks)) !== shows(ks[0])) fail(kp, 'must end at its period, ' + a.loop.period + ', where it starts');
+      if (shows(last(a.on)) !== shows(ks[0])) fail(key(p, 'on'), 'must end where the loop starts');
+    };
+    for (const c of Object.keys(sc.stages || {})) {
+      const st = sc.stages[c], p = key(key(sp, 'stages'), c);
+      if (!sc.can.includes(c)) fail(p, 'the scene does not act ' + c + ': its can does not list it');
+      // a set with no stand is the scene's own drawing, which the engine cannot take away
+      if (has(st, 'tv') && !(sc.tv && sc.tv.stand !== 'none')) fail(key(p, 'tv'), 'the scene has no television to put away');
+      st.players.forEach((a, i) => {
+        const q = idx(key(p, 'players'), i);
+        part(a, q, placed);
+        (a.behind || []).forEach((b, j) => { if (!(b[0] < b[1])) fail(idx(key(q, 'behind'), j), 'must run from left to right, x0 less than x1'); });
+      });
+      if (st.pet) part(st.pet, key(p, 'pet'), posed);
+    }
+  }
+  /* The trophy places (format 1.9): in one scene of the pack alone, and no more than the engine hangs. */
+  function trophyPlaceRules(pack) {
+    let home = null;
+    for (const n of Object.keys(pack.scenes || {})) {
+      const D = pack.scenes[n].decor || {}, dp = key(key(key('pack', 'scenes'), n), 'decor'), ks = Object.keys(D).filter(d => D[d].kind === 'trophy');
+      if (!ks.length) continue;
+      if (home !== null) fail(key(dp, ks[0]), 'the trophy places are in ' + home + ' already');
+      if (ks.length > TROPHY_PLACES) fail(dp, 'must hold at most ' + TROPHY_PLACES + ' trophy places, not ' + ks.length);
+      home = n;
+    }
+  }
+  /* A decor place's box on the grid, [x0, y0, x1, y1]: x and y are the nail of a hang or a trophy
+     place, the top middle of the place, and any other place's foot, its bottom middle (format 1.6). */
+  const placeBox = pl => (hangs(pl.kind) ? [pl.x - pl.w / 2, pl.y, pl.x + pl.w / 2, pl.y + pl.h] : [pl.x - pl.w / 2, pl.y - pl.h, pl.x + pl.w / 2, pl.y]);
   /* A scene's decor places under format 1.6: each an even width, so that its middle is a whole
      pixel, and its box on the grid; and no two of them overlapping. */
   function decorPlaceRules(sc, sp) {
@@ -2886,12 +3098,18 @@
   /* The box of the counting corner's ledger or coffer (format 1.7) standing on its foot { x, y },
      [x0, y0, x1, y1] on the grid, its size the engine's (REALM.box). */
   const realmBox = (k, at) => { const [w, h] = REALM.box[k]; return [at.x - w / 2, at.y - h, at.x + w / 2, at.y]; };
-  /* A scene's tally under format 1.8: its box on the grid, over no decor place. */
+  /* A scene's tally under format 1.8: its box on the grid, over no decor place; and from 1.9 its
+     lectern's likewise, over the tally neither. */
   function tallyRules(sc, sp) {
     if (!sc.realm) return;
     const p = key(key(sp, 'realm'), 'tally'), t = sc.realm.tally, [w, h] = TALLY.box, b = [t.x - w / 2, t.y, t.x + w / 2, t.y + h];
     if (b[0] < 0 || b[1] < 0 || b[2] > 960 || b[3] > 600) fail(p, 'lies outside the grid');
     for (const d of Object.keys(sc.decor || {})) if (overlaps(b, placeBox(sc.decor[d]))) fail(p, 'overlaps ' + d);
+    if (!sc.realm.lectern) return;
+    const lp = key(key(sp, 'realm'), 'lectern'), q = sc.realm.lectern, [lw, lh] = LECTERN.box, l = [q.x - lw / 2, q.y - lh, q.x + lw / 2, q.y];
+    if (l[0] < 0 || l[1] < 0 || l[2] > 960 || l[3] > 600) fail(lp, 'lies outside the grid');
+    if (overlaps(l, b)) fail(lp, 'overlaps the tally');
+    for (const d of Object.keys(sc.decor || {})) if (overlaps(l, placeBox(sc.decor[d]))) fail(lp, 'overlaps ' + d);
   }
   /* A scene's counting corner under format 1.7: the ledger's box and the coffer's on the grid,
      apart, and over no decor place. */
@@ -3092,7 +3310,9 @@
       partRules(pack.scenes[n], key(key(P, 'scenes'), n));
       if (is16(pack)) decorPlaceRules(pack.scenes[n], key(key(P, 'scenes'), n));
       if (is17(pack)) (is18(pack) ? tallyRules : realmRules)(pack.scenes[n], key(key(P, 'scenes'), n));
+      stageRules(pack.scenes[n], key(key(P, 'scenes'), n));
     }
+    trophyPlaceRules(pack);
     for (const n of Object.keys(pack.cast || {})) {
       const v = pack.cast[n], cp = key(key(P, 'cast'), n);
       if (v.role === 'patron') for (const a of PATRON_ANCHORS) {
@@ -3100,6 +3320,7 @@
         if (q[0] < -v.box[0] / 2 || q[0] > v.box[0] / 2 || q[1] < -v.box[1] || q[1] > 0) fail(key(key(cp, 'anchors'), a), 'must lie in the patron\'s box, x within half its width and y up to its height above the seat');
       }
       if (v.role === 'pet') petRules(pack, v, cp);
+      if (v.role === 'creature' && (v.sprite.feet[0] > v.sprite.size[0] || v.sprite.feet[1] > v.sprite.size[1])) fail(key(key(cp, 'sprite'), 'feet'), 'must lie in the sprite');
       if (v.role === 'foe') {
         const [w, h] = v.sprite.size, [fx, fy] = v.sprite.feet;
         if (fx > w || fy > h) fail(key(key(cp, 'sprite'), 'feet'), 'must lie in the sprite');
@@ -3113,19 +3334,22 @@
       }
     }
     for (const n of Object.keys(pack.props || {})) propRules(pack, pack.props[n], key(key(P, 'props'), n), is14(pack));
-    // the tally's drawing (format 1.8), or the counting corner's two (1.7), lie in their boxes, from
-    // the box's top left; and what a world gives away is not for sale, so a priced decoration is in no
-    // keep.free (1.7)
-    for (const n of Object.keys(pack.props || {})) for (const k of PANELS) {
-      const v = pack.props[n][k], [w, h] = panel(k).box, p = key(key(key(P, 'props'), n), k);
-      if (v) v.shapes.forEach((s, i) => {
-        const e = wextent(pack, s);
-        if (e && (e[0] < 0 || e[1] < 0 || e[2] > w || e[3] > h)) fail(idx(key(p, 'shapes'), i), 'paints ' + e.join(' ') + ', outside the ' + k + '\'s box, 0 0 ' + w + ' ' + h + ', from its top left');
-      });
+    // the tally's drawing (format 1.8), or the counting corner's two (1.7), and the lectern's (1.9) lie
+    // in their boxes, from the box's top left; and what a world gives away is neither for sale nor
+    // earned, so no keep.free holds a priced decoration (1.7) or a trophy (1.9)
+    const boxed = (shapes, p, k, [w, h]) => shapes.forEach((s, i) => {
+      const e = wextent(pack, s);
+      if (e && (e[0] < 0 || e[1] < 0 || e[2] > w || e[3] > h)) fail(idx(p, i), 'paints ' + e.join(' ') + ', outside the ' + k + '\'s box, 0 0 ' + w + ' ' + h + ', from its top left');
+    });
+    for (const n of Object.keys(pack.props || {})) {
+      const v = pack.props[n], p = key(key(P, 'props'), n);
+      for (const k of PANELS) if (v[k]) boxed(v[k].shapes, key(key(p, k), 'shapes'), k, panel(k).box);
+      eachLecternList(v, p, (shapes, q) => boxed(shapes, q, 'lectern', LECTERN.box));
     }
     for (const n of Object.keys(pack.worlds || {})) {
       const kp = pack.worlds[n].keep;
       if (kp) for (const d of kp.free) if (pack.decorations && has(pack.decorations, d) && has(pack.decorations[d], 'price')) fail(key(key(P, 'decorations'), d), 'is priced and free in ' + n);
+      if (kp) kp.free.forEach((d, i) => { if (has(pack.decorations[d], 'milestone')) fail(idx(key(key(key(key(P, 'worlds'), n), 'keep'), 'free'), i), 'names ' + quote(d) + ', a trophy, which is earned'); });
     }
     for (const n of Object.keys(pack.overlays || {})) overlayRules(pack.overlays[n], key(key(P, 'overlays'), n));
     for (const n of Object.keys(pack.words || {})) {
@@ -3269,11 +3493,14 @@
         // format 1.6: each decor place keeps room for the largest decoration the format allows, its
         // still part in the backdrop and its moving part in every frame, the weather's counted too;
         // from 1.8 a scene with a tally keeps room for its drawing and its figures in the backdrop;
-        // and in 1.7 one with a counting corner kept room for that, in the backdrop and every frame
-        const k = Object.keys(v.decor || {}).length, R = DECOR_RESERVE, m8 = is18(pack), corner = is17(pack) && !!v.realm, C = m8 ? TALLY.reserve : REALM.reserve;
-        const rs = { n: k * R.still.n, cost: k * R.still.cost }, rf = { n: k * R.frame.n, cost: k * R.frame.cost };
-        const cs = corner ? C.still : { n: 0, cost: 0 }, cf = corner && C.frame ? C.frame : { n: 0, cost: 0 };
-        const by = (k ? 'its decor places\' reserve' : '') + (k && corner ? ' and ' : '') + (corner ? (m8 ? 'the tally\'s' : 'the counting corner\'s') : '');
+        // and in 1.7 one with a counting corner kept room for that, in the backdrop and every frame.
+        // From 1.9 a trophy place keeps room in the backdrop alone, since a trophy has no moving part,
+        // and a scene with a lectern keeps room for it there too
+        const D = v.decor || {}, k = Object.keys(D).length, kf = Object.keys(D).filter(d => D[d].kind !== 'trophy').length, R = DECOR_RESERVE;
+        const m8 = is18(pack), corner = is17(pack) && !!v.realm, C = m8 ? TALLY.reserve : REALM.reserve, lect = corner && !!v.realm.lectern, Q = lect ? LECTERN.reserve.still : { n: 0, cost: 0 };
+        const rs = { n: k * R.still.n, cost: k * R.still.cost }, rf = { n: kf * R.frame.n, cost: kf * R.frame.cost };
+        const cs = corner ? { n: C.still.n + Q.n, cost: C.still.cost + Q.cost } : { n: 0, cost: 0 }, cf = corner && C.frame ? C.frame : { n: 0, cost: 0 };
+        const by = (k ? 'its decor places\' reserve' : '') + (k && corner ? (lect ? ', ' : ' and ') : '') + (corner ? (m8 ? 'the tally\'s' : 'the counting corner\'s') : '') + (lect ? ' and the lectern\'s' : '');
         if (k || corner) {
           cap(key(sp, 'still'), still.n + rs.n + cs.n, L.stillShapes, 'draws', 'shapes with ' + by + ', tiles and stamps counted out');
           cap(key(sp, 'still'), still.cost + (wx ? wx.still : 0) + rs.cost + cs.cost, L.stillCost, 'costs up to', 'fills with ' + (wx ? 'the weather\'s and ' : '') + by);
@@ -3282,6 +3509,21 @@
         }
         out.scenes[n].decor = { places: k, still: rs, frame: rf };
         if (corner) out.scenes[n].realm = m8 ? { still: { n: cs.n, cost: cs.cost } } : { still: { n: cs.n, cost: cs.cost }, frame: { n: cf.n, cost: cf.cost } };
+        if (v.stages) {
+          // format 1.9: each player of a stage is one shape and one blit in a frame, and one glow and a
+          // blit more with a glow; of its day and its night players the larger number counts, and the
+          // stages are added together, since one may leave while another comes
+          const st = { n: 0, blits: 0, glows: 0 }, tp = key(sp, 'stages');
+          for (const c of Object.keys(v.stages)) {
+            const at = l => v.stages[c].players.filter(a => !a.when || a.when === l), lit = l => at(l).filter(a => a.glow).length;
+            const n = Math.max(at('day').length, at('night').length), g = Math.max(lit('day'), lit('night'));
+            st.n += n; st.glows += g; st.blits += Math.max(at('day').length + lit('day'), at('night').length + lit('night'));
+          }
+          cap(tp, frame.n + rf.n + cf.n + st.n, L.frameShapes, 'draws', 'shapes in one frame with the rest of the scene and its reserves');
+          cap(tp, frame.glows + (wx ? wx.glows : 0) + st.glows, L.glows, 'draws', 'glows in one frame with the rest of the scene');
+          cap(tp, frame.glows + (wx ? wx.blits : 0) + st.blits, L.blits, 'draws', 'blits in one frame with the rest of the scene');
+          out.scenes[n].stages = st;
+        }
       }
     }
     for (const n of Object.keys(pack.cast || {})) {
@@ -3309,6 +3551,10 @@
           }
         }
         out.cast[n] = { coats };
+      } else if (v.role === 'creature') {
+        const poses = {};
+        for (const x of Object.keys(v.poses)) { poses[x] = listCost(pack, v.poses[x], c).cost; cap(key(key(cp, 'poses'), x), poses[x], L.poseCost, 'costs up to', 'fills'); }
+        out.cast[n] = { poses };
       } else {
         const frames = {};
         for (const x of FLAPS) { frames[x] = listCost(pack, v.frames[x], c).cost; cap(key(key(cp, 'frames'), x), frames[x], L.critterFrame, 'costs up to', 'fills'); }
@@ -3349,6 +3595,16 @@
         cap(kp, cost.cost, panel(k).drawing.cost, 'costs up to', 'fills');
         out.props[n][k] = { n: cost.n, cost: cost.cost };
       }
+      // the lectern's (format 1.9): the stand with each book, and the most of any
+      let stand = null;
+      eachLecternList(pack.props[n], key(key(P, 'props'), n), (shapes, p, i) => {
+        const c = listCost(pack, shapes, { where: 'prop', kind: 'lectern' }), d = LECTERN.drawing;
+        if (i < 0) { stand = c; out.props[n].lectern = { n: 0, cost: 0 }; return; }
+        cap(p, stand.n + c.n, d.shapes, 'draws', 'shapes with the stand, tiles and stamps counted out');
+        cap(p, stand.cost + c.cost, d.cost, 'costs up to', 'fills with the stand');
+        const most = out.props[n].lectern;
+        most.n = Math.max(most.n, stand.n + c.n); most.cost = Math.max(most.cost, stand.cost + c.cost);
+      });
     }
     return freeze(out);
   }
@@ -3516,14 +3772,16 @@
      movingCost, the moving part's cost as counted. Each record keeps g, its group's index or -1,
      and what of its fill a track drives: fk, the palette entry of a fill that names one; fb, for a
      band list, each band's driven entry or null; pk and rows, for a pix shape, each key's driven
-     entry or null, and its rows. One of format 1.7 that is for sale has its price. A decoration of
-     an older pack has no shapes compiled and is not drawn. */
+     entry or null, and its rows. One of format 1.7 that is for sale has its price, and a trophy of
+     format 1.9 its milestone. A decoration of a pack before 1.6 has no shapes compiled and is not
+     drawn. */
   function compileDecoration(v, cost, pack, own) {
     const out = { name: v.name, fits: v.fits.slice(), box: v.box.slice(), cost,
       groups: Object.keys(v.groups || {}).map(n => ({ name: n, pivot: v.groups[n].pivot.slice() })), anim: v.anim ? compileAnim(v.anim) : null };
     if (!pack || !is16(pack)) return freeze(out);
     // a price (format 1.7): the decoration is for sale
     if (is17(pack) && has(v, 'price')) out.price = v.price;
+    if (is19(pack) && has(v, 'milestone')) out.milestone = v.milestone;
     const m = decorMotion(v), at = { a: 0, dx: 0, dy: 0 }, gi = {}, scale = decorScales(v);
     const env = { diffs: ZERO_DIFFS, pal: Object.assign({ own }, NEUTRAL), hold: [0, 0], plume: at, rest: at };
     const drv = c => (typeof c === 'string' && c[0] === '@' && m.pal.has(c.slice(1)) ? c.slice(1) : null);
@@ -3592,7 +3850,7 @@
       step = 'size';
       const o = isObj(opts) ? opts : {};
       if (typeof textIn !== 'string') fail('', 'a pack must be given as text');
-      if (textIn.length > LIMITS.text || utf8Length(textIn) > LIMITS.text) fail('', 'the file is larger than 512 KiB');
+      if (textIn.length > LIMITS.text || utf8Length(textIn) > LIMITS.text) fail('', 'the file is larger than 1 MiB');
       step = 'json';
       const problem = scan(textIn);
       if (problem) fail('', problem);
@@ -3624,6 +3882,23 @@
       if (pid) out.id = pid;
       return out;
     }
+  }
+  /* read(), with each text read once: a text read before on the same terms gives the result it gave
+     then, so the knight and the world share one read of each pack at a start. The terms are whether an
+     unsigned pack is allowed, the keys, the verifier in use and the read KW.pack holds, so a page that
+     changes any of them is never handed a result from before. Only the same text matches, so a changed
+     file is always read. At most LIMITS.packs results are kept, the oldest let go first. */
+  const once = [];
+  function readOnce(textIn, opts) {
+    const o = isObj(opts) ? opts : {}, by = KW.pack ? KW.pack.read : read;
+    const terms = [textIn, by, o.allowUnsigned === true, o.keys, typeof o.verify === 'function' ? o.verify : KW.ed25519 && KW.ed25519.verify];
+    const was = once.find(e => e.terms.every((v, i) => v === terms[i]));
+    if (was) return was.result;
+    const result = Object.freeze(by(textIn, opts));
+    if (typeof textIn !== 'string') return result;
+    if (once.length >= LIMITS.packs) once.shift();
+    once.push({ terms, result });
+    return result;
   }
   function signature(env, o) {
     if (!has(env, 'sig')) {
@@ -3916,9 +4191,9 @@
   }
   /* Whether a decoration may go in a scene's place { kind, w, h }. */
   const fitsPlace = (dec, pl) => !!(dec && pl && dec.fits.includes(pl.kind) && dec.box[0] <= pl.w && dec.box[1] <= pl.h);
-  /* Where a decoration's box has its top middle in a place { kind, x, y } of format 1.6: on a hang
-     place's nail, and with its bottom middle on any other place's foot. */
-  const decorOrigin = (dec, pl) => (pl.kind === 'hang' ? [pl.x, pl.y] : [pl.x, pl.y - dec.box[1]]);
+  /* Where a decoration's box has its top middle in a place { kind, x, y } of format 1.6: on the nail of
+     a hang or a trophy place, and with its bottom middle on any other place's foot. */
+  const decorOrigin = (dec, pl) => (hangs(pl.kind) ? [pl.x, pl.y] : [pl.x, pl.y - dec.box[1]]);
 
   /* A track's value at u: channel j (0 to 2) of a palette track's colour, or a group track's number
      when j is -1; as sample has it, without making an array. */
@@ -4036,9 +4311,12 @@
     CLOUD_TONES: CLOUD_TONES.slice(), WASH_TONES: WASH_TONES.slice(), FALL_LAYERS: FALL_LAYERS.slice(), FALL_KINDS: FALL_KINDS.slice(), LIGHT_KINDS: LIGHT_KINDS.slice(), SMOKE_KINDS: SMOKE_KINDS.slice() });
   /* The closed lists format 1.2 adds, for weapons and foes that fire. */
   const FIRE_LISTS = freeze({ USES: USES.slice(), SHOT_KINDS: SHOT_KINDS.slice(), STOWED_LAYERS: STOWED_LAYERS.slice(), STOWED_AT: SLOT_AT.stowed.slice(), FOE_AIM });
+  /* The closed lists format 1.9 adds, and the limits of a stage: the conditions a scene may stage, and
+     the cast's roles with creature. WORLD_LISTS.ROLES stays the roles a preset names a member of. */
+  const STAGE_LISTS = freeze({ STAGED: STAGED.slice(), ROLES_19: ROLES_19.slice(), FITS_19: FITS_19.slice(), LIMITS: JSON.parse(JSON.stringify(STAGE_LIMITS)) });
   const api = { FORMAT, PREFIX, BASE_ID, LIMITS, ANCHOR_SPAN, RANGE, STEPS, SLOTS, ANCHORS, ANCHOR, FRAME_SX, FRAME_SY, FRAME_FL, VALUES, VALUE, MEASURES, TORSO, BASE, KEYS, ORDERS,
     WORLD_LIMITS, WORLD_LISTS, FIRE_LISTS, SCENE_RANGE, ACT_RANGE,
-    read, canonical, message, gather, resolve, draw, sequence, animate, fitsPlace, newAnchors, newValues,
+    read, readOnce, canonical, message, gather, resolve, draw, sequence, animate, fitsPlace, newAnchors, newValues,
     // format 1.6's decorations: the limits on a decoration's moving part and on a preset's keep, the
     // room each decor place keeps in its scene's counts, where a decoration goes in a place, and
     // drawing its still or moving part
@@ -4047,6 +4325,10 @@
     // of the ledger and the coffer, their drawings' limits and the counting corner's reserve in a
     // scene's counts; and format 1.8's tally: its size, its drawing's limits and its reserve
     REALM, TALLY,
+    // format 1.9's: the lectern's size, its drawing's limits and its reserve; the milestones a trophy
+    // may be for, and the most places for them; the lists and limits of the stages; and whether what
+    // goes in a place of a kind hangs from it
+    LECTERN, MILESTONES, TROPHY_PLACES, STAGE_LISTS, hangs,
     // the box a scene's shape paints, [x0, y0, x1, y1], at the ends of its values: for a pack's data
     // and a shape of it (the scene compiler takes the middle of a target's group from it)
     shapeBox: wextent };

@@ -438,8 +438,8 @@ test('the source makes no code from data', () => {
   assert.ok(!src.includes('Function('));
 });
 
-test('one signature over 500 KiB verifies well inside a second', (t) => {
-  for (const n of [15 * 1024, 500 * 1024]) {
+test('one signature over 1,000 KiB verifies well inside a second', (t) => {
+  for (const n of [15 * 1024, 1000 * 1024]) {
     const m = rand(n), s = new Uint8Array(crypto.sign(null, m, KP.privateKey));
     const t0 = process.hrtime.bigint();
     assert.equal(ED.verify(PUB, m, s), true);
