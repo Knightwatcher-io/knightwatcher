@@ -148,18 +148,24 @@ class Tracker:
 
 
 class Watch:
-    """What the collector knows of one device since it started.
+    """What the collector knows of one device since it started, or since it was set up, for a
+    device added, renamed or given a new check while the collector runs.
 
     A device is unknown until it answers or is judged down. An answer makes it up at once and
     ends its silence. A silence starts at the first poll that finds no answer, and the device is
     down once the silence has lasted its down_after_s, counted from that poll. A device silent for
     less is as it was.
+
+    A watch made after the first poll is late: its words count from the first poll it was watched
+    at, since the collector started long before.
     """
 
-    def __init__(self, index: int, device: dict):
+    def __init__(self, index: int, device: dict, late: bool = False):
         self.index = index  # its position in facts.devices.list
         self.device = device
-        self.seen = False  # whether it has answered since the collector started
+        self.late = late
+        self.watched_from: dt.datetime | None = None  # the first poll it was watched at
+        self.seen = False  # whether it has answered since it was watched
         self.answered: bool | None = None  # at the last poll, or None before the first check
         self.silent_since: dt.datetime | None = None
         self.state = "unknown"
@@ -167,6 +173,8 @@ class Watch:
 
     def update(self, answered: bool | None, now: dt.datetime) -> None:
         """Judge one poll. answered is None when no check has finished yet."""
+        if self.watched_from is None:
+            self.watched_from = now
         if answered is None:
             return
         self.answered = answered
@@ -376,7 +384,7 @@ class Conditions:
             if w is not None and all(w.device[k] == t[k] for k in _CHECK_KEYS):
                 w.index, w.device = i, t
             else:
-                w = Watch(i, t)
+                w = Watch(i, t, late=self.started is not None)
             watches.append(w)
         self.watches = watches
         # Words held through device_down's clearing period name devices by their places, which may
@@ -510,6 +518,8 @@ class Conditions:
                 "kind": w.device["kind"],
                 "seen": w.seen,
                 "silent_since": w.silent_since,
+                # Where its words count from when it never answered: None for the collector's start.
+                "set_up": w.watched_from if w.late else None,
             }
             for w in down
         ]
@@ -752,6 +762,12 @@ class Conditions:
         cut = len(name) > text.HEADLINE_MAX - len(word) - 1
         if d["seen"]:
             why = f"no answer for {text.duration((now - d['silent_since']).total_seconds())}"
+        elif d.get("set_up") is not None:
+            up_for = text.duration((now - d["set_up"]).total_seconds())
+            if cut:
+                why = f"not answered in {up_for} since set up"
+            else:
+                why = f"not answered since it was set up {up_for} ago"
         else:
             up_for = text.duration((now - (self.started or now)).total_seconds())
             if cut:
