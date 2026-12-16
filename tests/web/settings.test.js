@@ -1353,7 +1353,7 @@ test('the layout decorate works from is the one the page draws: KW.world.useKeep
 });
 
 /* ---- The screen mounted in a small document ------------------------------------------------------
-   Elements that keep their children, classes, attributes and listeners, 960 by 600 each, with the
+   Elements that keep their children, classes, attributes and listeners, 960 by 600 each (El.box), with the
    selectors settings.js asks for: .class, tag, [data-focus="..."] and canvas[data-...], which the
    page tested here never holds. */
 class El {
@@ -1377,7 +1377,8 @@ class El {
   blur() { if (El.active === this) El.active = null; }
   contains(e) { for (; e; e = e.parent) if (e === this) return true; return false; }
   getContext() { return this.ctx; }
-  getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 600 }; }
+  getBoundingClientRect() { return { left: 0, top: 0, width: El.box[0], height: El.box[1] }; }
+  scrollIntoView() { El.shown = this; }
   all() { return this.children.flatMap(c => [c, ...c.all()]); }
   querySelectorAll(sel) {
     const f = /^\[data-focus="([^"]*)"\]$/.exec(sel);
@@ -1392,7 +1393,7 @@ function mounted(given, info, globals) {
   const kws = at('kws'), cue = at('kws-cue'), main = at('kws-main'), part = (tag, cls) => Object.assign(new El(tag), { className: cls }), rail = part('nav', 'kws-rail'), frames = [];
   cue.appendChild(part('span', 'kws-cue-bar'));
   kws.append(part('div', 'kws-panel'), rail, main, at('kws-foot'), at('kws-scope'), at('kws-done'));
-  El.active = null; kws.mounted = true;
+  El.active = null; El.box = [960, 600]; kws.mounted = true;
   let docHidden = false;
   const docL = {}, doc = { createElement: t => new El(t), createTextNode: t => Object.assign(new El('#text'), { own: t }), getElementById: id => ids[id] || null,
     addEventListener(t, f) { (docL[t] = docL[t] || []).push(f); }, get hidden() { return docHidden; }, get activeElement() { return El.active && kws.contains(El.active) ? El.active : null; } };
@@ -1416,7 +1417,8 @@ function mounted(given, info, globals) {
   const resize = () => { for (const f of win.resize || []) f({ type: 'resize' }); };
   // an event given whole to an element's listeners, or with none to the window's
   const send = (type, e, el) => { for (const f of (el ? el.listeners[type] : win[type]) || []) f(Object.assign({ type }, e)); };
-  return { KW, kws, send, W: KW.world, store, wait, pointer, resize, lay, screen, useWorld, active, hide: v => { docHidden = v; for (const f of docL.visibilitychange || []) f({ type: 'visibilitychange' }); }, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
+  const key = k => { for (const f of docL.keydown || []) f({ type: 'keydown', key: k }); };
+  return { KW, kws, send, key, done: ids['kws-done'], blur: () => { for (const f of win.blur || []) f({ type: 'blur' }); }, W: KW.world, store, wait, pointer, resize, lay, screen, useWorld, active, hide: v => { docHidden = v; for (const f of docL.visibilitychange || []) f({ type: 'visibilitychange' }); }, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
 }
 
 test('with the realm off the Decorate page stands alone, with no Shop and no Economy, and still lists and moves what was bought', () => {
@@ -1773,6 +1775,75 @@ test('a page\'s reset line goes once that page has choices of its own again; a r
   d.screen.open('decorate'); steps(d, 'THE TRAINING YARD'); d.press('dc|reset');
   d.store.choose('look', 'hair', 'black'); d.frame();
   assert.equal(lineOf(d), 'The training yard is reset. 1 item went to the stores.');
+});
+
+/* A second world, Hall, beside the medieval one, with the medieval world's parts. */
+const withHall = m => { const cat = m.KW.world.catalogue; m.KW.world.catalogue = () => { const c = cat(); return Object.assign({}, c, { worlds: Object.assign({}, c.worlds, { 'kw.acme/hall': Object.assign({}, c.worlds.medieval, { name: 'Hall' }) }) }); }; return m; };
+
+test('a world chosen shows UNDO beside the line of what it cleared, which puts back the world and every part; neither outlives what it says', () => {
+  const was = { look: TABARD, quiet: { scenes: ['camp'], minutes: 30 }, scenes: { disk_full: 'yard' }, display: { clock: 12 } }, HALL = 'kw.acme/hall', cards = ['world=medieval', 'world=' + HALL];
+  const m = withHall(mounted({ now: OFF, saved: was })), all = () => { const s = plain(m.store.sections()); return { look: s.look, quiet: s.quiet, scenes: s.scenes, display: s.display }; };
+  const line = () => m.main.querySelector('.kws-worlds').querySelector('.kws-note').textContent, undo = () => m.focus('undo|world'), tap = c => { m.focus(c).focus(); m.press(c); };
+  const CLEARED = 'Cleared what was chosen here: the weapon (longsword), the tabard (wine), the quiet scenes (camp) and disk full in the training yard.', only = id => ({ look: { world: id }, quiet: { minutes: 30 }, scenes: {}, display: { clock: 12 } });
+  m.screen.open('world');
+  let writes = 0; m.store.on(() => { writes++; });
+  tap(cards[0]);
+  assert.deepEqual(all(), only('medieval'));
+  assert.equal(line(), 'Medieval chosen: every part is now the world\'s. ' + CLEARED + ' A part changed after this is kept over the world.UNDO');
+  assert.equal(undo().attrs['aria-label'], 'Undo: put back the world and the parts as they were');
+  assert.equal(m.active(), 'undo|world'); assert.ok(El.shown.contains(undo()), 'brought into sight');
+  // the same card again changes nothing and leaves the UNDO
+  const kept = line(); tap(cards[0]);
+  assert.deepEqual([line(), all()], [kept, only('medieval')]);
+  // UNDO, in one write, with the keyboard back on the card
+  undo().focus(); writes = 0; m.press('undo|world');
+  assert.deepEqual([all(), writes, line(), undo(), m.active()], [was, 1, '', null, cards[0]]);
+  // it runs out: the line stays while it is true, and goes with the next part chosen
+  tap(cards[0]); m.wait(19900); assert.ok(undo()); m.wait(200);
+  assert.deepEqual([undo(), line(), m.active()], [null, kept.slice(0, -4), cards[0]]);
+  m.store.choose('look', 'plume', 'gold');
+  assert.equal(line(), '');
+  // a second world while the first's UNDO stands: its own alone, back to the first
+  m.store.clear('look', 'plume'); m.store.choose('look', 'tabard', 'wine');
+  tap(cards[0]); tap(cards[1]);
+  assert.match(line(), /^Hall chosen: .* Nothing had been changed from it\./);
+  m.press('undo|world');
+  assert.deepEqual([all(), undo(), m.active()], [only('medieval'), null, cards[1]]);
+  // the world chosen already with nothing to clear: the line, and no UNDO
+  tap(cards[0]);
+  assert.match(line(), /^Medieval chosen: .* Nothing had been changed from it\./);
+  assert.deepEqual([undo(), m.active()], [null, cards[0]]);
+  // any part chosen over the world ends both, one it had not cleared included, on another page too
+  for (const part of [['look', 'plume', 'gold'], ['quiet', 'scenes', ['house']], ['scenes', 'disk_full', 'yard']]) {
+    tap(cards[1]); assert.ok(undo()); m.store.choose(...part);
+    assert.deepEqual([line(), undo(), m.active()], ['', null, cards[1]], part[1]);
+  }
+  tap(cards[1]); m.store.choose('quiet', 'minutes', 45); assert.ok(undo(), 'a preference does not');
+  m.screen.open('world'); assert.deepEqual([line(), undo()], ['', null], 'opening the screen ends it');
+  // the server's answers: a refused write is back as it was, and another display's choice stands
+  const server = look => m.store.shared({ look, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {} });
+  for (const now of [TABARD, { world: 'medieval' }, { world: HALL, tabard: 'teal' }]) {
+    server(TABARD); tap(cards[1]);
+    assert.match(line(), /^Hall chosen for every display: .*UNDO$/);
+    server({ world: HALL }); assert.ok(undo(), 'saved');
+    server(now);
+    assert.deepEqual([line(), undo(), m.active()], ['', null, cards[1]], JSON.stringify(now));
+  }
+});
+
+test('on a display where no world was chosen, the card of the world in use has no UNDO unless something gives way to it, and another\'s has', () => {
+  const line = m => m.main.querySelector('.kws-worlds').querySelector('.kws-note').textContent, undo = m => m.focus('undo|world'), tap = (m, c) => { m.focus(c).focus(); m.press(c); };
+  const a = withHall(mounted({ now: OFF })); a.screen.open('world'); tap(a, 'world=medieval');
+  assert.match(line(a), /^Medieval chosen: .* Nothing had been changed from it\. .*world\.$/);
+  assert.deepEqual([undo(a), a.active(), plain(a.store.sections().look)], [null, 'world=medieval', { world: 'medieval' }]);
+  const b = withHall(mounted({ now: OFF })); b.screen.open('world'); tap(b, 'world=kw.acme/hall');
+  assert.ok(undo(b)); b.press('undo|world');
+  assert.deepEqual(plain(b.store.sections().look), {});
+  // a part config.toml sets gives way, so the display changes and can be put back
+  const c = withHall(mounted({ now: OFF })); c.store.defaults({ look: { tabard: 'forest' } }); c.screen.open('world'); tap(c, 'world=medieval');
+  assert.match(line(c), /from config\.toml gives way to it/);
+  c.press('undo|world');
+  assert.equal(c.store.now().values.look.tabard, 'forest');
 });
 
 test('the Decorate undo is the world\'s own: a reset in one world shows no line and no UNDO in another, and is there again on coming back', () => {
@@ -2223,6 +2294,132 @@ test('one finger lifted leaves the page unbuilt under another, a second one take
   F.move(1, -50, -50); F.up(1, -50, -50);
   assert.deepEqual(Object.values(hungNow(m)).includes(was.trophy1), false);
   assert.equal(hungNow(m).trophy2, was.trophy2);
+});
+
+test('the window turned while an item is pressed or dragged: the scene is sized anew under it, and the item goes where the pointer then is', () => {
+  const globals = { matchMedia: q => ({ matches: matches(...El.box)(q) }) }, turn = (m, w, h) => { El.box = [w, h]; m.resize(); };
+  for (const page of ['wall', 'decorate']) {
+    const [from, to] = page === 'wall' ? ['trophy1', 'trophy6'] : ['decor1', 'decor2'], at = 'dc|place.' + from;
+    const made = () => { const m = mounted({ now: beasts(4, 2) }, null, globals), F = fingers(m); m.screen.open(page); if (page === 'decorate') steps(m, 'THE CAMP'); return { m, F, P: m.W.decorPlaces(page === 'wall' ? 'house' : 'camp') }; };
+    const here = m => (page === 'wall' ? hungNow(m) : plain(m.W.keep.placed).camp || {});
+    // the point of the window over the middle of a place, at the size the window has now
+    const over = (m, P, p) => { const b = SCREEN.placeBox(P[p]), v = page === 'wall' ? plain(m.KW.bestiaryPage.viewOf('house', [1, 2, 3, 4, 5, 6].map(n => SCREEN.placeBox(P['trophy' + n])), ...El.box, SCREEN.TOUCH, [960, 600])) : { x: 0, y: 0, s: Math.min(El.box[0] / 960, El.box[1] / 600) };
+      return [((b[0] + b[2]) / 2 - v.x) * v.s, ((b[1] + b[3]) / 2 - v.y) * v.s]; };
+    const styles = m => JSON.stringify([m.main.querySelector('.kdc-pic').style].concat(m.main.querySelectorAll('.kdc-place').map(b => [b.style, b.children[0].style])));
+    for (const dragging of [true, false]) {
+      const { m, F, P } = made(), item = here(m)[from], pressed = m.focus(at), says = page + (dragging ? ', dragging' : ', pressed');
+      assert.ok(item, says);
+      F.down(1, at); if (dragging) { F.move(1, 40, 40); F.move(1, 300, 200); }
+      turn(m, 480, 900);
+      assert.equal(m.focus(at), pressed, says + ': the button pressed stays in the page');
+      const sized = styles(m), [x, y] = over(m, P, to);
+      F.move(1, x - 20, y); F.move(1, x, y);
+      assert.ok(m.focus('dc|place.' + to).classes.includes('target'), says);
+      F.up(1, x, y);
+      assert.deepEqual([here(m)[to], here(m)[from]], [item, undefined], says);
+      // the page as it is built for that size is the one the drag was over
+      assert.equal(styles(m), sized, says);
+    }
+    // lifted with no move after the turn: where it is lifted counts
+    const a = made(), item = here(a.m)[from];
+    a.F.down(1, at); a.F.move(1, 40, 40); turn(a.m, 480, 900); a.F.up(1, ...over(a.m, a.P, to));
+    assert.equal(here(a.m)[to], item, page);
+    // a finger that keeps still is elsewhere in the window once it has turned, and is a tap all the same
+    const b = made(), was = JSON.stringify(here(b.m));
+    b.F.down(1, at); turn(b.m, 480, 900); b.F.move(1, 300, 700); b.F.up(1, 302, 701);
+    assert.deepEqual([JSON.stringify(here(b.m)), b.m.focus(at).classes.includes('picked')], [was, true], page);
+    // the pointer taken by the browser as it turns: the item is back, and the page is the new size's
+    const c = made();
+    c.F.down(1, at); c.F.move(1, 300, 200); turn(c.m, 480, 900); c.m.send('pointercancel', { pointerId: 1, pointerType: 'touch' });
+    assert.deepEqual([JSON.stringify(here(c.m)), c.m.main.querySelectorAll('.kdc-place').some(q => q.classes.includes('lit'))], [was, false], page);
+  }
+});
+
+/* The Shop with its rows as they stand in the window: 100 tall, 108 apart, then 60 and 68 from 500
+   down once turned, and nowhere while the screen is shut; ev sends an event to the fourth row's grip. */
+function shopRows() {
+  const m = mounted({ now: ON }), grips = () => m.main.querySelectorAll('.krl-grip');
+  m.sizes = [0, 108, 100];
+  const placed = () => grips().forEach((g, i) => { const row = g.parent; row.getBoundingClientRect = () => { const [top, step, height] = m.kws.hidden ? [0, 0, 0] : m.sizes, moved = /\((.*)px/.exec(row.style.transform || '(0px'); return { left: 0, top: top + i * step + (m.kws.hidden ? 0 : +moved[1]), width: 300, height }; }; });
+  const open = () => { m.screen.open('shop'); placed(); };
+  open();
+  return Object.assign(m, { open, placed, grips, turn: () => { m.sizes = [500, 68, 60]; m.resize(); },
+    ev: (type, y, grip = grips()[3]) => m.send(type, { pointerId: 1, pointerType: 'mouse', button: 0, clientY: y, preventDefault() {} }, grip) });
+}
+const wishNames = m => m.main.querySelector('.krl-wishes').querySelectorAll('.name').map(n => n.own);
+
+test('a row of the wish list dragged by its grip goes where the pointer is, turned window or not; a press that kept still, and a cancelled one, leave it', () => {
+  const names = wishNames, made = shopRows;
+  const moved = (m, was) => names(m).indexOf(was[3]);
+  const a = made(), was = names(a);
+  a.ev('pointerdown', 374); a.ev('pointermove', 480); a.ev('pointermove', 590); a.ev('pointerup', 590);
+  assert.equal(moved(a, was), 5);
+  // turned: half way down the row of 500 + 5 * 68 is 870
+  const b = made(); b.ev('pointerdown', 374); b.ev('pointermove', 400); b.turn(); b.ev('pointermove', 870); b.ev('pointerup', 870);
+  assert.equal(moved(b, was), 5);
+  // and lifted with no move after the turn
+  const l = made(); l.ev('pointerdown', 374); l.ev('pointermove', 400); l.turn(); l.ev('pointerup', 870);
+  assert.equal(moved(l, was), 5);
+  const c = made(); c.ev('pointerdown', 374); c.turn(); c.ev('pointermove', 600); c.ev('pointerup', 602);
+  assert.equal(moved(c, was), 3);
+  const d = made(); d.ev('pointerdown', 374); d.ev('pointermove', 590); d.ev('pointercancel', 0);
+  assert.equal(moved(d, was), 3);
+});
+
+test('a row held by its grip: Escape lets go of it and then closes the screen; closing it any way, or losing the pointer, writes nothing, then or at the release', () => {
+  const none = m => assert.deepEqual(plain(m.store.sections().wishes), {});
+  const m = shopRows(), was = wishNames(m);
+  // a hover with no button down, on the page as it is now
+  const still = says => { m.placed(); none(m); m.ev('pointermove', 900); m.ev('pointerup', 900); none(m); assert.deepEqual([wishNames(m), m.grips()[3].parent.style.transform], [was, undefined], says); };
+  for (const [says, leave, shut] of [['DONE', () => m.done.click(), true], ['Escape', () => m.key('Escape'), false], ['a minute without a touch', () => m.wait(61000), true], ['opened again under it', () => m.screen.open('shop'), false],
+    ['the window left', () => m.blur(), false], ['the capture lost', () => { m.ev('lostpointercapture'); m.wait(1); }, false]]) {
+    const grip = m.grips()[3];
+    m.ev('pointerdown', 374); m.ev('pointermove', 590); leave();
+    assert.equal(!m.screen.isOpen(), shut, says);
+    m.ev('pointerup', 590, grip); none(m);
+    if (shut) m.open();
+    still(says);
+  }
+  m.key('Escape');
+  assert.equal(m.screen.isOpen(), false, 'with nothing held it closes');
+});
+
+test('what lands while a row of the wish list is held waits for it: a save, and the line that says one failed', () => {
+  const m = shopRows(), was = wishNames(m);
+  for (const lands of [() => m.store.choose('display', 'clock', m.store.now().values.display.clock === 12 ? 24 : 12), () => m.screen.note(''), () => m.screen.note('Not saved: the disk is full')]) {
+    const grip = m.grips()[3], before = wishNames(m), x = before[3];
+    m.ev('pointerdown', 374); m.ev('pointermove', 480); lands(); m.wait(400);
+    assert.ok(m.grips()[3] === grip, 'the row held stays in the page');
+    m.ev('pointermove', 590); m.ev('pointerup', 590);
+    assert.equal(wishNames(m).indexOf(x), 5);
+    assert.ok(m.grips()[3] !== grip, 'and the page is built again once it is let go');
+    m.placed();
+  }
+  // put down where it was, with the list already in that order: built again all the same
+  const grip = m.grips()[3]; m.ev('pointerdown', 374); m.store.choose('display', 'clock', 12); m.ev('pointerup', 374);
+  assert.ok(m.grips()[3] !== grip);
+});
+
+test('an UNDO whose time runs out under a finger or the mouse\'s button waits for it to lift and for its click', () => {
+  for (const type of ['touch', 'mouse']) {
+    const m = mounted({ now: OFF, saved: { look: TABARD } }), key = 'reset|look|knight', undo = () => m.focus('undo|' + key), at = { pointerId: 1, pointerType: type, isPrimary: true };
+    const down = () => m.send('pointerdown', at, m.kws), up = () => m.send('pointerup', at);
+    m.screen.open('knight'); m.press(key); m.wait(19900);
+    const pressed = undo();
+    down(); m.wait(400);
+    assert.ok(undo() === pressed, type + ': the button pressed stays in the page');
+    // the click comes a little after the lift, a tick between them
+    up(); m.wait(40); assert.ok(undo() === pressed, type);
+    pressed.click();
+    assert.deepEqual(plain(m.store.sections().look), TABARD, type);
+    // and with nothing pressed it goes
+    m.press(key); m.wait(19900); down(); m.wait(400); up(); m.wait(400);
+    assert.ok(!undo(), type);
+    // one that can no longer be put back leaves the page alone under a press too
+    m.store.choose('look', 'tabard', 'wine'); m.press(key); m.wait(400); const last = undo(); assert.ok(last);
+    down(); m.store.canPutBack = () => false; m.wait(400); assert.ok(undo() === last, type);
+    up(); m.wait(400); assert.ok(!undo(), type);
+  }
 });
 
 test('what is in hand when another display moves it: the line follows, and goes with the hand', () => {

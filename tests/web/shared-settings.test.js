@@ -228,6 +228,15 @@ test('a reset on the server is undone there, in one write, and not once another 
   const x = reset(); await settle();
   assert.equal(look(d).tabard, 'wine');
   assert.equal(d.store.canPutBack(x), false);
+  // a world chosen clears parts in three sections, and is put back in one write too
+  srv.data.quiet = { scenes: ['camp'], minutes: 30 }; srv.data.scenes = { disk_full: 'camp' };
+  await d.sync.poll(); await settle();
+  const was = plain(srv.data), y = d.store.undoable(() => d.store.chooseWorld('medieval')); await settle();
+  assert.deepEqual([srv.data.look, srv.data.quiet, srv.data.scenes], [{ world: 'medieval' }, { minutes: 30 }, {}]);
+  srv.puts.length = 0;
+  assert.equal(d.store.putBack(y), true); await settle();
+  assert.deepEqual(srv.puts, [{ v: 1, look: was.look, quiet: was.quiet, scenes: was.scenes }]);
+  assert.deepEqual(srv.data, was);
 });
 
 test('an answer to a poll sent before a choice does not undo it, and writes go one at a time', async () => {

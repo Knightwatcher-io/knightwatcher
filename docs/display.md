@@ -177,8 +177,9 @@ hides the review bar and drives the display:
   ([The creatures](./page.md#the-creatures)): in the medieval world a siege troll at a gate of the
   battlement for `attack`, a crow at the cut rope for `wan_down`, a ghost in the house for
   `container_unhealthy`, and rats in the cellar for `disk_full`, one for each fifth of the way from
-  the threshold to a full disk. When the condition clears, the words change at once and the scene
-  holds until the creature has gone, at most three seconds.
+  the threshold to a full disk, and one alone for a check that borrows it, which has no disk to
+  measure. When the condition clears, the words change at once and the scene holds until the
+  creature has gone, at most three seconds.
 - With no known condition the quiet scenes the settings choose take turns, ten minutes each
   unless the settings set another length (`LIVE_TURN_MS` in `main.js` is the ten), and the small
   line is the quiet line, built from `quiet_parts` in the world's words or `quiet_line` as it is
@@ -712,6 +713,17 @@ and what `config.toml` sets that now gives way, and says "for every display" wit
 server: "Medieval chosen for every display: every part is now the world's. Cleared what was chosen
 here: the tabard (forest). A part changed after this is kept over the world."
 
+A choice that changed anything has UNDO beside that line for 20 seconds, and the page scrolls as far
+as shows the whole of both. UNDO puts back the world and every part as they were, in one write, and
+the line goes. It is the undo of the resets ([Reset](#the-settings-screen), below) and ends early as
+theirs does: when the server refused the choice, when another world is chosen, which has an UNDO of
+its own, and when any part is chosen over the world, here or on another display. The line goes then
+too, since it says that every part is the world's. Once the 20 seconds are over, the line stays
+without its button while that is true, and goes when the page is left. Tapping the same card again
+within the 20 seconds changes nothing and leaves the UNDO; tapping the card of the world in use with
+nothing to clear says "Nothing had been changed from it." and has none, on a display where no world
+was ever chosen too.
+
 Under a heading "Changed from the Medieval world", a row for each part whose value differs from the
 world's own (`KW.settings.screen.changedParts`): the value in use, marked Default when it comes from
 `config.toml`, beside the world's own, marked "The world's", each as a chip of the row the part has
@@ -781,6 +793,12 @@ place, anywhere on the scene. Off the scene, a placed item's drag lights the tra
 
 On a phone the page scrolls, and a swipe to scroll it may begin on an item, which is why only the
 tray puts one away there. A second finger put down during a drag does nothing.
+
+A window turned or resized while an item is pressed sizes the scene and its places to the new window at
+once, so the drag goes on over the scene as it now stands and the drop goes to the place under the
+pointer. A press that had not yet become a drag counts its 8 pixels anew, so a finger that keeps still
+while the tablet is turned under it is a tap. The tray is laid out for the new size once the item is
+let go.
 
 Escape, or a cancelled pointer, ends a drag with nothing changed; while an item is in hand, Escape
 lets go of it and does not close the screen, and a second Escape closes it. Each move of a drag
@@ -887,7 +905,11 @@ for sale that is not owned and not struck off: first the owner's order, then the
 cheapest first, as the collector works it out ([collector.md](./collector.md)). The first is marked
 SAVING FOR while the knight shops. Each row shows the item drawn, its name and its price, with ▲ and
 ▼ to move it and STRIKE to take it off the list; a row also moves by its grip, ≡, dragged by touch
-or mouse. Each change is one write of `wishes`, `{ order, off }`, to the shared settings
+or mouse, and stays under the pointer when the window is turned meanwhile. Escape lets go of a held row
+and leaves the screen open, and a second Escape closes it. The row goes back to its place with nothing
+saved, as it does when the pointer is cancelled or lost, the window loses the focus, or the screen
+closes. While a row is held the page is not built again: what a save or another display changed shows
+once it is let go. Each change is one write of `wishes`, `{ order, off }`, to the shared settings
 ([server.md](./server.md#the-settings-api)), and the order written is the list as shown down to the
 item moved, or to the last item the order already named where that is lower, so an item placed by
 hand keeps its place. An item the purse does not cover has its price in grey with what is missing,
@@ -1163,7 +1185,8 @@ cast the pet, its coat, the foe and the pest; and The knight the rest. On the sc
 every condition's scene. A row a hook sets says "The page's address sets this for now."
 
 Every reset, the Decorate page's two and each rate's among them, shows what it did with UNDO beside
-it for 20 seconds, "The knight is back to the default." UNDO puts back exactly the choices the reset
+it for 20 seconds, "The knight is back to the default." A press that is down as the time runs out
+keeps it until the press is lifted and its click has come. UNDO puts back exactly the choices the reset
 changed, where they were kept, in one write. It goes early when one of those choices has been made
 anew since, here or on another display (a choice made on another display is learnt at the next
 poll), or when the server refused the reset, so that it never undoes a newer choice. A page's reset
@@ -1174,7 +1197,9 @@ no longer true, and the button is there again; a rate's RESET and the Decorate r
 until a choice of what they changed. The Decorate page keeps the undo of each world apart, and shows
 it in that world alone. When UNDO is pressed or runs out with the keyboard on it, the keyboard goes
 back to the button that started the reset, or where that is greyed to the nearest control of its
-row (a rate's minus, the scene's arrow); the same after YES or NO. Closing the screen ends it.
+row (a rate's minus, the scene's arrow); the same after YES or NO. The choice of a world has the same
+UNDO, beside the line under the cards, and the keyboard goes from the card to it and back to the card.
+Closing the screen ends it.
 
 **Closing.** DONE, Escape on a keyboard, or 60 seconds without a touch. The footer says so, and for
 the last 10 seconds counts down in amber. When a choice was made while the screen was open, closing
