@@ -577,15 +577,15 @@ of the house in `settings`, which draws it whatever the devices.
 | `ev-fly` | the knight swatting the flies of a blocked advert on the battlement | `t=470&is=battlement&f=6&sw=1` | the demo's own: NAS, Cam |
 | `ev-goblin` | the goblin, the pot-thief, bonked on the battlement at the greatsword's hit | `t=1657&is=battlement&e=goblin` | two cameras and a VM |
 | `ev-crate` | the crate on its parachute at the camp, with the demo's invented title in the caption | `t=1700&is=camp&e=crate` | a camera, a NAS and a VM |
-| `ev-pie` | `PI SILENT`: the knight puzzled over the empty pie dish in the house | `t=2300&on=pi` | the demo's own, with the Pi in the pie's place |
+| `ev-pie` | `PI SILENT`: the knight puzzled over the empty pie dish in the house, with the lectern by the hearth and six trophies round the sword | `t=2300&on=pi` | the demo's own, with the Pi in the pie's place |
 | `ev-strain` | `NAS UNDER STRAIN`: the knight training hard in the yard, red and sweating | `t=2470&on=cpumem` | two NAS and a camera |
-| `ev-sick` | a container unhealthy: the knight in bed with a thermometer | `t=2300&on=sick` | a camera and a VM |
-| `ev-disk` | a full disk: the heavy crate carried in the cellar | `t=2300&on=disk` | a NAS, a router and a camera |
+| `ev-sick` | a container unhealthy: the knight in bed with a thermometer, and the ghost drifting over the stool | `t=2300&on=sick` | a camera and a VM |
+| `ev-disk` | a full disk: the heavy crate carried in the cellar, with two rats among the stores | `t=2300&on=disk` | a NAS, a router and a camera |
 | `ev-ssh` | a shell open: the knight at court with the monarch | `t=3450&on=ssh` | three cameras and a VM |
 | `ev-update` | updates running: the hammer on the blade in the smithy, with the sparks | `t=2804&on=update` | a NAS, a VM and a router |
 | `ev-device` | `NAS DOWN`: the crystal toppled at the camp, the question mark over it | `t=2300&is=camp&on=device` | a camera, the NAS down, a VM and a router |
 | `ev-stream` | streaming: the television at the camp, the knight beside it on its patrol, the line naming the second of the demo's invented streams | `t=10300&is=camp&on=plex&pt=3000` | a camera, a VM and a router |
-| `ev-wan` | `WAN DOWN`: the bell rope cut on the battlement, the knight puzzled | `t=2300&on=wan` | two NAS, a VM and a camera |
+| `ev-wan` | `WAN DOWN`: the bell rope cut on the battlement, the knight puzzled and the crow tugging at the rope | `t=2300&on=wan` | two NAS, a VM and a camera |
 | `wx-camp-dusk` | the camp at dusk in clear weather with a breeze, the fire lit | `t=2300&is=camp&tod=2026-12-03T15:53&wx=clear&wn=breezy` | a camera and a VM |
 | `wx-battlement-rain` | rain at noon on the battlement, with a breeze and puddles on the stones | `t=2300&is=battlement&tod=2026-12-03T12:00&wx=rain&wn=breezy` | a NAS and a camera |
 | `wx-yard-snow` | snow falling at noon in the yard, settled on the wall, the bales and the ground | `t=2300&is=yard&tod=2026-12-03T12:00&wx=snow&wn=calm` | a NAS and a router |
@@ -594,8 +594,8 @@ of the house in `settings`, which draws it whatever the devices.
 | `look-b` | Broad with the mace and the round shield in the yard, helmet off: tan skin, a dark buzzcut and a wine tabard | `t=2300&is=yard&h=off&bd=b&arm=mace_and_shield&sh=round&sk=tan&hc=dark&hy=buzz&tb=wine` | a camera and a router |
 | `look-c` | Slim with the crossbow at the camp: the kettle hat with a gold feather, a cloak and a forest tabard | `t=2300&is=camp&bd=c&arm=crossbow&hm=kettle&ps=feather&bk=cloak&tb=forest&pm=gold` | a VM and a camera |
 | `look-mon` | the knight at court before the queen | `t=3450&on=ssh&mon=b` | a NAS and a camera |
-| `settings` | the settings screen open on the knight's page over the battlement, at 1280 by 800 | `t=2300&is=battlement&set=knight` | the demo's own |
-| `decorate` | the Decorate page open on the camp, at 1280 by 800: the horn hung on the left-hand tree, the other place marked empty, and five items in the stores, the horseshoe and the pewter tankard first, under the Realm entry's three tabs | `t=2300&is=camp&set=decorate&ds=camp` | the demo's own |
+| `settings` | the settings screen open on the knight's page over the battlement, at 1280 by 800, with the house at rest in its preview | `t=2300&is=battlement&set=knight` | the demo's own |
+| `decorate` | the Decorate page open on the camp, at 1280 by 800: the horn hung on the left-hand tree, the other place marked empty, and five items in the stores, the horseshoe and the pewter tankard first, under the Realm entry's four tabs | `t=2300&is=camp&set=decorate&ds=camp` | the demo's own |
 | `decor-yard` | the yard with two decorations of the starter set placed by the address: the banner over the weapon rack and the wall hanging right of the dummy | `t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging` | a camera and a router |
 | `readings` | the camp at night with the temperature, `7°`, under the clock and `RAIN 18:00` in the quiet line | `t=2300&is=camp&tc=7&rn=rain:18:00` | a camera and a VM |
 | `realm-camp` | the camp at noon in clear weather, the tally on the right-hand tree with the demo's purse, 412 crowns and `+14/h` | `t=2300&is=camp&tod=2026-12-03T12:00&wx=clear&wn=calm` | a camera, a NAS and a VM |

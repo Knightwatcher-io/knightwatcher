@@ -842,8 +842,9 @@ rest by price and then by name. At each poll, after earning:
 The realm also keeps which creatures the household has met, and the trophies of thirteen milestones
 (`collector/realm/bestiary.py`). It is worked out at each poll, after the earning, and kept in the
 realm file's `bestiary`; `state.json` gives it in `realm.bestiary` and `realm.trophies`
-([state.md](./state.md#fields)). Nothing on the walls shows it yet. A fault in it is logged and
-never stops the earning.
+([state.md](./state.md#fields)). The walls show it: the lectern and the trophies in the house, and
+the Bestiary tab ([display.md](./display.md#the-realm)). A fault in it is logged and never stops the
+earning.
 
 | Creature | What meets it | What is counted |
 |---|---|---|
