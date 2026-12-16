@@ -340,6 +340,96 @@ class DayTest(unittest.TestCase):
         self.assertEqual(w.realm["renown"]["days"], 1)
         self.assertEqual(w.today["crowns"]["day"], 50)
 
+    def put_right(self, back: dt.datetime) -> Walk:
+        """A walk whose clock gave one poll in 2030, then put right: its first poll since is at
+        back. The caps of the goblins are used up."""
+        w = Walk(at=back - dt.timedelta(hours=6))
+        w.poll(events=[{"type": "ip_banned", "count": 40}])
+        wrong = dt.datetime(2030, 1, 1, 12, tzinfo=dt.UTC)
+        w.poll((wrong - w.at).total_seconds(), events=[{"type": "ip_banned", "count": 40}])
+        w.poll((back - w.at).total_seconds())
+        return w
+
+    def test_an_earlier_date_is_taken_once_an_hour_of_polls_has_given_it(self):
+        # put right in the evening, and so late that the hour ends on the day after
+        for back in (T0, T0.replace(hour=23, minute=30)):
+            with self.subTest(back=back):
+                w = self.put_right(back)
+                self.assertNotIn("behind_s", w.realm["watch"])
+                w.until(back + dt.timedelta(seconds=3600))
+                self.assertEqual((w.today["day"], w.realm["watch"]["day"]), ("2030-01-01",) * 2)
+                self.assertEqual(w.realm["watch"]["behind_s"], 3590)
+                pay = w.poll(events=[{"type": "ip_banned", "count": 1}])
+                day = w.at.strftime("%Y-%m-%d")
+                self.assertEqual(pay, {"wage": PER_POLL, "goblin": 2 * MICRO})
+                self.assertEqual(
+                    w.today,
+                    {
+                        "day": day,
+                        "crowns": {"goblin": 2},
+                        "counts": {"goblin": 1},
+                        "carry": {"wage": PER_POLL, "goblin": 0},
+                    },
+                )
+                stamp = text.iso(w.at)
+                self.assertEqual(
+                    w.realm["watch"], {"day": day, "since": stamp, "last": stamp, "clean": False}
+                )
+                # the date taken pays no bonus, and the first whole day after it does
+                midnight = w.at.replace(hour=0, minute=0) + dt.timedelta(days=1)
+                w.until(midnight)
+                self.assertNotIn("day", w.poll())
+                w.until(midnight + dt.timedelta(days=1))
+                self.assertEqual(w.realm["renown"]["days"], 0)
+                self.assertEqual(w.poll()["day"], 50 * MICRO)
+                self.assertEqual(w.realm["renown"]["days"], 1)
+
+    def test_a_gap_starts_the_hour_again_and_the_day_kept_ends_it(self):
+        for after_s, counted in ((300, 3290), (301, None), (-60, 2990)):
+            w = self.put_right(T0)
+            for _ in range(299):
+                w.poll()
+            w.poll(after_s)
+            self.assertEqual(w.realm["watch"].get("behind_s"), counted, after_s)
+            self.assertEqual(w.today["day"], "2030-01-01")
+        # 50 minutes put back over midnight, and over midnight again: nothing is left of the count
+        w = Walk(at=self.midnight(1))
+        w.poll(-3000)
+        w.until(self.midnight(1))
+        self.assertEqual(w.realm["watch"]["behind_s"], 2990)
+        w.poll()
+        self.assertNotIn("behind_s", w.realm["watch"])
+        self.assertEqual((w.today["day"], w.realm["watch"]["day"]), ("2026-12-24",) * 2)
+
+    def test_a_day_paid_is_not_paid_again_when_the_clock_goes_back_into_it(self):
+        w = Walk()
+        w.until(self.midnight(2))
+        self.assertIn("day", w.poll())  # 24 December, watched through
+        w.poll(-3 * 3600)  # 21:00 of it again
+        w.until(self.midnight(2))
+        self.assertEqual(w.today["day"], "2026-12-24")
+        self.assertNotIn("day", w.poll())
+        w.until(self.midnight(3))
+        self.assertIn("day", w.poll())
+        self.assertEqual(w.realm["renown"]["days"], 2)
+
+    def test_one_of_the_two_days_alone_ahead_is_put_back_as_well(self):
+        # as after the other was out of form in the file and started again
+        for lost, kept in (("today", "watch"), ("watch", "today")):
+            with self.subTest(lost=lost):
+                w = self.put_right(T0)
+                del w.realm[lost]
+                w.poll()
+                self.assertEqual(w.realm[lost]["day"], "2026-12-23")
+                for _ in range(60):
+                    w.poll(events=[{"type": "ip_banned", "count": 1}])
+                tally = w.today["counts"]
+                w.until(w.at + dt.timedelta(seconds=3600))
+                self.assertEqual(w.realm[kept]["day"], "2026-12-23")
+                self.assertEqual(w.realm[lost]["day"], "2026-12-23")
+                # the one at the right day already stands: its caps do not start again
+                self.assertEqual(w.today["counts"], tally if lost == "today" else {})
+
     def test_turning_the_realm_on_again_pays_no_back_pay_and_breaks_the_day(self):
         w = Walk()
         w.until(self.midnight(1) + dt.timedelta(hours=10))

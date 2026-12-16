@@ -27,8 +27,12 @@ The bounties pay their rate times the preset for what this poll saw, each at mos
 A day on watch is a local calendar day through which the collector polled with no gap longer than
 the larger of GAP_MIN_S and MAX_POLLS intervals. Its bonus (day_bonus times the preset) and its
 renown are paid at the first poll after the midnight that ends it, into the new day's tally. A
-day the collector was not running at the start of earns nothing, so the first day never does. A
-clock that goes back keeps the day it had, so no day is paid twice.
+day the collector was not running at the start of earns nothing, so the first day never does.
+
+A clock that goes back keeps the day it had, since a box with no clock battery starts in the past
+for some minutes. Once the polls have given an earlier date for BEHIND_S on end, as put_back()
+counts them in the day on watch's `behind_s`, that date is taken: the tallies and the caps start
+again for it, and its day on watch is not clean, so it pays no bonus and the next day can.
 
 Gold earned during an alert is earned as at any other level: holding the tally's figures still is
 the page's. alert() says whether a condition at warning or critical is active, which is when the
@@ -82,6 +86,9 @@ LADDER = (40, 80, 150, 300, 600, 1200, 2500, 5000, 10000, 20000)
 # the larger of GAP_MIN_S and this many intervals.
 MAX_POLLS = 3
 GAP_MIN_S = 300
+
+# How long the polls must have given an earlier date than the day kept before it is taken.
+BEHIND_S = 3600
 
 # Every earner, in the order the tallies list them, and the rate key of each.
 EARNERS = ("wage", "goblin", "crate", "flies", "backup", "update", "stream", "fix", "day")
@@ -167,6 +174,21 @@ def hourly(
     return (rates["wage"] + rates["device_wage"] * devices) * times * _preset(rates)
 
 
+def put_back(
+    section: Mapping[str, Any], earlier: bool, gap: float | None, broken: bool
+) -> tuple[int, bool]:
+    """The seconds on end that the polls have given an earlier date than the day kept, and whether
+    this poll takes that date, for the section of the realm file that counts them in `behind_s`.
+
+    earlier says whether this poll's date is the earlier one, gap is the seconds since the last
+    poll and broken whether it is one a day on watch breaks at: the hour then starts again, so all
+    of it was watched. bestiary.py keeps its own day by the same rule."""
+    if not earlier or broken:
+        return 0, False
+    behind = section.get("behind_s", 0) + int(max(gap or 0, 0))
+    return (0, True) if behind >= BEHIND_S else (behind, False)
+
+
 def step(
     realm: Mapping[str, Any], poll: Poll, rates: Mapping[str, Any]
 ) -> tuple[dict[str, Any], dict[str, int]]:
@@ -181,8 +203,14 @@ def step(
     pay: dict[str, int] = {}
     units: dict[str, int] = {}
 
-    today = realm.get("today")
-    if today is None or poll.day > today["day"]:
+    # The gap since the last poll, and whether the clock was put back for good.
+    today, watch = realm.get("today"), realm.get("watch")
+    gap = (at - text.parse_iso(watch["last"])).total_seconds() if watch else None
+    broken = gap is None or gap > max(GAP_MIN_S, MAX_POLLS * poll.interval_s)
+    earlier = any(kept and poll.day < kept["day"] for kept in (today, watch))
+    behind, back = put_back(watch or {}, earlier, gap, broken)
+
+    if today is None or poll.day > today["day"] or (back and poll.day < today["day"]):
         today = {"day": poll.day, "crowns": {}, "counts": {}, "carry": {}}
     else:
         today = {
@@ -194,11 +222,8 @@ def step(
     counts = today["counts"]
     rnw = dict(realm.get("renown") or {"days": 0, "fixes": 0})
 
-    # The day on watch, and the gap since the last poll.
-    watch = realm.get("watch")
-    gap = (at - text.parse_iso(watch["last"])).total_seconds() if watch else None
-    broken = gap is None or gap > max(GAP_MIN_S, MAX_POLLS * poll.interval_s)
-    if watch is None:
+    # The day on watch.
+    if watch is None or (back and poll.day < watch["day"]):
         watch = {"day": poll.day, "since": stamp, "last": stamp, "clean": False}
     elif poll.day > watch["day"]:
         if watch["clean"] and not broken:
@@ -207,6 +232,9 @@ def step(
         watch = {"day": poll.day, "since": stamp, "last": stamp, "clean": not broken}
     else:
         watch = {**watch, "last": stamp, "clean": watch["clean"] and not broken}
+    watch.pop("behind_s", None)
+    if behind:
+        watch["behind_s"] = behind
 
     # The wage.
     if gap is not None and gap > 0:

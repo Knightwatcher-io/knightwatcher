@@ -14,20 +14,24 @@ keeps (the creatures met, its counts and streaks, the trophies), at version 1:
 
 Money is whole numbers: the purse's crowns, and its carry in millionths of a crown. Keys this
 version does not know are kept as they are, so a later piece's sections survive a downgrade. A file
-with no `bestiary`, such as one written by 0.7.0, is whole: the next poll starts the section.
+with no `bestiary`, such as one written by 0.7.0, is whole: the next poll starts the section. The
+day on watch and the bestiary each hold `behind_s` as well while the clock is behind the day kept
+(earn.put_back), and leave it out otherwise.
 
-read() takes a file in one of three ways. One that reads is used, each field out of range mended
-to its empty value (an entry of a list dropped alone) and named in the problems it returns. One of
-a newer version is left as it is, and the caller earns and writes nothing while it stands. One
-that cannot be read (not JSON, not an object, a field of the wrong type, larger than MAX_FILE) is
-damaged: load() sets it aside as realm.damaged-<time>.json and starts from the day's copy,
-realm.yesterday.json, when that reads, or else from an empty realm. A `bestiary` of the wrong form
-never makes a file damaged: it is mended, or starts again, and the purse stands. The watch matters
-more than the purse, so nothing here ever stops the collector.
+read() takes a file in one of three ways. One that reads is used, each field out of range mended to
+its empty value (an entry of a list dropped alone) and named in the problems it returns; a time or
+a day is in range when the calendar has it (bestiary.is_time, is_date). One of a newer version is
+left as it is, and the caller earns and writes nothing while it stands. One that cannot be read
+(not JSON, not an object, a field of the wrong type, larger than MAX_FILE) is damaged: load() sets
+it aside as realm.damaged-<time>.json and starts from the day's copy, realm.yesterday.json, when
+that reads, or else from an empty realm. A `bestiary` of the wrong form never makes a file damaged:
+it is mended, or starts again, and the purse stands. The watch matters more than the purse, so
+nothing here ever stops the collector.
 
 check() is every problem of a realm, mended or not, for the bundled server's restore, which takes
-a realm file only when it has none. dump() is the bytes written. The writes themselves are the
-caller's (collector/realm/shop.py), through store.atomic_write.
+a realm file only when it has none. dump() is the bytes written, with a character UTF-8 cannot hold
+as the JSON escape it was read from. The writes themselves are the caller's
+(collector/realm/shop.py), through store.atomic_write.
 
 The admin page's restore and reset reach the collector through realm-admin.json in the bundled
 server's folder, which the server writes and the collector reads; both sides use admin_parse() and
@@ -54,6 +58,7 @@ from typing import Any
 from collector import text
 from collector.config import LONG_NAME
 from collector.realm import bestiary, earn
+from collector.realm.bestiary import is_date, is_time
 from collector.store import read_small
 
 FILE = "realm.json"
@@ -73,8 +78,6 @@ ORDER_ID = re.compile(r"^[0-9a-f]{32}$")
 LONG_MAX = 80
 # A world, a scene or a place, as a key of the knight's placements.
 _KEY = re.compile(r"^[a-z][a-z0-9._/-]{0,79}$")
-_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_TS = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 # The admin page's action, and the copy of the realm file kept before one is applied.
 ADMIN_FILE = "realm-admin.json"
@@ -112,8 +115,10 @@ def _whole(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _ts(value: Any) -> bool:
-    return isinstance(value, str) and bool(_TS.fullmatch(value))
+def _utf8(value: str) -> bytes:
+    """value in UTF-8. Half of a surrogate pair, which JSON can hold as an escape and UTF-8 cannot
+    hold at all, is written as that escape, such as \\ud800."""
+    return value.encode("utf-8", errors="backslashreplace")
 
 
 # What each field must be for the file to read at all: its JSON type, or None for null as well.
@@ -165,7 +170,7 @@ def _mend(realm: dict[str, Any], now: dt.datetime) -> tuple[dict[str, Any], list
     for key in ("purse", "earned", "renown", "owned", "knight", "answered", "admin", "created"):
         if key not in out:
             out[key] = copy.deepcopy(base[key])
-    if not _ts(out["created"]):
+    if not is_time(out["created"]):
         out["created"] = base["created"]
         said.append("created is not a UTC timestamp")
 
@@ -194,7 +199,7 @@ def _mend(realm: dict[str, Any], now: dt.datetime) -> tuple[dict[str, Any], list
         if (
             not isinstance(entry, dict)
             or not is_long(entry.get("item"))
-            or not _ts(entry.get("at"))
+            or not is_time(entry.get("at"))
             or entry.get("by") not in BUYERS
         ):
             said.append(f"owned[{i}] is not an item, when and by whom")
@@ -231,7 +236,7 @@ def _mend(realm: dict[str, Any], now: dt.datetime) -> tuple[dict[str, Any], list
             and isinstance(entry.get("id"), str)
             and ORDER_ID.fullmatch(entry["id"])
             and entry.get("result") in RESULTS
-            and _ts(entry.get("at"))
+            and is_time(entry.get("at"))
         ):
             answered.append(entry)
         else:
@@ -246,20 +251,24 @@ def _mend(realm: dict[str, Any], now: dt.datetime) -> tuple[dict[str, Any], list
         if key in out and not ok(out[key]):
             said.append(f"{key} is not as earning keeps it, so it starts again")
             del out[key]
+    behind = out.get("watch", {}).get("behind_s", 0)
+    if not _whole(behind) or not 0 <= behind < earn.BEHIND_S:
+        del out["watch"]["behind_s"]
+        said.append(f"watch.behind_s is not a whole number of seconds below {earn.BEHIND_S}")
     if "bestiary" in realm:
         book, lines = bestiary.mend(realm["bestiary"])
         if book is not None:
             out["bestiary"] = book
         said += lines
-    return out, said
+    # A line names what the file holds, and goes to the log, state.json and the admin page.
+    return out, [_utf8(line).decode("utf-8") for line in said]
 
 
 def _watch_ok(w: dict) -> bool:
     return (
-        isinstance(w.get("day"), str)
-        and bool(_DAY.fullmatch(w["day"]))
-        and _ts(w.get("since"))
-        and _ts(w.get("last"))
+        is_date(w.get("day"))
+        and is_time(w.get("since"))
+        and is_time(w.get("last"))
         and isinstance(w.get("clean"), bool)
     )
 
@@ -276,7 +285,7 @@ def _track_ok(t: dict) -> bool:
 
 
 def _today_ok(t: dict) -> bool:
-    if not isinstance(t.get("day"), str) or not _DAY.fullmatch(t["day"]):
+    if not is_date(t.get("day")):
         return False
     for key in ("crowns", "counts", "carry"):
         part = t.get(key, {})
@@ -336,7 +345,7 @@ def read(path: str, now: dt.datetime) -> tuple[dict[str, Any] | None, str, list[
 
 def dump(realm: dict[str, Any]) -> bytes:
     """The bytes of a realm file."""
-    return (json.dumps(realm, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+    return _utf8(json.dumps(realm, ensure_ascii=False, indent=1) + "\n")
 
 
 def admin_parse(data: bytes) -> tuple[dict[str, Any] | None, str | None]:
@@ -365,7 +374,7 @@ def admin_dump(oid: str, do: str, realm: dict[str, Any] | None = None) -> bytes:
     body: dict[str, Any] = {"v": VERSION, "id": oid, "do": do}
     if do == "restore":
         body["realm"] = realm
-    return (json.dumps(body, ensure_ascii=False) + "\n").encode("utf-8")
+    return _utf8(json.dumps(body, ensure_ascii=False) + "\n")
 
 
 def damaged_name(now: dt.datetime) -> str:

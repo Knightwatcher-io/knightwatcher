@@ -289,6 +289,46 @@ class StreaksTest(unittest.TestCase):
         w.to(utc(24))
         self.assertEqual(w.streaks(), (3, 3, 3))
 
+    def test_an_earlier_date_is_taken_once_an_hour_of_polls_has_given_it(self):
+        # a clock far ahead for one poll, a gap; and one put back two days, which is none
+        ahead = (dt.datetime(2030, 1, 1, tzinfo=dt.UTC) - utc(22)).total_seconds()
+        for wrong_s, back_s, kept in ((ahead, -ahead, (0, 5, 5)), (10, -2 * 86400, (5, 5, 5))):
+            w = seasoned(watch=5, calm=5, backup=5)
+            w.poll(wrong_s)
+            before = w.book["day"]["day"]
+            w.poll(back_s)
+            back = w.at
+            w.to(back + dt.timedelta(seconds=3590))
+            self.assertEqual((w.book["day"]["day"], w.book["behind_s"]), (before, 3590))
+            w.poll(10)
+            self.assertNotIn("behind_s", w.book)
+            self.assertEqual(w.streaks(), kept)
+            self.assertEqual(
+                w.book["day"],
+                {
+                    "day": w.at.strftime("%Y-%m-%d"),
+                    "whole": False,
+                    "able": True,
+                    "calm": True,
+                    "backup": True,
+                    "overdue": False,
+                },
+            )
+            midnight = w.at.replace(hour=0, minute=0, second=0) + dt.timedelta(days=1)
+            w.to(midnight)
+            self.assertEqual(w.streaks(), kept, "the date taken was not watched whole")
+            w.to(midnight + dt.timedelta(days=1))
+            self.assertEqual(w.streaks(), tuple(n + 1 for n in kept), "the day after it was")
+
+    def test_a_gap_starts_the_hour_again_and_the_day_kept_ends_it(self):
+        for after_s, counted in ((300, 3300), (301, None), (2 * 86400, None)):
+            w = seasoned()
+            w.poll(-86400)
+            w.to(w.at + dt.timedelta(seconds=3000))
+            w.poll(after_s)
+            self.assertEqual(w.book.get("behind_s"), counted, after_s)
+            self.assertGreater(w.book["day"]["day"], "2026-12-21")
+
     def test_the_nights_the_clocks_change_are_one_day_each(self):
         for start, days, hours in (
             (dt.datetime(2026, 3, 27, 12, tzinfo=dt.UTC), ("2026-03-29", "2026-03-30"), 23),

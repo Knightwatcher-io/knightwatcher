@@ -258,6 +258,41 @@ class EarningTest(Harness):
         self.assertEqual(copy["today"]["day"], "2026-12-24")
         self.assertEqual(copy, self.realm_on_disk())
 
+    def test_an_hour_at_an_earlier_date_is_counted_through_a_restart_and_takes_it(self):
+        self.settings(economy={"knight_shops": False})
+        self.poll()
+        ahead = (dt.datetime(2030, 1, 1, tzinfo=dt.UTC) - self.at).total_seconds()
+        self.poll(after_s=ahead)
+        self.poll(after_s=-ahead)
+        back = self.at
+        while (self.at - back).total_seconds() < 1800:
+            self.poll(after_s=60)
+        self.keeper.close(self.at)
+        self.keeper = shop.Keeper(self.var, self.out, self.server, catalogue=CAT)
+        while (self.at - back).total_seconds() < 3590:
+            self.poll(after_s=10)
+        self.assertEqual(self.realm_on_disk()["today"]["day"], "2030-01-01")
+        with self.assertLogs("collector", "INFO") as said:
+            self.poll()
+        # written at once, with the day's copy, which then holds no day of 2030 either
+        now = self.realm_on_disk()
+        with open(os.path.join(self.var, realm_file.YESTERDAY), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh), now)
+        days = [now["today"]["day"], now["watch"]["day"], now["bestiary"]["day"]["day"]]
+        self.assertEqual(days, ["2026-12-23"] * 3)
+        self.assertEqual(
+            [line.split(":", 2)[2] for line in said.output],
+            ["realm: the clock went back; the day is now 2026-12-23"],
+        )
+
+    def test_a_character_that_cannot_be_encoded_does_not_stop_the_saving(self):
+        self.seed(0, later={"note": "\ud800"})
+        self.poll()
+        self.poll(after_s=60)
+        on_disk = self.realm_on_disk()
+        self.assertEqual(on_disk["later"], {"note": "\ud800"})
+        self.assertEqual(on_disk["watch"]["last"], text_iso(self.at))
+
     def test_once_writes_the_section_from_the_file_and_nothing_else(self):
         self.seed(412, earned=1532)
         once = shop.Keeper(self.var, self.out, self.server, catalogue=CAT, once=True)
@@ -617,6 +652,12 @@ class AdminTest(Harness):
                 "reason": "the realm file was refused: purse.crowns is not a whole number from 0",
             },
         )
+
+    def test_the_reason_a_restore_is_refused_can_be_written(self):
+        self.act("restore", {**realm_file.empty(T0), "knight": {"\ud800": 1}})
+        s = self.poll()
+        self.assertIn("knight.\\ud800 is not", s["admin"]["reason"])
+        json.dumps(s, ensure_ascii=False).encode("utf-8")  # as the runner writes state.json
 
     def test_the_trophies_go_with_a_reset_and_come_and_go_with_a_restore(self):
         self.settings(economy={"knight_shops": False})
