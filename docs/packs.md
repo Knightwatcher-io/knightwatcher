@@ -714,6 +714,11 @@ TROPHY WALL, which opens the trophy wall, where the owner hangs, moves and puts 
 - A pack gives at most one trophy to a milestone, and may leave any of them out.
 - A scene's `decor` may hold places of the kind `trophy`, each hung from its nail as a `hang` place
   is. A pack has them in one scene at most, and six of them at most.
+- That scene must be one of the preset's `scenes.quiet`, the scenes the page shows while nothing is
+  at warning or critical. The page hangs a trophy just earned only while the scene with the trophy
+  places is showing and nothing is at warning or critical. In a scene that shows only for a warning
+  the trophy is never hung while the page stays open, and it appears, with no moment of its own,
+  when the page is loaded again.
 
 The rest is a decoration of 1.6: an even width, every pixel in the box, and colours from `@base` and
 the pack's own palettes. `compile` keeps the `milestone` on the compiled decoration. The checks and
