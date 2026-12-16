@@ -2119,6 +2119,18 @@ test('a tap on an item keeps the page where it was scrolled, and the click that 
     assert.deepEqual(m.keep(), was);
     // the next one is not stopped: after a press of its own, or later, or a key's
     F.tap(item); assert.equal(F.click(m.focus('dc|back') || m.focus('dc|after'), 0), true);
+    // a display that takes 700 ms to build the page: the click waits for that, and is stopped all the same
+    m.screen.open(page); if (page === 'decorate') steps(m, 'THE HOUSE');
+    if (!m.focus(item)) m.press('dc|more');
+    F.down(1, item);
+    const find = m.main.querySelector; let slow = true;
+    m.main.querySelector = function (q) { if (slow) { slow = false; m.wait(700); } return find.call(this, q); };
+    F.up(1); delete m.main.querySelector;
+    assert.equal(slow, false);
+    assert.equal(F.click(m.focus(below), 1), false, page);
+    // and a quick second tap on another button is its own
+    F.tap(item); F.down(1, 'dc|' + (page === 'wall' ? 'back' : 'after')); F.up(1);
+    assert.equal(F.click(m.focus('dc|' + (page === 'wall' ? 'back' : 'after')), 1), true, page);
     m.screen.open(page); if (page === 'decorate') steps(m, 'THE HOUSE');
     if (!m.focus(item)) m.press('dc|more');
     F.tap(item); m.wait(600);
