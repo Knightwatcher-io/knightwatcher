@@ -1959,15 +1959,17 @@
     const cueBar = cue.querySelector('.kws-cue-bar');
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; };
     for (let i = 0; i < BLOCKS; i++) cueBar.appendChild(el('i'));
-    const st = { open: false, page: 'knight', lastTouch: 0, notes: {}, unsaved: '', undos: {}, fingers: new Map(), scrollAt: -1e9, due: false };
+    const st = { open: false, page: 'knight', lastTouch: 0, notes: {}, unsaved: '', undos: {}, world: '', fingers: new Map(), liftedAt: -1e9, scrollAt: -1e9, due: false };
 
-    /* ---- Undoing a reset
-       Each reset keeps what it changed for UNDO_MS, under a key of its own: { text, the message;
-       ok(), whether it can still be put back; back(), which puts it back; until }. A reset whose
+    /* ---- Undoing a reset, or the choice of a world
+       Each reset, and each choice of a world that changed anything, keeps what it changed for
+       UNDO_MS, under a key of its own: { text, the message;
+       ok(), whether it can still be put back; back(), which puts it back; until }. One whose
        choices have changed since, here or on another display, or that the server refused, loses its
        UNDO early, so that it never undoes a newer choice. A page's reset loses it too once that page
-       has choices of its own again (gone), for its words are then no longer true. */
-    const UNDO_MS = 20000;
+       has choices of its own again (gone), for its words are then no longer true, and a world's once
+       any part is chosen over it. */
+    const UNDO_MS = 20000, WORLD_UNDO = 'world';
     /* Runs fn, a reset of what the store keeps, and keeps its undo under key with the message text;
        gone, if given, says when it no longer stands whatever else holds. Returns whether it changed
        anything. The undo is kept before the screen is drawn again for the change. */
@@ -1978,17 +1980,18 @@
       if (!u) delete st.undos[key];
       return !!u;
     }
-    /* The undo kept under key while it stands, or null. */
+    /* The undo kept under key while it stands, or null. Its time is not over under a finger or the
+       mouse's button, which may be on its way to the UNDO itself. */
     function undoOf(key) {
       const u = st.undos[key];
-      if (u && (performance.now() >= u.until || !u.ok() || (u.gone && u.gone()))) { delete st.undos[key]; return null; }
+      if (u && ((performance.now() >= u.until && !pressing()) || !u.ok() || (u.gone && u.gone()))) { delete st.undos[key]; return null; }
       return u || null;
     }
     /* Puts back what the reset under key changed. */
     function undo(key) { const u = undoOf(key); delete st.undos[key]; if (u) { if (key.indexOf('keep|') === 0) dropNote(decorLines.back); u.back(); } render(); }
     function undoButton(key) {
       const b = el('button', 'kws-btn kws-undo', 'UNDO');
-      b.type = 'button'; b.dataset.focus = 'undo|' + key; b.setAttribute('aria-label', 'Undo: put back what was reset');
+      b.type = 'button'; b.dataset.focus = 'undo|' + key; b.setAttribute('aria-label', key === WORLD_UNDO ? 'Undo: put back the world and the parts as they were' : 'Undo: put back what was reset');
       b.addEventListener('click', () => undo(key));
       return b;
     }
@@ -2000,7 +2003,7 @@
       p.setAttribute('role', 'status'); r.dataset.undo = key; r.append(p, undoButton(key));
       return r;
     }
-    /* A reset made from the button focused at from: the keyboard goes on to its UNDO. */
+    /* The keyboard goes on from the button of a reset, or from a world's card, to its UNDO. */
     function toUndo(key) { const b = main.querySelector('[data-focus="undo|' + key + '"]'); if (b) b.focus({ preventScroll: true }); }
     /* Focuses the first of the controls named (by data-focus) that is there and can take it; returns
        whether one did. */
@@ -2012,21 +2015,22 @@
       return false;
     }
     /* Where the keyboard goes when the control at key is gone: an UNDO or the answer to the question
-       goes back to the button that started the reset, or else to the nearest control of its row (a
-       rate's minus, the scene's arrow). */
+       goes back to the button that started the reset, or the card of the world chosen, or else to the
+       nearest control of its row (a rate's minus, the scene's arrow). */
     function focusAfter(key) {
       const m = /^undo\|(.*)$/.exec(key), k = m ? m[1] : key;
       if (k.indexOf('rate|') === 0) return ['r|' + k.slice(5), 'm|' + k.slice(5), 'p|' + k.slice(5)];
       if (k.indexOf('reset|') === 0) return [k];
+      if (m && k === WORLD_UNDO) return ['world=' + st.world];
       if (k.indexOf('keep|') === 0 || key === 'dc|yes' || key === 'dc|no') return [dc.from, 'dc|every', 'dc|reset', 'dc|earned', 'dc|after', 'dc|before'];
       // in and out of the trophy wall: its door, its BACK, and the trophy HANG IT put in hand
       if (key === 'dc|back') return ['dc|wall'];
       if (key === 'dc|wall' || key === 'dc|away' || key.indexOf('bs|') === 0) return [dc.pick ? 'dc|tile.' + dc.pick.id : '', 'dc|back'];
       return [];
     }
-    /* Takes an UNDO away once it no longer stands. */
+    /* Takes an UNDO away once it no longer stands, and nothing is pressed. */
     function undoTick() {
-      if (!dc.press && !rl.held && !rl.step && Array.from(main.querySelectorAll('.kws-undoline')).some(r => !undoOf(r.dataset.undo))) render();
+      if (!pressing() && Array.from(main.querySelectorAll('.kws-undoline')).some(r => !undoOf(r.dataset.undo))) render();
     }
 
     /* ---- Drawing into canvases of the screen's own
@@ -2291,7 +2295,7 @@
        as it comes; then each part that differs from the chosen world's, beside the world's own; the
        devices kind by kind once a second prop set is loaded; and the reset of the look. Choosing a
        world saves it and clears every part chosen on this display (the store's chooseWorld), and
-       the line under the cards names what was cleared. */
+       the line under the cards names what was cleared, with UNDO beside it for UNDO_MS. */
     /* The words in use's labels, each role's plain name where the part in that role comes from
        another world (KW.settings.screen.roleLabels). */
     const wordLabels = () => { const w = KW.world && KW.world.words; return roleLabels(w && w.source === 'pack' ? w.labels : null, store.now().values.look, store.catalogue()); };
@@ -2302,16 +2306,33 @@
     /* The page a part is chosen on, as the line under a changed part names it. */
     const pageOf = (sec, k) => (sec === 'quiet' ? 'quiet scenes' : sec === 'scenes' ? 'scenes' : /^monarch/.test(k) ? lower(pageLabel('monarch').replace(/^The /, ''))
       : /^pet/.test(k) || k === 'foe' || k === 'critter' ? 'cast' : sec === 'look' && ['props', 'overlay', 'words'].includes(k) ? 'world' : lower(pageLabel('knight').replace(/^The /, '')));
+    /* Whether the world id is this display's only choice of what a world sets: while it is, the line
+       that says so is true. */
+    const worldAlone = id => { const s = store.sections(); return same(s.look, { world: id }) && !has(s.quiet, 'scenes') && !Object.keys(s.scenes).length; };
     function worldTap(id) {
+      // the world chosen a moment ago, tapped again: nothing changes, and its UNDO stays
+      const stands = undoOf(WORLD_UNDO);
+      if (stands && st.world === id) { st.notes.world = stands.text; return; }
       // the parts cleared are named as they were named before the choice, in the words then in use
       const before = store.sections(), cat = store.catalogue(), shared = store.mode() === 'server', labels = wordLabels();
-      const cleared = store.chooseWorld(id);
+      let cleared = null;
+      const inUse = before.look.world || store.now().world.id;
+      const kept = keepUndo(WORLD_UNDO, '', () => { cleared = store.chooseWorld(id); }, () => !worldAlone(id));
       if (cleared === null) return;
       const r = store.now(), own = store.parts(id), pack = K.basePack();
       const was = cleared.map(p => { const [sec, k] = p.split('.'); return { sec, k, v: before[sec][k] }; });
       const under = r.masked.filter(m => m.level === 'defaults' && m.key.indexOf('.') < 0 && !same(m.value, own[m.section][m.key])).map(m => ({ sec: m.section, k: m.key, v: m.value }));
+      st.world = id;
       st.notes.world = chosenLine(worldNamed(id), was, under, shared, pack, cat, labels);
+      // the world in use chosen with nothing to clear or to give way is as it was: the first choice of
+      // it on this display is saved, and there is nothing to undo
+      const changed = kept && (cleared.length > 0 || under.length > 0 || inUse !== id);
+      if (changed) st.undos[WORLD_UNDO].text = st.notes.world; else delete st.undos[WORLD_UNDO];
       render();
+      if (!changed) return;
+      toUndo(WORLD_UNDO);
+      // the line is under all the cards and may be long: the page scrolls as far as shows the whole of it
+      main.querySelector('.kws-undoline').scrollIntoView({ block: 'nearest' });
     }
     /* Puts one part back to the world's: clears what this display saved for it, and saves the
        world's own over a level below that still sets it. */
@@ -2373,6 +2394,9 @@
       return pics.get(key);
     }
     function buildWorld(list, prev, r) {
+      // the line of the world chosen goes with the choice it tells of, and after its UNDO stays without it
+      const said = undoLine(WORLD_UNDO);
+      if (st.notes.world && !worldAlone(st.world)) st.notes.world = '';
       const cat = store.catalogue(), pack = K.basePack(), labels = wordLabels(), ids = Object.keys(cat.worlds), cur = r.values.look.world, dflt = store.fallback().values.look.world;
       list.appendChild(el('p', 'kws-intro', 'A world sets every part at once: ' + lower(pageLabel('knight')) + ', ' + lower(pageLabel('monarch')) +
         ', the scenes, the cast, the devices and the words. A part changed on a later page is kept over the world.'));
@@ -2381,6 +2405,7 @@
         return { id, node: cv, name: cat.worlds[id].name, sub: id === dflt ? 'Default' : '', kind: 'world', label: cat.worlds[id].name + ' world' };
       }), cur, worldTap, hookNote(r, 'look', 'world'));
       wr.classList.add('kws-worlds');
+      if (said) { const note = wr.querySelector('.kws-note'); note.textContent = ''; note.appendChild(said); }
       list.appendChild(wr);
       if (ids.length === 1) list.appendChild(el('p', 'kws-intro kws-after', 'More worlds show here once their packs are loaded.'));
 
@@ -2655,22 +2680,19 @@
       step.append(row, resets);
       const tray = el('div', 'kdc-tray'), tl = el('div', 'kdc-tlabel'), tiles = el('div', 'kdc-tiles');
       tray.append(tl, tiles); bar.append(step, tray); box.appendChild(bar);
-      const rs = stage.getBoundingClientRect(), whole = { x: 0, y: 0, w: V.HW, h: V.HH, s: Math.max(0.1, Math.min(rs.width / V.HW, rs.height / V.HH)) };
-      const view = wall ? BP.viewOf(scene, ids.map(p => placeBox(places[p])), rs.width, rs.height, TOUCH, [V.HW, V.HH]) : whole, s = view.s;
-      Object.assign(pic.style, { width: view.w * s + 'px', height: view.h * s + 'px', left: (rs.width - view.w * s) / 2 + 'px' });
-      // the places: a button each, its touch area about the place's box
+      // the places: a button each, its touch area about the place's box (fitScene)
       const btns = {};
       ids.forEach((p, i) => {
-        const pl = places[p], a = touchArea(pl, s), b = button('kdc-place', null, 'place.' + p), ring = el('i');
-        Object.assign(b.style, { left: a.left - view.x * s + 'px', top: a.top - view.y * s + 'px', width: a.width + 'px', height: a.height + 'px' });
-        Object.assign(ring.style, { left: a.inner.left + 'px', top: a.inner.top + 'px', width: a.inner.width + 'px', height: a.inner.height + 'px' });
+        const pl = places[p], b = button('kdc-place', null, 'place.' + p), ring = el('i');
         b.appendChild(ring);
         const what = () => (lay[p] ? { id: lay[p], from: p } : { place: p });
         b.addEventListener('pointerdown', e => press(e, what()));
         b.addEventListener('click', () => tap(what()));
-        pic.appendChild(b); btns[p] = { b, i, pl };
+        pic.appendChild(b); btns[p] = { b, ring, i, pl };
       });
-      if (walled && !wall && scene === won.scene) pic.appendChild(wallDoor(inScene, s, button));
+      const P = { wall, scene, places, stage, pic, btns, door: walled && !wall && scene === won.scene ? wallDoor(inScene, button) : null };
+      if (P.door) pic.appendChild(P.door.b);
+      fitScene(P);
       // the tray: the stores' label, or the button that puts a chosen placed item away; the tiles,
       // a page at a time, with arrows when they do not fit
       if (dc.pick && dc.pick.from) {
@@ -2683,7 +2705,7 @@
         tl.appendChild(document.createTextNode(stores.length ? stores.length + (stores.length === 1 ? ' item' : ' items') : 'empty'));
       }
       // on a phone the arrows stand in the label's line, which leaves the tiles the tray's whole width
-      const phone = onPhone(), { tile, chip, gap } = TRAY[phone ? 'phone' : layoutNow()], per = trayPer(stores.length, tiles.getBoundingClientRect().width, tile, gap, phone ? -gap : TOUCH), arrows = phone ? tl : tiles;
+      const phone = onPhone(), { tile, chip, gap } = traySizes(), per = trayPer(stores.length, tiles.getBoundingClientRect().width, tile, gap, phone ? -gap : TOUCH), arrows = phone ? tl : tiles;
       const pages = Math.max(1, Math.ceil(stores.length / per));
       // what has just been taken in hand from elsewhere is on the page shown
       if (dc.show && dc.pick && !dc.pick.from) dc.page = Math.floor(stores.indexOf(dc.pick.id) / per);
@@ -2707,14 +2729,40 @@
         tiles.appendChild(t); tileEls[d] = { t, c };
       }
       if (pages > 1) arrows.appendChild(arrow('▶', 'more', 'The next items', 1, dc.page === pages - 1));
-      dc.P = { wall, view, scene, title, places, lay, others, btns, tiles: tileEls, tray, pic, cv, note, said, undoB, world: w.world, s, chip, handLine, helmet: r.values.display.helmet_indoors, fits: w.fits };
+      dc.P = Object.assign(P, { title, lay, others, tiles: tileEls, tray, cv, note, said, undoB, world: w.world, chip, handLine, helmet: r.values.display.helmet_indoors, fits: w.fits });
       // dg= holds an item at a point of the grid, as a drag would: one up in this scene, lifted from
       // its place, or one in the stores; a point off the grid is off the scene
       if (hooks && isObj(hooks.drag)) {
         const d = long(hooks.drag.id), from = at(d);
-        if (from || stores.includes(d)) { const pr = pic.getBoundingClientRect(); dc.pick = null; dc.drag = { id: d, from, target: undefined }; dragTo(pr.left + (hooks.drag.x - view.x) * s, pr.top + (hooks.drag.y - view.y) * s); }
+        if (from || stores.includes(d)) { const pr = pic.getBoundingClientRect(); dc.pick = null; dc.drag = { id: d, from, target: undefined }; dragTo(pr.left + (hooks.drag.x - P.view.x) * P.s, pr.top + (hooks.drag.y - P.view.y) * P.s); }
       }
       decorClasses(); sayDecor();
+    }
+    const traySizes = () => TRAY[onPhone() ? 'phone' : layoutNow()];
+    /* Sizes the scene to the room its stage has now, with the buttons over it: P.view is the part of
+       the grid shown, all of it or the trophy wall's, and P.s its scale. */
+    function fitScene(P) {
+      const rs = P.stage.getBoundingClientRect(), whole = { x: 0, y: 0, w: V.HW, h: V.HH, s: Math.max(0.1, Math.min(rs.width / V.HW, rs.height / V.HH)) };
+      const v = P.wall ? KW.bestiaryPage.viewOf(P.scene, Object.values(P.places).map(placeBox), rs.width, rs.height, TOUCH, [V.HW, V.HH]) : whole, s = v.s;
+      const put = (e, left, top, width, height) => Object.assign(e.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' });
+      P.view = v; P.s = s;
+      put(P.pic, (rs.width - v.w * s) / 2, 0, v.w * s, v.h * s);
+      for (const { b, ring, pl } of Object.values(P.btns)) {
+        const a = touchArea(pl, s);
+        put(b, a.left - v.x * s, a.top - v.y * s, a.width, a.height);
+        put(ring, a.inner.left, a.inner.top, a.inner.width, a.inner.height);
+      }
+      if (P.door) put(P.door.b, ...P.door.area(s));
+    }
+    /* The window's new size while an item is pressed: the scene and its buttons are sized in place, so
+       that the button pressed stays in the page, and the page is built again once the press ends. Where
+       the pointer was says nothing of where it is in a window that has turned, so a press counts its way
+       from the next move (x is null until then). */
+    function refit() {
+      const P = dc.P;
+      if (!P) return;
+      fitScene(P); P.chip = traySizes().chip; dc.press.x = null;
+      if (dc.drag) dragTo(dc.drag.x, dc.drag.y);
     }
     /* What the keep in use gives the Decorate page, as text: it is built again when that changes by
        something other than the keep's own writes, such as a trophy earned. */
@@ -2749,15 +2797,17 @@
       if (d) focusFirst(['dc|tile.' + d]);
     }
     /* The one button over the scene's trophy places, which are too small and too close together there
-       for a finger: the way to the trophy wall. */
-    function wallDoor(inScene, s, button) {
-      const boxes = Object.values(inScene).filter(pl => pl.kind === 'trophy').map(placeBox), side = (i, f) => f(...boxes.map(b => b[i])) * s;
-      const x0 = side(0, Math.min) - 8, y0 = side(1, Math.min) - 4, w = Math.max(TOUCH, side(2, Math.max) + 8 - x0), h = Math.max(TOUCH, side(3, Math.max) + 4 - y0);
-      const b = button('kdc-place kbs-door', null, 'wall', 'The trophy wall: choose which six hang');
-      Object.assign(b.style, { left: x0 + 'px', top: y0 + 'px', width: w + 'px', height: h + 'px' });
+       for a finger: the way to the trophy wall. { b, area(s) }, area its left, top, width and height at
+       the scale s. */
+    function wallDoor(inScene, button) {
+      const boxes = Object.values(inScene).filter(pl => pl.kind === 'trophy').map(placeBox), b = button('kdc-place kbs-door', null, 'wall', 'The trophy wall: choose which six hang');
+      const area = s => {
+        const side = (i, f) => f(...boxes.map(q => q[i])) * s, x0 = side(0, Math.min) - 8, y0 = side(1, Math.min) - 4;
+        return [x0, y0, Math.max(TOUCH, side(2, Math.max) + 8 - x0), Math.max(TOUCH, side(3, Math.max) + 4 - y0)];
+      };
       b.append(el('i'), el('span', null, 'TROPHY WALL ▸'));
       b.addEventListener('click', () => openWall(null));
-      return b;
+      return { b, area };
     }
     /* Each place's outline as what is in hand makes it (docs/display.md), its name for a screen reader, and
        the tray lit while a placed item is held off the scene. */
@@ -2810,6 +2860,7 @@
     window.addEventListener('pointermove', e => {
       const pr = dc.press;
       if (!pr || e.pointerId !== pr.pid) return;
+      if (pr.x === null) { pr.x = e.clientX; pr.y = e.clientY; }
       if (!dc.drag && pr.id && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > DRAG_PX) { dc.drag = { id: pr.id, from: pr.from, target: undefined }; dc.pick = null; dc.note = ''; }
       if (dc.drag) { touch(); dragTo(e.clientX, e.clientY); }
     });
@@ -2818,7 +2869,8 @@
       const ours = dc.pressed.delete(e.pointerId);
       if (pr && e.pointerId === pr.pid) {
         dc.press = null;
-        if (e.type === 'pointercancel') { dc.drag = null; render(); } else if (dc.drag) drop(); else tap(pr);
+        if (e.type === 'pointercancel') { dc.drag = null; render(); }
+        else if (dc.drag) { if (pr.x === null) dragTo(e.clientX, e.clientY); drop(); } else tap(pr);
       }
       // from the end of the work, since the click waits for it and a slow display takes a while
       if (ours) dc.handledAt = performance.now();
@@ -3000,6 +3052,9 @@
       const order = list.slice(0, end + 1).slice(0, WISHES.order);
       store.setWishes({ order, off: w.off });
     }
+    /* Lets go of the row of the list held by its grip, which goes back to its place with nothing
+       written. Returns whether one was held. */
+    function letRow() { if (!rl.held) return false; rl.held = null; render(); return true; }
     const strike = d => { const w = wishesNow(); store.setWishes({ order: w.order.filter(x => x !== d), off: w.off.concat([d]).slice(-WISHES.off) }); };
     const putBack = d => { const w = wishesNow(); store.setWishes({ order: w.order, off: w.off.filter(x => x !== d) }); };
     /* A decoration drawn into a canvas of its own, at whole times its size, as large as fits the chip. */
@@ -3062,9 +3117,12 @@
     /* Builds the page again for news from outside it, once nothing is held: a button rebuilt between
        a press and its click would lose the click, and a list rebuilt as it scrolls would stop. */
     const SCROLL_MS = 300;
+    const holding = () => st.fingers.size > 0 || !!(dc.press || rl.held || rl.step);
+    /* Whether a press is down, or was lifted so lately that its click may still be to come. */
+    const CLICK_MS = 300, pressing = () => holding() || performance.now() - st.liftedAt < CLICK_MS;
     function redraw() {
       if (!st.open || st.page !== 'decorate') return;
-      if (!st.fingers.size && !dc.press && !rl.held && !rl.step && performance.now() - st.scrollAt >= SCROLL_MS) { render(); return; }
+      if (!holding() && performance.now() - st.scrollAt >= SCROLL_MS) { render(); return; }
       if (!st.due) { st.due = true; setTimeout(() => { st.due = false; redraw(); }, SCROLL_MS); }
     }
     function realmTabs(box) {
@@ -3120,15 +3178,34 @@
         btn('▼', 'Move the ' + low + ' down', () => moveTo(x.long, i + 1), i === wishes.length - 1, '', 'down');
         btn('STRIKE', 'Strike the ' + low + ' off the list', () => strike(x.long), false, '', 'strike');
         // a drag by the grip, with the mouse or a finger
-        grip.addEventListener('pointerdown', e => { e.preventDefault(); rl.held = { id: x.long, y0: e.clientY, at: i }; row.classList.add('held'); if (grip.setPointerCapture) grip.setPointerCapture(e.pointerId); });
-        grip.addEventListener('pointermove', e => {
-          if (!rl.held || rl.held.id !== x.long) return;
-          const h = row.getBoundingClientRect().height + 8, n = rows.children.length;
-          rl.held.at = Math.max(0, Math.min(n - 1, i + Math.round((e.clientY - rl.held.y0) / h)));
-          row.style.transform = 'translateY(' + (e.clientY - rl.held.y0) + 'px)';
+        grip.addEventListener('pointerdown', e => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          e.preventDefault();
+          const q = row.getBoundingClientRect(); rl.held = { id: x.long, by: (e.clientY - q.top) / q.height, at: i, moved: false };
+          row.classList.add('held'); if (grip.setPointerCapture) grip.setPointerCapture(e.pointerId);
         });
-        const drop = () => { if (!rl.held || rl.held.id !== x.long) return; const at = rl.held.at; rl.held = null; if (at !== i) moveTo(x.long, at); else render(); };
-        grip.addEventListener('pointerup', drop); grip.addEventListener('pointercancel', drop);
+        // the row under the pointer, held at by, a part of its height, from where it stands in the list
+        // now: the window may be turned meanwhile, and a press that had not moved yet counts from then
+        const follow = e => {
+          if (!rl.held || rl.held.id !== x.long) return;
+          row.style.transform = '';
+          const q = row.getBoundingClientRect();
+          if (rl.held.by === null) rl.held.by = (e.clientY - q.top) / q.height;
+          const dy = e.clientY - q.top - rl.held.by * q.height;
+          if (Math.abs(dy) > DRAG_PX) rl.held.moved = true;
+          rl.held.at = Math.max(0, Math.min(rows.children.length - 1, i + Math.round(dy / (q.height + 8))));
+          row.style.transform = 'translateY(' + dy + 'px)';
+        };
+        grip.addEventListener('pointermove', follow);
+        grip.addEventListener('pointerup', e => {
+          follow(e);
+          if (!rl.held || rl.held.id !== x.long) return;
+          const at = rl.held.at; rl.held = null;
+          thenRender(() => { if (at !== i) moveTo(x.long, at); });
+        });
+        grip.addEventListener('pointercancel', letRow);
+        // a capture lost with no pointerup at once: the hold is over, as a rate's is (lostStep)
+        grip.addEventListener('lostpointercapture', () => { const h = rl.held; setTimeout(() => { if (h && rl.held === h) letRow(); }, 0); });
         row.append(grip, chip, info, acts);
         rows.appendChild(row);
       });
@@ -3258,8 +3335,9 @@
     }
     window.addEventListener('pointerup', letStep);
     window.addEventListener('pointercancel', letStep);
-    window.addEventListener('blur', dropStep);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) dropStep(); });
+    const dropHeld = () => { dropStep(); letRow(); };
+    window.addEventListener('blur', dropHeld);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) dropHeld(); });
     const SPEED = { slow: ['Slow', 'Half', 'Slow halves every wage and bounty.'], normal: ['Normal', 'As set', 'Normal pays every wage and bounty as set below.'], fast: ['Fast', 'Double', 'Fast doubles every wage and bounty.'] };
     /* Whether the state file's sources read what pays the rate: null when there is no state file. */
     function sourceRead(src) {
@@ -3594,8 +3672,9 @@
     }
 
     function render() {
-      // a rate held down is drawn by the hold alone, and the page built again as it is let go
-      if (rl.step) return;
+      // a rate held down, or a row of the Shop's list, is drawn by the hold alone, and the page built
+      // again as it is let go
+      if (rl.step || rl.held) return;
       // what scrolls keeps its place while the same page, tab or wall is built again
       const r = store.now(), page = PAGES[st.page], view = [st.page, st.page === 'decorate' ? realmTab() : '', decorOn() && dc.wall ? 'wall' : ''].join('|'), same = main.dataset.view === view;
       const scrolls = () => ['.kws-list', '.kdc', '.kdc-bar'].map(q => main.querySelector(q)), tops = scrolls().map(e => (e ? e.scrollTop : 0));
@@ -3659,8 +3738,12 @@
     // item is pressed the page waits, and is built again as it is let go
     store.on(moved => { if (st.open) { if (moved !== false) changed = true; if (!dc.press) render(); } });
     // built again for the window's new size where the page is measured, and for a new layout, as when a
-    // phone is turned or the website gives the demo the whole window
-    window.addEventListener('resize', () => { if (st.open && !dc.press && !rl.held && (decorOn() || st.layout !== layoutNow())) render(); });
+    // phone is turned or the website gives the demo the whole window; with an item or a row of the
+    // Shop's list held, once it is let go
+    window.addEventListener('resize', () => {
+      if (!st.open) return;
+      if (dc.press) refit(); else if (rl.held) { if (!rl.held.moved) rl.held.by = null; } else if (decorOn() || st.layout !== layoutNow()) render();
+    });
 
     /* ---- Opening, closing, the idle close */
     let idleTimer = 0;
@@ -3674,7 +3757,7 @@
       else if (page === 'wall') { st.page = 'decorate'; rl.tab = 'decorate'; } else if (page && PAGES[page]) st.page = page;
       // the Decorate page opens on the scene shown, nothing in hand
       Object.assign(dc, { scene: null, wall: page === 'wall', by: null, pick: null, drag: null, press: null, page: 0, note: '', ask: false });
-      st.fingers.clear(); dc.pressed.clear();
+      rl.held = null; st.fingers.clear(); dc.pressed.clear();
       st.notes = {}; st.undos = {}; st.open = true; changed = false; covered(true); kws.hidden = false; hideCue(); touch(); render();
       // once opened on this display, a tap no longer says how to reach the screen (main.js)
       markOpened(() => window.localStorage);
@@ -3683,7 +3766,7 @@
       kws.querySelector('.kws-panel').focus({ preventScroll: true });
     }
     function close() {
-      letStep(); dc.drag = null; dc.press = null; ghost.hidden = true; st.fingers.clear(); dc.pressed.clear();
+      letStep(); rl.held = null; dc.drag = null; dc.press = null; ghost.hidden = true; st.fingers.clear(); dc.pressed.clear();
       st.open = false; kws.hidden = true; covered(false); clearInterval(idleTimer); if (kws.contains(document.activeElement)) document.activeElement.blur();
       if (changed) { changed = false; location.reload(); }
     }
@@ -3706,11 +3789,11 @@
     // first finger means that no other is down, whatever became of the last one's pointerup
     const noTouch = () => { for (const [id, type] of st.fingers) if (type === 'touch') st.fingers.delete(id); };
     kws.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.isPrimary) noTouch(); st.fingers.set(e.pointerId, e.pointerType); }, true);
-    window.addEventListener('pointerup', e => { st.fingers.delete(e.pointerId); });
+    window.addEventListener('pointerup', e => { if (st.fingers.delete(e.pointerId)) st.liftedAt = performance.now(); });
     window.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') st.fingers.delete(e.pointerId); });
     for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (!e.touches || !e.touches.length) noTouch(); });
-    // Escape lets go of an item in hand on the Decorate page, and else closes the screen
-    document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !(decorOn() && letGo())) close(); });
+    // Escape lets go of an item in hand on the Decorate page or a row held in the Shop, and else closes the screen
+    document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !letRow() && !(decorOn() && letGo())) close(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (st.open) render(); });
 
     /* ---- The hold
