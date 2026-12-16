@@ -1,6 +1,6 @@
 // Tests for the website's build, site/build.mjs, and what it writes: the pages and their nav, the
 // demo copied from web/ and stamped, the legal pages against legal/, the Web Analytics snippet,
-// _headers, and the local preview's answers. The docs and Supported Feeds are in docs.test.mjs.
+// _headers, and the local preview's answers. The docs and Supported Services are in docs.test.mjs.
 // Each build goes to a scratch folder that is removed afterwards.
 // Run with: node --test 'tests/site/**/*.test.mjs'
 import test from 'node:test';

@@ -37,7 +37,7 @@ Knightwatcher gives your homelab a knight. A small collector reads your machines
 - The household keeps a book of the creatures it has met, open on a lectern in the house, and earns a trophy for each of thirteen milestones, such as the first goblin or a month with nothing critical. The first six hang round the sword on the house's wall, each dropping on to its nail once. Open the settings and choose Realm, then Bestiary, to see what has been met and earned and what is still ahead, and to arrange the trophies yourself.
 - Anything else that answers with JSON can be read through a provider file or a generic check, with no code at all. A generic check can also put one of your own readings on the quiet screen, such as what the solar panels are making or how full the water tank is.
 
-[Supported Feeds](https://knightwatcher.io/feeds/) lists every service it reads out of the box.
+[Supported Services](https://knightwatcher.io/feeds/) lists every service it reads out of the box.
 
 ## How it differs from a dashboard
 

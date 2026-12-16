@@ -3,7 +3,7 @@
   "pack": {
     "id": "kw.medieval",
     "name": "Knightwatcher medieval world",
-    "version": "0.15.0",
+    "version": "0.15.1",
     "format": [1, 9],
     "licence": "CC BY-SA 4.0 (legal/ART-LICENCE.md). Copyright (C) 2026 Valtora and the Knightwatcher contributors.",
     "provides": ["palettes", "decorations", "scenes", "cast", "props", "words", "overlays", "stamps", "worlds", "skies"],
@@ -1252,7 +1252,7 @@
         "captions": {
           "ip_banned": ["BANISHED {addr} · {jail}", "BANISHED {addr}"],
           "import": ["DELIVERED · {title}"],
-          "backup_done": ["STORES SAFE {at}"]
+          "backup_done": ["BACKUP SAFE {at}"]
         }
       }
     },
@@ -9746,6 +9746,5 @@
         "seat": { "x": 770, "y": 490, "bubble": [622, 180], "turn": 3200, "mouth": 230 }
       }
     }
-  },
-  "sig": { "alg": "ed25519", "kid": "kw1", "value": "EWjq8+juuCfoMUN6QgRpDudMxhr6C9Cf1uqUuROA4CmOQJJPaP0u9XoN2VmEcYQBXR6ylTa5g5eM2FK9MGlpDw==" }
+  }
 }

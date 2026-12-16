@@ -1,7 +1,7 @@
 # The website
 
 The website at `knightwatcher.io`: six sections with a nav on every page (Home with the live demo,
-Features, Supported Feeds, Install, Docs and Licence), the documentation rendered from the
+Features, Supported Services, Install, Docs and Licence), the documentation rendered from the
 repository's markdown, and the legal pages. Static files built from this folder, `web/`, `legal/`,
 `docs/`, `.github/CONTRIBUTING.md` and the provider files, served by a small Cloudflare Worker and deployed by Workers Builds on each push to `main`, as the usage receiver in
 [`telemetry/`](../telemetry/README.md) is. Both of its hostnames are open to anyone.
@@ -9,7 +9,7 @@ repository's markdown, and the legal pages. Static files built from this folder,
 | Path | What it is |
 |---|---|
 | `pages/index.html` | the home page: the hero, the live demo and four highlights, with the places the build fills marked `<!-- @name -->` |
-| `pages/features.html`, `pages/feeds.html`, `pages/install.html`, `pages/licence.html` | Features, Supported Feeds (its services filled in by the build), Install and Licence |
+| `pages/features.html`, `pages/feeds.html`, `pages/install.html`, `pages/licence.html` | Features, Supported Services (its services filled in by the build), Install and Licence |
 | `pages/docs.html`, `pages/doc.html` | the docs' index, and the template of each doc's page |
 | `pages/legal.html` | the template of the privacy notice's, the art licence's and the name and logo's pages |
 | `pages/404.html` | the page for an address with nothing at it |
@@ -59,7 +59,7 @@ tools/capped.sh node --test --test-concurrency=2 'tests/site/**/*.test.mjs'
 
 ## The sections
 
-Every page has the same nav: Home, Features, Supported Feeds, Install, Docs and Licence, with the
+Every page has the same nav: Home, Features, Supported Services, Install, Docs and Licence, with the
 GitHub button. The build writes the links (`NAV` in `build.mjs`) and marks the page's own section,
 `aria-current="page"` on the section's own page and `"true"` on a page within it (a doc under Docs, a
 legal page under Licence). On a phone the links wrap onto a row of their own under the name and the
@@ -70,7 +70,7 @@ GitHub button.
   trophies that links to their section.
 - **Features** (`/features/`): everything the display shows, each card with an id (`#ev-goblin`,
   `#ev-strain` and so on), the weather and the time of day (with the temperature and rain on the way under the clock), the decorations and the Decorate page, the realm (its Shop and Economy tabs), the creatures and the trophies (`#bestiary`), and the knight and the world.
-- **Supported Feeds** (`/feeds/`): the services, built from `collector/providers/builtin/*.toml`
+- **Supported Services** (`/feeds/`): the services, built from `collector/providers/builtin/*.toml`
   (below), what the collector reads itself, and the requirements and supported systems.
 - **Install** (`/install/`): the quick start, and what leaves your network.
 - **Docs** (`/docs/`): the documentation ([The docs](#the-docs)).
@@ -78,7 +78,7 @@ GitHub button.
   code's and the art's licences, the name and the logo, and contributions signed off under the DCO,
   linking the legal pages.
 
-**Supported Feeds' services** come from each provider file's top-level `name` and `kind`, grouped
+**Supported Services' services** come from each provider file's top-level `name` and `kind`, grouped
 by kind in the order of `FEED_KINDS` in `build.mjs`, which gives each kind its heading (streams,
 adblock, imports, and usage as Machines' CPU and memory), and sorted by name. A file named
 `<base>_<variant>.toml` of the same kind as `<base>.toml`, whose name is the base's followed by
@@ -221,7 +221,7 @@ zone. No Cloudflare token is kept anywhere else.
    - Enable Preview Builds turned off, under Settings, Build, Branch control;
    - build watch paths, if set at all, that take in `site/**`, `web/**`, `legal/**`, `docs/**`,
      `.github/CONTRIBUTING.md`, `collector/providers/builtin/**` and `tests/site/**`, since
-     the demo, the legal pages, the docs and Supported Feeds come from them.
+     the demo, the legal pages, the docs and Supported Services come from them.
 
    The deploy creates both custom domains, with no `workers.dev` or preview address, and clears
    any cron trigger. In the dashboard, the Worker's observability should show as off.

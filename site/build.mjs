@@ -6,10 +6,10 @@
    It writes site/dist/, which the Worker serves (wrangler.jsonc), and removes what was there:
 
    - the site's own pages from site/pages/, each with the nav and the footer of site/parts/: the
-     home page, Features, Supported Feeds, Install, Licence and the 404 page, with the stylesheet,
+     home page, Features, Supported Services, Install, Licence and the 404 page, with the stylesheet,
      the script and the pictures from site/, and the logo, the favicon, the touch icon and the VT323
      font taken from web/ at build time;
-   - Supported Feeds' services from the provider files in collector/providers/builtin/, so that a new
+   - Supported Services' services from the provider files in collector/providers/builtin/, so that a new
      provider file shows on the site with no page edit;
    - docs/, the documentation: its index from docs/README.md, and a page for every file that index
      links and every other file in docs/ but the index itself, rendered by markdown.mjs;
@@ -49,7 +49,7 @@ export const LEGAL = [
 ];
 
 /** The nav's sections, in order: the address and the words. */
-export const NAV = [['/', 'Home'], ['/features/', 'Features'], ['/feeds/', 'Supported Feeds'], ['/install/', 'Install'], ['/docs/', 'Docs'], ['/licence/', 'Licence']];
+export const NAV = [['/', 'Home'], ['/features/', 'Features'], ['/feeds/', 'Supported Services'], ['/install/', 'Install'], ['/docs/', 'Docs'], ['/licence/', 'Licence']];
 
 /** The site's own pages from site/pages/: where each is written, and the nav's section it is in. */
 const OWN = [
@@ -71,7 +71,7 @@ export const MORE = 'More';
  *  nothing on its own. */
 const DOC_NAMES = { 'site/README.md': 'website' };
 
-/** The kinds of provider Supported Feeds lists, in order, each with its heading, and any words
+/** The kinds of provider Supported Services lists, in order, each with its heading, and any words
  *  that follow its services. A provider file of a kind not here stops the build. */
 export const FEED_KINDS = [
   { kind: 'streams', heading: 'Streams playing' },
@@ -250,7 +250,7 @@ function docNavHtml(groups, url) {
     g.docs.map(d => `  <li><a href="${d.url}"${d.url === url ? ' aria-current="page"' : ''}>${escapeHtml(d.title)}</a></li>`).join('\n') + '\n</ul>').join('\n');
 }
 
-/* ---- Supported Feeds --------------------------------------------------------------------------- */
+/* ---- Supported Services --------------------------------------------------------------------------- */
 
 /** One top-level string of a provider file, before its first table: `key = "value"`. */
 function tomlString(text, key) {
@@ -275,8 +275,8 @@ export function readFeeds(root = ROOT) {
   const all = new Map();
   for (const f of files) {
     const text = read(dir, f), name = tomlString(text, 'name'), kind = tomlString(text, 'kind'), where = `collector/providers/builtin/${f}`;
-    if (!name || !kind) throw new Error(`build: ${where} has no name or no kind for Supported Feeds`);
-    if (!FEED_KINDS.some(k => k.kind === kind)) throw new Error(`build: ${where} is of the kind "${kind}", which Supported Feeds has no heading for: add it to FEED_KINDS in site/build.mjs`);
+    if (!name || !kind) throw new Error(`build: ${where} has no name or no kind for Supported Services`);
+    if (!FEED_KINDS.some(k => k.kind === kind)) throw new Error(`build: ${where} is of the kind "${kind}", which Supported Services has no heading for: add it to FEED_KINDS in site/build.mjs`);
     all.set(f.slice(0, -5), { stem: f.slice(0, -5), name, kind, also: null, merged: false });
   }
   for (const p of all.values()) {
@@ -288,7 +288,7 @@ export function readFeeds(root = ROOT) {
   return FEED_KINDS.map(k => ({ ...k, services: [...all.values()].filter(p => p.kind === k.kind && !p.merged).sort((a, b) => a.name.localeCompare(b.name, 'en')) }));
 }
 
-/** Supported Feeds' cards of services, one for each kind. */
+/** Supported Services' cards of services, one for each kind. */
 function feedsHtml(groups) {
   return groups.map(g => `    <li class="src"><h3>${escapeHtml(g.heading)}</h3><ul class="chips">` +
     g.services.map(s => `<li>${escapeHtml(s.name)}${s.also ? ` <span class="also">${escapeHtml(s.also)}</span>` : ''}</li>`).join('') +

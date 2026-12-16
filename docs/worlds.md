@@ -43,6 +43,7 @@ realm's ten priced decorations, the currency, crowns, and a counting corner in e
 was signed on 15 December. Version 0.14.0, of format 1.8, puts the tally in the corner's place and
 was signed on 16 December. Version 0.15.0, of format 1.9, adds the creatures, the stages they play,
 the thirteen trophies with their places in the house and the lectern, and was signed on 16 December.
+Version 0.15.1, which words a finished backup's caption `BACKUP SAFE`, awaits its signature.
 Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
 alone.
 
@@ -639,7 +640,7 @@ joined within 52 characters, or within the characters its box holds when that is
 there are no parts (an older collector, or an event without them), no words in use, or `join`
 gives `null`. So the medieval words give `ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain`
 where the collector wrote `... 4,812 ads blocked`, `BANISHED 203.0.113.77 · sshd` for `BANNED
-203.0.113.77 · sshd`, `DELIVERED · <title>` for `IMPORTED · <title>` and `STORES SAFE 03:12` for
+203.0.113.77 · sshd`, `DELIVERED · <title>` for `IMPORTED · <title>` and `BACKUP SAFE 03:12` for
 `BACKUP DONE 03:12`. A count too long for the line takes its short form, `1.2M ads slain` for
 1,234,567, before it is dropped. `main.js` writes the result with `textContent`, never as markup. The
 headline, the detail and the "+N MORE" badge are always the collector's, and so are the detail
@@ -791,7 +792,7 @@ preset is complete.
 ## The medieval world's pack
 
 `web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 9]`,
-version 0.15.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
+version 0.15.1, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
 `tools/pack-carrier.js` like the base pack's ([library.md](./library.md#carriers)), and `index.html`
 loads it after the base pack's. It holds:
 
@@ -940,7 +941,7 @@ loads it after the base pack's. It holds:
   spirals and the chest's dark jewel are pix shapes of their gone still parts;
 - the word set `words.medieval`: the quiet line's parts as `ALL QUIET`, `{n} up`, `backup {at}`
   and `{n} ads slain`, `{short} ads slain` or `{short} slain`, and the captions `BANISHED {addr} ·
-  {jail}` or `BANISHED {addr}` for a ban, `DELIVERED · {title}` for an import and `STORES SAFE {at}`
+  {jail}` or `BANISHED {addr}` for a ban, `DELIVERED · {title}` for an import and `BACKUP SAFE {at}`
   for a finished backup, with its name, `Medieval`, its watcher, `the knight`, and the settings
   screen's labels, below ([The words and the overlay](#the-words-and-the-overlay-on-the-page));
 - the overlay `overlay.phosphor`: the colours `display.css` has always given the words at each level,
@@ -1243,7 +1244,8 @@ nail's dot off the mounted decorations, sets the crown on its shelf and shortens
 cobweb; it was signed on 16 December. Version 0.15.0, of format `[1, 9]`, adds the five creatures,
 the stages of the battlement, the cellar and the house, the thirteen trophies with their six places,
 the lectern and the palette set `bestiary`, and moves the house's tally from the wall over the side
-table, where the trophies now hang, to the beam left of the weapon; it was signed on 16 December. A
+table, where the trophies now hang, to the beam left of the weapon; it was signed on 16 December. Version 0.15.1 words a finished backup's
+caption `BACKUP SAFE {at}`, which was `STORES SAFE {at}`; it awaits its signature. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s

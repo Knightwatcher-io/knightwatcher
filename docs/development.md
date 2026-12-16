@@ -40,7 +40,7 @@ server/              the bundled server: Python, standard library only, reusing 
                      version stamp at build time)
 telemetry/           the Cloudflare Worker that receives the usage heartbeat; see telemetry/README.md
 site/                the website at knightwatcher.io: its pages and pictures, build.mjs, which writes
-                     dist/ with the docs from docs/README.md's index, Supported Feeds from the provider
+                     dist/ with the docs from docs/README.md's index, Supported Services from the provider
                      files, the legal pages from legal/ and a stamped copy of web/ as the demo, the
                      Worker that serves it and a local preview; see site/README.md
 tests/
@@ -76,7 +76,7 @@ tests/
   tools/             node tests for tools/capped.sh, tools/check.sh, tools/deploy.sh,
                      tools/pack-carrier.js, tools/sign-pack.js, tools/settings-schema.js,
                      tools/cat-stamps.js, tools/check-private.sh and tools/shot-scale.js
-  site/              node tests for the website's build, its docs and Supported Feeds
+  site/              node tests for the website's build, its docs and Supported Services
                      (docs.test.mjs), its markdown renderer, its Worker and the demo's frame
                      (frame.test.mjs)
 tools/
@@ -473,7 +473,7 @@ the base pack is unchanged. Version 0.14.0 of the medieval world's pack, which m
 `[1, 8]` for the tally, was signed on 16 December, from its branch's commit before it merged; the
 base pack is unchanged. Version 0.15.0 of the medieval world's pack, which moves it to format `[1, 9]`
 for the creatures, the trophies and the lectern, was signed on 16 December in the same way; the base
-pack is unchanged. A signed version is drawn from by a deployed page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
+pack is unchanged. Version 0.15.1, which words a finished backup's caption anew, awaits its signature. A signed version is drawn from by a deployed page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
 overlay; a version changed after signing ships unsigned until its next run, and meanwhile a deployed
 page draws every scene from code and shows the collector's own words ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The page's tests hold in either state, so carrying a signature
 across changes no test.

@@ -3164,7 +3164,7 @@
         for (const x of off) {
           const row = el('div', 'krl-item own struck'), chip = el('span', 'chip'), info = el('div', 'krl-info'), acts = el('div', 'krl-acts');
           chip.appendChild(drawnItem(x.long));
-          info.append(el('div', 'name', x.name), el('div', 'price', money(x.price) + '. The knight never buys it; you still can.'));
+          info.append(el('div', 'name', x.name), el('div', 'price', money(x.price) + '. The knight won\'t buy it. Put it back to buy it yourself.'));
           const b = el('button', 'kws-btn', 'PUT BACK'); b.type = 'button'; b.dataset.focus = 'back|' + x.long; b.setAttribute('aria-label', 'Put the ' + x.name.toLowerCase() + ' back on the list');
           b.addEventListener('click', () => putBack(x.long));
           acts.appendChild(b); row.append(chip, info, acts);

@@ -1,7 +1,7 @@
-// Tests for the website's docs and Supported Feeds, from site/build.mjs: the docs' index read from
+// Tests for the website's docs and Supported Services, from site/build.mjs: the docs' index read from
 // docs/README.md, a page for every doc, every link between the site's pages
 // and every anchor resolving, links to the rest of the repository going to files that are there,
-// and the services of Supported Feeds read from the provider files. Each build goes to a scratch
+// and the services of Supported Services read from the provider files. Each build goes to a scratch
 // folder that is removed afterwards. Run with: node --test 'tests/site/**/*.test.mjs'
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -150,7 +150,7 @@ test('a docs\' index the build cannot read stops it, naming the line, before dis
   }
 });
 
-test('Supported Feeds lists every provider file by kind, the _basic variants with their base, and a new file with no page edit', () => {
+test('Supported Services lists every provider file by kind, the _basic variants with their base, and a new file with no page edit', () => {
   const groups = readFeeds(ROOT);
   assert.deepEqual(groups.map(g => [g.kind, g.heading]), FEED_KINDS.map(k => [k.kind, k.heading]));
   assert.deepEqual(groups.map(g => [g.kind, g.services.map(s => s.name + (s.also ? ' / ' + s.also : ''))]), [
@@ -169,14 +169,14 @@ test('Supported Feeds lists every provider file by kind, the _basic variants wit
   assert.match(html, /<h3>Machines&#39;|<h3>Machines' CPU and memory<\/h3>/);
   assert.match(html, /<li>Glances 4 <span class="also">with or without a password<\/span><\/li>/);
   assert.doesNotMatch(html, /What it reads/);
-  assert.match(html, /<h1>Supported Feeds<\/h1>/);
+  assert.match(html, /<h1>Supported Services<\/h1>/);
   assert.match(html, /published for x86-64 and 64-bit ARM, and tested on both/);
   assert.match(html, /Windows and macOS hosts are not supported\./);
   // a new provider file shows up; one of a kind the page has no heading for stops the build
   const root = scratchRoot(r => fs.writeFileSync(path.join(r, 'collector/providers/builtin/example.toml'), 'format = 1\nid = "example"\nkind = "streams"\nname = "Example Media"\n\n[auth]\nname = "not this"\n'));
   assert.ok(readFeeds(root)[0].services.some(s => s.name === 'Example Media'));
   const odd = scratchRoot(r => fs.writeFileSync(path.join(r, 'collector/providers/builtin/odd.toml'), 'kind = "weather"\nname = "Rain"\n'));
-  assert.throws(() => readFeeds(odd), /odd\.toml is of the kind "weather", which Supported Feeds has no heading for/);
+  assert.throws(() => readFeeds(odd), /odd\.toml is of the kind "weather", which Supported Services has no heading for/);
   const none = scratchRoot(r => fs.writeFileSync(path.join(r, 'collector/providers/builtin/none.toml'), 'kind = "streams"\n[x]\nname = "late"\n'));
   assert.throws(() => readFeeds(none), /none\.toml has no name or no kind/);
 });
