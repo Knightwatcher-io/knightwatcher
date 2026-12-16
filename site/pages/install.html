@@ -48,7 +48,7 @@ cp .env.example .env &amp;&amp; chmod 600 .env</pre>
       <li>
         <h3>Start it</h3>
 <pre>docker compose up -d</pre>
-        <p>Compose pulls <code>ghcr.io/knightwatcher-io/knightwatcher</code>, or builds it from the checkout with <code>docker compose build</code>, and runs the collector and the display's server from it. <code>KW_VERSION</code> in <code>.env</code> pins a release. Open <code>http://&lt;this machine&gt;:8080/</code>, or the port <code>KW_SERVER_PORT</code> sets: the knight appears at once, and the first readings within a minute.</p>
+        <p>Compose pulls <code>ghcr.io/knightwatcher-io/knightwatcher</code>, or builds it from the checkout with <code>docker compose build</code>, and runs the collector and the display's server from it. <code>KW_VERSION</code> in <code>.env</code> pins a release. Open <code>http://&lt;this machine's IP address&gt;:8080/</code>, or the port <code>KW_SERVER_PORT</code> sets: the knight appears at once, and the first readings within a minute. To use a name instead of the address, add it to <code>KW_SERVER_HOSTS</code> in <code>.env</code> first, since the server refuses a name it was not given.</p>
         <p>Both containers run as uid 10001, never as root, and keep what they write in Docker volumes of their own. <code>KW_BACKUP_LOG</code> and <code>KW_DATA_DISK</code> in <code>.env</code> point it at your backup log and the disk to watch, when you want them.</p>
       </li>
     </ol>
@@ -59,6 +59,7 @@ cp .env.example .env &amp;&amp; chmod 600 .env</pre>
   </div>
   <div class="links-row">
     <a href="https://github.com/knightwatcher-io/knightwatcher#quick-start">The full quick start</a>
+    <a href="/docs/install/#when-something-is-off">When something is off</a>
     <a href="/docs/configuration/">Configuration</a>
     <a href="/docs/monitor/">A screen on the host</a>
     <a href="/docs/">All the documentation</a>

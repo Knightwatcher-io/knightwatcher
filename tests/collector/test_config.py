@@ -1262,6 +1262,11 @@ class LoadTest(unittest.TestCase):
         ]
         cfg = self._write("config.toml", "\n".join(lines) + "\n")
         env = read_env_file(os.path.join(root, ".env.example"))
+        # .env.example leaves every credential empty, so each source the example turns on once
+        # uncommented is given an invented one here.
+        for name, value in env.items():
+            if re.search(r"(API_KEY|TOKEN|PASSWORD|USERNAME)$", name) and not value:
+                env[name] = "an-invented-" + name.lower()
         # The second Sonarr reads a variable of its own, which .env.example does not list.
         env["KW_SONARR_4K_API_KEY"] = "an-invented-key"
         # So do the check's header and the usage source's.

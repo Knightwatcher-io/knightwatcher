@@ -68,7 +68,7 @@
   /* realmAsk is the realm's dialog open: { kind: 'restore', name, text } or { kind: 'reset', step: 1 or 2 };
      realmWait the restore or reset sent, { id, do }, until the collector answers it. */
   const st = { sec: SECTIONS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'collector', refused: null, toast: null, open: {}, edit: null, mode: {},
-    draft: null, confirm: null, menu: false, exp: null, resetAsk: false, realmAsk: null, realmWait: null, scrollTo: null, reveal: false, dirty: false };
+    draft: null, confirm: null, menu: false, exp: null, resetAsk: false, realmAsk: null, realmWait: null, scrollTo: null, mark: 0, reveal: false, dirty: false };
 
   /* ---- The schema ------------------------------------------------------------------------------- */
   let TABLES, SPEC, COND, SCENE, SOURCES, LISTS, CREDS, PROVIDERS, PRIORITY;
@@ -429,6 +429,13 @@
     }
   }
 
+  /* A source the collector reads and cannot: its card or row says so, so that "N sources failing"
+     can scroll to the first one and mark it for a moment. */
+  let marked = false;
+  function markFailing(node, src, on) {
+    const stt = on && status() && status().sources[src];
+    if (stt && !stt.ok) { node.dataset.failing = src; if (st.mark > Date.now() && !marked) { marked = true; node.classList.add('mark'); } }
+  }
   function srcTag(n, on) {
     const stt = status() && status().sources[n];
     if (!srcThere(n)) return el('span', 'tag off', 'Not in config.toml');
@@ -446,7 +453,7 @@
   function srcCard(n) {
     const t = TABLES['sources.' + n], ep = 'sources.' + n + '.enabled', there = srcThere(n), on = srcOn(n);
     const title = groupOf(t.settings[0].gui.admin.section), open = !!st.open[n] || (st.refused && String(st.refused.ctx).startsWith('sources.' + n));
-    const c = el('section', 'card src' + (on ? '' : ' off') + (open ? '' : ' closed')); c.dataset.ctx = 'sources.' + n;
+    const c = el('section', 'card src' + (on ? '' : ' off') + (open ? '' : ' closed')); c.dataset.ctx = 'sources.' + n; markFailing(c, n, on);
     const head = el('div', 'head'), left = el('div');
     const h = el('h2', '', title); h.appendChild(el('span', 'id', '[sources.' + n + ']')); left.appendChild(h);
     left.appendChild(el('div', 'what', t.help));
@@ -504,7 +511,7 @@
     for (const e of entries) {
       if (checks) { c.appendChild(checkRow(l, e, spec)); continue; }
       const name = typeof e.name === 'string' ? e.name : '?', src = l + ':' + name, on = e.enabled !== false;
-      const r = el('div', 'row'), lab = el('div', 'lab');
+      const r = el('div', 'row'), lab = el('div', 'lab'); markFailing(r, src, on);
       lab.appendChild(el('b', '', name)); lab.appendChild(el('code', '', src)); r.appendChild(lab);
       const ctl = el('div', 'ctl'), line = el('div', 'line');
       const p = providers().find(x => x.id === e.from);
@@ -530,7 +537,7 @@
   const testWords = { equals: 'equals', above: 'is above', below: 'is below', contains: 'contains', missing: 'is missing' };
   function checkRow(l, e, spec) {
     const name = typeof e.name === 'string' ? e.name : '?', src = l + ':' + name, on = e.enabled !== false;
-    const r = el('div', 'row'), lab = el('div', 'lab');
+    const r = el('div', 'row'), lab = el('div', 'lab'); markFailing(r, src, on);
     lab.appendChild(el('b', '', name)); lab.appendChild(el('code', '', src)); r.appendChild(lab);
     const ctl = el('div', 'ctl'), line = el('div', 'line');
     const isCheck = e.test !== undefined, shows = typeof e.show === 'string' && e.show ? e.show : '';
@@ -1179,7 +1186,7 @@
     }
     p.appendChild(a);
     const b = el('div');
-    if (fail.length) { const f = btn('bad', fail.length + ' source' + (fail.length === 1 ? '' : 's') + ' failing', () => { go('sources'); for (const n of fail) st.open[n] = true; st.menu = false; render(true); }); b.appendChild(f); b.appendChild(document.createTextNode('. ')); }
+    if (fail.length) { const f = btn('bad', fail.length + ' source' + (fail.length === 1 ? '' : 's') + ' failing', () => { go('sources'); for (const n of fail) st.open[n] = true; st.menu = false; st.mark = Date.now() + 2600; st.scrollTo = 'failing'; render(true); }); b.appendChild(f); b.appendChild(document.createTextNode('. ')); }
     const c = x && x.config;
     if (!c) b.appendChild(document.createTextNode(x ? 'This collector does not say which settings it uses.' : ''));
     else if (c.admin === A.version) b.appendChild(document.createTextNode('Settings in use since ' + clockOf(c.at) + '.'));
@@ -1205,7 +1212,7 @@
   /* ---- The page --------------------------------------------------------------------------------- */
   function go(sec) { st.sec = sec; st.refused = null; st.edit = null; st.draft = null; st.confirm = null; try { history.replaceState(null, '', '#' + sec); } catch (e) { /* the address keeps its old section */ } }
   function render(top) {
-    st.dirty = false;
+    st.dirty = false; marked = false;
     if (auth.mode !== 'in' || !A) { root.textContent = ''; root.appendChild(gate()); const pw = document.getElementById('pw'); if (pw && !pw.disabled && auth.mode === 'out') pw.focus(); return; }
     const oldMain = root.querySelector('.main'), keep = oldMain && !top ? oldMain.scrollTop : 0;
     const focused = document.activeElement && root.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
@@ -1248,6 +1255,12 @@
     paintStill();
     if (focused) { const f = Array.from(root.querySelectorAll('[aria-label]')).find(x => x.getAttribute('aria-label') === focused); if (f) f.focus({ preventScroll: true }); }
     if (st.reveal) { const m = root.querySelector('.msg[role="alert"]'); if (m) m.scrollIntoView({ block: 'nearest' }); st.reveal = false; }
+    if (st.scrollTo === 'failing') {
+      const target = main.querySelector('[data-failing]');
+      if (target) main.scrollTop += target.getBoundingClientRect().top - main.getBoundingClientRect().top - Math.min(main.clientHeight * 0.12, 80);
+      st.scrollTo = null;
+      setTimeout(() => { const m = root.querySelector('.mark'); if (m) m.classList.remove('mark'); }, 2600);
+    }
     if (st.scrollTo) {
       const target = root.querySelector('.msg[role="alert"]') || root.querySelector('[data-ctx="' + st.scrollTo + '"]');
       if (target) main.scrollTop += target.getBoundingClientRect().top - main.getBoundingClientRect().top - main.clientHeight * (target.classList.contains('msg') ? 0.45 : 0.12);

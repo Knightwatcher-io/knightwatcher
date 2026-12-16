@@ -189,3 +189,8 @@ test('the docs pages hold no inline script, style or handler, so the site\'s pol
     assert.doesNotMatch(html, /<style|\sstyle=|\son[a-z]+=|<iframe|<img(?![^>]* src="\/)/i, f);
   }
 });
+
+test('the install page has the "When something is off" section at the address the wall points to', () => {
+  const { out } = built();
+  assert.match(page(out, '/docs/install/'), /<h2 id="when-something-is-off">When something is off<\/h2>/);
+});

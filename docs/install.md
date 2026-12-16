@@ -286,6 +286,52 @@ name, an address or a credential ([Usage counts](configuration.md#usage-counts),
 [telemetry.md](telemetry.md)). The [privacy notice](../legal/PRIVACY.md) says who keeps them, for
 how long, and how to have yours deleted.
 
+## When something is off
+
+Each entry is a sign on the wall or in the logs, then what to do. Run the `docker compose`
+commands from the checkout, beside `compose.yaml`.
+
+**WAITING, in amber, with "for the collector's first report".** The page has never had a state
+file. Either the collector is still on its first poll, which takes up to a minute, or it has not
+started. `docker compose ps` should list `collector` and `server` as running, and
+`docker compose logs collector` says why the collector is not: a mistake in `config.toml` stops it
+at start.
+
+**NO SIGNAL, in red, with "collector silent for N min".** The page had a state file, and the
+collector has stopped writing it. `docker compose ps` shows whether the collector is up, and
+`docker compose logs collector` what it said last. `docker compose restart collector` starts it
+again, and the page comes back by itself at the next valid file. A change to `.env` needs
+`docker compose up -d` instead, since a restart keeps the old values.
+
+**A source is failing and the wall stays quiet.** A source that cannot be read raises nothing on
+the wall. Hold anywhere on the display for two seconds to open the settings screen, then open the
+Status tab: it lists each failing source with its error and the time of its last read. With the
+[admin page](#the-admin-page) on, its "N sources failing" link goes to the first one. An error
+such as `KW_SONARR_API_KEY missing` means `.env` holds no value for that variable: set it and run
+`docker compose up -d`. `.env.example` ships every credential empty, so a source you turn on
+fails this way until you fill its key in.
+
+**The DNS check shows the DNS as down from the first poll.** `[sources.dns]` asks `127.0.0.53`,
+the address of systemd-resolved, and a plain Debian host, a Raspberry Pi on Raspberry Pi OS and
+many NAS systems have nothing there. Set `server` under `[sources.dns]` in `config.toml` to a DNS
+server the host can reach, such as your router or your own AdGuard Home or Pi-hole
+([the checks](#the-internet-and-dns-checks)), or set `enabled` to `false` to stop the check.
+
+**An edit to `config.toml` does not take effect.** The collector reads the file again at the start
+of each poll, but only when it was written in place. An editor that saves by writing a new file and
+renaming it over the old one leaves the container reading the old file, since `compose.yaml`
+mounts that one file. Run `docker compose restart collector` after such a save.
+`docker compose logs collector` shows `settings taken up` for a change it used, and
+`settings not taken up` with the reason for one it refused
+([When a change applies](configuration.md#when-a-change-applies)).
+
+**A source is refused although its key is set.** An `.env` copied from an older `.env.example`
+holds that file's invented keys, such as `0123456789abcdef0123456789abcdef`. The collector accepts
+them, and the service does not. Replace each with the key from the service itself, which the
+variable's comment in `.env.example` says where to find, then run `docker compose up -d`. A service
+that refuses a key is left alone for 20 minutes before the next try
+([Credentials refused](collector.md#credentials-refused)).
+
 ## Checking an install from nothing
 
 `tools/clean-start.sh` runs these steps in a scratch copy of the checkout, on a Docker network
