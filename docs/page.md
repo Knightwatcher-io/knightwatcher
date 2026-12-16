@@ -5,7 +5,7 @@ and no dependencies. It opens from disk in a browser, so the scripts are classic
 order by `index.html`, and they share one global object, `KW`. ES modules would fail from `file://`.
 
 This page gives the files, the grid, the scene interface, the sky, the effects, the words over
-the scene, the devices, the cast and the engine's input. The knight's rig and drawing are in
+the scene, the devices, the cast, the creatures and the engine's input. The knight's rig and drawing are in
 [rig.md](./rig.md), the pack library in [library.md](./library.md), how a world is loaded in
 [world-loading.md](./world-loading.md), and the tests and screenshots in [tests.md](./tests.md) and
 [shots.md](./shots.md). What the page does on a wall, its modes, settings, settings screen and
@@ -36,6 +36,7 @@ world rule, the shared settings and the screen.
 | `packs/base.pack.js` | the carrier of the base pack: one line that pushes the text of `packs/base.pack.json` onto `KW.packText`. The JSON file is the source and is not loaded itself; see [library.md](./library.md#carriers) |
 | `packs/medieval.pack.js` | the carrier of the medieval world's pack, `packs/medieval.pack.json`, which holds every scene, the devices and the cast as data; see [worlds.md](./worlds.md) |
 | `js/state.js` | reading `data/state.json` and turning it into what the engine needs, the words for the streams (`streamWords`), the weather (`weatherOf`, and `skyOf`, what the sky draws from a file at a moment), the temperature and the readout under the clock (`tempNow`, `temperature`, `readout`), the sky's hooks (`skyHooks`, `todOf`) and the readings' (`readingsHooks`), the demo's sun day (`sunDay`) and the engine's `input.sky` (`skyInput`), deciding when to reload for a new version, and the display's id it posts to the server (`displayId`, `reportDisplay`) |
+| `js/stages.js` | `KW.stages`: what the creatures of a scene do while it acts a condition: which stage plays, each creature's way on, loop and way off on the engine's clock, the pet's part, and their drawing. See [The creatures](#the-creatures) |
 | `js/engine.js` | the frame: scene choice, the patrol and its walk, the television, the swat, the pet's catch (`KW.engine.pet`), events and the foe player that plays a foe's entrance, strike and exit, and the shot of a foe that fires (`KW.engine.foe`), the shots of a weapon that fires, their flash and their burst (`KW.engine.shots`; see [The effects](#the-effects)), drawing order, and the devices in their places (`KW.devices`) |
 | `js/demo.js` | the invented conditions and streams, the review bar with its Sky row (with its Readings group) and its Devices row, the invented readings (`readingsNow`), and the demo loop, four of whose steps have a sky and readings of their own |
 | `js/settings.js` | `KW.settings`: the levels the display's settings come from, the saved settings (the server's, shared by every display, or this browser's own), the keep of each world's decorations among them, keeping them in step with the server (`connect`), the look and the engine's input made from them, the clock's words, the status page's lines, and the settings screen, its Decorate page included (see [Settings](./display.md#settings)) |
@@ -312,8 +313,9 @@ The engine's frame, with the sky's calls in it (`engine.js`, `draw`):
    redrawn in bands of four rows; for any other scene, the engine's cached backdrop as before.
 4. **Behind the knight** (`mid`): the clouds' shadows on the floor, ripples and the lamps'
    reflections in the puddles, the far fog banks, the smoke.
-5. The scene's `draw`, its glows at the phase's `fire` outdoors (`glowScale`), the devices behind
-   the knight at full strength.
+5. The scene's `draw`, its glows at the phase's `fire` outdoors (`glowScale`), and at its mark for
+   the devices the creatures of the stage that plays, the television, and the devices behind the
+   knight, the last two at full strength.
 6. **The shadow layer** (`shadows`), for a scene with a `light`: one layer the width of the canvas,
    covering the floor band from the top of `light.floor` down. The scene's casters are projected
    into it, cached until the light moves. Then the knight, the pet, the foe and the devices in
@@ -327,6 +329,8 @@ The engine's frame, with the sky's calls in it (`engine.js`, `draw`):
    shadows that overlap are no darker than one. The layer's canvases are made once, at the largest
    size they are used at, and emptied each frame rather than resized, since a canvas resized every
    frame has its backing made anew, a new texture each frame on a GPU. It comes before the foe.
+   A creature whose player is in front is drawn after the layer and before the foe, over the shadows
+   and under every figure. No creature casts a shadow.
 7. The foe, the crate, the knight, the pet and the devices in front: a figure drawn into its canvas
    in step 6 this frame is blitted from it in its place (`figure`), so it is drawn once; any other
    is drawn as before. With time frozen by `t=` no figure is blitted: each is drawn as before in
@@ -815,6 +819,67 @@ checks `s.patron`'s colours before it hands them on, as it always has, and puts 
 comes from into its backdrop's key (`b@kw.medieval#3|deep` for a patron from the pack, `b|deep` for
 the code's).
 
+## The creatures
+
+A scene of format 1.9 may have a stage for a condition: one or more creatures of the pack's cast, each
+with a way on, a loop and a way off, and a part for the pet ([scenes.md](./scenes.md#stages)).
+`world.js` compiles them into the scene's `stages`, and `stages.js` (`KW.stages`) plays the one for
+the condition the engine acts, in the scene it acts it in. The creatures play beside the act and take
+nothing from it: the knight fights, carries crates or lies in bed as without them. A scene drawn from
+code has no stages, and a scene with none for the condition looks as it did.
+
+The engine asks three things a frame: `step`, before it chooses the scene, what plays; `draw`, at the
+devices' mark and again in front of the shadows; and `pet`, the pose of the pet's part. Each creature
+is blitted from the canvas of its pose, at whole pixels, with its feet where its keys put it, mirrored
+for `flip`, and cut off below the edge it stands behind.
+
+**On, and off.** A condition that comes up while the page is watching plays its way on, and the loop
+of every creature starts when the longest of them is over. A condition that was up already, as when
+the page loads, when a worse one clears, or when the choice of scene changes, starts at the loop. When
+it clears and nothing worse is up, the headline changes at once and the scene holds until the
+creatures have gone, at most 3 seconds (`HOLD`): the engine goes on acting the old condition, and the
+attack's tint fades out over that time. A condition that comes up meanwhile takes the scene at once,
+and so does a warning or a critical condition that was up already; a lower one that was up already
+waits for the creatures. The level that counts is the higher of the condition's own and the state
+file's `level`, so a headline in amber or red never waits for a scene. `acting` in the engine's input,
+the ids of every condition up, is how a stage tells a condition that cleared from one that is only
+outranked, and NO SIGNAL, which leaves the last state's conditions as they were, plays nothing off.
+
+**Where a creature leaves from.** One that leaves part way through its loop starts its way off where it
+stands. While the first keys of the way off keep to one spot it stays there, and the distance to its
+own path runs out over the first stretch that moves, so nothing slides with its feet planted. Where a
+way off never moves, as a fade need not, the distance runs out in 300 ms (`RUN`), and any difference in
+alpha always does. When another condition takes the same scene, as an attack does from a lost line,
+what the creatures stood by has gone, and none stands still first: all of them start at the earliest
+moment any one of them moves, so that the troll and its gate keep step. The same goes for creatures
+whose condition clears before their way on is over, since a crow may then be in the air.
+
+**A stage no longer in use** is dropped, with its way off, its pet's part and the scene it holds, when
+its world's packs start again or its world is left. The stage given in its place starts at the loop.
+
+**The rats** are as many as the condition's `fifths`, 1 to 5 ([state.md](./state.md)), or 1 from a
+collector that sends none: a player comes on once the condition has gone as far as its `min`. One more
+or one fewer comes or goes alone while the rest keep their loops.
+
+**Day and night.** A player with a `when` is chosen by the sky's phase, `day` in the day and `night` at
+dawn, at dusk, at night and with no sky. The choice is made when the stage starts and then only as a
+loop begins again, so a creature never changes part way.
+
+**The pet** takes its part only while it rests on its spot, so a cat that has gone after a fly, or
+that the house keeps on the bed, is left alone. A pose of two in its part goes by turns, as a
+creature's does. The medieval world's cat watches the rats and catches none.
+
+**The television** is put away in a scene whose stage says so (`tv: false`), until its creatures have
+gone. The badge of the streams is the words' and stays.
+
+**Held still.** With `t=` a stage shows the first moment of its loop, and `cp=` holds any moment of any
+part ([display.md](./display.md#the-address)). A browser that asks for less motion
+(`prefers-reduced-motion: reduce`) is shown the loop's first moment as well, with no way on or off, no
+bob and no turns of two poses.
+
+**A throw** takes that stage alone out of play, until the page loads another version of the pack
+([world-loading.md](./world-loading.md#when-a-part-throws)).
+
 ## The engine's input
 
 `KW.engine.input` (see the head of `engine.js`) takes from the settings `turns`, the quiet scenes
@@ -832,7 +897,9 @@ the settings choose (`words`, `overlay`, `kinds`) are not the engine's: `main.js
 `scenes` names for it when that scene lists the condition in its `can`, else the one `homes` names
 under the same rule, else the condition's own in code (`w.scene`, from `KW.state.CONDITIONS`), else
 the quiet scene of the moment. A condition with no scene of its own follows the quiet scenes
-whatever `scenes` and `homes` say. A `turns` list that names a scene the page has not loaded is
+whatever `scenes` and `homes` say. `acting` is the ids of every condition up, the one acted first
+among them, from `KW.state.map`, which the creatures' way off asks ([The creatures](#the-creatures));
+without it the engine takes the condition acted as the only one. A `turns` list that names a scene the page has not loaded is
 passed over for `TURNS`. The frame and the events both ask it.
 
 `input.sky` is what the sky draws from, which `main.js` sets every frame while `sky.js` is loaded

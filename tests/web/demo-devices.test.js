@@ -1,7 +1,7 @@
 // Tests for the demo's devices, web/js/demo.js: the default set, the review bar's Devices panel (add
 // by each kind a household can configure, name, remove, up and down, the page's limits of places, the set kept in this browser's
 // storage and restored, Reset), device_down's words and the adverts' short count held to the
-// collector's, the Pi added for pi_silent, the address's dv= hook and the demo loop taking the set's
+// collector's, the conditions up as the engine is told them, the Pi added for pi_silent, the address's dv= hook and the demo loop taking the set's
 // place, nothing sent anywhere, and nothing done once the demo has stopped for live mode. Run with:
 // node --test 'tests/web/**/*.test.js'
 //
@@ -175,6 +175,14 @@ test('device_down from the address names the NAS, which shows down, and the knig
   assert.equal(s.engine.input.w.place, 'g1');
   // shown down for this page alone: nothing stored
   assert.equal(s.stored(), null);
+});
+
+test('the demo tells the engine every condition that is up, the winning one first', () => {
+  const s = start({ hash: { on: 'disk,attack,ssh' } });
+  assert.equal(s.engine.input.w.id, 'attack');
+  assert.deepEqual(plain(s.engine.input.acting), ['attack', 'disk_full', 'ssh_session']);
+  s.clear().click();
+  assert.deepEqual(plain(s.engine.input.acting), []);
 });
 
 test('pi_silent puts the Pi in the pie\'s place, down, and moves nothing else', () => {

@@ -28,7 +28,8 @@
      hangs in its still layers, and a prop set the tally's drawing (docs/scenes.md, The tally). 1.9
      adds the cast role creature (docs/cast.md), a scene's stages, where creatures play while a
      condition is acted, a trophy, the decoration with a milestone that goes in a trophy place, and
-     the lectern beside the tally (docs/scenes.md). The page checks these and draws none of them yet. */
+     the lectern beside the tally (docs/scenes.md). stages.js plays the stages, and world.js hangs
+     the trophies and draws the lectern. */
   const FORMAT = Object.freeze([1, 9]);
   /* Signed ahead of the pack's canonical form, so that a signature made for anything else cannot
      pass as a pack's. */

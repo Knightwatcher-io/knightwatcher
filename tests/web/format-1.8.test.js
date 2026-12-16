@@ -4,8 +4,8 @@
 // keyed and painted into the backdrop only while the realm is on, under the decorations, its figures
 // changing at most once a minute and holding through an alert, and its contrast by day. Where each
 // board hangs is decor-places.test.js's. Run with: node --test tests/web/format-1.8.test.js
-// The pack is the medieval world's as it ships, with any signature taken off (a 'dev' page reads it
-// unsigned), and every refusal test changes one thing in a copy of it and reads it back. The realm's
+// The pack is the medieval world's without what format 1.9 added (fixtures/before-1.9.js), with any
+// signature taken off (a 'dev' page reads it unsigned), and every refusal test changes one thing in a copy of it and reads it back. The realm's
 // figures are invented.
 'use strict';
 const test = require('node:test');
@@ -15,9 +15,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const PK = require('../../web/js/pack.js');
 const SIGN = require('../../tools/sign-pack.js');
+const { before19 } = require('./fixtures/before-1.9.js');
 
 const WEB = path.join(__dirname, '../../web');
-const MEDIEVAL = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'));
+const MEDIEVAL = before19(SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8')));
 const CORNER = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/worlds/corner-1.7.json'), 'utf8'));
 const plain = v => JSON.parse(JSON.stringify(v));
 const M = d => 'kw.medieval/' + d;
@@ -150,7 +151,7 @@ test('with the realm off a scene keys, paints and draws as one without a tally; 
   assert.deepEqual(on.draw, off.draw);
   assert.equal(sc.cost, cost);
   assert.deepEqual(plain(sc.tally), [832, 186, 84, 54]);
-  assert.deepEqual(plain(m.W.realm), { shown: { total: '12,480', rate: '+24/h' }, set: 'kw.medieval/props.medieval' });
+  assert.deepEqual(plain(m.W.realm), { shown: { total: '12,480', rate: '+24/h' }, set: 'kw.medieval/props.medieval', met: null });
   // both figures at twice the font's size, in their two inks, each centred on the board
   const inks = board.filter(l => l === 'fillStyle #c3c9d3' || l === 'fillStyle #9aa1ad');
   assert.deepEqual([inks.includes('fillStyle #c3c9d3'), inks.indexOf('fillStyle #9aa1ad') > inks.lastIndexOf('fillStyle #c3c9d3')], [true, true]);

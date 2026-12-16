@@ -1472,10 +1472,12 @@
     // a part that threw while drawing says so in a sentence of its own, "The scene camp threw while
     // drawing: ..."; a compile fault's reason is the path the compiler names, as it is. A scene's
     // fault says what is lost by its step: a sky that threw leaves the scene without its sky, and a
-    // decoration that threw leaves the scene without it; the rest send the scene to the code's.
+    // decoration, a creature's stage, the tally or the lectern that threw leaves the scene without it;
+    // the rest send the scene to the code's.
     const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
     const why = f => (f.step === 'draw' ? cap(f.reason) : f.reason);
-    const lost = { sky: ': drawn without its sky. ', decor: ': drawn without a decoration. ' };
+    const lost = { sky: ': drawn without its sky. ', decor: ': drawn without a decoration. ', stage: ': plays no creature for a condition. ',
+      tally: ': drawn without its tally. ', lectern: ': drawn without its lectern. ' };
     for (const f of st.faults || []) out.push([SCENE_NAMES[f.scene] || f.scene, has(lost, f.step) ? lost[f.step] + cap(f.reason) : ': drawn from code. ' + why(f)]);
     for (const f of (W.props || {}).faults || []) out.push([f.kind, ': drawn from code. ' + why(f)]);
     for (const f of (W.devices || {}).faults || []) out.push([f.kind, ': the base world\'s drawing, not ' + f.set + '\'s: ' + f.reason + '.']);
@@ -1765,20 +1767,24 @@
     keep.away = keep.away.filter((d, i) => keep.away.indexOf(d) === i).sort();
     return keep.away.length || Object.keys(keep.placed).length ? keep : null;
   }
+  /* The places of a scene this page fills: every one but the trophy places (format 1.9), which take
+     what is earned and fill by themselves (KW.world.useKeep). */
+  const openPlaces = places => (isObj(places) ? Object.fromEntries(Object.entries(places).filter(([, pl]) => pl.kind !== 'trophy')) : {});
   /* What a scene has for the item in hand: 'free', a free place takes it; 'full', one would but every
      place is taken; 'taken', one would, but it is taken and the free ones do not take it; 'none', no
-     place there takes it. fits(place) says whether a place takes the item. */
+     place there takes it. fits(place) says whether a place takes the item. A trophy place counts for
+     nothing here. */
   function decorRoom(places, lay, fits) {
-    const ids = Object.keys(places), takes = ids.filter(fits);
+    const ids = Object.keys(openPlaces(places)), takes = ids.filter(fits);
     return takes.some(p => !lay[p]) ? 'free' : !takes.length ? 'none' : ids.every(p => lay[p]) ? 'full' : 'taken';
   }
   /* The scenes the Decorate page steps through: those of names that placesOf(scene) gives places
-     for, the seven of the base world in the order battlement, camp, house, yard, cellar, smithy,
+     for, trophy places aside, the seven of the base world in the order battlement, camp, house, yard, cellar, smithy,
      court, then any other in the order given. */
   function decorScenes(names, placesOf) {
     const all = Array.isArray(names) ? names : [];
     const order = DECOR_ORDER.filter(s => all.includes(s)).concat(all.filter(s => !DECOR_ORDER.includes(s)));
-    return order.filter(s => { const p = placesOf(s); return isObj(p) && Object.keys(p).length > 0; });
+    return order.filter(s => Object.keys(openPlaces(placesOf(s))).length > 0);
   }
   /* A decor place's box on the grid, [x0, y0, x1, y1]: an item hangs from the middle of a hang
      place's top, and stands on the middle of any other's foot (pack.js, decorOrigin). */
@@ -1818,9 +1824,9 @@
   }
   /* ---- The Decorate page's words. dec is a compiled decoration ({ name, fits, box }). */
   /* How it goes up: 'hangs', 'stands' or 'hangs or stands'; an item that fits a surface or a floor
-     stands. */
+     stands, and a trophy hangs. */
   function decorKinds(fits) {
-    const f = Array.isArray(fits) ? fits : [], h = f.includes('hang'), s = f.includes('floor') || f.includes('surface');
+    const f = Array.isArray(fits) ? fits : [], h = f.some(KW.pack.hangs), s = f.includes('floor') || f.includes('surface');
     return h && s ? 'hangs or stands' : h ? 'hangs' : 'stands';
   }
   const sizeWords = (w, h) => w + ' wide, ' + h + ' tall';
@@ -1879,7 +1885,7 @@
   }
   api.screen = { DEVICE_KINDS, partKeys, changedParts, partLabel, valueName, chosenLine, deviceRows, devicesAfter, fallbackLines,
     slotOf, drawnValue, worldOfValue, roleLabels, grouped, changedLine, knightRows, patronRows, castRows, sceneRows, quietGroups, noFoeLine, hostsFoe,
-    DECOR_ORDER, TOUCH, LAYOUTS, TRAY, layoutOf, decorLayout, decorWhere, decorStores, decorate, decorSceneBack, decorRoom, decorScenes, placeBox, touchArea, snapPlace, trayPer, decorKinds, sceneTitle, decorLines, keepLines };
+    DECOR_ORDER, TOUCH, LAYOUTS, TRAY, layoutOf, decorLayout, decorWhere, decorStores, decorate, decorSceneBack, openPlaces, decorRoom, decorScenes, placeBox, touchArea, snapPlace, trayPer, decorKinds, sceneTitle, decorLines, keepLines };
 
   function mount(o) {
     const store = o.store, K = KW.knight, D = KW.draw, V = KW.view, P = KW.props, U = V.U;
@@ -1981,8 +1987,8 @@
       const k = KW.world && KW.world.keep, m = k && isObj(k.placed) && typeof name === 'string' ? k.placed[name] : null;
       return m ? '|d:' + Object.keys(m).map(p => p + '=' + m[p]).join(',') : '';
     };
-    /* What the tally shows, as text for a picture's key: '' with the realm off. */
-    const tallyKey = () => { const R = KW.world && KW.world.realm; return R && R.shown ? '|r:' + R.shown.total + ':' + R.shown.rate : ''; };
+    /* What the tally and the lectern show, as text for a picture's key: '' with the realm off. */
+    const tallyKey = () => { const R = KW.world && KW.world.realm; return R && R.shown ? '|r:' + R.shown.total + ':' + R.shown.rate + (R.met === null ? '' : '|b:' + R.met) : ''; };
     function scenePicture(name, helmetIndoors) {
       return picture('scene|' + name + placedKey(name) + tallyKey(), () => {
         const sc = KW.scenes[name], o2 = K.pose('idle', 2300);
@@ -2502,7 +2508,10 @@
       dc.hooks = null;
       if (hooks && scenes.includes(hooks.scene)) dc.scene = hooks.scene;
       if (!scenes.includes(dc.scene)) { const shown = KW.engine && KW.engine.scene ? KW.engine.scene() : ''; dc.scene = scenes.includes(shown) ? shown : scenes[0]; }
-      const scene = dc.scene, places = W.decorPlaces(scene), ids = Object.keys(places), title = sceneTitle(scene, store.catalogue()), lay = Object.assign({}, W.keep.placed[scene] || {});
+      // a trophy place has no button, and the trophies in it are drawn and stay as they are
+      const scene = dc.scene, inScene = W.decorPlaces(scene), places = openPlaces(inScene), ids = Object.keys(places), title = sceneTitle(scene, store.catalogue()), all = W.keep.placed[scene] || {};
+      const lay = {}, trophies = [];
+      for (const p of Object.keys(all)) if (has(places, p)) lay[p] = all[p]; else trophies.push({ d: all[p], pl: inScene[p] });
       const stores = W.keep.stores.filter(d => decOf(d)), at = d => ids.find(p => lay[p] === d) || null;
       // dp= chooses an item, as a tap would: one in the stores, or one up in this scene
       if (hooks && typeof hooks.pick === 'string') {
@@ -2581,7 +2590,7 @@
         tiles.appendChild(t); tileEls[d] = { t, c };
       }
       if (pages > 1) arrows.appendChild(arrow('▶', 'more', 'The next items', 1, dc.page === pages - 1));
-      dc.P = { scene, title, places, lay, btns, tiles: tileEls, tray, pic, cv, note, said, undoB, world: w.world, s, chip, stores: stores.length, helmet: r.values.display.helmet_indoors, fits: w.fits };
+      dc.P = { scene, title, places, lay, trophies, btns, tiles: tileEls, tray, pic, cv, note, said, undoB, world: w.world, s, chip, stores: stores.length, helmet: r.values.display.helmet_indoors, fits: w.fits };
       // dg= holds an item at a point of the grid, as a drag would: one up in this scene, lifted from
       // its place, or one in the stores; a point off the grid is off the scene
       if (hooks && isObj(hooks.drag)) {
@@ -2714,6 +2723,10 @@
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, V.HW, V.HH);
       c.drawImage(barePicture(P.scene, P.helmet), 0, 0);
       onGrid(c, () => {
+        for (const { d, pl } of P.trophies) {
+          const dec = decOf(d), o2 = dec && KW.pack.decorOrigin(dec, pl);
+          if (dec) try { drawItem(dec, o2[0], o2[1], t); } catch (e) { /* an item that throws is the scene's to report */ }
+        }
         for (const p of Object.keys(P.lay)) {
           const dec = decOf(P.lay[p]);
           if ((g && g.from === p) || !dec || !has(P.places, p)) continue;

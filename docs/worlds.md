@@ -11,8 +11,8 @@ which adds the patrol and the television; format 1.5, which adds the sky, the we
 light and the shadows; format 1.6, which draws decorations in a scene's decor places and adds
 a preset's `keep`; format 1.7, which adds the realm's part, prices and the money's name; format
 1.8, which adds the tally, where each scene shows the purse; and format 1.9, which adds creatures,
-stages, trophies and the lectern, all of them checked and none drawn yet. Format 1.0, the checks and signing, which hold for every pack, are in
-[packs.md](./packs.md).
+stages, trophies and the lectern. Format 1.0, the checks and signing, which hold for every pack, are
+in [packs.md](./packs.md).
 
 | Part | Section | Described in |
 |---|---|---|
@@ -26,14 +26,14 @@ stages, trophies and the lectern, all of them checked and none drawn yet. Format
 | the decorations a household places in the scenes, and those its world owns from the start | `decorations`, a scene's `decor`, a preset's `keep` | [below](#format-16), [packs.md](./packs.md#decorations) |
 | what the realm's shop sells and the money's name | a decoration's `price`, a word set's `currency` | [below](#format-17), [packs.md](./packs.md#the-realm-in-format-17) |
 | the tally, which shows the purse in each scene | a scene's `realm`, a prop set's `tally` | [below](#format-18), [scenes.md](./scenes.md#the-tally), [cast.md](./cast.md#the-tallys-drawing) |
-| creatures and what they do while a scene acts a condition, trophies, and the lectern (read and not drawn yet) | `cast`, a scene's `stages`, a decoration's `milestone`, a scene's `realm`, a prop set's `lectern` | [below](#format-19), [scenes.md](./scenes.md#stages), [packs.md](./packs.md#trophies-in-format-19) |
+| creatures and what they do while a scene acts a condition, trophies, and the lectern | `cast`, a scene's `stages`, a decoration's `milestone`, a scene's `realm`, a prop set's `lectern` | [below](#format-19), [scenes.md](./scenes.md#stages), [packs.md](./packs.md#trophies-in-format-19) |
 | the watcher's body, outfit and colours | `builds`, `items`, `swatches` | [packs.md](./packs.md) |
 
 The page ships one world, the medieval world, in its own pack, `kw.medieval`, beside the base pack
 that holds the knight. It is the base world: every part a page cannot find elsewhere comes from it.
 The medieval world's pack holds all seven scenes (the battlement, the camp, the yard, the cellar,
 the smithy, the house and the court), the devices as the prop set `props.medieval`, the cast (the
-three monarchs, the goblin, the fly and the mouser cat), the words, the overlay and the preset
+three monarchs, the goblin, the fly, the mouser cat and the five creatures of its stages), the words, the overlay and the preset
 `world.medieval` ([The medieval world's pack](#the-medieval-worlds-pack)). The page builds the
 quiet line and the events' captions from the parts the collector sends, in the world's words, and
 takes the colours and the font of the words over the scene from the world's overlay. Version
@@ -41,8 +41,10 @@ takes the colours and the font of the words over the scene from the world's over
 preset's `keep` (format 1.6), was signed on 15 December. Version 0.13.0, of format 1.7, adds the
 realm's ten priced decorations, the currency, crowns, and a counting corner in every scene; it
 was signed on 15 December. Version 0.14.0, of format 1.8, puts the tally in the corner's place and
-was signed on 16 December. Signed, it is drawn from by a deployed page and a `dev` page alike;
-unsigned, by a `dev` page alone.
+was signed on 16 December. Version 0.15.0, of format 1.9, adds the creatures, the stages they play,
+the thirteen trophies with their places in the house and the lectern, and awaits its signature.
+Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
+alone.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
 the wall through the settings: its scenes, cast, words, overlay, body, swatches and items, under
@@ -525,10 +527,10 @@ it as `realm: { still: { n, cost } }`.
 ## Format 1.9
 
 Format 1.9 adds what a world needs for creatures that come while a condition is acted, and for the
-record a household keeps of them. **The page reads and checks a pack of 1.9 and draws none of what
-1.9 adds.** No shipped pack uses it: the medieval world's is of 1.8. So a pack author can write to
-the format and have it checked, and the wall shows such a world as it would without these fields.
-What 1.9 adds:
+record a household keeps of them. The medieval world's pack is of 1.9, and the page draws all of it:
+how the creatures play is in [page.md](./page.md#the-creatures), which trophies hang and where in
+[world-loading.md](./world-loading.md#the-trophies), and when the lectern stands in
+[world-loading.md](./world-loading.md#the-tally). What 1.9 adds:
 
 - **The cast role `creature`**: a sprite, its feet and up to 12 poses
   ([cast.md](./cast.md#the-cast)). A preset names none.
@@ -788,8 +790,8 @@ preset is complete.
 
 ## The medieval world's pack
 
-`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 8]`,
-version 0.14.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
+`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 9]`,
+version 0.15.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
 `tools/pack-carrier.js` like the base pack's ([library.md](./library.md#carriers)), and `index.html`
 loads it after the base pack's. It holds:
 
@@ -804,7 +806,10 @@ loads it after the base pack's. It holds:
   sparks at the rope's end, which blink on a keyframe clock. Its `sky` gives the night's four
   bands, the stars, the stars that blink and the moon's place; its `light` the torch, the parapet
   and the merlons as casters; its `ground` the splashes' band, the merlons' and the walkway's ledges,
-  four puddles and the torch's smoke. Its places, spot, rounds (the stops of
+  four puddles and the torch's smoke. Its `stages` (format 1.9) are the siege troll at the keep's
+  gate during an attack, with the gate a creature of its own behind the same parapet and the
+  television put away, and the crow at the bell's cut rope while the WAN is down, by day and by
+  night. Its places, spot, rounds (the stops of
   the patrol), `tv` and `can` are the code scene's. It is quiet, hosts the flies, the crate, the feast and the foe, gives the foe
   the code scene's zone, left of the knight, and a wall, the merlons and the parapet between them,
   which the goblin climbs over, and gives the crate the stretch `[150, 384]`;
@@ -838,7 +843,9 @@ loads it after the base pack's. It holds:
   holds, in the code's order, the wall's bricks, the row of arches, the two shelves with what stands
   on them, their boards and their brackets, the piers, the cobwebs, the sconce, the flagstones and
   their seams, the two crate stacks and the barrel. Its one moving layer holds the sconce's light,
-  the flame and the mark where the devices are drawn. Its places, spot, rounds, `tv` (on a crate,
+  the flame and the mark where the devices are drawn. Its one stage, `disk_full`, is the rats, one
+  for each fifth the disk has come, at the shelves, the crates and along the front of the floor, with
+  a part for the cat. Its places, spot, rounds, `tv` (on a crate,
   never watched) and `can` are the code scene's, and it keeps the weapon away (`"weapon": "away"`)
   and the helmet on. Its `light`, `indoor`, is the sconce;
 - the scene `smithy`, the smithy of `web/js/scenes/smithy.js` written as data. Its one still layer
@@ -890,7 +897,9 @@ loads it after the base pack's. It holds:
   hosts the feast. Its `bed` is `{ "head": [-15, 262], "blanket": "blanket", "zeds": [150, 270] }`
   and its `screen` `{ "group": "tv" }`. Its `sky` is the window's four panes, the weather in them
   at a third of its size (`"scale": 0.32`), and its `light`, `indoor`, the hearth's fire, the
-  candle and the window, with the bed, the stool and the table as casters;
+  candle and the window, with the bed, the stool and the table as casters. Its one stage,
+  `container_unhealthy`, is the ghost, solid by day and lit from within by night. It gives the six
+  trophy places and the lectern beside its tally, below;
 - the scene `court`, the royal court of `web/js/scenes/court.js` written as data. Its one still
   layer holds, in the code's order, the wall's bricks, the pillars every 480 with their ledges and
   sconces (a tile), the two banners, the floor and its squares (three tiles, one for each row), the
@@ -916,6 +925,8 @@ loads it after the base pack's. It holds:
   fly that falls once it is swatted, below;
 - the cast member `pet.cat`, the mouser cat of `cat.js`: its two coats, `calico` and `ginger`, each
   pose of each naming a stamp, its spot in each scene, and the measures of its pounce, below;
+- the cast members `creature.rat`, `creature.ghost`, `creature.troll`, `creature.gate` and
+  `creature.crow`, drawn for the stages as data alone, below ([The creatures](#the-creatures));
 - twenty-two stamps for the cat, `cat.<coat>.<pose>`, each pose of each coat as pix shapes in runs,
   written by `tools/cat-stamps.js` from the code's drawing, below ([The cast](./cast.md#the-cast-on-the-page));
 - four stamps, `sconce`, `barrel`, `barrel.tall` and `peg`: the props `sconceHD` and `barrelHD` of
@@ -937,8 +948,10 @@ loads it after the base pack's. It holds:
   `vt323`, below;
 - one palette entry, `house.screen`, the television's first colour, which the house's palette track
   changes every 400 ms, and the palette set `decor`, whose `glass` (`#ffc95a`) and `flame`
-  (`#ffd75e`) the lantern's and the candlestick's keyframes drive;
-- eight decorations, the starter set, below ([The decorations](#the-decorations));
+  (`#ffd75e`) the lantern's and the candlestick's keyframes drive, and the palette set `bestiary`,
+  the gradients the creatures, the trophies and the lectern share;
+- eight decorations, the starter set, and the realm's ten, below ([The decorations](#the-decorations));
+- thirteen trophies, one for each milestone, below ([The trophies](#the-trophies));
 - the preset `world.medieval`, the medieval world whole: the base pack's Classic build and its
   default outfit, the quiet scenes `battlement`, `camp`, `house`, `yard` and `smithy`, the scene of each
   condition that has one (none for `streaming`, format 1.4), `patron.a`, `foe.goblin`, `critter.fly` and `pet.cat`, `props.medieval`, `overlay.phosphor`,
@@ -1009,9 +1022,10 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 457 143 bytes unsigned, against the 1 MiB a
+court counts none of them. The whole file weighs 669 110 bytes unsigned, 0.64 of the 1 MiB a
 pack may; the cat's stamps are 106 KB of it, the lamps' 15 KB and the starter set's decorations
-26 KB, and the ten priced decorations and the tally add 36 KB. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
+26 KB, and the ten priced decorations and the tally add 36 KB. What format 1.9 adds is 212 KB, the
+five creatures the most of it. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each
 frame and 1 for what falls, against a limit of 200 for each. The cat's poses cost from 621 fills
 (calico, resting) to 1 263 (ginger, the pounce), against a limit of 8 000 for each, and its stamps
@@ -1073,16 +1087,17 @@ the decor places, the devices, the television and every weapon and shield at res
 | yard | 340, 220 | the curtain wall above the torch, clear of its flame |
 | cellar | 330, 274 | the wall between the two shelves |
 | smithy | 312, 272 | the wall under the tool rail |
-| house | 750, 248 | the wall over the side table, above the television's aerials |
+| house | 496, 172 | the beam, over the post left of the sword |
 | court | 145, 295 | the wall between the left pillar and the left banner |
 
 In the court the bare wall between the pillar and the banner is barely wider than the slate, which
 fills it. An owl that hangs from the first bracket when a camera is gone covers the nail there and
 part of the cords, and stops two pixels above the frame. The steam of the pie below rises over the
 foot of the slate, and the question mark of a pie gone covers the edge of the frame under the rate.
+In the house the question mark of a machine gone reaches the foot of the frame.
 `tests/web/decor-places.test.js` holds each tally to its wall.
 
-The scenes' decor places, eleven in all:
+The scenes' decor places for what is bought or owned from the start, eleven in all:
 
 | Scene | Place | Kind | x, y | w by h | Where |
 |---|---|---|---|---|---|
@@ -1110,22 +1125,94 @@ battlement, the horn in the camp, the banner in the yard, the shield in the hous
 the smithy. The candlestick, the cask and the wall hanging start in the stores, and the cellar and
 the court start bare, since they show only during an alert.
 
-With its places' reserve ([The reserve](#the-reserve)) and its tally's
-([The tally's reserve](#the-tallys-reserve)) each scene comes to:
+With its places' reserve ([The reserve](#the-reserve)), its tally's
+([The tally's reserve](#the-tallys-reserve)), the lectern's and its stages' players
+([What a scene of 1.9 keeps room for](#what-a-scene-of-19-keeps-room-for)) each scene comes to:
 
 | Scene | Places | Still layers, the weather's and the reserves | One frame, the weather's and the reserves | Left in a frame |
 |---|---|---|---|---|
-| battlement | 1 | 570 shapes, 23 953 fills | 22 shapes, 13 901 fills | 2 099 |
+| battlement | 1 | 570 shapes, 23 953 fills | 25 shapes, 13 901 fills | 2 099 |
 | camp | 2 | 348 shapes, 63 423 fills | 39 shapes, 14 682 fills | 1 318 |
 | yard | 2 | 589 shapes, 35 433 fills | 76 shapes, 14 812 fills | 1 188 |
-| house | 1 | 586 shapes, 84 295 fills | 68 shapes, 4 020 fills | 11 980 |
+| house | 1, and 6 for trophies | 1 034 shapes, 134 295 fills | 69 shapes, 4 020 fills | 11 980 |
 | smithy | 1 | 567 shapes, 28 432 fills | 70 shapes, 2 453 fills | 13 547 |
-| cellar | 2 | 732 shapes, 97 901 fills | 35 shapes, 920 fills | 15 080 |
+| cellar | 2 | 732 shapes, 97 901 fills | 40 shapes, 920 fills | 15 080 |
 | court | 2 | 705 shapes, 71 875 fills | 51 shapes, 1 704 fills | 14 296 |
 
 against the limits of 2 000 shapes and 200 000 fills for the still layers and 400 shapes and 16 000
 fills for a frame. The yard's frame is the closest: it has room for two more places, and with a
-fifth it would cost 16 012 fills.
+fifth it would cost 16 012 fills. The house's still layers are the fullest, at 1 034 of 2 000 shapes
+and 134 295 of 200 000 fills.
+
+### The creatures
+
+Five members of the cast have the role `creature`, and play only in the scenes' stages. They are
+drawn from pack data alone, with no copy in code, in the goblin's 3 pixel outline and banded shading
+with the light from the left. None is gory or frightening.
+
+| Id | What it is | Sprite | Feet | Poses | Dearest pose | Where |
+|---|---|---|---|---|---|---|
+| `creature.rat` | a grey rat with pink ears and a long tail | 112 by 66 | 46, 60 | 6 | 857 fills | the cellar, `disk_full` |
+| `creature.ghost` | a pink-cheeked ghost dragging a small crate on a chain | 150 by 118 | 60, 104 | 5 | 1 401 | the house, `container_unhealthy` |
+| `creature.troll` | a troll with orange hair and a club, outside the gate | 200 by 256 | 92, 248 | 6 | 4 365 | the battlement, `attack` |
+| `creature.gate` | an oak gate, as wide as the gap between two merlons | 120 by 132 | 60, 126 | 4 | 787 | the battlement, `attack` |
+| `creature.crow` | a blue-grey crow, light enough to show against the night | 148 by 120 | 56, 72 | 8 | 2 145 | the battlement, `wan_down` |
+
+against a limit of 8 000 fills for each pose. Each is painted once to a canvas of its own and drawn
+from it, so in a frame a creature is one shape and one blit, and the ghost, which has a glow at night,
+one glow and one blit more.
+
+The stages:
+
+- **The rats**, one for each fifth. The first runs in from the right along the near floor. The
+  second climbs to the crate under the cat's shelf and the third to the crates at the left, the
+  fourth runs in from the left to the gap beside the flask, and the fifth comes up among the jars on
+  the upper shelf. Each nibbles or sniffs on a loop of its own, of 8 to 16 seconds. The cat lifts its
+  head as the first comes, watches it once in sixteen seconds, and sits up when they leave. It never
+  hunts them, since a disk may stay full for days.
+- **The ghost** fades in over the stool, drifts, sighs and tugs at its crate, fades away and pops
+  back, every 20 seconds. It has a faint glow by night, and by day none and 88 per cent of its ink.
+- **The troll** comes up outside the gate, which rises with it in the gap at the left of the parapet.
+  It strikes three times in three seconds, puffs, looks at the gate, and starts again every 8 seconds.
+  When the attack is over it sulks and sinks, and the gate goes down after it. The television is put
+  away meanwhile, since its place is in front of the gate; the badge goes on counting the streams.
+- **The crow** flies in from the right and clings to the cut end of the bell's rope. By day it pecks,
+  tugs and looks at the knight every 9 seconds; by night it does so once in 18 and sleeps most of the
+  rest.
+
+### The trophies
+
+Thirteen decorations with a `milestone`, one for each in `collector/realm/bestiary.py`. Each is 32 by
+40, hangs from a nail, has no moving part, and is earned and never bought.
+
+| Id | Name | Shapes | Cost |
+|---|---|---|---|
+| `trophy.goblin.1` | Goblin's pot | 13 | 237 |
+| `trophy.stream.1` | Player's mask | 18 | 458 |
+| `trophy.rats.1` | Nibbled cheese | 16 | 167 |
+| `trophy.watch.100` | Watcher's eye | 12 | 209 |
+| `trophy.ghost.1` | Ghost's sheet | 17 | 252 |
+| `trophy.calm.month` | Quiet sun | 25 | 234 |
+| `trophy.goblin.100` | Golden goblin | 20 | 328 |
+| `trophy.troll.1` | Troll's club | 17 | 326 |
+| `trophy.crates.1000` | Gilded crate | 21 | 302 |
+| `trophy.crow.1` | Crow's feather | 17 | 217 |
+| `trophy.backups.500` | Sealed roll | 17 | 291 |
+| `trophy.flies.1m` | Framed fly | 18 | 265 |
+| `trophy.backups.year` | Laurel and key | 51 | 625 |
+
+The house has the six places they hang in, round the weapon on its pegs, each 32 by 40: `trophy1` to
+`trophy3` along the beam at x 699, 738 and 777, y 152, and `trophy4` to `trophy6` on the wall under the
+weapon at x 706, 742 and 778, y 260. They are clear of every weapon and shield at rest, but for the
+foot of a peg that reaches behind the cord of one trophy. The beam's three are
+higher than any other hang place, from 152, so the line under the headline touches them at the
+largest headline (`hs=l`) and clears them at the default.
+
+### The lectern in the house
+
+The lectern's foot is at 823, 598, between the rug and the cat's place by the hearth: a carved post
+with an open book. Each creature met adds a page, with its picture on the open spread and a ribbon in
+its colour. The stand with the fullest of the seven books costs 674 fills.
 
 The pack is signed with `kw1` by a signing run, as the base pack is
 ([development.md](./development.md#signing-the-packs)): version 0.1.0, which held the cellar alone,
@@ -1153,7 +1240,10 @@ the currency, every scene's counting corner and the prop set's ledger and coffer
 15 December. Version 0.14.0, of format `[1, 8]`, takes the corner and its drawings out, adds every
 scene's tally and the prop set's drawing of it, moves the decor places to bare walls, takes the
 nail's dot off the mounted decorations, sets the crown on its shelf and shortens the cellar's right
-cobweb; it was signed on 16 December. A
+cobweb; it was signed on 16 December. Version 0.15.0, of format `[1, 9]`, adds the five creatures,
+the stages of the battlement, the cellar and the house, the thirteen trophies with their six places,
+the lectern and the palette set `bestiary`, and moves the house's tally from the wall over the side
+table, where the trophies now hang, to the beam left of the weapon. It awaits its signature. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s

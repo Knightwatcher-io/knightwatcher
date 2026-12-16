@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 445 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 471 shots of the main set, with time frozen by the address's `t=`, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ outside the clock; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -462,6 +462,35 @@ The twenty realm shots are missing from the reference, being new. The nine `sett
 shots differ, since the demo's bought items stay in the stores with the realm off, and nothing else
 does but what the reference's version names.
 
+### The creatures
+
+The 26 `bestiary-` shots, before the settings screen's shots of the realm, show the creatures, the
+trophies and the lectern ([page.md](./page.md#the-creatures)). With `t=` a stage stands at the first
+moment of its loop, and `cp=` names any other:
+
+- `bestiary-rats-1`, `-3` and `-5`: the cellar with the disk full and as many rats (`rl=`), the last
+  with every device place full, 3 shots;
+- `bestiary-ghost-day` and `-night`, and `bestiary-crow-day` and `-night`: each by its two stages, 4
+  shots;
+- `bestiary-troll` by day, `bestiary-troll-bang` with the club on the gate, and
+  `bestiary-troll-streams` with the television put away, 3 shots;
+- `bestiary-on-` and `bestiary-off-` `rats`, `ghost`, `troll` and `crow`: one moment of each way on and
+  each way off, 8 shots;
+- `bestiary-wide-rats` and `-crow`: the first moment of the two ways on that begin at the screen's
+  edge, at 1400 by 600, where nothing of either creature may show, 2 shots;
+- `bestiary-wall-1` and `-6`: the house with one trophy and one creature met, and with six of each, 2
+  shots;
+- `bestiary-lectern-0`, `-3` and `-6`: the lectern by the creatures met, the middle one by day, 3
+  shots;
+- `bestiary-realm-off`: the trophies without the tally and the lectern, 1 shot.
+
+`tools/shots.sh take DIR 'bestiary-*'` takes these alone. Against a reference from before the
+creatures they are missing. Every other shot of the house, the battlement in an attack or with the WAN
+down, and the cellar with the disk full differs from such a reference, since the demo's realm has
+creatures met and trophies earned and those conditions have stages, and so does each shot of the
+settings screen that shows one of those scenes or names the pack's version. `HASH_EXTRA='&rp=off'`
+does not take the trophies or the creatures out.
+
 Headless Chromium paints few animation frames, and how many depends on how busy the machine is.
 Freeze time with `t=` for screenshots, and never make the first frame wait on elapsed time or fade
 in. With time frozen the events and the swat start before the first frame and nothing advances from
@@ -473,11 +502,10 @@ hundred pixels on the ground under the headline, so a difference there alone is 
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.14.0 are both signed. A
-page of either kind refuses a pack whose signature fails, so a pack changed after signing draws
-the medieval world from code, with no decorations and no tally, until its next signing
-run. To shoot a changed pack before it is signed, copy `web/` outside the
-repository, take the signature off the copy's medieval pack with
+from code otherwise: today the base pack 1.6.0 is signed, and the medieval world's pack 0.15.0 awaits
+its signature. A page of either kind refuses a pack whose signature fails, so a pack changed after
+signing draws the medieval world from code, with no decorations and no tally, until its next signing
+run. To shoot a changed pack before it is signed, copy `web/` outside the repository, take the signature off the copy's medieval pack with
 `node tools/sign-pack.js --unsign <copy>/packs/medieval.pack.json`, which writes its carrier
 again, and take the set with `PAGE=<copy>/index.html`.
 `shots.sh` shoots only from disk, so to look at a deployed copy and its downloaded packs, serve it

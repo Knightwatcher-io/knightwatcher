@@ -50,7 +50,9 @@
      once, with the pet's spots and the measures of its pounce;
    - a scene's decor places (format 1.6), and in them the decorations the layout in use places,
      their still parts painted with the backdrop and their moving parts drawn with the scene's
-     (Decorations, below).
+     (Decorations, below), the trophies earned among them;
+   - a scene's stages (format 1.9) and the creatures that play them, which stages.js plays, and the
+     lectern beside the tally (The tally, below).
    A scene that needs more adds its rows to these tables. */
 (function (KW) {
   'use strict';
@@ -949,8 +951,11 @@
     if (skyPart) sc.sky = skyPart;
     if (lightPart) sc.light = lightPart;
     if (groundPart) sc.ground = groundPart;
-    // the tally (format 1.8), under the decorations: a counting corner of 1.7 is read and not drawn
-    if (pack.format[1] >= 8 && has(v, 'realm')) hangTally(sc, pack.id === MEDIEVAL ? id : pack.id + '/' + id, v.realm.tally);
+    // the stages its conditions play (format 1.9), which stages.js plays
+    if (pack.format[1] >= 9 && has(v, 'stages')) sc.stages = stagesOf(pack, id, v.stages);
+    // the tally (format 1.8) and the lectern (1.9), under the decorations: a counting corner of 1.7 is
+    // read and not drawn
+    if (pack.format[1] >= 8 && has(v, 'realm')) hangTally(sc, pack.id === MEDIEVAL ? id : pack.id + '/' + id, v.realm);
     // the decor places (format 1.6), and what the layout in use places in them
     if (pack.format[1] >= 6 && has(v, 'decor')) decorate(sc, pack.id === MEDIEVAL ? id : pack.id + '/' + id, v.decor);
     return sc;
@@ -1286,7 +1291,68 @@
     return Object.freeze({ name: v.name, coats: freeze(names), poses: freeze(POSES.slice()), size: freeze([w, h]), anchor: freeze([ax, ay]), pose,
       spots: freeze(spots), paw: freeze([v.paw[0], v.paw[1]]), take: v.take, land: v.land, lift: v.lift, from: pack.id + '#' + (++compiles) });
   }
-  const CAST_COMPILERS = { critter: compileCritter, foe: compileFoe, patron: compilePatron, pet: compilePet };
+  /* A creature (format 1.9) compiles to { pose, poses, anchor, size, name, from }: pose(name) is a
+     canvas of sprite.size with the pose painted once, its feet at sprite.feet (anchor), as a foe's
+     is, the first time it is asked for. Its shapes are compiled then too, so a pose this engine
+     cannot build takes off the stage that asks for it and leaves the scene as it is. The engine has
+     no creature of its own: a scene's stages name theirs (stagesOf), and stages.js moves them. */
+  function compileCreature(pack, id, v) {
+    const path = 'cast.' + id, [w, h] = v.sprite.size, [ax, ay] = v.sprite.feet, cache = {};
+    function pose(name) {
+      if (!cache[name]) {
+        if (!has(v.poses, name)) throw new Error(path + ': has no pose ' + quote(name));
+        const env = placedEnv(pack, 'the cast'), pp = at(at(path, 'poses'), name), list = v.poses[name].map((s, i) => shape(s, idx(pp, i), env));
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        const was = D.getCtx(), E = named(0, null);
+        D.setCtx(cv.getContext('2d'));
+        try { for (const c of list) drawShape(c, E, ax, ay); } finally { D.setCtx(was); }
+        cache[name] = cv;
+      }
+      return cache[name];
+    }
+    return Object.freeze({ pose, poses: Object.freeze(Object.keys(v.poses)), anchor: Object.freeze([ax, ay]), size: Object.freeze([w, h]), name: v.name, from: pack.id + '#' + (++compiles) });
+  }
+  /* The stages of the scene id of the loaded pack, by condition, as stages.js plays them:
+     { key, scene, cond, tv, players, pet }. tv is false where the scene's television is put away.
+     A player is { who, min, when, front, behind, bob, glow, on, loop, off, creature }, min 1 and
+     when '' where the pack gives none, with its creature compiled, each shared by the pack's
+     stages. A key is { ms, x, y, pose, flip, alpha }: x a number, or [edge, c] from the screen's
+     edge L or R, which moves with the screen, and pose [name] or [a, b, ms]. The pet's part is
+     { on, loop, off } of keys [ms, pose]. A stage that threw while drawing in this version of the
+     pack is left out. */
+  const creatures = new WeakMap();
+  function stagesOf(pack, id, stages) {
+    if (!creatures.has(pack)) creatures.set(pack, {});
+    const made = creatures.get(pack), out = {}, env = placedEnv(pack, 'the cast');
+    const keyOf = k => { const o = k[4] || {}, x = k[1]; return { ms: k[0], x: isObj(x) ? [has(x, 'L') ? 'L' : 'R', x.c] : x, y: k[2], pose: Array.isArray(k[3]) ? k[3].slice() : [k[3]], flip: o.flip === true, alpha: has(o, 'alpha') ? o.alpha : 1 }; };
+    for (const cond of Object.keys(stages)) {
+      const g = stages[cond], path = at('scenes.' + id + '.stages', cond), key = threwKey(pack, 'stage:' + id + '/' + cond);
+      if (threw.has(key)) continue;
+      const players = g.players.map((p, i) => {
+        if (!made[p.who]) made[p.who] = compileCreature(pack, p.who, pack.data.cast[p.who]);
+        const q = { who: p.who, min: p.min || 1, when: p.when || '', front: p.front === true, behind: p.behind ? p.behind.map(b => b.slice()) : null, bob: p.bob ? p.bob.slice() : null,
+          glow: p.glow ? { dx: p.glow[0], dy: p.glow[1], r: p.glow[2], c: colour(p.glow[3], at(idx(at(path, 'players'), i), 'glow'), env), a: p.glow[4] } : null,
+          on: p.on.map(keyOf), loop: { period: p.loop.period, keys: p.loop.keys.map(keyOf) }, off: p.off.map(keyOf), creature: made[p.who] };
+        return freeze(q);
+      });
+      const pet = g.pet ? { on: g.pet.on, loop: g.pet.loop, off: g.pet.off } : null;
+      out[cond] = Object.freeze({ key, scene: pack.id === MEDIEVAL ? id : pack.id + '/' + id, cond, tv: g.tv !== false, players: Object.freeze(players), pet: pet && freeze(JSON.parse(JSON.stringify(pet))) });
+    }
+    return Object.freeze(out);
+  }
+  /* A stage threw while it was drawn (stages.js): it is not played from then on, in this version of
+     the pack, and the scene goes on without it. The fault goes into the status with step 'stage', and
+     a line to the console. */
+  function stageFell(stage, e) {
+    if (threw.has(stage.key)) return;
+    const msg = cutTo(message(e), 120), what = 'the stage of ' + stage.cond + ' in the scene ' + stage.scene;
+    threw.set(stage.key, msg);
+    if (api.status) api.status.faults.push({ scene: stage.scene, stage: stage.cond, reason: what + ' threw while drawing: ' + msg, step: 'stage' });
+    const ln = 'knightwatcher: ' + what + ' is not played: it threw while drawing: ' + msg;
+    if (api.status) api.status.note = ln;
+    say('warn', ln);
+  }
+  const CAST_COMPILERS = { critter: compileCritter, foe: compileFoe, patron: compilePatron, pet: compilePet, creature: compileCreature };
   /* The member id of the loaded pack's cast, compiled. Throws when it names something this engine
      does not build. */
   function compileMember(pack, id) {
@@ -1510,6 +1576,8 @@
     // the tally's drawing, from the same set, or the base world's where it gives none
     const board = tallyOf(most);
     tallyArt = board.art || tallyOf(BASE).art;
+    const desk = lecternOf(most);
+    lecternArt = desk.art || lecternOf(BASE).art;
     publish();
     return st;
   }
@@ -1796,7 +1864,7 @@
     restore(); restoreKinds(); restoreCast(); medieval = null; others.clear(); built.clear(); otherWords.clear(); otherOverlays.clear(); wordKeys.clear();
     gen++; api.changes++; wordsKey = null;
     // nothing placed until useKeep() says what is, and every decoration drawn again
-    placedIn.clear(); fallen.clear(); layoutKey = ''; api.keep = null; tallyArt = null; tallyFallen = '';
+    placedIn.clear(); fallen.clear(); layoutKey = ''; api.keep = null; tallyArt = null; tallyFallen = ''; lecternArt = null; lecternFallen = '';
     const status = api.status = { source: 'code', pack: null, refused: null, scenes: {}, faults: [], note: '' };
     const props = api.props = { source: 'code', set: null, kinds: {}, faults: [] };
     // the television: whether the base world's is the medieval prop set's or the code's, and why
@@ -2194,6 +2262,50 @@
     const w = medieval && isObj(medieval.data.worlds) ? medieval.data.worlds[BASE_WORLD] : null;
     return { world: BASE, pack: medieval, keep: isObj(w) && isObj(w.keep) ? w.keep : null };
   }
+  /* The milestone a decoration is the trophy of (format 1.9), or '' for any other decoration. */
+  const milestoneOf = d => { const dec = decorationOf(d); return dec && typeof dec.milestone === 'string' ? dec.milestone : ''; };
+  /* The long name of the trophy of the milestone id: that of the pack of the world in use, or of the
+     world world where it is given, else kw.medieval's, else null. */
+  function trophyOf(id, world) {
+    const pack = keepOf(world === undefined ? (api.keep ? api.keep.world : BASE) : world).pack;
+    for (const p of pack === medieval ? [medieval] : [pack, medieval]) {
+      if (!p || !isObj(p.decorations)) continue;
+      for (const d of Object.keys(p.decorations)) if (p.decorations[d].milestone === id && Array.isArray(p.decorations[d].still)) return p.id + '/' + d;
+    }
+    return null;
+  }
+  /* The trophy places of a world's own scenes, which at most one scene of a pack has: { scene, places },
+     places their ids in the scene's order, or null. */
+  function trophyPlaces(w) {
+    const scenes = w.pack && isObj(w.pack.data.scenes) ? Object.keys(w.pack.data.scenes) : [];
+    for (const s of scenes) {
+      const scene = w.pack.id === MEDIEVAL ? s : w.pack.id + '/' + s, pl = decorPlaces(scene), ids = pl ? Object.keys(pl).filter(p => pl[p].kind === 'trophy') : [];
+      if (ids.length) return { scene, places: ids };
+    }
+    return null;
+  }
+  /* Which trophies hang by themselves, and where: { <place>: <long name> }. list is the trophies
+     earned, oldest first, each { id, long } (long null for one nothing draws), places { scene,
+     places } as trophyPlaces gives them or null, and entry the owner's placements that stand,
+     { placed, away }. The first trophy earned goes to the first place, the second to the second, and
+     so on, while that place is free; any other goes to the first free place, and with none free to the
+     stores. One the owner placed anywhere or put away is passed over, whichever pack's drawing of it
+     the entry names. So a trophy's place follows from those earned before it and from the entry, and a
+     new one moves none. */
+  function trophiesHung(list, places, entry) {
+    const out = {}, e = isObj(entry) ? entry : {}, placed = isObj(e.placed) ? e.placed : {}, theirs = new Set();
+    const mark = d => { theirs.add(d); const m = milestoneOf(d); if (m) theirs.add('#' + m); };
+    for (const s of Object.keys(placed)) if (isObj(placed[s])) for (const p of Object.keys(placed[s])) mark(placed[s][p]);
+    for (const d of Array.isArray(e.away) ? e.away : []) mark(d);
+    if (!places) return out;
+    const here = isObj(placed[places.scene]) ? placed[places.scene] : {}, free = p => !has(here, p) && !has(out, p);
+    list.forEach((t, i) => {
+      if (!t.long || theirs.has(t.long) || theirs.has('#' + t.id)) return;
+      const own = places.places[i], p = own !== undefined && free(own) ? own : places.places.find(free);
+      if (p !== undefined) out[p] = t.long;
+    });
+    return out;
+  }
   /* Puts in use the layout of the world world ('medieval' or a preset's long name), from entry, that
      world's entry of the shared keep, { placed, away }, or null, and realm, the realm the collector
      keeps ({ on, owned, open, knight }, state.json's realm section) or null for none. A realm that
@@ -2208,6 +2320,12 @@
      world's default (its preset's keep.layout), but a decoration placed already or named in away.
      With only true, as the address's dc= asks, the owner's and the knight's are the whole layout,
      with no default under them, and the owner may place a decoration in more than one place.
+     A trophy (format 1.9) is owned once its milestone is in realm.trophies, with the realm on or
+     off. The owner may place or put away one as any decoration; the rest hang in the world's trophy
+     places (trophiesHung), after the knight's placements and before the world's default. KW.world.keep
+     gives them apart, in trophies: { scene, hung, stores }, the scene that has the places or null,
+     what hangs in them by place, and the long names of those earned that hang nowhere, newest first;
+     stores itself lists none.
      Returns whether what is drawn changed: each scene's key says so to the engine, which paints its
      backdrop again. */
   function useKeep(world, entry, only, realmNow) {
@@ -2217,6 +2335,8 @@
     const r = isObj(realmNow) ? realmNow : null;
     const bought = !r ? [] : r.on !== false && r.open === true ? priced() : Array.isArray(r.owned) ? r.owned.filter((d, i, a) => typeof d === 'string' && a.indexOf(d) === i) : [];
     for (const d of bought) owned.add(d);
+    const won = (r && Array.isArray(r.trophies) ? r.trophies : []).filter((m, i, a) => isObj(m) && typeof m.id === 'string' && a.findIndex(n => isObj(n) && n.id === m.id) === i)
+      .map(m => ({ id: m.id, long: trophyOf(m.id, w.world) })), earned = new Set(won.map(m => m.id));
     const placed = {}, ignored = [], used = new Set();
     const reason = (scene, place, d) => {
       if (typeof scene !== 'string' || !has(KW.scenes, scene) || scene.indexOf(MEDIEVAL + '/') === 0) return 'no such scene';
@@ -2224,7 +2344,8 @@
       if (!pl || !has(pl, place)) return 'the scene has no such place';
       const dec = decorationOf(d);
       if (!dec) return 'no pack the page has loaded gives it';
-      if (!owned.has(d)) return 'the world does not own it';
+      const m = milestoneOf(d);
+      if (m ? !earned.has(m) : !owned.has(d)) return m ? 'it is not earned' : 'the world does not own it';
       return KW.pack.fitsPlace(dec, pl[place]) ? '' : 'it does not fit the place';
     };
     const put = (scene, place, d) => { (placed[scene] = placed[scene] || {})[place] = d; used.add(d); };
@@ -2251,6 +2372,12 @@
           || (used.has(d) ? 'it is placed already' : '');
         if (why) ignored.push({ scene, place, decoration: d, reason: why, by: 'knight' }); else { put(scene, place, d); knight.push({ scene, place, decoration: d }); }
       }
+    }
+    // the trophies that hang by themselves, in the places the owner left free
+    const wall = trophyPlaces(w);
+    if (!all && wall) {
+      const hung = trophiesHung(won, wall, { placed, away: given ? given.away : null });
+      for (const place of Object.keys(hung)) if (!reason(wall.scene, place, hung[place])) put(wall.scene, place, hung[place]);
     }
     // the world's default, in each place still empty
     if (!all && w.keep && isObj(w.keep.layout)) {
@@ -2281,7 +2408,10 @@
     layoutKey = key;
     // the stores: what is bought, newest first, then what the world gives, in its order
     const stores = bought.slice().reverse().filter(d => !free.includes(d) && decorationOf(d)).concat(free).filter(d => !used.has(d));
-    api.keep = { world: w.world, free, placed, knight, stores, ignored };
+    const upAs = new Set(Array.from(used).map(milestoneOf)), onWall = {};
+    if (wall) for (const p of wall.places) if (placed[wall.scene] && has(placed[wall.scene], p)) onWall[p] = placed[wall.scene][p];
+    const trophies = { scene: wall ? wall.scene : null, hung: onWall, stores: won.filter(m => m.long && !upAs.has(m.id)).map(m => m.long).reverse() };
+    api.keep = { world: w.world, free, placed, knight, stores, ignored, trophies };
     return changed;
   }
   /* The long name of every decoration for sale (format 1.7) in the packs the page has loaded, the
@@ -2302,7 +2432,7 @@
     try { return fn(); } finally { bare = was; }
   }
 
-  /* ---- The tally ------------------------------------------------------------------------------
+  /* ---- The tally and the lectern --------------------------------------------------------------
      A scene of format 1.8 may give its tally's nail, realm { tally: { x, y } }, the top middle of
      the tally's box on the grid (docs/scenes.md, The tally). There the engine hangs a small board, in
      a box of 84 by 54, with the purse written on it and the hourly rate under it. The board's drawing
@@ -2320,13 +2450,22 @@
 
      The figures change at most once in TALLY_EVERY, so that the backdrop is not painted again at
      every poll, and hold while a warning or a critical condition shows (lv 3 or more), catching up
-     after it. A frozen shot (t=) shows them at once. */
+     after it. A frozen shot (t=) shows them at once.
+
+     A scene of format 1.9 may give the lectern's foot beside the nail, realm.lectern (docs/scenes.md,
+     The lectern): a stand with a book that fills as the household meets the creatures, in a box of
+     54 by 100 on the foot. Its drawing is the same prop set's lectern, or the base world's where that
+     set gives none: the stand, and over it the book for the number met. It is furniture: it is painted
+     into the backdrop as the tally is, just before it, and the scene's key then gains '|b:', the
+     number met and the drawing's origin. It stands while the realm is on and the state gives a
+     bestiary (useRealm's met). */
   const BOARD = KW.pack.TALLY.box, TALLY_EVERY = 60000;
   const FIG = Object.freeze({ k: 2, top: 15, gap: 4, total: '#c3c9d3', rate: '#9aa1ad' });
-  let tallyArt = null, tallyFallen = '';
+  let tallyArt = null, tallyFallen = '', lecternArt = null, lecternFallen = '';
+  const DESK = KW.pack.LECTERN.box, BOOKS = KW.pack.LECTERN.books;
   // latest is the figures last given, shown those on the board, last when they changed, null until
   // the first frame after they came on, and t the last frame's time
-  const realm = { on: false, shown: null, latest: null, last: null, t: -Infinity };
+  const realm = { on: false, shown: null, latest: null, last: null, t: -Infinity, met: null };
   /* The tally's drawing of the prop set name: { art, why }, art { shapes, from } or null with why
      saying why the set gives none. */
   function tallyOf(name) {
@@ -2344,26 +2483,49 @@
     const b = built.get(key);
     return b instanceof Error ? { art: null, why: b.message } : { art: b, why: '' };
   }
+  /* The lectern's drawing of the prop set name, as tallyOf gives the tally's: art { stand, books,
+     from }, books by the number of creatures met. */
+  function lecternOf(name) {
+    const s = setOf(name);
+    if (!s) return { art: null, why: 'the prop set ' + name + ' is not loaded' };
+    const v = s.pack.data.props[s.set];
+    if (!isObj(v.lectern)) return { art: null, why: 'the prop set ' + name + ' gives no lectern' };
+    const key = s.pack.id + '/' + s.set + '|lectern';
+    if (!built.has(key)) {
+      try {
+        const env = placedEnv(s.pack, 'a prop'), p = at('props.' + s.set, 'lectern'), list = (l, q) => freeze(l.map((t, i) => shape(t, idx(q, i), env)));
+        built.set(key, Object.freeze({ from: s.pack.id + '/' + s.set, stand: list(v.lectern.stand, at(p, 'stand')), books: Object.freeze(v.lectern.books.map((l, i) => list(l, idx(at(p, 'books'), i)))) }));
+      } catch (e) { built.set(key, new Error(message(e))); }
+    }
+    const b = built.get(key);
+    return b instanceof Error ? { art: null, why: b.message } : { art: b, why: '' };
+  }
   /* The figures as the tally shows them now, with the drawing's origin. */
   const shownKey = () => (realm.on && tallyArt ? '|r:' + realm.shown.total + ':' + realm.shown.rate + ':' + tallyArt.from : '');
-  /* Puts the realm r in use: null, or the realm off, for none; otherwise { total, rate }, the two
-     figures as the tally writes them (KW.state.tallyCount and state.json's realm.ledger.rate). The
-     first figures show at once and later ones when tallyTick finds them due. Returns whether what the
-     tally shows changed. */
+  /* The lectern's part of the key: how many creatures are met, with the drawing's origin. */
+  const deskUp = () => realm.on && realm.met !== null && lecternArt !== null;
+  const deskKey = () => (deskUp() ? '|b:' + realm.met + ':' + lecternArt.from : '');
+  /* Puts the realm r in use: null, or the realm off, for none; otherwise { total, rate, met }, the two
+     figures as the tally writes them (KW.state.tallyCount and state.json's realm.ledger.rate) and how
+     many creatures the household has met, or null, or nothing, for a state without a bestiary. The
+     first figures show at once and later ones when tallyTick finds them due; a creature more is in
+     the book at once. Returns whether what the tally or the lectern shows changed. */
   function useRealm(r) {
-    const was = shownKey();
+    const was = shownKey() + deskKey();
     if (!isObj(r) || r.on === false || typeof r.total !== 'string' || typeof r.rate !== 'string') {
-      realm.on = false; realm.shown = realm.latest = realm.last = null;
+      realm.on = false; realm.shown = realm.latest = realm.last = realm.met = null;
     } else {
       realm.latest = freeze({ total: r.total, rate: r.rate });
       if (!realm.on || (KW.hooks && KW.hooks.frozen)) { realm.shown = realm.latest; realm.last = null; }
       realm.on = true;
+      realm.met = Number.isInteger(r.met) && r.met >= 0 ? Math.min(r.met, BOOKS - 1) : null;
     }
     publish();
-    return shownKey() !== was;
+    return shownKey() + deskKey() !== was;
   }
-  /* KW.world.realm: what the tally shows now, { shown, set }, or null with the realm off. */
-  function publish() { api.realm = realm.on ? freeze({ shown: realm.shown, set: tallyArt ? tallyArt.from : null }) : null; }
+  /* KW.world.realm: what the tally shows now and how many creatures the lectern's book has, { shown,
+     set, met }, met null with no bestiary, or null with the realm off. */
+  function publish() { api.realm = realm.on ? freeze({ shown: realm.shown, set: tallyArt ? tallyArt.from : null, met: realm.met }) : null; }
   /* Each frame of a scene with a tally, at the page's time t, in the state s: shows the latest
      figures once they are due. */
   function tallyTick(t, s) {
@@ -2394,17 +2556,38 @@
       say('warn', ln);
     } finally { cur = was; }
   }
-  /* Hangs the tally of the compiled scene sc, named name, from its nail, the pack's realm.tally. */
-  function hangTally(sc, name, nail) {
-    const x = nail.x - BOARD[0] / 2, y = nail.y, key = sc.key, paint = sc.paint, layer = sc.paintLayer, n = sc.stillLayers, draw = sc.draw;
+  /* The lectern from its box's top left at (x, y), outside the scene's guard as the tally is. */
+  function paintLectern(name, x, y) {
+    if (!deskUp() || lecternFallen) return;
+    const was = cur;
+    cur = null;
+    try {
+      const E = named(0, null);
+      for (const c of lecternArt.stand) drawShape(c, E, x, y);
+      for (const c of lecternArt.books[realm.met]) drawShape(c, E, x, y);
+    } catch (e) {
+      try { D.alpha(1); } catch (e2) { /* a context that refuses it keeps its own */ }
+      const msg = cutTo(message(e), 120), ln = 'knightwatcher: the lectern is not drawn: it threw while drawing: ' + msg;
+      lecternFallen = msg; api.changes++;
+      if (api.status) { api.status.faults.push({ scene: name, reason: 'the lectern threw while drawing: ' + msg, step: 'lectern' }); api.status.note = ln; }
+      say('warn', ln);
+    } finally { cur = was; }
+  }
+  /* Hangs the tally of the compiled scene sc, named name, from its nail, the pack's realm.tally, and
+     stands the lectern on its foot, realm.lectern, where the scene gives one. */
+  function hangTally(sc, name, where) {
+    const x = where.tally.x - BOARD[0] / 2, y = where.tally.y, key = sc.key, paint = sc.paint, layer = sc.paintLayer, n = sc.stillLayers, draw = sc.draw;
+    const foot = has(where, 'lectern') ? where.lectern : null, lx = foot ? foot.x - DESK[0] / 2 : 0, ly = foot ? foot.y - DESK[1] : 0;
+    const both = () => { if (foot) paintLectern(name, lx, ly); paintTally(name, x, y); };
     sc.tally = freeze([x, y, BOARD[0], BOARD[1]]);
-    sc.key = s => key(s) + shownKey();
-    sc.paint = s => { if (paint) paint(s); paintTally(name, x, y); };
-    if (layer) sc.paintLayer = (s, i) => { layer(s, i); if (i === n - 1) paintTally(name, x, y); };
+    if (foot) sc.lectern = freeze([lx, ly, DESK[0], DESK[1]]);
+    sc.key = s => key(s) + (foot ? deskKey() : '') + shownKey();
+    sc.paint = s => { if (paint) paint(s); both(); };
+    if (layer) sc.paintLayer = (s, i) => { layer(s, i); if (i === n - 1) both(); };
     sc.draw = (t, s) => { draw(t, s); tallyTick(t, s); };
   }
 
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, priced,
+    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, lecternOf, priced, trophyOf, trophiesHung, stageFell,
     status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, realm: null, changes: 0 };
 })(window.KW);

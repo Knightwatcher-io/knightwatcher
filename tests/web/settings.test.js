@@ -1666,7 +1666,7 @@ test('the Decorate page at the four sizes: the rail\'s nine entries fit it, no b
   for (const z of SIZES) {
     const s = Math.min(z.scene[0] / 960, z.scene[1] / 600);
     for (const scene of scenes) {
-      const areas = Object.entries(W.decorPlaces(scene)).map(([id, pl]) => {
+      const areas = Object.entries(SCREEN.openPlaces(W.decorPlaces(scene))).map(([id, pl]) => {
         const a = SCREEN.touchArea(pl, s), b = SCREEN.placeBox(pl), at = z.size + ': ' + scene + '.' + id;
         assert.ok(a.width >= SCREEN.TOUCH && a.height >= SCREEN.TOUCH, at);
         assert.ok(Math.abs(a.inner.width - (b[2] - b[0]) * s) < 1e-9 && Math.abs(a.inner.height - (b[3] - b[1]) * s) < 1e-9, at);
@@ -1712,6 +1712,13 @@ test('the Decorate page\'s words: each item by its name, how it goes up and its 
   // no place for the item in hand: full only when a place would take it and every place is taken
   const hang = p => p[0] === 'h', room = (places, lay) => SCREEN.decorRoom(places, lay, hang);
   assert.deepEqual([room({ h1: 1, f1: 1 }, {}), room({ h1: 1, f1: 1 }, { h1: 'x', f1: 'y' }), room({ h1: 1, f1: 1 }, { h1: 'x' }), room({ f1: 1 }, { f1: 'y' })], ['free', 'full', 'taken', 'none']);
+  // a trophy place (format 1.9) is none of the page's: it keeps no scene from being full, makes none
+  // one to decorate, and takes a trophy that hangs
+  const T = { h1: { kind: 'hang' }, trophy1: { kind: 'trophy' } };
+  assert.deepEqual([room(T, { h1: 'x' }), room({ trophy1: T.trophy1 }, {})], ['full', 'none']);
+  assert.deepEqual(Object.keys(SCREEN.openPlaces(W.decorPlaces('house'))), ['decor1']);
+  assert.deepEqual(SCREEN.decorScenes(['house', 'camp'], n => (n === 'house' ? { trophy1: T.trophy1 } : T)), ['camp']);
+  assert.equal(SCREEN.decorKinds(dec('trophy.ghost.1').fits), 'hangs');
   assert.equal(L.room('full', dec('cask'), 'The battlement'), 'The battlement is full: put something away first.');
   assert.equal(L.room('taken', dec('hanging'), 'The camp'), 'No free place here takes the wall hanging: put something away first.');
   assert.equal(L.room('none', dec('hanging'), 'The camp'), 'Nothing here takes the wall hanging: it hangs, 56 wide, 76 tall.');

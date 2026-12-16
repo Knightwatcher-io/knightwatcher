@@ -324,7 +324,7 @@ test('a check borrows the scene and rank of any condition but device_down', () =
   for (const [as, k] of Object.entries(ST.CONDITIONS)) {
     const v = ST.map(file({ conditions: [check(as)] }), at(0));
     if (as === 'device_down') { assert.equal(v.w, null, as); continue; }
-    assert.deepEqual(v.w, { id: as, file: 'check:nas', lv: k.lv, level: k.level, st: ST.LEVELS[k.level], scene: k.scene, hl: 'NAS', sub: 'its words', mem: false }, as);
+    assert.deepEqual(v.w, { id: as, file: 'check:nas', lv: k.lv, level: k.level, st: ST.LEVELS[k.level], scene: k.scene, hl: 'NAS', sub: 'its words', mem: false, ...(as === 'disk_full' ? { fifths: 1 } : {}) }, as);
   }
   // one the page cannot act is skipped, and the next condition is used
   for (const bad of [check('nas_hot'), check(undefined), check('cpu_hot', { id: 'check:NAS' }), check('cpu_hot', { id: 'check:' + 'x'.repeat(21) }), check('cpu_hot', { id: 'nas' }), check('__proto__')]) {
@@ -803,6 +803,24 @@ test('input.sky: the file\'s weather, the hooks over it, the demo\'s sun day, an
   assert.equal(ST.sunDay(clock + 3600 * 1000), days, 'the same day gives the same list');
 });
 
+// ---- What the creatures go by --------------------------------------------------------------------
+
+test('a full disk says how full in fifths, 1 to 5, and 1 where the file does not say; no other condition and no check does', () => {
+  const of = (c, id = 'disk_full') => ST.map(Object.assign({}, EXAMPLE, { conditions: [Object.assign({ id, level: 'warning', headline: 'DISK', detail: '', since: EXAMPLE.generated_at }, c)] }), Date.parse(EXAMPLE.generated_at)).w;
+  for (const n of [1, 2, 3, 4, 5]) assert.equal(of({ fifths: n }).fifths, n);
+  for (const n of [undefined, null, 0, 6, 2.5, '3', true]) assert.equal(of({ fifths: n }).fifths, 1, String(n));
+  assert.equal(of({ as: 'disk_full' }, 'check:disk').fifths, 1);
+  assert.equal('fifths' in of({ fifths: 3 }, 'attack'), false);
+});
+
+test('the view gives every condition up by the id it is acted as, the one shown first; none while all is quiet', () => {
+  const view = conditions => ST.map(Object.assign({}, EXAMPLE, { conditions }), Date.parse(EXAMPLE.generated_at)), c = (id, level, more) => Object.assign({ id, level, headline: 'X', detail: '', since: EXAMPLE.generated_at }, more);
+  const v = view([c('attack', 'critical'), c('disk_full', 'warning'), c('memory_tight', 'warning'), c('check:nas', 'warning', { as: 'wan_down' }), c('of a later collector', 'warning')]);
+  assert.equal(v.w.id, 'attack');
+  assert.deepEqual(v.acting, ['attack', 'disk_full', 'cpu_hot', 'wan_down']);
+  assert.deepEqual(view([]).acting, []);
+});
+
 // ---- The realm ------------------------------------------------------------------------------------
 
 test('the realm section: as the example gives it, off, a collector with no purse yet, none at all, and what the page refuses in it', () => {
@@ -813,17 +831,30 @@ test('the realm section: as the example gives it, off, a collector with no purse
     owned: ['kw.medieval/tankard', 'kw.medieval/birdcage', 'kw.medieval/pennant'],
     knight: { medieval: { camp: { decor2: 'kw.medieval/tankard' }, court: { decor1: 'kw.medieval/pennant' } } },
     wish: { item: 'kw.medieval/hourglass', price: 600 }, today: { crowns: 131, wages: 118 },
-    orders: [{ id: '6f1c0b9e2d4a47e88a3e1c5d7b9f0a12', result: 'bought' }], admin: null, problem: null });
-  // a collector from before the realm writes none; with the realm off, what is owned and the
-  // knight's placements alone, empty where the file gives none, and put right by the same rules
+    orders: [{ id: '6f1c0b9e2d4a47e88a3e1c5d7b9f0a12', result: 'bought' }], admin: null, problem: null,
+    bestiary: EXAMPLE.realm.bestiary, trophies: EXAMPLE.realm.trophies });
+  // a collector from before the realm writes none; with the realm off, what is owned, the
+  // knight's placements and the trophies alone, empty where the file gives none, and put right by the same rules
   assert.equal(ST.realmOf(undefined), null);
   assert.equal(ST.realmOf({ purse: 3 }), null);
-  assert.deepEqual(ST.realmOf({ on: false, purse: 3 }), { on: false, owned: [], knight: {} });
-  assert.deepEqual(ST.realmOf(Object.assign({}, EXAMPLE.realm, { on: false, open: true })), { on: false, owned: v.realm.owned, knight: v.realm.knight });
+  assert.deepEqual(ST.realmOf({ on: false, purse: 3 }), { on: false, owned: [], knight: {}, trophies: [] });
+  assert.deepEqual(ST.realmOf(Object.assign({}, EXAMPLE.realm, { on: false, open: true })), { on: false, owned: v.realm.owned, knight: v.realm.knight, trophies: v.realm.trophies });
   assert.deepEqual(ST.realmOf({ on: false, owned: ['kw.medieval/horn', 7], knight: { medieval: { camp: { decor2: 7, decor1: 'kw.medieval/horn' }, yard: 3 }, other: [] } }),
-    { on: false, owned: ['kw.medieval/horn'], knight: { medieval: { camp: { decor1: 'kw.medieval/horn' } } } });
+    { on: false, owned: ['kw.medieval/horn'], knight: { medieval: { camp: { decor1: 'kw.medieval/horn' } } }, trophies: [] });
   // on, with no purse: the realm file could not be read, and the problem says why
   assert.deepEqual(ST.realmOf({ on: true, purse: null, problem: 'the realm file is not valid JSON' }), { on: true, open: false, problem: 'the realm file is not valid JSON', admin: null, purse: null });
+  // the bestiary and the trophies: none from a collector of before, and each entry of an id the page
+  // does not know, of a wrong type or given twice left out
+  const was = Object.assign({}, EXAMPLE.realm); delete was.bestiary; delete was.trophies;
+  assert.deepEqual([ST.realmOf(was).bestiary, ST.realmOf(was).trophies], [null, []]);
+  assert.deepEqual([ST.realmOf(Object.assign({}, was, { bestiary: [], trophies: {} })).bestiary, ST.realmOf(Object.assign({}, was, { bestiary: { met: 3 } })).bestiary], [null, null]);
+  const at = '2026-01-13T03:11:50Z', b = ST.realmOf(Object.assign({}, was, {
+    bestiary: { since: 'then', met: [{ id: 'ghost', first: at, count: 2, more: 1 }, { id: 'ghost', first: at, count: 3 }, { id: 'dragon', first: at, count: 1 }, { id: 'rat', first: 7, count: 1 }, { id: 'fly', first: at, count: 0 }, null],
+      ahead: [{ id: 'troll.1', have: 0, of: 1, reach: true, more: 1 }, { id: 'troll.2', have: 0, of: 1, reach: true }, { id: 'crow.1', have: -1, of: 1, reach: true }, { id: 'rats.1', have: 0, of: 1, reach: 1 }] },
+    trophies: [{ id: 'ghost.1', at, more: 1 }, { id: 'ghost.1', at }, { id: 'ghost.2', at }, { id: 'rats.1' }, 'troll.1'] }));
+  assert.deepEqual([b.bestiary, b.trophies], [{ since: null, met: [{ id: 'ghost', first: at, count: 2 }], ahead: [{ id: 'troll.1', have: 0, of: 1, reach: true }] }, [{ id: 'ghost.1', at }]]);
+  // the creatures are the collector's, in its order
+  assert.deepEqual(ST.CREATURES, /^CREATURES = \(([^)]*)\)/m.exec(fs.readFileSync(path.join(__dirname, '../../collector/realm/bestiary.py'), 'utf8'))[1].match(/\w+/g));
   // ledger text the font cannot draw, a knight's placement that is not a name, and an order id that
   // is not 32 hex digits are each left out
   const r = ST.realmOf(Object.assign({}, EXAMPLE.realm, { ledger: { total: '412', rate: '<b>' }, knight: { medieval: { camp: { decor2: 7, decor1: 'kw.medieval/horn' } } },

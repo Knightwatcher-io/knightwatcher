@@ -103,7 +103,18 @@
     const n = KW.state.CONDITIONS.night;
     return Object.assign({}, w, { id: 'night', lv: n.lv, scene: n.scene });
   }
-  const acted = () => actedOf(E.input.w);
+  /* The state a creature's way off holds in place of the input's, { w, scene }, or null (stages.js),
+     as the last frame had it: until the creature has gone, the engine acts the condition that has
+     cleared. */
+  const stages = () => KW.stages || null;
+  let held = null;
+  const acted = () => (held ? held.w : actedOf(E.input.w));
+  /* Whether the browser asks for less motion. */
+  let motion;
+  function lessMotion() {
+    if (motion === undefined) try { motion = window.matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { motion = null; }
+    return !!(motion && motion.matches);
+  }
   /* The scene the winning condition w plays in at t: the one the input's scenes chose for it,
      when that scene can act it, else the condition's own in the world in use (the input's homes),
      else its own in code (w.scene), else the quiet scene of the moment. */
@@ -1106,10 +1117,11 @@
   }
 
   KW.devices = {
-    /* For a scene's draw: the television while it is on in a scene that stands one (s.set), then the
-       devices behind the knight. Their lights carry the devices' state, so they are drawn at full
+    /* For a scene's draw: the creatures of the stage that plays (stages.js), in the engine's own
+       frame and in no picture of a scene, in the light of the scene's moving layers; the television
+       while it is on in a scene that stands one (s.set); then the devices behind the knight. Their lights carry the devices' state, so they are drawn at full
        strength whatever the phase does to the scene's own glows (D.glowScale). */
-    draw(t, s) { const g = D.glowScale(1); if (s.tv && s.set && s.set.stand !== 'none') tvHD(s.set, t); placesHD(t, s, false); D.glowScale(g); },
+    draw(t, s) { if (s.staged) stages().draw(t, false); const g = D.glowScale(1); if (s.tv && s.set && s.set.stand !== 'none') tvHD(s.set, t); placesHD(t, s, false); D.glowScale(g); },
     /* The x of a place with a device in it, or null. */
     placeX(s, name) { const pl = s.places && name ? s.places[name] : null; return pl && s.devices.some(dv => dv && dv.place === name) ? pl.x : null; }
   };
@@ -1132,7 +1144,11 @@
 
   function draw(t) {
     const { HL, HR, HT, HH, HFL } = V, freeze = frozen();
-    const inp = E.input, w = actedOf(inp.w), scene = sceneOf(w, t), sc = KW.scenes[scene], devices = inp.devices || [];
+    // what the condition's stage does (stages.js), which may hold the last state until its creatures
+    // have gone
+    const inp = E.input, now = actedOf(inp.w), due = sceneOf(now, t), SG = stages();
+    held = SG ? SG.step(t, now, inp.acting, due, { frozen: freeze, still: lessMotion() }) : null;
+    const w = held ? held.w : now, scene = held ? held.scene : due, sc = KW.scenes[scene], devices = inp.devices || [];
     // a new scene starts with no flies, no catch, no shot and nothing waiting, so nothing spills into
     // it, and the patrol starts again from its first stop
     if (scene !== curScene) { if (curScene) { flies.length = 0; swat = null; ev = null; fadeAt = t; fadeHeld = true; catches.length = 0; leaving.length = 0; pendingFlies = 0; petFree = -1e9; clearShots(); } curScene = scene; kx = +(KW.hooks.kx || sc.spot) * U; pat = null; }
@@ -1177,7 +1193,8 @@
       }
     }
     const pr = inp.patron || {};
-    const s = { w, devices, places: sc.places || null, tv: inp.tv, set: sc.tv || null, spot: sc.spot * U, kx, o, here, inBed, helmOff: inBed || o.helmet === false, strike: false, dx: 0,
+    if (SG) SG.light(t, sky ? sky.phase : 'night');
+    const s = { w, devices, places: sc.places || null, tv: inp.tv && !(SG && SG.tvAway(scene)), set: sc.tv || null, staged: !!SG, spot: sc.spot * U, kx, o, here, inBed, helmOff: inBed || o.helmet === false, strike: false, dx: 0,
       phase: sky ? sky.phase : 'night', fair: sky ? sky.fair : true,
       patron: { id: pr.id || 'a', skin: pr.skin || null, hair: pr.hair || null, robe: pr.robe || null } };
     // a device down: the knight stays put and looks towards its place, or straight ahead
@@ -1243,7 +1260,7 @@
     // the foe, the knight, the pet and the devices in front are each drawn once into a canvas of
     // their own, laid as their shadows and then blitted in their places below, so none of them is
     // ever darkened
-    const at = spot ? petAt(spot, t) : null;
+    const rest = spot ? petAt(spot, t) : null, at = rest && SG ? SG.pet(rest, t) : rest;
     if (sky && sky.light) {
       fine();
       const into = f => c => { const m = main; main = c; D.setCtx(c); try { f(); } finally { main = m; D.setCtx(main); } };
@@ -1257,6 +1274,8 @@
         front: into(() => placesHD(t, s, true)) }));
       fine();
     }
+    // the creatures on the near floor, over the shadows
+    if (SG) { fine(); SG.draw(t, true); fine(); }
     if (foe && !skyOn(() => SK().figure('foe'))) foeHD(plan, foe, el);
     if (live === 'crate') {
       const q = Math.min(1, p / .6), y = HT - 130 + (HFL - 50 - HT + 130) * q, x = crX + Math.sin(p * 14) * 15 * (1 - q);
@@ -1286,7 +1305,7 @@
     if (foe) foeFxHD(plan, foe);
     // the near weather: what falls in front, the splashes, the near fog, the flash's light indoors
     if (sky) { fine(); skyOn(() => { SK().over(t); return true; }); alpha(1); fine(); }
-    if (w.id === 'attack') { alpha(.08 + .07 * Math.sin(t / 220)); Rh(HL, HT, HR - HL, HH - HT + 20, D.C.R1); alpha(1); }
+    if (w.id === 'attack') { alpha((.08 + .07 * Math.sin(t / 220)) * (SG ? SG.fade(t) : 1)); Rh(HL, HT, HR - HL, HH - HT + 20, D.C.R1); alpha(1); }
     if (w.id === 'night' && inBed) { alpha(.5); Rh(HL, HT, HR - HL, HH - HT + 20, '#000'); alpha(1); }
     if (sc.over) { fine(); sc.over(t, s); fine(); }
     if (KW.hooks.pl) outlineHD(s);
@@ -1326,7 +1345,7 @@
     invalidate() { bgCache.key = ''; if (SK()) SK().invalidate(); },
     /* Clears the flies, the swat, any event, the shots and the scene, when the page turns to live
        data, so the first live scene comes in without a fade. */
-    reset() { if (SK()) SK().reset(); flies.length = 0; swat = null; ev = null; pendingFlies = 0; curScene = ''; pat = null; catches.length = 0; leaving.length = 0; petFree = -1e9; clearShots(); },
+    reset() { if (SK()) SK().reset(); flies.length = 0; swat = null; ev = null; pendingFlies = 0; curScene = ''; pat = null; catches.length = 0; leaving.length = 0; petFree = -1e9; clearShots(); held = null; if (stages()) stages().reset(); },
     /* The pet's catches and the flies leaving, for the tests. */
     pet: { PET, catches: () => catches.slice(), leaving: () => leaving.slice(), pending: () => pendingFlies, flies: () => flies.slice(), at: petAt, prey: preyAt, plan: catchPlan, now: petNow }
   });

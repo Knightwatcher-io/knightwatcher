@@ -17,7 +17,7 @@
     { id: 'attack',              alias: 'attack', name: 'Attack',      hl: 'UNDER ATTACK',   sub: '212 failed SSH logins in 10 min · fail2ban is banning' },
     { id: 'wan_down',            alias: 'wan',    name: 'WAN down',    hl: 'WAN DOWN',       sub: 'no route to the internet for 4 min · LAN and DNS are fine' },
     { id: 'container_unhealthy', alias: 'sick',   name: 'Unhealthy',   hl: 'RADARR UNWELL',  sub: 'unhealthy for 12 min · restarted twice · API not answering' },
-    { id: 'disk_full',           alias: 'disk',   name: 'Disk',        hl: 'DISK 93% FULL',  sub: "/data has 640 GB left · about 11 days at this week's pace" },
+    { id: 'disk_full',           alias: 'disk',   name: 'Disk',        hl: 'DISK 93% FULL',  sub: "/data has 640 GB left · about 11 days at this week's pace", fifths: 2 },
     { id: 'backup_overdue',      alias: 'backup', name: 'Backup',      hl: 'BACKUP OVERDUE', sub: 'last restic snapshot was 41 h ago · the 03:00 run failed' },
     { id: 'pi_silent',           alias: 'pi',     name: 'Pi silent',   hl: 'PI SILENT',      sub: 'no heartbeat from the Raspberry Pi for 22 min' },
     { id: 'device_down',          alias: 'device',  name: 'Device down',  hl: 'NAS DOWN',       sub: 'no answer for 6 min' },
@@ -109,6 +109,19 @@
     if (S.demo === '1') return stepSky || NO_SKY;
     return { tod: S.tod || null, wx: S.wx || null, wn: S.wn || null };
   }
+
+  /* The demo's bestiary, invented: the creatures in the order of KW.state.CREATURES, each with its
+     first sighting and how many there have been, and the milestones in the order the demo earns
+     them, each with the day it was earned and, for a count, how far it has come and the figure it is
+     earned at. Four creatures are met and seven milestones earned, unless the address says (bm=, bt=);
+     every other one is in reach. */
+  const MET = [['goblin', '2026-03-14T19:02:31Z', 137], ['fly', '2026-03-14T18:00:14Z', 612430], ['rat', '2026-06-02T06:40:12Z', 3], ['ghost', '2026-08-09T03:11:50Z', 11], ['troll', '2026-09-21T21:37:05Z', 1], ['crow', '2026-10-30T16:20:44Z', 2]];
+  const EARNED = [['goblin.1', '2026-03-14T19:02:31Z', 0, 1], ['stream.1', '2026-03-15T20:15:08Z', 0, 1], ['rats.1', '2026-06-02T06:40:12Z', 0, 1], ['watch.100', '2026-06-22T00:00:09Z', 71, 100], ['ghost.1', '2026-08-09T03:11:50Z', 0, 1],
+    ['calm.month', '2026-08-14T00:00:07Z', 19, 30], ['goblin.100', '2026-09-03T02:48:19Z', 64, 100], ['troll.1', '2026-09-21T21:37:05Z', 0, 1], ['crates.1000', '2026-10-02T11:25:33Z', 842, 1000],
+    ['crow.1', '2026-10-30T16:20:44Z', 0, 1], ['backups.500', '2026-11-11T03:12:26Z', 268, 500], ['flies.1m', '2026-12-01T13:05:51Z', 612430, 1000000], ['backups.year', '2026-12-14T00:00:06Z', 206, 365]];
+  const trophiesFor = n => EARNED.slice(0, n).map(([id, at]) => ({ id, at }));
+  const bestiaryFor = (met, earned) => ({ since: '2026-03-14T18:00:04Z', met: MET.slice(0, met).map(([id, first, count]) => ({ id, first, count })),
+    ahead: EARNED.slice(earned).map(([id, , have, of]) => ({ id, have, of, reach: true })) });
 
   /* How long each quiet scene lasts while they take turns in the demo, unless the settings set a
      length (docs/display.md). */
@@ -325,7 +338,7 @@
     // device_down names the devices that are down and alert, as the collector would, and the
     // knight looks towards the first of them
     if (w.id === 'device_down') w = Object.assign({}, w, downWords(list) || {}, { place: ST.lookPlace(downOf(list), placed.at) });
-    E.input = Object.assign({ w, is: S.is, turnMs: DEMO_TURN_MS, devices: placed.devices, tv: isOn('streaming'), helmet: S.h }, KW.ui.extras(DEMO_TURN_MS));
+    E.input = Object.assign({ w, is: S.is, turnMs: DEMO_TURN_MS, devices: placed.devices, tv: isOn('streaming'), acting: act.map(c => c.id), helmet: S.h }, KW.ui.extras(DEMO_TURN_MS));
     const r = readingsNow(), q = idleLine();
     KW.ui.show({ st: w.st, hl: w.hl, sub: w.sub, quiet: q, more: { n: others.length, crit: others.some(c => c.lv >= 4) },
       id: w.id, streams: ST.streamsOf(streams), behind: isOn('streaming') && w.id !== 'streaming',
@@ -556,13 +569,17 @@
     sky: skyAsked,
     /* The realm the demo keeps, as KW.state.realmOf gives a state file's (docs/collector.md, The
        realm), invented: a purse of 412 crowns earning 14 an hour, two items bought on the knight's
-       first evenings and placed nowhere by it, and the candelabrum saved for. The address's rp=,
-       ro= and rk= change it (main.js). */
+       first evenings and placed nowhere by it, and the pennant saved for; and four creatures met and
+       seven trophies, of which the house has room for six. The address's rp=, ro=, rk=, bm= and bt=
+       change it (main.js), the last two through bestiary() and trophies(). */
     realm() {
       return { on: true, open: false, purse: 412, earned: 1460, rate: 14, ledger: { rate: '+14/h' },
         renown: { score: 31, days: 3, fixes: 1 }, owned: ['kw.medieval/tankard', 'kw.medieval/horseshoe'], knight: {},
-        wish: { item: 'kw.medieval/pennant', price: 150 }, today: { crowns: 252, wages: 196 }, orders: [], admin: null, problem: null };
+        wish: { item: 'kw.medieval/pennant', price: 150 }, today: { crowns: 252, wages: 196 }, orders: [], admin: null, problem: null, bestiary: bestiaryFor(4, 7), trophies: trophiesFor(7) };
     },
+    /* state.json's realm.bestiary with the first met creatures met and the first earned milestones
+       earned, and its realm.trophies with the first n earned. */
+    bestiary: bestiaryFor, trophies: trophiesFor,
     /* Applies the demo's settings again, after the settings screen changed something. */
     refresh() { if (running) apply(); },
     tick,

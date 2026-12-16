@@ -15,9 +15,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const PK = require('../../web/js/pack.js');
 const SIGN = require('../../tools/sign-pack.js');
+const { before19 } = require('./fixtures/before-1.9.js');
 
 const WEB = path.join(__dirname, '../../web');
-const MEDIEVAL = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'));
+const MEDIEVAL = before19(SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8')));
 const plain = v => JSON.parse(JSON.stringify(v));
 const M = d => 'kw.medieval/' + d;
 const CORNER = (() => {
@@ -138,7 +139,7 @@ const quiet = { w: { id: 'idle', lv: 0 } };
 
 test('a counting corner is not drawn: with the realm on, every scene of a pack of 1.7 keys, paints, draws and costs as with it off', () => {
   const m = load(CORNER);
-  assert.deepEqual([m.W.status.source, plain(m.W.status.pack)], ['pack', { id: 'kw.medieval', version: '0.14.0', signed: false }]);
+  assert.deepEqual([m.W.status.source, plain(m.W.status.pack)], ['pack', { id: 'kw.medieval', version: '0.15.0', signed: false }]);
   // each asked for twice and the second kept, since a glow's first call makes the canvas it keeps
   const twice = fn => { m.calls(fn); return m.calls(fn); };
   const drawn = () => Object.fromEntries(Object.keys(PK.read(CORNER, { allowUnsigned: true }).data.scenes).map(n => {
@@ -150,7 +151,7 @@ test('a counting corner is not drawn: with the realm on, every scene of a pack o
   assert.deepEqual(drawn(), off);
   assert.equal(off.camp.tally, undefined);
   // its prop set gives no tally's drawing
-  assert.deepEqual(plain(m.W.realm), { shown: { total: '12,480', rate: '+24/h' }, set: null });
+  assert.deepEqual(plain(m.W.realm), { shown: { total: '12,480', rate: '+24/h' }, set: null, met: null });
   assert.deepEqual(plain(m.W.tallyOf('kw.medieval/props.medieval')), { art: null, why: 'the prop set kw.medieval/props.medieval gives no tally' });
 });
 

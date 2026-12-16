@@ -188,6 +188,7 @@ is a part at a time rather than the whole pack. It mirrors rule 4 of the knight'
 | a member of the cast | a critter's `draw` and `dead`, a patron's `draw` and `mouth`, a foe's or a pet's `pose` | the code's member | `knightwatcher: the cast member critter.fly is drawn from code: it threw while drawing: <message>` |
 | the word set | the filling of its templates (`quietLine`, `caption`) | the collector's own words | `knightwatcher: the words are the collector's: the word set words.medieval threw while filling: <message>` |
 | the sky of a scene | `sky.js`'s calls in the engine's frame: the sky, the backdrop, what lies behind the knight, the shadows, the figures and the near weather | no sky, weather or shadows for that scene, the scene and the knight drawn as ever, until `KW.world.changes` next moves | `knightwatcher: the sky of the scene camp is not drawn: it threw while drawing: <message>` |
+| a stage | the drawing of one of its creatures | that stage not played, in any light, until the world starts again with another version of the pack; its scene and the knight drawn as ever | `knightwatcher: the stage of disk_full in the scene cellar is not played: it threw while drawing: <message>` |
 | a decoration | `drawDecoration`, for its still part in the backdrop and its moving part in the frame | that decoration not drawn, in any scene, until the world starts again; its scene, the other decorations and the knight drawn as ever | `knightwatcher: the decoration kw.medieval/lantern is not drawn: it threw while drawing: <message>` |
 
 On the call that throws, a drawing draws no more, and a call whose result the engine uses (a
@@ -203,7 +204,8 @@ whichever copy of the scene is drawn. A decoration goes into `status.faults` as 
 decoration, reason, step: 'decor' }`, the reason `the decoration kw.medieval/lantern threw while
 drawing: <message>`, once however many scenes it is placed in. It is drawn outside its scene's
 guard and in a `try` of its own, so it never sends its scene to the code copy, and the alpha is put
-back to 1 after it throws. The line is written once, and `status.note` takes it. The message is cut to 120 characters, in
+back to 1 after it throws. A stage goes into `status.faults` as `{ scene, stage, reason, step:
+'stage' }`, `stage` the condition. The line is written once, and `status.note` takes it. The message is cut to 120 characters, in
 the reason as in the line. Nothing is drawn on the wall about it: the settings screen's status page
 lists it under Fallbacks, "Camp: drawn from code. The scene camp threw while drawing: ...", and the
 console has the line.
@@ -269,12 +271,14 @@ What the world owns is its preset's `keep.free` and what the realm owns: `realm.
 world, or, while the realm is on and open, every priced decoration loaded (`priced()`). With the
 realm off (`on` false) `realm.owned` and `realm.knight` count as they do with it on, so what was
 bought stays drawn; `open` does not, so an item that was free to place and never bought goes.
-`useKeep` works out what each scene draws in three passes:
+A trophy (format 1.9) is the world's once its milestone is in `realm.trophies`, with the realm on or
+off. `useKeep` works out what each scene draws in four passes:
 
 1. **The owner's placements**, from `placed`, each decoration once.
 2. **The knight's placements**, from `realm.knight[world]`, each skipped as `under owner` where the
    owner placed that decoration anywhere, put it away, or took the place.
-3. **The world's default**, its preset's `keep.layout` ([Format 1.6](./worlds.md#format-16)), in
+3. **The trophies** that hang by themselves ([The trophies](#the-trophies)).
+4. **The world's default**, its preset's `keep.layout` ([Format 1.6](./worlds.md#format-16)), in
    each place still empty, leaving out a decoration placed already or named in `away`.
 
 A placement is taken only if it passes each of these checks, in this order. One that fails goes into
@@ -286,6 +290,7 @@ that comes back brings it back:
 | `no such scene` | the scene is not in `KW.scenes`, or is a scene of `kw.medieval` named by its long name |
 | `the scene has no such place` | the scene draws no decorations, or has no place of that name |
 | `no pack the page has loaded gives it` | the decoration's pack is not loaded, is of a format before 1.6, or has no such decoration |
+| `it is not earned` | it is a trophy whose milestone the household has not earned |
 | `the world does not own it` | it is not in the world's `keep.free`, and the realm does not own it |
 | `it does not fit the place` | its kinds or its box do not fit the place (`fitsPlace`) |
 | `it is placed already` | an owner's second placement of one decoration, or a knight's of one the knight placed already |
@@ -297,7 +302,9 @@ A world whose preset no loaded pack gives is the base world, as for the sky set,
 given for the other world is not used. `KW.world.keep` holds the result: `world`, `free` (the long
 names the world's preset gives), `placed`, `knight` (the knight's placements taken, each `{ scene,
 place, decoration }`), `stores` (the owned names placed nowhere: what the realm bought, newest first,
-then `free`'s in its order) and `ignored`. `useKeep` returns whether what is drawn changed. The engine needs no word of it, since
+then `free`'s in its order), `ignored` and `trophies`
+([The trophies](#the-trophies)); `placed` holds the trophies that hang, and `stores` lists none.
+`useKeep` returns whether what is drawn changed. The engine needs no word of it, since
 each scene's key holds its placements and a new key paints the backdrop again.
 
 `only` true takes `placed` as the whole layout, with no default under it, and lets a decoration be
@@ -310,6 +317,36 @@ decoration is left out, with the line `knightwatcher: dc=camp:horn is ignored: i
 
 Decorations have no code copy. A scene drawn from code, because the pack was refused or the scene
 threw, shows none ([Two copies, held equal](#two-copies-held-equal)).
+
+## The trophies
+
+The trophies hang in the trophy places of the world in use, which one scene of a pack may have. The
+collector says which milestones are earned and when, in `realm.trophies`, oldest first, and nothing
+about places. `KW.world.trophiesHung(list, places, entry)` works them out, from the trophies earned,
+the scene's places and the owner's entry of the keep:
+
+1. The owner's placements stand first, as for any decoration, and a trophy in `away` hangs nowhere.
+2. Then each trophy the owner neither placed nor put away, in the order earned: the first goes to the
+   scene's first place, the second to its second, and so on while that place is free. Any other goes
+   to the first free trophy place, and with none free it stays in the stores.
+
+So the first six earned hang, one to a place, and a trophy's place follows from those earned before it
+and from the owner's entry. A new one moves none of the others, and a seventh hangs only where the
+owner has left a place empty.
+
+`KW.world.trophyOf(milestone, world)` names the decoration drawn for a milestone in a world: that
+world's own pack's, or the medieval world's where it has none, or `null`. A trophy is the same trophy
+whichever pack draws it, so one put away in one drawing stays away in the other.
+`KW.world.keep.trophies` is `{ scene, hung, stores }`: the scene with the places, or `null` in a world
+without them, `<place>: <long name>` of those that hang by themselves or by the owner, and the long
+names of those earned that hang nowhere, newest first. Trophies count as owned with the realm off,
+since what is earned stays where it hangs. Under `dc=` none hang but those it names. A trophy whose
+milestone is not in `realm.trophies`, after a restore say, comes down with the reason above and leaves
+its place free.
+
+While the collector cannot use the realm file (`realm.problem`, [state.md](./state.md)) it writes no
+trophies, so none hangs, and one the owner placed is passed over as not earned. The owner's entry is
+in the settings and is kept: once the file can be used again, each trophy it gives hangs where it did.
 
 ## The tally
 
@@ -332,6 +369,13 @@ The tally has no code copy, as decorations have none: a scene drawn from code sh
 neither does any scene when no loaded prop set draws one. A tally that throws while drawing is not
 drawn again until the world starts again; the status gains a fault with the step `tally`, and the
 line `knightwatcher: the tally is not drawn: it threw while drawing: ...` is written once.
+
+The lectern of a scene of format 1.9 comes and goes with the tally, so it is gone too while the tally
+has no figures. `useRealm` takes `met` beside the
+figures, how many of the six creatures the household has met, or `null` when the collector writes no
+bestiary, and then there is no lectern. `KW.world.realm.met` is what the book shows. It changes at
+once, since a creature is met six times in a household's life. One that throws is left out with the
+step `lectern` and a line of its own.
 
 ## Downloaded world packs
 
@@ -436,7 +480,8 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
   places, rests, rounds, `can`, weapon and helmet, `outdoors`, `foeZone`, `crate`, the `target` a
   shot aims at, and the `sky`, `light` and `ground` of format 1.5, and the same parts drawn,
   `wallAt` and `struck` among them. A compiled scene of format 1.6 also gives its `decor`, and one
-  of format 1.8 its `tally`, which a code scene has neither of. Its recorded states include the sky's phases other than night
+  of format 1.8 its `tally`, and one of 1.9 its `lectern` and its `stages`, none of which a code scene
+  has. Its recorded states include the sky's phases other than night
   in every scene with a sky, and the camp at night in weather that is not fair.
 - The tally is pack data only too, and with the realm off a compiled scene keys, paints and draws
   exactly as one without it, so the records hold; `tests/web/format-1.8.test.js` holds a scene to its

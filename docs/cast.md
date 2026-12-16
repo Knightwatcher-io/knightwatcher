@@ -55,8 +55,10 @@ Each member has a `role` and a `name` (1 to 48 characters).
   foe's are. Each pose costs at most 8 000 fills. Creatures are what a scene's `stages` move about
   while a condition is acted ([scenes.md](./scenes.md#stages)).
 
-**No wall draws a creature yet.** The page reads and checks the role, and no shipped pack has one. A
-pack before 1.9 is refused for it by name (`pack.cast["creature.rat"].role: "creature" is a cast role
+The medieval world has five ([worlds.md](./worlds.md#the-creatures)). A creature compiles to `poses`,
+its names, `anchor`, the sprite's feet, `size`, and `pose(name)`, a canvas with the pose painted once,
+the first time it is asked for, as a foe's is. It has no copy
+in code and no place in `KW.cast`: only the stages that name it hold it. A pack before 1.9 is refused for it by name (`pack.cast["creature.rat"].role: "creature" is a cast role
 of format 1.9, and this pack is of format 1.8`). A preset names a patron, a foe, a critter and a pet
 and never a creature, so a world without one is complete. The reasons a creature can be refused for:
 
@@ -472,8 +474,9 @@ book of creatures on it ([scenes.md](./scenes.md#the-lectern)): `{ stand, books 
 of 1 to 64 shapes, and `books` exactly seven such lists, one for each number of creatures met, 0 to
 6, so the book fills as the household meets them. Both are drawn from the top left of the engine's
 fixed box, 54 by 100, whose bottom middle is the lectern's foot, the stand first and the book over
-it. **The page checks the drawing and draws no lectern yet**, and the medieval world's set gives
-none.
+it. The compiled scene draws it in the backdrop ([scenes.md](./scenes.md#how-a-scene-compiles)), from
+the set in use, or from the medieval world's where that set gives none. The medieval world's is a
+carved post with an open book, at most 61 shapes and 674 fills.
 
 A set may give it with or without a `tally`. The checks and reasons:
 

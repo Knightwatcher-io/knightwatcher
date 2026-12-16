@@ -26,8 +26,8 @@ counting corner and a prop set's ledger and coffer
 Format 1.8 takes the counting corner out and gives a scene and a prop set the tally
 ([The tally in format 1.8](#the-tally-in-format-18), [Format 1.8](./worlds.md#format-18)).
 Format 1.9 adds the cast role `creature`, a scene's `stages`, trophies with their places, and the
-lectern ([Trophies in format 1.9](#trophies-in-format-19), [Format 1.9](./worlds.md#format-19)). The
-page reads and checks 1.9, draws none of what it adds yet, and no shipped pack uses it.
+lectern ([Trophies in format 1.9](#trophies-in-format-19), [Format 1.9](./worlds.md#format-19)), and
+the medieval world's pack is of it.
 
 `web/js/pack.js` is the library that reads packs. It checks a pack's text whole and either returns
 the pack or refuses it with the step and the field at fault, turns a look into flat lists of
@@ -698,8 +698,11 @@ It goes in a place of the kind `trophy` and nowhere else:
 }
 ```
 
-**The page checks a trophy and its places today and hangs none.** No shipped pack has one, the
-Decorate page does not offer them, and a trophy place in a scene stays bare.
+The page hangs the first six a household earns by itself, in the order they were earned, and the
+owner's `keep` may place or put away any of them
+([world-loading.md](./world-loading.md#the-trophies)). The medieval world has all thirteen, and their
+six places in the house ([worlds.md](./worlds.md#the-trophies)). The Decorate page does not offer the
+trophies or their places yet.
 
 - `milestone` is one of thirteen, the list the collector counts by (`MILESTONES` in `pack.js`, held
   to `collector/realm/bestiary.py` by a test): `goblin.1`, `stream.1`, `rats.1`, `ghost.1`,

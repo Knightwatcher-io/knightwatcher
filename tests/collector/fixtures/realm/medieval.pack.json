@@ -6,7 +6,7 @@
   "version": "0.0.1",
   "format": [
    1,
-   7
+   9
   ],
   "decorations": {
    "shield": {
@@ -349,6 +349,48 @@
       "y": 194,
       "w": 48,
       "h": 48
+     },
+     "trophy1": {
+      "kind": "trophy",
+      "x": 699,
+      "y": 152,
+      "w": 32,
+      "h": 40
+     },
+     "trophy2": {
+      "kind": "trophy",
+      "x": 738,
+      "y": 152,
+      "w": 32,
+      "h": 40
+     },
+     "trophy3": {
+      "kind": "trophy",
+      "x": 777,
+      "y": 152,
+      "w": 32,
+      "h": 40
+     },
+     "trophy4": {
+      "kind": "trophy",
+      "x": 706,
+      "y": 260,
+      "w": 32,
+      "h": 40
+     },
+     "trophy5": {
+      "kind": "trophy",
+      "x": 742,
+      "y": 260,
+      "w": 32,
+      "h": 40
+     },
+     "trophy6": {
+      "kind": "trophy",
+      "x": 778,
+      "y": 260,
+      "w": 32,
+      "h": 40
      }
     }
    },
