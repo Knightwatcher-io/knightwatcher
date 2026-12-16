@@ -472,8 +472,8 @@ world's pack, which moves it to format `[1, 7]` for the realm, was signed on 15 
 the base pack is unchanged. Version 0.14.0 of the medieval world's pack, which moves it to format
 `[1, 8]` for the tally, was signed on 16 December, from its branch's commit before it merged; the
 base pack is unchanged. Version 0.15.0 of the medieval world's pack, which moves it to format `[1, 9]`
-for the creatures, the trophies and the lectern, awaits its signature; the base pack is unchanged. A signed version is drawn from by a deployed
-page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
+for the creatures, the trophies and the lectern, was signed on 16 December in the same way; the base
+pack is unchanged. A signed version is drawn from by a deployed page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
 overlay; a version changed after signing ships unsigned until its next run, and meanwhile a deployed
 page draws every scene from code and shows the collector's own words ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The page's tests hold in either state, so carrying a signature
 across changes no test.
