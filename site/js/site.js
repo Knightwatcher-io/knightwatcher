@@ -58,9 +58,11 @@
    In a small window or under a finger neither the settings nor a row can be used at the frame's
    scale, so while either is open, by its button or by a press and hold on the demo, the frame covers
    the window at its own size (.over in site.css), and goes back once both are closed. A window that
-   becomes small with one of them open is covered then, and once covered the frame stays so until
-   they close. The page behind it is inert while it covers, focus moves into the frame, and as the
-   settings or a row close after a button opened them focus goes back to the button. */
+   becomes small with one of them open is covered then, and goes back when the window is no longer
+   small, the settings or the row staying open. A phone or a tablet is always small, since a finger
+   is among the limits, so it stays covered however it is turned. The page behind it is inert while
+   it covers, focus moves into the frame, and as the settings or a row close after a button opened
+   them, or the window widens with one open, focus goes back to the button. */
 (function () {
   const screen = document.getElementById('screen'), frame = document.getElementById('demoframe');
   if (!screen || !frame) return;
@@ -93,12 +95,18 @@
   function cover() {
     const row = (page && page.getAttribute('data-bar')) || '', over = frame.classList.contains('over');
     const open = { settings: !!settings && !settings.hidden, row: row in rows };
-    const on = (open.settings || open.row) && (over || cramped.matches);
+    const on = (open.settings || open.row) && cramped.matches;
     for (const bar in rows) rows[bar].setAttribute('aria-pressed', String(bar === row));
     frame.classList.toggle('over', on);
     document.documentElement.classList.toggle('covered', on);
     shelter(on);
     if (on && !over) frame.focus();
+    // a window widened with one still open: the page is back, so the button gets focus as it would
+    // on closing, and keeps its place for when they do close
+    if (over && !on && document.fullscreenElement !== frame && !Object.keys(panels).some(n => panels[n].was && !open[n])) {
+      const back = Object.keys(panels).map(n => panels[n].opener).find(Boolean);
+      if (back) back.focus();
+    }
     for (const name in panels) {
       const p = panels[name];
       if (p.was && !open[name]) {
