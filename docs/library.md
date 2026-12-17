@@ -133,7 +133,7 @@ speech bubble twice each, the gear at rest, and the house and the smithy); see
 | `draw(list, anchors, values, prims, face)` | nothing; calls the primitives |
 | `sequence(mode, helmet)` | the drawing order for a grip mode, or `null` for an unknown mode |
 | `animate(decoration, t)` | `{ groups, pal }` at `t` seconds |
-| `fitsPlace(decoration, place)` | whether the decoration may go in the place |
+| `fitsPlace(decoration, place)` | whether the decoration may go in the place: of a kind it fits and no larger, and from format 1.10 a lent decoration alone in a lent place and one with no moving part alone in a still place ([packs.md](./packs.md#lent-decorations-in-format-110)) |
 | `drawDecoration(decoration, part, ox, oy, t, prims)` | nothing; calls the primitives for the `'still'` or `'moving'` part of a decoration of format 1.6, its box's top middle at `[ox, oy]`, `t` seconds into its clock ([packs.md](./packs.md#decorations-in-format-16)) |
 | `decorOrigin(decoration, place)` | `[x, y]`, where the decoration's box's top middle goes in the place: the nail of a `hang` or a `trophy` place, and the box's height above the foot of any other |
 | `hangs(kind)` | whether a decor place of the kind holds what it takes from its nail, `hang` and `trophy`, or stands it on its foot |
@@ -147,7 +147,8 @@ A loaded pack is frozen: `{ ok: true, id, version, name, licence, format, provid
 own, swatches, decorations, sums }`, with `world` after them for a pack of format 1.1, where `data` is the pack as read, `own` its palettes resolved,
 `swatches` its swatches resolved, `decorations` each decoration's groups, compiled keyframes and
 `cost` (`KW.world.decorationOf` gives one by its long name), with, for a pack of format 1.6, its shapes compiled as two lists of records, `still` and
-`moving`, and `movingCost`, the moving part's cost, and `sums` each item's shapes and cost as `{ parts, view, rest }`, each `{ n, cost }`, with
+`moving`, and `movingCost`, the moving part's cost, and `price` (format 1.7), `milestone` (1.9) and
+`lent` (1.10) where the decoration has one, and `sums` each item's shapes and cost as `{ parts, view, rest }`, each `{ n, cost }`, with
 `stowed` after them for a weapon that has a stowed view (format 1.2).
 `world` holds what the counts step found for the world sections: `{ scenes, cast, props, stamps }`
 (see [Costs and limits](./worlds.md#costs-and-limits)); the sections themselves are in `data`.
@@ -170,7 +171,7 @@ before. The lists are the same for either: no list holds the stowed view yet.
 `animate(decoration, t)` takes a `t` that is not a finite number, or is negative, as 0, and returns
 finite values and well-formed colours for every `t`.
 
-Constants: `FORMAT` (`[1, 9]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
+Constants: `FORMAT` (`[1, 10]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
 `ANCHORS`, `ANCHOR`, `FRAME_SX`, `FRAME_SY`, `FRAME_FL`, `VALUES`, `VALUE`, `MEASURES`, `TORSO`, `BASE`, `KEYS`,
 `ORDERS`, for format 1.1 `WORLD_LIMITS`, `WORLD_LISTS` (the closed lists: conditions, round acts,
 hosts, predicates, marks, triggers, effects, roles, exits, foe poses, fonts, device kinds and their
@@ -192,7 +193,12 @@ counting corner, which is read and not drawn), and for format 1.8 `TALLY` (the t
 drawing's caps, 64 shapes and 2000 fills, which are also the room a scene keeps for it),
 `MILESTONES` (the thirteen a trophy may be for, the collector's list), `TROPHY_PLACES` (6) and
 `STAGE_LISTS` (the conditions a stage may be for, the cast's roles with `creature`, a decoration's
-place kinds with `trophy`, and a stage's limits).
+place kinds with `trophy`, and a stage's limits), and for format 1.10 `SEASONS` (the four seasons a
+preset may lay out, `midwinter`, `halloween`, `anniversary` and `household`, the collector's list) and
+`LENT_RESERVE` (the room a lent place keeps in its scene's counts: 64 shapes and 3000 fills in the
+still layers, and 16 shapes and 400 fills in a frame unless the place is still), with
+`LIMITS.lentCost` (a lent decoration's cost, at most 3000) and `DECOR_LIMITS.lent` (4 lent places in a
+scene).
 
 ### One read of each text
 

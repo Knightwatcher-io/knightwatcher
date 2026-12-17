@@ -10,8 +10,9 @@ adds weapons and foes that fire; format 1.3, which adds a scene's quench and bel
 which adds the patrol and the television; format 1.5, which adds the sky, the weather, the
 light and the shadows; format 1.6, which draws decorations in a scene's decor places and adds
 a preset's `keep`; format 1.7, which adds the realm's part, prices and the money's name; format
-1.8, which adds the tally, where each scene shows the purse; and format 1.9, which adds creatures,
-stages, trophies and the lectern. Format 1.0, the checks and signing, which hold for every pack, are
+1.8, which adds the tally, where each scene shows the purse; format 1.9, which adds creatures,
+stages, trophies and the lectern; and format 1.10, which adds the seasons: lent decorations, the
+places kept for them and where each season puts them. Format 1.0, the checks and signing, which hold for every pack, are
 in [packs.md](./packs.md).
 
 | Part | Section | Described in |
@@ -27,6 +28,7 @@ in [packs.md](./packs.md).
 | what the realm's shop sells and the money's name | a decoration's `price`, a word set's `currency` | [below](#format-17), [packs.md](./packs.md#the-realm-in-format-17) |
 | the tally, which shows the purse in each scene | a scene's `realm`, a prop set's `tally` | [below](#format-18), [scenes.md](./scenes.md#the-tally), [cast.md](./cast.md#the-tallys-drawing) |
 | creatures and what they do while a scene acts a condition, trophies, and the lectern | `cast`, a scene's `stages`, a decoration's `milestone`, a scene's `realm`, a prop set's `lectern` | [below](#format-19), [scenes.md](./scenes.md#stages), [packs.md](./packs.md#trophies-in-format-19) |
+| the decorations a season lends, the places kept for them and where each season puts them | a decoration's `lent`, a decor place's `lent` and `still`, a preset's `seasons` | [below](#format-110), [packs.md](./packs.md#lent-decorations-in-format-110) |
 | the watcher's body, outfit and colours | `builds`, `items`, `swatches` | [packs.md](./packs.md) |
 
 The page ships one world, the medieval world, in its own pack, `kw.medieval`, beside the base pack
@@ -61,8 +63,9 @@ Format 1.1 adds the sections a world needs: the scenes, the supporting cast, the
 devices, shared shape groups, flavour words, the overlay's look and presets that name one of each.
 The library reads `[1, 1]` beside `[1, 0]`, [`[1, 2]`](#format-12), [`[1, 3]`](#format-13),
 [`[1, 4]`](#format-14), [`[1, 5]`](#format-15), [`[1, 6]`](#format-16), [`[1, 7]`](#format-17),
-[`[1, 8]`](#format-18) and [`[1, 9]`](#format-19), and refuses `[1, 10]` and anything newer at the
-`format` step (`pack.format: is 1.10, newer than this engine's 1.9`). It checks
+[`[1, 8]`](#format-18), [`[1, 9]`](#format-19) and [`[1, 10]`](#format-110), and refuses `[1, 11]` and
+anything newer at the `format` step (`pack.format: is 1.11, newer than this engine's 1.10`). The minor
+is compared as a number, so 10 comes after 9. It checks
 every new section by the same steps as the rest, in the same order, and keeps it as data in the
 loaded pack's `data`.
 
@@ -456,7 +459,8 @@ wall shows the default ([world-loading.md](./world-loading.md#decorations)).
 
 Each decor place of a scene of 1.6 keeps room in the scene's counts for the largest decoration the
 format allows: 64 shapes and 8 000 fills in its still layers, and 16 shapes and 400 fills in each
-frame (`DECOR_RESERVE`), the weather's counted with them as 1.5 counts it. The reserve is added
+frame (`DECOR_RESERVE`), the weather's counted with them as 1.5 counts it. A lent place of 1.10 keeps
+less ([What a scene of 1.10 keeps room for](#what-a-scene-of-110-keeps-room-for)). The reserve is added
 before the caps of [Costs and limits](#costs-and-limits) are applied, so a scene that could not hold
 a full set of the largest decorations is refused at `counts`: `pack.scenes.yard: costs up to 16012
 fills in one frame of its moving and over layers, the weather and its decor places' reserve, more
@@ -561,6 +565,76 @@ page of 1.8 also takes at most 512 KiB, where this one takes 1 MiB, so it refuse
   leaving as another comes. With the scene's own frame, the weather and the reserves they keep to
   the 400 shapes, 24 glows and 256 blits of [Costs and limits](#costs-and-limits). `world.scenes`
   gives them as `stages: { n, blits, glows }`.
+
+## Format 1.10
+
+Format 1.10 adds the seasons: a set of decorations a world lends a household for a few days a year,
+meant to go in the scenes last, in each place still empty, so that they never move or cover what the
+owner or the knight placed. When a season is on is the collector's alone, so a pack holds no dates.
+The page checks all of it and lays none of it yet, and no shipped pack is of 1.10. What 1.10 adds:
+
+- **A lent decoration**, `"lent": true`: never sold, owned, stored or earned, at most 3 000 fills,
+  placed by a season alone ([packs.md](./packs.md#lent-decorations-in-format-110)).
+- **A lent decor place**, `"lent": true` on a `hang`, `surface` or `floor` place, which takes lent
+  decorations alone, and its `still` mark, for lent decorations with no moving part; at most four in
+  a scene ([scenes.md](./scenes.md#lent-places)).
+- **A preset's `seasons`**: for each season, where its lent decorations go
+  ([A preset's seasons](#a-presets-seasons)).
+- **A reserve** in each scene's counts for its lent places, smaller than a decor place's
+  ([What a scene of 1.10 keeps room for](#what-a-scene-of-110-keeps-room-for)).
+
+As before, a pack of an older format that gives any of them is refused at `fields`, as a key that is
+not there (`pack.decorations["season.wreath"].lent: is not a field here`). A pack of 1.1 to 1.9 reads
+exactly as before, with no lent item, no lent place and no season, and a page of 1.9 refuses a pack of
+1.10 at the `format` step. `tests/web/format-1.10.test.js` checks every rule of the format.
+
+### A preset's seasons
+
+```json
+"seasons": {
+  "midwinter": {
+    "layout": {
+      "battlement": { "season1": "season.wreath", "season2": "season.candles", "decor1": "season.candles" },
+      "camp": { "season1": "season.arch", "season2": "season.sprig", "decor1": "season.wreath" }
+    }
+  }
+}
+```
+
+| Field | Rule |
+|---|---|
+| a key | one of `midwinter`, `halloween`, `anniversary` and `household` (`SEASONS`), the collector's list in its order; each once |
+| `layout` | required: up to 32 of the pack's own scenes, each an object of up to 16 of its decor places, each naming a lent decoration of the pack |
+
+At `fields` the keys, the shape, the ids and the counts are checked
+(`pack.worlds["world.medieval"].seasons.christmas: must be one of "midwinter", "halloween",
+"anniversary", "household"`); at `references`, that each scene of a layout is a scene of the pack,
+each place one of its decor places and each decoration one of the pack's; and at `rules`, that each
+decoration is lent, fits its place, and has no moving part where the place is still
+(`pack.worlds["world.medieval"].seasons.midwinter.layout.camp.season1: names "season.candles", which
+moves, and the place is still`). A season's layout may place one decoration in several places, where a
+keep's places each once. A layout may name a decoration place as well as a lent one, for the season to
+fill while the household leaves it empty.
+
+The list of seasons is closed, as the milestones are: a fifth occasion moves the format on. Each of the
+four is open to a pack of 1.10 now, and a world gives a layout for those it has items for. The loaded
+pack keeps `seasons` in the preset's data, frozen, as it keeps `keep`.
+
+### What a scene of 1.10 keeps room for
+
+- **A lent place** keeps 64 shapes and 3 000 fills in the still layers, room for the largest lent
+  decoration, in place of a decor place's 64 and 8 000, and 16 shapes and 400 fills in each frame
+  for its moving part (`LENT_RESERVE`).
+- **A still lent place** keeps the same in the still layers and nothing in a frame, since what goes
+  there has no moving part.
+
+Like the decor places' reserve it is added before the caps of [Costs and limits](#costs-and-limits)
+are applied, and a scene that could not hold its lent places is refused at `counts` with the same
+reason (`pack.scenes.yard: costs up to 16012 fills in one frame of its moving and over layers, the
+weather and its decor places' reserve and the tally's, more than 16000`). The loaded pack's
+`world.scenes` gives the lent places within `decor`, whose `places`, `still` and `frame` count them
+with the rest, and as their own part of it, `decor.lent: { places, still: { n, cost }, frame: { n,
+cost } }`, in a pack of 1.10.
 
 ## Words and the overlay
 

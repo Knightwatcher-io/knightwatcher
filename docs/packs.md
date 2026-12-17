@@ -8,7 +8,7 @@ The engine draws a pack's shapes with the primitives of `draw.js` (`Rh`, `Rv`, `
 This page is for anyone making a pack. It describes format 1.0 as the library implements it: the
 file, the pack's fields, colours, builds, the rig the items hang on, the slots, items and
 decorations; then the checks every pack passes and how a pack is signed, which hold for formats
-1.1 to 1.9 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
+1.1 to 1.10 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
 scenes in [scenes.md](./scenes.md) and the cast and the devices in [cast.md](./cast.md). The fields
 format 1.2 adds to a weapon are in [Weapons that fire](#weapons-that-fire), and what else 1.2 adds
 in [Format 1.2](./worlds.md#format-12). Format 1.3 adds a scene's quench and bellows
@@ -27,7 +27,10 @@ Format 1.8 takes the counting corner out and gives a scene and a prop set the ta
 ([The tally in format 1.8](#the-tally-in-format-18), [Format 1.8](./worlds.md#format-18)).
 Format 1.9 adds the cast role `creature`, a scene's `stages`, trophies with their places, and the
 lectern ([Trophies in format 1.9](#trophies-in-format-19), [Format 1.9](./worlds.md#format-19)), and
-the medieval world's pack is of it.
+the medieval world's pack is of it. Format 1.10 adds the seasons: a lent decoration, a lent decor
+place and its still mark, and a preset's `seasons`
+([Lent decorations in format 1.10](#lent-decorations-in-format-110),
+[Format 1.10](./worlds.md#format-110)).
 
 `web/js/pack.js` is the library that reads packs. It checks a pack's text whole and either returns
 the pack or refuses it with the step and the field at fault, turns a look into flat lists of
@@ -72,7 +75,7 @@ A pack file is UTF-8 JSON holding an envelope:
 | `id` | string | `^[a-z][a-z0-9-]{1,31}(\.[a-z0-9-]{1,31}){0,3}$`, such as `kw.base` |
 | `name` | string | 1 to 48 characters, one line |
 | `version` | string | `major.minor.patch`, each 0 to 999, no leading zeros |
-| `format` | `[1, minor]` | the minor no higher than the engine's, which is 9: `[1, 0]` to `[1, 9]` |
+| `format` | `[1, minor]` | the minor no higher than the engine's, which is 10: `[1, 0]` to `[1, 10]`, the minor compared as a number, so 10 comes after 9 |
 | `licence` | string | 1 to 200 characters, one line |
 | `provides` | array | each of `builds`, `items`, `palettes`, `swatches`, `decorations` (and in 1.1 `scenes`, `cast`, `props`, `words`, `overlays`, `worlds`, `sounds`, `stamps`, and in 1.5 `skies`) at most once: exactly the sections that are present and not empty |
 | `palettes` | object | the pack's own colour sets |
@@ -532,13 +535,15 @@ A decoration is a small picture a scene shows in one of its places.
 |---|---|
 | `name` | 1 to 48 characters |
 | `fits` | 1 to 3 of `hang`, `surface`, `floor`, each once; from format 1.9 a trophy's is `trophy` alone ([Trophies in format 1.9](#trophies-in-format-19)) |
+| `lent` | optional, format 1.10: `true`, for a decoration lent for a season ([Lent decorations in format 1.10](#lent-decorations-in-format-110)) |
 | `box` | `[w, h]`, whole numbers, at most 240 by 240 |
 | `groups` | up to 8, `{"flame": {"pivot": [x, y]}}` |
 | `shapes` | 1 to 64 shapes, pairs only, no named values; a shape may name its group as `"g": "flame"` |
 | `anim` | optional keyframes; without them the decoration is still |
 
 `fitsPlace(decoration, place)` says whether a decoration goes in a place `{ kind, w, h }`: the kind
-is one it fits and its box is no larger than the place's.
+is one it fits and its box is no larger than the place's. From format 1.10 a lent place takes a lent
+decoration alone, and a still one only a decoration with no moving part, one whose `movingCost` is 0.
 
 **Keyframes.** `anim` is one clock and its tracks:
 
@@ -745,6 +750,98 @@ The rest of 1.9 is world data: the creatures ([cast.md](./cast.md#the-cast)), th
 [cast.md](./cast.md#the-lecterns-drawing)). A page of 1.8 or before refuses a pack of 1.9 at
 `format`, and a pack of 1.8 or before reads here exactly as before.
 
+### Lent decorations in format 1.10
+
+A season is a set of decorations lent to a household for a few days a year. A lent decoration is
+never sold, owned, stored or earned, and goes only where a season puts it. A world says which items
+it lends, the places kept for them, and for each season where each item goes; when a season is on is
+the collector's alone, so a pack holds no dates ([state.md](./state.md)). The page checks all of it
+and lays none of it yet, and no shipped pack is of 1.10.
+
+```json
+"season.wreath": {
+  "name": "Holly wreath", "fits": ["hang"], "box": [64, 72], "lent": true,
+  "shapes": [ ... ]
+}
+```
+
+- `lent` is `true` alone, and optional. A lent decoration has no `price` and no `milestone`, is in no
+  preset's `keep.free` and so in no `keep.layout`, and is named only in a preset's `seasons`.
+- It may fit `hang`, `surface` and `floor`, never `trophy`.
+- It costs at most 3000 fills (`LIMITS.lentCost`), counted as any decoration's cost is
+  ([Cost](#cost)). Its shapes, groups, tracks, box and moving part keep every rule of
+  [Decorations in format 1.6](#decorations-in-format-16).
+- Its id follows the rule for any decoration's. The examples here name lent items `season.<id>`,
+  which the format does not require.
+
+A scene's decor place may be lent too, and a lent place may be still
+([scenes.md](./scenes.md#lent-places)):
+
+```json
+"season1": { "kind": "hang", "x": 200, "y": 386, "w": 64, "h": 84, "lent": true, "still": true }
+```
+
+- `lent` is `true` alone, and optional: the place takes lent decorations alone, so nothing the owner,
+  the knight, the trophies or the world's default places can go there. It is a `hang`, `surface` or
+  `floor` place, never a `trophy` place, and keeps every other rule of a decor place.
+- `still` is `true` alone, optional, and only beside `lent`: the place takes only lent decorations
+  with no moving part, and keeps no room in a frame.
+- A scene has at most 4 lent places (`DECOR_LIMITS.lent`), within its 16 decor places.
+
+A decor place that is not lent takes a lent decoration that fits it, as it takes any other, so a
+season may fill a decoration place the household leaves empty.
+
+A preset's `seasons` gives, for each season it has items for, where they go
+([worlds.md](./worlds.md#a-presets-seasons)):
+
+```json
+"seasons": {
+  "midwinter": {
+    "layout": {
+      "battlement": { "season1": "season.wreath", "season2": "season.candles", "decor1": "season.candles" },
+      "camp": { "season1": "season.arch", "season2": "season.sprig", "decor1": "season.wreath" }
+    }
+  }
+}
+```
+
+Each key is one of four, the collector's list (`SEASONS` in `pack.js`): `midwinter`, `halloween`,
+`anniversary` and `household`. The list is closed: a season the page does not know is refused. A
+season's `layout` is written as a keep's is, up to 32 of the pack's own scenes, each of up to 16 of
+its decor places, and names lent decorations alone; unlike a keep's, it may place one decoration in
+more than one place.
+
+`compile` keeps `lent: true` on a lent decoration. The checks and reasons:
+
+| Step | Rule | A reason |
+|---|---|---|
+| `fields` | `lent` on a decoration or a place is `true` alone | `pack.decorations["season.wreath"].lent: must be true` |
+| `fields` | `still` on a place is `true` alone, and only with `lent` | `pack.scenes.camp.decor.season1.still: is given without lent` |
+| `fields` | `seasons` keys from the list, each `{ layout }` | `pack.worlds["world.medieval"].seasons.christmas: must be one of "midwinter", "halloween", "anniversary", "household"` |
+| `references` | each scene of a season's layout is the pack's own, each place one of the scene's and each decoration the pack's own | `pack.worlds["world.medieval"].seasons.midwinter.layout.camp.season3: names a decor place, "season3", that the scene does not have` |
+| `rules` | a lent decoration has no price and no milestone, and fits no trophy place | `pack.decorations["season.wreath"].price: a lent decoration is never sold` |
+| `rules` | a lent decoration is in no `keep.free` | `pack.worlds["world.medieval"].keep.free[3]: names "season.wreath", which is lent` |
+| `rules` | a season's layout names lent decorations alone | `pack.worlds["world.medieval"].seasons.midwinter.layout.yard.decor1: names "banner", which is not lent` |
+| `rules` | each fits its place, and a still place's has no moving part | `pack.worlds["world.medieval"].seasons.midwinter.layout.camp.season1: names "season.candles", which moves, and the place is still` |
+| `rules` | a lent place is no trophy place, and a scene has at most four | `pack.scenes.house.decor: must hold at most 4 lent places, not 5` |
+| `rules` | a keep's layout names no lent place | `pack.worlds["world.medieval"].keep.layout.camp.season1: names a lent place, which takes lent decorations alone` |
+| `counts` | a lent decoration costs at most 3000 | `pack.decorations["season.garland"]: costs up to 3120 fills, more than 3000, the most a lent decoration may cost` |
+| `counts` | each scene holds its lent places' reserve | `pack.scenes.yard: costs up to 16012 fills in one frame of its moving and over layers, the weather and its decor places' reserve and the tally's, more than 16000` |
+
+A lent decoration has no moving part when none of its shapes moves by rule 4 of 1.6, and then its
+`movingCost` is 0. A milestone on a lent decoration is refused as `a lent decoration is never earned`,
+and `trophy` in its `fits` as `a lent decoration fits no trophy place`; `lent` on a trophy place as
+`a trophy place is never lent`. A lent decoration in a keep's `layout` is refused at `references`
+when `keep.free` does not list it, and at `rules` when it does.
+
+Each lent place keeps its own room in the scene's counts, in place of a decor place's
+([What a scene of 1.10 keeps room for](./worlds.md#what-a-scene-of-110-keeps-room-for)). A pack before
+1.10 is refused for any of it at `fields`, as a key that is not there:
+`pack.decorations["season.wreath"].lent: is not a field here`, and likewise a place's `lent` and
+`still` and a preset's `seasons`. A page of 1.9 or before refuses a pack of 1.10 at `format`
+(`pack.format: is 1.10, newer than this engine's 1.9`), and a pack of 1.9 or before reads here exactly
+as before, with no lent item, no lent place and no season.
+
 ## The checks
 
 `read()` checks a pack fully, in this order, and stops at the first failure. A pack that fails is
@@ -757,11 +854,11 @@ sections, as [Format 1.1](./worlds.md#format-11) sets out, and `compile` compile
 | `json` | nesting no deeper than 12 and no key twice in one object, checked on the raw text before parsing; then `JSON.parse`; then every number finite, below 1,000,000 in size and with at most 3 decimals, every string and key free of unpaired surrogates, and no key `__proto__`, `constructor` or `prototype` anywhere, `ext` and `companions` included |
 | `envelope` | the file holds a JSON object; `kwpack` is 1 and `pack` an object, both present; `sig`, when present, is an object; no other key |
 | `signature` | the signature, against the key named by `kid` |
-| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]`, `[1, 7]`, `[1, 8]` or `[1, 9]` |
+| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]`, `[1, 7]`, `[1, 8]`, `[1, 9]` or `[1, 10]` |
 | `fields` | every field against its table, with no unknown keys outside `ext` and `companions`: types, ranges, multiples of 1/8, id patterns, text lengths, rising band fractions, and the counts the tables give |
 | `references` | every `@set.entry` exists and is the right kind, every anchor is one the slot allows (a stowed view's one of `neck`, `hipL`, `hipR` and `hip`), every named value is on the list and allowed where it is, `dir: "frame"` appears only in a part of a `main` item, every `g` is a declared group, every palette track names a hex entry of the pack's own palettes, each build's head item exists with slot `head`, every default exists, and a decoration of format 1.6 names no colour of the user's sets |
-| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing; and in format 1.6 each decoration's box is of an even width, holds every pixel its shapes paint and has its moving shapes last, at most 16 of them costing at most 400 ([Decorations in format 1.6](#decorations-in-format-16)); and in format 1.7 the counting corner on the grid and clear of the decor places, its drawings inside their boxes, and no priced decoration given away ([The realm in format 1.7](#the-realm-in-format-17)); and in format 1.8 the same of the tally and its drawing ([The tally in format 1.8](#the-tally-in-format-18)); and in format 1.9 the trophies and their places ([Trophies in format 1.9](#trophies-in-format-19)), the stages' keys ([scenes.md](./scenes.md#stages)), a creature's feet in its sprite, and the lectern and its drawings as the tally's |
-| `counts` | the per-pack counts and costs below; that the base pack's default look, with each of its builds, draws at most 1200 shapes and costs at most 40 000; and that its default plume fits its default helmet |
+| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing; and in format 1.6 each decoration's box is of an even width, holds every pixel its shapes paint and has its moving shapes last, at most 16 of them costing at most 400 ([Decorations in format 1.6](#decorations-in-format-16)); and in format 1.7 the counting corner on the grid and clear of the decor places, its drawings inside their boxes, and no priced decoration given away ([The realm in format 1.7](#the-realm-in-format-17)); and in format 1.8 the same of the tally and its drawing ([The tally in format 1.8](#the-tally-in-format-18)); and in format 1.9 the trophies and their places ([Trophies in format 1.9](#trophies-in-format-19)), the stages' keys ([scenes.md](./scenes.md#stages)), a creature's feet in its sprite, and the lectern and its drawings as the tally's; and in format 1.10 the lent decorations, the lent places and a preset's seasons ([Lent decorations in format 1.10](#lent-decorations-in-format-110)) |
+| `counts` | the per-pack counts and costs below, a lent decoration's at most 3000 (format 1.10); that the base pack's default look, with each of its builds, draws at most 1200 shapes and costs at most 40 000; and that its default plume fits its default helmet |
 | `compile` | every item and decoration compiles |
 
 A refusal is `{ ok: false, step, reason, id }`. The reason names the field at fault as a path,
@@ -798,6 +895,9 @@ text, and a page must show it as text, never as markup.
 | the tally's drawing, from format 1.8 | 32 shapes and a cost of 5000 |
 | the lectern's drawing, from format 1.9 | the stand with any one book, 64 shapes and a cost of 2000 |
 | trophy places, from format 1.9 | 6, in one scene |
+| a lent decoration's cost, from format 1.10 | 3000, its moving part as any decoration's, 16 shapes and 400 |
+| lent places, from format 1.10 | 4 a scene, within its 16 decor places |
+| a preset's seasons, from format 1.10 | the four of `SEASONS`, each once; a season's layout 32 scenes of 16 places each, as a keep's |
 | keyframe period | 0.2 to 600 seconds |
 | rest view | 64 shapes, a box of 240 by 240 |
 | one frame of the knight | 1200 shapes, counted when a look is compiled |

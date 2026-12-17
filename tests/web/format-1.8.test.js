@@ -41,7 +41,7 @@ const SET = p => p.props['props.medieval'], CAMP = p => p.scenes.camp;
 test('the shipped pack gives a tally in every scene and one drawing for them all, and each scene keeps its room in its still layers alone', () => {
   const r = read(JSON.parse(MEDIEVAL));
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual([plain(r.data.format), plain(PK.FORMAT)], [[1, 8], [1, 9]]);
+  assert.deepEqual([plain(r.data.format), plain(PK.FORMAT)], [[1, 8], [1, 10]]);
   for (const [n, sc] of Object.entries(r.data.scenes)) {
     assert.deepEqual(Object.keys(sc.realm), ['tally'], n);
     assert.deepEqual(plain(r.world.scenes[n].realm), { still: { n: 164, cost: 5132 } }, n);
@@ -99,7 +99,7 @@ test('a scene is refused at counts when its still layers leave no room for the t
 });
 
 test('a library of 1.7 refuses a pack of 1.8 at format', () => {
-  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 9]);', 'const FORMAT = Object.freeze([1, 7]);');
+  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 10]);', 'const FORMAT = Object.freeze([1, 7]);');
   assert.notEqual(old, src);
   const box = vm.createContext({ window: {} });
   vm.runInContext(old, box);
