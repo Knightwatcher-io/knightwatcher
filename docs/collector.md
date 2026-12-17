@@ -786,11 +786,13 @@ with such a time is dropped, and a day on watch or a day's earnings with one sta
 bestiary is mended part by part in the same way, and one that cannot be used at all starts again by
 itself: whatever is wrong with it, the purse stands. A JSON escape that UTF-8 cannot hold, such as a
 lone `\ud800` in a key this version does not know, is written back as the same escape. A file that
-is not JSON, not an object, has a field of the wrong type or is larger than 1 MiB is damaged: it is
-renamed aside as `realm.damaged-<UTC time>.json`, kept, and the day's copy is used in its place, or
-a new realm when that will not do either. A file of a later version than this collector knows is
-left exactly as it is, and nothing is earned or bought until it is replaced. Each says so in
-`realm.problem` ([state.md](./state.md#fields)) for the admin page and the Status page.
+is not JSON, not an object, has a field of the wrong type, nests objects and lists more than 64
+levels deep (the file as written is five or six; the bestiary is left out of the count) or is larger
+than 1 MiB is damaged: it is renamed aside as `realm.damaged-<UTC time>.json`, kept, and the day's
+copy is used in its place, or a new realm when that will not do either. A file of a later version
+than this collector knows is left exactly as it is, and nothing is earned or bought until it is
+replaced. Each says so in `realm.problem` ([state.md](./state.md#fields)) for the admin page and the
+Status page.
 
 **Earning** follows the conditions and events of each poll (`collector/realm/earn.py`):
 
@@ -943,14 +945,14 @@ order is answered `open`.
 ### Restore, reset and the log
 
 **Restore and reset.** The admin page's Restore the realm and Reset the realm reach the collector
-through `realm-admin.json` in the bundled server's folder, beside `orders.json`: one action, with
-an id, `restore` with a whole realm file or `reset` alone (`collector/realm/file.py`). At the next
-poll with the realm on, an action whose id is not the realm file's `admin` is applied once, before
+through `realm-admin.json` in the bundled server's folder, beside `orders.json`: one action, with an
+id, `restore` with a whole realm file or `reset` alone (`collector/realm/file.py`). At the next poll
+with the realm on, an action whose id is not the realm file's `admin` is applied once, before
 earning: the realm file as it stands is copied to `realm.previous.json` in the memory folder, then
-the restored file, or an empty realm, is written at once with `admin` set to the id, and the
-answer is `realm.admin` in `state.json`, `ok` true, or false with the reason. A restored file is
-checked as the realm file is at start; one with any problem, even one that would be mended, is
-refused whole and the realm left as it was. A reset clears the purse, every crown earned, the
+the restored file, or an empty realm, is written at once with `admin` set to the id, and the answer
+is `realm.admin` in `state.json`, `ok` true, or false with the reason. A restored file is checked as
+the realm file is at start, nesting included; one with any problem, even one that would be mended,
+is refused whole and the realm left as it was. A reset clears the purse, every crown earned, the
 renown, what is owned, the knight's placements, the trophies and the bestiary, and keeps the orders
 already answered so that none is applied twice. A restored file brings its own trophies and counts,
 the time since it was written a gap; one from before the bestiary has none, so the trophies in use

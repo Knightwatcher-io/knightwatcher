@@ -400,22 +400,23 @@ written whole, to a temporary name, renamed into place, mode 640, with a new id 
 ```
 
 A restore is taken only when the collector would take the file as it is: its own
-`collector.realm.file.check` finds no problem, so a field the collector would mend (`purse.crowns
-is not a whole number from 0`), a version it would leave alone (`v is not 1`) or a placement of an
-item not owned, or a trophy that is no milestone (`bestiary.trophies[3] is not a milestone and
-when`), is refused with every problem, and nothing is written; so is a file that, written
-out as the collector writes it, would be larger than the 1 MiB it reads back. A reset is
-`{"really": true}`, so that a script's one call is a deliberate one; the page asks twice before it
-sends it ([display.md](./display.md#the-admin-page)). At its next poll the collector sees an id it
-has not applied, copies its file as it stands to `realm.previous.json` in its state folder, puts
-the restored realm or an empty one in place, and answers in the state file's `realm.admin`,
-`{"id": ..., "ok": true}`, or `ok: false` with the reason ([state.md](./state.md#fields)). A second
-action sent before the collector applied the first replaces it. A reset clears the purse, every
-crown earned, renown, the items owned, the knight's placements, the trophies and the bestiary; the
-keep and the wish list are shared settings and stay. A restore of a file from before the bestiary
-clears the last two as well. To undo a restore or a reset, restore `realm.previous.json`, copied out
-of the collector's state folder. `collector/realm/file.py` holds both files' forms, and the server
-and the collector read and write them with the same code.
+`collector.realm.file.check` finds no problem, so a field the collector would mend (`purse.crowns is
+not a whole number from 0`), a version it would leave alone (`v is not 1`), a file nested more than
+64 levels deep (`nested more than 64 levels deep`) or a placement of an item not owned, or a trophy
+that is no milestone (`bestiary.trophies[3] is not a milestone and when`), is refused with every
+problem, and nothing is written; so is a file that, written out as the collector writes it, would be
+larger than the 1 MiB it reads back. A reset is `{"really": true}`, so that a script's one call is a
+deliberate one; the page asks twice before it sends it ([display.md](./display.md#the-admin-page)).
+At its next poll the collector sees an id it has not applied, copies its file as it stands to
+`realm.previous.json` in its state folder, puts the restored realm or an empty one in place, and
+answers in the state file's `realm.admin`, `{"id": ..., "ok": true}`, or `ok: false` with the reason
+([state.md](./state.md#fields)). A second action sent before the collector applied the first
+replaces it. A reset clears the purse, every crown earned, renown, the items owned, the knight's
+placements, the trophies and the bestiary; the keep and the wish list are shared settings and stay.
+A restore of a file from before the bestiary clears the last two as well. To undo a restore or a
+reset, restore `realm.previous.json`, copied out of the collector's state folder.
+`collector/realm/file.py` holds both files' forms, and the server and the collector read and write
+them with the same code.
 
 ### The check before a change is kept
 
