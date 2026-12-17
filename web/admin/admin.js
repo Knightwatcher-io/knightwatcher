@@ -415,9 +415,14 @@
     });
     return ol;
   }
+  /* The one refusal the hint below answers, in the collector's words (collector/config.py: devices
+     alert and the priority leaves out device_down). The start of the line is matched, so another
+     problem that names device_down, such as one listed twice, does not show it.
+     tests/web/world-mix.test.js holds this to what the collector says. */
+  const DEVICE_DOWN_LEFT_OUT = /^conditions\.priority: leaves out "device_down", so /;
   function pageConditions(m) {
     const c = card('Conditions', '[conditions]', TABLES.conditions.help);
-    const hint = refusedHere('conditions.priority') && /device_down/.test(st.refused.problems[0]) ? rich('div', 'hint', 'Leave device_down in the list, or open Devices and set Alerts off on each.') : null;
+    const hint = refusedHere('conditions.priority') && st.refused.problems.some(p => DEVICE_DOWN_LEFT_OUT.test(p)) ? rich('div', 'hint', 'Leave device_down in the list, or open Devices and set Alerts off on each.') : null;
     c.appendChild(row('conditions.priority', priorityEditor(), { stack: true, msgExtra: hint }));
     c.appendChild(row('conditions.clear_after_s'));
     m.appendChild(c);

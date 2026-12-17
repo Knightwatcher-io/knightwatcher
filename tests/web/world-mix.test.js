@@ -4,7 +4,8 @@
 // the store's one-write choice of a part; and the rows every part page lists (KW.settings.screen):
 // each loaded world's choices grouped, the world in use's first, whether a part differs from the
 // world's own, the amber line of a part that cannot be used where it is chosen, the roles' labels,
-// and the admin page's household look built on the same rows. The second world is the test world,
+// and the admin page's household look built on the same rows, and its device_down hint held to the
+// collector's words. The second world is the test world,
 // test.orbit (docs/tests.md, The test world), read on dev terms.
 // Run with: node --test 'tests/web/**/*.test.js'
 'use strict';
@@ -13,6 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { execFileSync } = require('node:child_process');
 const SET = require('../../web/js/settings.js');
 const SIGN = require('../../tools/sign-pack.js');
 const ORBIT = require('./fixtures/worlds/orbit.js');
@@ -284,4 +286,27 @@ test('the admin page\'s household look is built on the walls\' rows, with the wo
   // the store it resolves with is the walls' own, over the shared settings and config.toml
   assert.match(AJS, /KW\.settings\.create\(\{ storage: \(\) => null, pack: \(\) => PACK, world: KW\.settings\.pageWorld/);
   assert.match(AJS, /LOOK\.shared\(W\)/);
+});
+
+test('the admin page\'s device_down hint answers the collector\'s refusal for a priority without it, found among the problems, and no other', t => {
+  let python;
+  try { python = execFileSync('python3', ['--version'], { encoding: 'utf8' }); } catch (e) { python = null; }
+  if (!python) { t.skip('python3 is not on the path'); return; }
+  const AJS = fs.readFileSync(path.join(WEB, 'admin/admin.js'), 'utf8');
+  const found = AJS.match(/const DEVICE_DOWN_LEFT_OUT = (\/.*\/);/);
+  assert.ok(found, 'the admin page names the refusal its hint answers');
+  const match = new Function('return ' + found[1])();
+  const script = 'import json, sys\nsys.path.insert(0, sys.argv[1])\nfrom collector import config\nout = {}\n' +
+    'dev = {"name": "NAS", "kind": "machine", "host": "192.0.2.40", "port": 445, "alert": True}\n' +
+    'cases = {"left out": {"priority": ["attack", "wan_down"]}, "twice": {"priority": ["device_down", "attack", "device_down"]}}\n' +
+    'for name, cond in cases.items():\n    try:\n        config.build({"conditions": cond, "device": [dev]})\n        out[name] = []\n' +
+    '    except config.ConfigError as e:\n        out[name] = e.problems\n' +
+    'print(json.dumps(out))';
+  const said = JSON.parse(execFileSync('python3', ['-I', '-c', script, ROOT], { encoding: 'utf8' }));
+  assert.equal(said['left out'].filter(p => match.test(p)).length, 1, JSON.stringify(said['left out']));
+  assert.ok(said.twice.some(p => p.includes('device_down')), 'the duplicate names device_down');
+  assert.ok(!said.twice.some(p => match.test(p)), 'and does not bring the hint');
+  assert.ok(match.test('conditions.priority: leaves out "device_down", so NAS would never alert; add it after "attack", or set alert = false on it'));
+  assert.ok(!match.test('device[0].name: "device_down" is not a name'), 'a message naming device_down is not the refusal');
+  assert.match(AJS, /st\.refused\.problems\.some\(p => DEVICE_DOWN_LEFT_OUT\.test\(p\)\)/, 'found among all the problems, not the first');
 });
