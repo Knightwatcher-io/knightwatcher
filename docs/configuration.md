@@ -52,7 +52,7 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
    pack's defaults for the knight, monarch A with each monarch's own colours, the goblin, the fly,
    the medieval devices, words and overlay, all five quiet scenes, and each condition in its own
    scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on,
-   the temperature in Celsius and ten minutes for each quiet scene.
+   the seasons on, the temperature in Celsius and ten minutes for each quiet scene.
 
 A value a level holds that the page does not know is ignored at that level, and the next one down
 is used. So is a long name, `"<pack>/<id>"`, of something the display has not loaded.
@@ -315,7 +315,7 @@ How the collector runs. The whole table may be left out to take the defaults.
 | `interval_s` | a whole number of seconds, at least 5 | `10` | household | Seconds between polls. The displays treat a state file older than three polls as stale and say so. |
 | `output_dir` | a folder inside the container | `"/out"` | household | Folder state.json is written to, with a copy of the realm file, realm.json, for the admin page's download. compose.yaml mounts KW_OUT here. |
 | `state_dir` | a folder inside the container | `"/var/lib/knightwatcher"` | household | Folder for memory.json, the realm file realm.json and its day's copy, the usage counts' install.json and the collector's lock. compose.yaml mounts KW_VAR here. |
-| `timezone` | an IANA time zone, such as "Europe/London" | `"UTC"` | household | Zone for the night hours and the times shown in words. |
+| `timezone` | an IANA time zone, such as "Europe/London" | `"UTC"` | household | Zone for the night hours, the times shown in words and the seasons' dates. |
 | `http_timeout_s` | a number of seconds, above zero | `5.0` | household | Timeout for each network call. Must be shorter than the time between polls, so a poll every 5 seconds needs it lowered. A device's check uses at most 3 seconds of it for each step. |
 | `auth_backoff_s` | a whole number of seconds, at least 1200 | `1200` | household | Pause after a 401, 403 or 429 before the service is called again. Cannot be set below 1200. |
 | `proc_root` | a folder inside the container | `"/host/proc"` | household | Where the host's /proc is mounted, for CPU, memory, load and the lock table. |
@@ -731,6 +731,7 @@ How every display shows the words. A choice made on a wall's settings screen or 
 | `temperature` | `"celsius"` or `"fahrenheit"` | none; the page's own is `"celsius"` | display | Whether the temperature by the clock is in degrees Celsius or Fahrenheit. It converts the weather's temperature alone; the household's own readings are shown as their sources give them. |
 | `helmet_indoors` | `true` or `false` | none; the page's own is `false` | display | Whether the helmet stays on in the house and the smithy. |
 | `lightning` | `true` or `false` | none; the page's own is `true` | display | Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true. |
+| `seasons` | `true` or `false` | none; the page's own is `true` | display | Whether the world's seasonal decorations show in their season, Midwinter's holly and candles from 20 December to 1 January. |
 
 ### [quiet]
 
@@ -948,6 +949,10 @@ drops the reading the collector kept for the old one.
 **The flash.** `lightning` in `[display]` turns the lightning flash off for every display that has
 not chosen for itself: a storm is then dark rain and cloud with no flash. Each wall may choose on
 its settings screen's Display page ([display.md](./display.md#the-settings-screen)).
+
+**The seasons.** `seasons` in `[display]` turns the world's seasonal decorations off for every display
+that has not chosen for itself. It is on unless set. Each wall may choose on its settings screen's
+Display page.
 
 **The temperature.** Each wall shows the temperature under its clock, as a whole number of degrees
 with no letter: `7°` while all is quiet, and `7° · RAIN 18:00` beside a headline that is not a

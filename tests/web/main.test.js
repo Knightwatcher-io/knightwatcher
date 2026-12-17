@@ -220,6 +220,10 @@ test('wx=, wn=, wxa= and lt= reach the sky and the settings, and a value they do
   assert.equal(rec.hooks.display.lightning, false, 'lt=off is the address\'s level of display.lightning');
   assert.equal(run('http://192.0.2.5:8080/#lt=on').hooks.display.lightning, true);
   assert.equal(run('http://192.0.2.5:8080/').hooks.display.lightning, undefined);
+  assert.equal(run('http://192.0.2.5:8080/#se=off').hooks.display.seasons, false, 'se=off is the address\'s level of display.seasons');
+  assert.equal(run('http://192.0.2.5:8080/#se=on').hooks.display.seasons, true);
+  assert.equal(run('http://192.0.2.5:8080/').hooks.display.seasons, undefined);
+  assert.equal(run('http://192.0.2.5:8080/#se=maybe').hooks.display.seasons, 'maybe');
   // wn= is calm when wx= comes without it, and wx=off is no weather whatever else is asked
   const calm = run('http://192.0.2.5:8080/#wx=rain'); calm.frame(1000);
   assert.equal(calm.sky().wind, 'calm');

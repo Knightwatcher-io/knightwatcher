@@ -632,6 +632,19 @@ class SettingsTest(AdminCase):
         status, _, _ = self.s.put({"v": 1, "display": {"lightning": "off"}})
         self.assertEqual(status, 400)
 
+    def test_the_seasons_are_a_display_setting_saved_for_every_display(self):
+        # Saved for every display as the lightning is, written to the export, and held to
+        # config.toml's rules.
+        status, _, body = self.s.put({"v": 1, "display": {"seasons": False}})
+        self.assertEqual((status, body["display"]), (200, {"seasons": False}))
+        status, _, data = self.s.json_call("GET", "/api/admin/export", cookie=self.cookie)
+        self.assertEqual(
+            config.build(tomllib.loads(data.decode())).defaults["display"], {"seasons": False}
+        )
+        for bad in ("off", 0, None):
+            status, _, _ = self.s.put({"v": 1, "display": {"seasons": bad}})
+            self.assertEqual(status, 400, bad)
+
     def test_the_temperature_unit_is_a_display_setting_saved_for_every_display(self):
         # Saved for every display as the lightning is, and written to the export.
         status, _, body = self.s.put({"v": 1, "display": {"temperature": "fahrenheit"}})

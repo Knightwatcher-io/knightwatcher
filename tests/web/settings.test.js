@@ -63,7 +63,7 @@ test('with nothing set, every value is the page\'s own and the knight\'s look is
     look: { world: 'medieval', build: 'a', weapon: 'greatsword', skin: 'warm', hair: 'brown', hair_style: 'short', tabard: 'blue', plume: 'red',
       shield: 'heater', helmet: 'open', plume_style: 'crest', body: 'tabard', shoulders: 'plate', arms: 'plate', hands: 'plate', legs: 'plate', feet: 'leather', back: 'none',
       monarch: 'a', monarch_skin: 'warm', monarch_hair: null, monarch_robe: null, pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} },
-    display: { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true },
+    display: { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true, seasons: true },
     quiet: { scenes: ['battlement', 'camp', 'house', 'yard', 'smithy'], minutes: 10 },
     scenes: { attack: 'battlement', disk_full: 'cellar', backup_overdue: 'house', pi_silent: 'house', cpu_hot: 'yard' },
     economy: { preset: 'normal', wage: 12, work_times: 2, sleep_times: 0.5, device_wage: 1, goblin_bounty: 2, crate_bounty: 5, flies_bounty: 5, backup_bounty: 20,
@@ -388,7 +388,7 @@ test('the state file\'s defaults reach the store through KW.state.map, with its 
     monarch: 'b', monarch_skin: 'brown', monarch_hair: 'silver', monarch_robe: 'teal', pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} });
   for (const k of ['shield', 'helmet', 'plume_style', 'body', 'shoulders', 'arms', 'hands', 'legs', 'feet', 'back']) assert.equal(r.from.look[k], 'built-in', k);
   assert.deepEqual([r.values.scenes.cpu_hot, r.from.scenes.cpu_hot, r.values.scenes.pi_silent, r.from.scenes.pi_silent], ['camp', 'defaults', 'battlement', 'defaults']);
-  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, temperature: 'celsius', helmet_indoors: true, lightning: true });
+  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, temperature: 'celsius', helmet_indoors: true, lightning: true, seasons: true });
   assert.deepEqual(r.values.quiet, { scenes: ['battlement', 'yard'], minutes: 15 });
   assert.deepEqual(SET.knightLook(r), { build: 'kw.base/build.a', items: { main: 'kw.base/main.arming', off: 'kw.base/off.heater', hair: 'kw.base/hair.curls' },
     swatches: { skin: 'kw.base/deep', hair: 'kw.base/black', tabard: 'kw.base/sable', plume: 'kw.base/gold' } });
@@ -1058,6 +1058,30 @@ test('the lightning flash comes from each level in turn: lt= in the address, the
   assert.match(text, /choose\('display', 'lightning'\), hookNote\(r, 'display', 'lightning'\)/);
 });
 
+test('the seasons come from each level in turn: se= in the address, the saved choice, the state file, the page\'s own on', () => {
+  const level = (hook, own, file) => {
+    const st = storage(own === undefined ? undefined : saved({ display: { seasons: own } }));
+    const { s, lines } = store({ storage: st, hooks: hook === undefined ? undefined : { display: { seasons: hook } } });
+    if (file !== undefined) s.defaults({ display: { seasons: file } });
+    const r = s.now();
+    return [r.values.display.seasons, r.from.display.seasons, lines.length];
+  };
+  assert.deepEqual(level(), [true, 'built-in', 0]);
+  assert.deepEqual(level(undefined, undefined, false), [false, 'defaults', 0]);
+  assert.deepEqual(level(undefined, true, false), [true, 'saved', 0]);
+  assert.deepEqual(level(false, true, true), [false, 'hook', 0]);
+  assert.deepEqual(level('maybe', 'off', false), [false, 'defaults', 2]);
+  // chosen on the screen, it is saved as the other display settings are
+  const st = storage(), a = store({ storage: st });
+  assert.equal(a.s.choose('display', 'seasons', false), true);
+  assert.equal(a.s.choose('display', 'seasons', 'off'), false);
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)).display, { seasons: false });
+  // the Display page offers it after the lightning flash, under the schema's label
+  const text = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8');
+  assert.match(text, /row\('seasons', 'Seasons', \[\{ id: true, chip: 'On'/);
+  assert.match(text, /choose\('display', 'seasons'\), hookNote\(r, 'display', 'seasons'\)/);
+});
+
 test('the temperature\'s unit comes from each level in turn: tu= in the address, the saved choice, the state file, the page\'s own Celsius', () => {
   const level = (hook, own, file) => {
     const st = storage(own === undefined ? undefined : saved({ display: { temperature: own } }));
@@ -1086,10 +1110,10 @@ test('the temperature\'s unit comes from each level in turn: tu= in the address,
   assert.match(text, /choose\('display', 'temperature'\), hookNote\(r, 'display', 'temperature'\)/);
   assert.ok(text.indexOf("row('clock', 'Clock'") < text.indexOf("row('temperature', 'Temperature'") && text.indexOf("row('temperature', 'Temperature'") < text.indexOf("row('helmet_indoors'"));
   assert.match(text, /reset\('display', \{[^}]*displayWords\(/);
-  const own = { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true };
-  assert.equal(SET.displayWords(own), 'a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on and the temperature in Celsius');
-  assert.equal(SET.displayWords(Object.assign({}, own, { headline: 'large', clock: 12, temperature: 'fahrenheit', helmet_indoors: true, lightning: false })),
-    'a large headline, a 12-hour clock, the helmet on indoors, the lightning flash off and the temperature in Fahrenheit');
+  const own = { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true, seasons: true };
+  assert.equal(SET.displayWords(own), 'a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on and the temperature in Celsius');
+  assert.equal(SET.displayWords(Object.assign({}, own, { headline: 'large', clock: 12, temperature: 'fahrenheit', helmet_indoors: true, lightning: false, seasons: false })),
+    'a large headline, a 12-hour clock, the helmet on indoors, the lightning flash off, the seasons off and the temperature in Fahrenheit');
 });
 
 test('the status page\'s Weather entry gives the temperature in the display\'s unit and rain on the way in its clock, while the reading is fresh', () => {

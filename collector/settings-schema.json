@@ -41,7 +41,7 @@
           "help": "Folder for memory.json, the realm file realm.json and its day's copy, the usage counts' install.json and the collector's lock. compose.yaml mounts KW_VAR here." },
         { "key": "timezone", "type": "string", "default": "UTC", "form": "an IANA time zone, such as \"Europe/London\"", "scope": "household",
           "gui": { "admin": { "section": "Collector", "label": "Time zone" } }, "editable": true,
-          "help": "Zone for the night hours and the times shown in words." },
+          "help": "Zone for the night hours, the times shown in words and the seasons' dates." },
         { "key": "http_timeout_s", "type": "number", "default": 5.0, "above": 0, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Collector", "label": "Network timeout" } }, "editable": true,
           "help": "Timeout for each network call. Must be shorter than the time between polls, so a poll every 5 seconds needs it lowered. A device's check uses at most 3 seconds of it for each step." },
@@ -807,7 +807,10 @@
           "help": "Whether the helmet stays on in the house and the smithy." },
         { "key": "lightning", "type": "boolean", "default": null, "page_default": true, "scope": "display",
           "gui": { "admin": { "section": "Household display", "label": "Lightning flash" }, "wall": { "section": "Display", "label": "Lightning flash" } }, "editable": true,
-          "help": "Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true." }
+          "help": "Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true." },
+        { "key": "seasons", "type": "boolean", "default": null, "page_default": true, "scope": "display",
+          "gui": { "admin": { "section": "Household display", "label": "Seasons" }, "wall": { "section": "Display", "label": "Seasons" } }, "editable": true,
+          "help": "Whether the world's seasonal decorations show in their season, Midwinter's holly and candles from 20 December to 1 January." }
       ]
     },
     {

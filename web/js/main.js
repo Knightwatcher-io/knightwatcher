@@ -105,7 +105,7 @@
      set, wo= the words and ov= the overlay (medieval), or a loaded world's by its long name; hs= the
      headline size (s, m, l), h= the helmet (on, or auto and off for the helmet off indoors; off
      also takes it off outdoors), ck= the clock (12 or 24), tu= the temperature's unit (c or f) and
-     lt= the lightning flash (on or off);
+     lt= the lightning flash (on or off), se= the seasons (on or off);
      and sc=<condition>:<scene>,
      separated by commas, the scene each condition plays in. A value a level does not know is ignored, with a line in the console. */
   // The helmet and the headline size are read from S each time, since the review bar may set
@@ -115,6 +115,7 @@
     if (hv('ck') !== undefined) d.clock = { 12: 12, 24: 24 }[hv('ck')] || hv('ck');
     if (hv('tu') !== undefined) d.temperature = { c: 'celsius', f: 'fahrenheit' }[hv('tu')] || hv('tu');
     if (hv('lt') !== undefined) d.lightning = hv('lt') === 'on' ? true : hv('lt') === 'off' ? false : hv('lt');
+    if (hv('se') !== undefined) d.seasons = hv('se') === 'on' ? true : hv('se') === 'off' ? false : hv('se');
     if (fixed.has('hs')) d.headline = { s: 'small', m: 'medium', l: 'large' }[S.hs];
     if (fixed.has('h')) d.helmet_indoors = S.h === 'on';
     return d;
