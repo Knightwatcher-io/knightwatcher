@@ -2162,7 +2162,8 @@
   /* ---- Decorations -----------------------------------------------------------------------------
      A scene of format 1.6 has decor places, where a household's decorations hang or stand
      (docs/worlds.md, Format 1.6), and its compiled scene draws what the layout in use places in
-     them. Its decor is its places, { <place>: { kind, x, y, w, h } }. While something is placed,
+     them. Its decor is its places, { <place>: { kind, x, y, w, h } }, a lent place of format 1.10
+     with lent: true and a still one with still: true as well. While something is placed,
      its key gains '|d:' and, for each place in the order the scene gives them, '<place>=<pack>/<id>',
      separated by commas; its paint, and its paintLayer with the last still layer, paint each placed
      decoration's still part after the scene's own; its draw draws each one's moving part before the
@@ -2179,8 +2180,9 @@
      useKeep() works out the layout, and KW.world.keep holds it: { world, free, placed, stores,
      ignored }, the world whose layout it is, the long names that world owns, what is placed as
      { <scene>: { <place>: <pack>/<id> } }, the owned names placed nowhere in free's order, and each
-     entry of the keep left out as { scene, place, decoration, reason }. A scene is named as KW.scenes
-     holds it: a scene of kw.medieval by its own id, any other pack's by its long name. */
+     entry of the keep left out as { scene, place, decoration, reason }; and lent, what the season in
+     use placed, while one is laid (useSeason). A scene is named as KW.scenes holds it: a scene of
+     kw.medieval by its own id, any other pack's by its long name. */
   const placedIn = new Map(), shownIn = new Map(), fallen = new Set(), NONE = Object.freeze([]);
   let layoutKey = '', bare = false;
   /* What is drawn in the scene name for the state s: its placements, each { place, long, dec, x, y },
@@ -2226,10 +2228,15 @@
     if (api.status) api.status.note = ln;
     say('warn', ln);
   }
-  /* Gives the compiled scene sc, named name, its decor places, from the scene's decor in the pack. */
+  /* Gives the compiled scene sc, named name, its decor places, from the scene's decor in the pack: each
+     { kind, x, y, w, h }, with format 1.10's lent and still marks where the place has them, which
+     fitsPlace reads. */
   function decorate(sc, name, places) {
     const own = {};
-    for (const p of Object.keys(places)) { const q = places[p]; own[p] = freeze({ kind: q.kind, x: q.x, y: q.y, w: q.w, h: q.h }); }
+    for (const p of Object.keys(places)) {
+      const q = places[p];
+      own[p] = freeze(Object.assign({ kind: q.kind, x: q.x, y: q.y, w: q.w, h: q.h }, q.lent === true ? { lent: true } : {}, q.still === true ? { still: true } : {}));
+    }
     sc.decor = freeze(own);
     const key = sc.key, paint = sc.paint, layer = sc.paintLayer, n = sc.stillLayers, draw = sc.draw;
     sc.key = s => key(s) + decorKey(name, s);
@@ -2362,17 +2369,17 @@
     const dec = p && isObj(p.decorations) && has(p.decorations, d) ? p.decorations[d] : null;
     return dec && Array.isArray(dec.still) ? dec : null;
   }
-  /* The world world names ('medieval' or a preset's long name) as { world, pack, keep }: its name,
-     its preset's pack and the preset's keep, or null for none. A world no pack the page has loaded
-     gives is the base world, as the sky set's is (useSky). */
+  /* The world world names ('medieval' or a preset's long name) as { world, pack, keep, seasons }: its
+     name, its preset's pack, the preset's keep and its seasons (format 1.10), each null for none. A
+     world no pack the page has loaded gives is the base world, as the sky set's is (useSky). */
   function keepOf(world) {
     const slash = typeof world === 'string' && world !== BASE ? world.indexOf('/') : -1;
+    const of = (name, p, w) => ({ world: name, pack: p, keep: isObj(w) && isObj(w.keep) ? w.keep : null, seasons: isObj(w) && isObj(w.seasons) ? w.seasons : null });
     if (slash > 0) {
       const pk = world.slice(0, slash), p = pk === MEDIEVAL ? medieval : others.get(pk), w = p && isObj(p.data.worlds) ? p.data.worlds[world.slice(slash + 1)] : null;
-      if (isObj(w)) return { world, pack: p, keep: isObj(w.keep) ? w.keep : null };
+      if (isObj(w)) return of(world, p, w);
     }
-    const w = medieval && isObj(medieval.data.worlds) ? medieval.data.worlds[BASE_WORLD] : null;
-    return { world: BASE, pack: medieval, keep: isObj(w) && isObj(w.keep) ? w.keep : null };
+    return of(BASE, medieval, medieval && isObj(medieval.data.worlds) ? medieval.data.worlds[BASE_WORLD] : null);
   }
   /* The milestone a decoration is the trophy of (format 1.9), or '' for any other decoration. */
   const milestoneOf = d => { const dec = decorationOf(d); return dec && typeof dec.milestone === 'string' ? dec.milestone : ''; };
@@ -2418,6 +2425,29 @@
     });
     return out;
   }
+  /* ---- The season ------------------------------------------------------------------------------
+     A world's preset of format 1.10 may give seasons: for each season of KW.pack.SEASONS it lays out,
+     { layout }, its lent decorations by scene and place, as keep.layout is written, one decoration in
+     as many places as it names. Which season is on is the collector's, or the demo's clock's
+     (docs/state.md, seasons); main.js chooses the first on that the world in use lays out, or none
+     while the seasons setting is off, and gives it here. useKeep then lays it last, in each place
+     still empty. season is the one in use, { id, from, to }, id null for none. */
+  let season = { id: null, from: null, to: null };
+  /* The seasons the world world ('medieval' or a preset's long name) lays out, by id, in the order of
+     KW.pack.SEASONS: none for a world whose preset gives none, or of a pack before 1.10. */
+  function seasonsOf(world) {
+    const v = keepOf(world).seasons;
+    return v ? KW.pack.SEASONS.filter(id => has(v, id) && isObj(v[id]) && isObj(v[id].layout)) : [];
+  }
+  /* Puts in use the season id, one of KW.pack.SEASONS or null for none, with its first and last day,
+     from and to, as YYYY-MM-DD or null, which the Decorate page's words name. Returns whether it
+     changed; useKeep lays it out. */
+  function useSeason(id, from, to) {
+    const day = v => (typeof v === 'string' ? v : null), next = typeof id === 'string' && KW.pack.SEASONS.includes(id) ? { id, from: day(from), to: day(to) } : { id: null, from: null, to: null };
+    const changed = next.id !== season.id || next.from !== season.from || next.to !== season.to;
+    season = next;
+    return changed;
+  }
   /* Puts in use the layout of the world world ('medieval' or a preset's long name), from entry, that
      world's entry of the shared keep, { placed, away }, or null, and realm, the realm the collector
      keeps ({ on, owned, open, knight }, state.json's realm section) or null for none. A realm that
@@ -2438,6 +2468,14 @@
      gives them apart, in trophies: { scene, hung, stores }, the scene that has the places or null,
      what hangs in them by place, and the long names of those earned that hang nowhere, newest first;
      stores itself lists none.
+     Last, the season in use (useSeason), where the world's preset lays it out: each of its
+     placements in its place while that place is still empty, under dc= too, where the scene draws
+     decorations, a pack the page has loaded gives the decoration and it fits the place; a place
+     taken already is passed over, as the default's are, and a placement left out for another reason
+     goes into ignored with by: 'season'. Nothing of a season is owned: a lent decoration (format 1.10) is
+     never the owner's or the knight's to place and never in the stores. KW.world.keep gives what the
+     season placed in lent: { season, from, to, placed: { <scene>: { <place>: <long name> } } }, which
+     is left out while no season is in use or the world lays out none; placed holds it as well.
      Returns whether what is drawn changed: each scene's key says so to the engine, which paints its
      backdrop again. */
   function useKeep(world, entry, only, realmNow) {
@@ -2450,14 +2488,15 @@
     const won = (r && Array.isArray(r.trophies) ? r.trophies : []).filter((m, i, a) => isObj(m) && typeof m.id === 'string' && a.findIndex(n => isObj(n) && n.id === m.id) === i)
       .map(m => ({ id: m.id, long: trophyOf(m.id, w.world) })), earned = new Set(won.map(m => m.id));
     const placed = {}, ignored = [], used = new Set();
-    const reason = (scene, place, d) => {
+    const reason = (scene, place, d, by) => {
       if (typeof scene !== 'string' || !has(KW.scenes, scene) || scene.indexOf(MEDIEVAL + '/') === 0) return 'no such scene';
       const pl = decorPlaces(scene);
       if (!pl || !has(pl, place)) return 'the scene has no such place';
       const dec = decorationOf(d);
       if (!dec) return 'no pack the page has loaded gives it';
       const m = milestoneOf(d);
-      if (m ? !earned.has(m) : !owned.has(d)) return m ? 'it is not earned' : 'the world does not own it';
+      // the season's own placements are lent, and owned by no one
+      if (by !== 'season' && (m ? !earned.has(m) : dec.lent || !owned.has(d))) return m ? 'it is not earned' : 'the world does not own it';
       return KW.pack.fitsPlace(dec, pl[place]) ? '' : 'it does not fit the place';
     };
     const put = (scene, place, d) => { (placed[scene] = placed[scene] || {})[place] = d; used.add(d); };
@@ -2503,6 +2542,20 @@
         }
       }
     }
+    // the season, last, in each place still empty, dc='s among them
+    const lay = season.id && w.seasons && has(w.seasons, season.id) && isObj(w.seasons[season.id]) ? w.seasons[season.id].layout : null, lent = {};
+    if (isObj(lay)) {
+      for (const s of Object.keys(lay)) {
+        const scene = w.pack.id === MEDIEVAL ? s : w.pack.id + '/' + s;
+        if (!isObj(lay[s])) continue;
+        for (const place of Object.keys(lay[s])) {
+          const d = w.pack.id + '/' + lay[s][place], why = reason(scene, place, d, 'season');
+          if (why) { ignored.push({ scene, place, decoration: d, reason: why, by: 'season' }); continue; }
+          if (has(placed[scene] || {}, place)) continue;
+          put(scene, place, d); (lent[scene] = lent[scene] || {})[place] = d;
+        }
+      }
+    }
     // what each scene draws, in the order of its places
     const next = new Map();
     for (const scene of Object.keys(placed)) {
@@ -2524,11 +2577,13 @@
     const key = Array.from(next.keys()).sort().map(s => s + '|' + next.get(s).map(p => p.place + '=' + p.long).join(',')).join(';'), changed = key !== layoutKey;
     layoutKey = key;
     // the stores: what is bought, newest first, then what the world gives, in its order
-    const stores = bought.slice().reverse().filter(d => !free.includes(d) && decorationOf(d)).concat(free).filter(d => !used.has(d));
+    const stores = bought.slice().reverse().filter(d => !free.includes(d) && decorationOf(d) && !decorationOf(d).lent).concat(free).filter(d => !used.has(d));
     const upAs = new Set(Array.from(used).map(milestoneOf)), onWall = {};
     if (wall) for (const p of wall.places) if (placed[wall.scene] && has(placed[wall.scene], p)) onWall[p] = placed[wall.scene][p];
     const trophies = { scene: wall ? wall.scene : null, hung: onWall, stores: won.filter(m => m.long && !upAs.has(m.id)).map(m => m.long).reverse() };
     api.keep = { world: w.world, free, placed, knight, stores, ignored, trophies };
+    // with no season laid the keep is as it was before the seasons
+    if (isObj(lay)) api.keep.lent = { season: season.id, from: season.from, to: season.to, placed: lent };
     return changed;
   }
   /* The long name of every decoration for sale (format 1.7) in the packs the page has loaded, the
@@ -2712,6 +2767,6 @@
   }
 
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, lecternOf, priced, trophyOf, trophiesHung, drawLectern, stageFell, HANG,
+    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, useSeason, seasonsOf, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, lecternOf, priced, trophyOf, trophiesHung, drawLectern, stageFell, HANG,
     status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, realm: null, covered: false, changes: 0 };
 })(window.KW);

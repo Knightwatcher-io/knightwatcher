@@ -18,26 +18,9 @@ const SIGN = require('../../tools/sign-pack.js');
 const WEB = path.join(__dirname, '../../web');
 const SHIPPED = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'));
 const plain = v => JSON.parse(JSON.stringify(v));
-const rect = (x, y, w, h, fill) => ({ k: 'rect', p: [x, y], w, h, fill: fill || '@base.k' });
+// the invented pack's parts, shared with the season's tests on the page (fixtures/season-pack.js)
+const { rect, wreath, place, additions } = require('./fixtures/season-pack.js');
 
-/* ---- The invented pack ------------------------------------------------------------------------- */
-
-// a still wreath, and candles whose flames move: the shipped candlestick, lent and named again
-const wreath = more => Object.assign({ name: 'Holly wreath', fits: ['hang'], box: [64, 72], lent: true, shapes: [rect(-30, 4, 60, 60, '@base.g2'), rect(-2, 0, 4, 8)] }, more);
-const place = (kind, x, y, w, h, still) => Object.assign({ kind, x, y, w, h, lent: true }, still ? { still: true } : {});
-
-function additions(p) {
-  p.format = [1, 10];
-  p.decorations['season.wreath'] = wreath();
-  p.decorations['season.candles'] = Object.assign(plain(p.decorations.candle), { name: 'Midwinter candles', lent: true });
-  // a still lent place and an open one on the battlement, and a still one in the camp
-  Object.assign(p.scenes.battlement.decor, { season1: place('hang', 160, 417, 64, 72, true), season2: place('surface', 880, 464, 48, 48) });
-  p.scenes.camp.decor.season1 = place('hang', 200, 386, 64, 84, true);
-  // the wreath in two scenes, and the candles in a lent place and in a decoration place
-  p.worlds['world.medieval'].seasons = { midwinter: { layout: {
-    battlement: { season1: 'season.wreath', season2: 'season.candles', decor1: 'season.candles' },
-    camp: { season1: 'season.wreath' } } } };
-}
 const WHOLE = (() => { const env = JSON.parse(SHIPPED); additions(env.pack); return JSON.stringify(env); })();
 
 const read = env => PK.read(JSON.stringify(env), { allowUnsigned: true });

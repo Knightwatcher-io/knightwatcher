@@ -57,6 +57,9 @@
   const rawHook = k => { const m = H0.match(new RegExp('[#&]' + k + '=([^&]*)')); if (!m) return undefined; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } };
   const skyHook = KW.hooks.sky = ST.skyHooks(rawHook, line => console.warn(line));
   Object.assign(S, { tod: skyHook.tod || '', wx: skyHook.wx || '', wn: skyHook.wn || '' });
+  // the sky's clock as tod= set it last (skyClock, below), which the season reads from the first
+  // settle() on
+  let todKey = null, todMs = null, todAt = 0;
   /* The readings' hooks, for the demo alone: tc= the temperature now in degrees Celsius, rn= rain
      on the way (<rain|snow|sleet>:<HH:MM>), rd= up to two readings, separated by commas, and rg=
      the review bar's Readings group (1 or 0). KW.hooks.readings holds them as KW.state.readingsHooks
@@ -225,6 +228,39 @@
     realmKey = k;
     return true;
   }
+  /* The season: which is on comes from the state file in live mode (KW.state.map's seasons) and from
+     the page's own date in the demo (KW.demo.seasons), and none while the page waits. The address's
+     sn=<season> puts that season on in its place, in every mode, with the dates of the one about
+     the page's date (KW.state.seasonAbout), and sn=none puts none on; another value is ignored, with
+     a line. The world in use lays the first season on that its preset lays out, and none while the
+     seasons setting (display.seasons, se=) is off (KW.world.useSeason, before useKeep). The season
+     is taken up by settle() alone, from the next state file or within a second of the page's
+     midnight in the demo, and never by E.invalidate(), which would forget the backdrop the sky
+     library keeps on screen while the new one is painted. */
+  const snHook = rawHook('sn'), SEASONS = KW.pack && KW.pack.SEASONS ? KW.pack.SEASONS : [];
+  const snIs = snHook === undefined || snHook === 'none' || SEASONS.includes(snHook) ? snHook : undefined;
+  if (snHook !== undefined && snIs === undefined) console.warn('knightwatcher: sn=' + snHook + ' is ignored: it is not a season or none');
+  /* The seasons on now, each { id, from, to }, the first the one to show. */
+  function seasonsNow() {
+    if (snIs === 'none') return [];
+    if (snIs !== undefined) return [ST.seasonAbout(snIs, pageDay())];
+    const list = mode === 'live' && lastGood ? lastGood.seasons : mode === 'demo' ? Demo.seasons(pageDay()) : [];
+    return Array.isArray(list) ? list : [];
+  }
+  /* The season the world world lays now with the display settings d, { id, from, to }, or null. */
+  function seasonFor(world, d) {
+    if (!KW.world || !KW.world.seasonsOf || d.seasons === false) return null;
+    const ids = KW.world.seasonsOf(world);
+    return (Array.isArray(ids) && seasonsNow().find(e => e && ids.includes(e.id))) || null;
+  }
+  /* Lays the season again when the one due is not the one laid: true when it did. */
+  let seasonKey = 'null';
+  function seasonSync() {
+    const r = store.now();
+    if (JSON.stringify(seasonFor(r.world ? r.world.id : 'medieval', r.values.display)) === seasonKey) return false;
+    settle();
+    return true;
+  }
   /* The Decorate page's hooks: ds=<scene> opens it on that scene, dp=<decoration> chooses an item as
      a tap would, and dg=<decoration>:<x>,<y> holds one at that point of the grid as a drag would,
      for the screenshots. A decoration is named by its long name or its id in the world's pack. */
@@ -259,6 +295,10 @@
       // change paints the backdrop again, since each scene's key holds what is placed in it
       if (KW.world.useKeep) {
         const world = r.world ? r.world.id : 'medieval', saved = r.keep && typeof r.keep === 'object' ? r.keep[world] || null : null;
+        // the season, laid last by useKeep
+        const sn = seasonFor(world, d);
+        seasonKey = JSON.stringify(sn);
+        if (KW.world.useSeason) KW.world.useSeason(sn ? sn.id : null, sn ? sn.from : null, sn ? sn.to : null);
         realmSync(world);
         KW.world.useKeep(world, dcItems ? dcEntry(world) : saved, !!dcItems, realmNow(world));
       }
@@ -381,7 +421,7 @@
     }
     if (!freeze) { const t = performance.now(); ov.style.transform = 'translate(' + (Math.sin(t / 97000) * surface.clientWidth * .012).toFixed(1) + 'px,' + (Math.cos(t / 131000) * surface.clientHeight * .012).toFixed(1) + 'px)'; }
   }
-  setInterval(() => { tick(); KW.ui.streamTick(); }, 1000); tick();
+  setInterval(() => { tick(); KW.ui.streamTick(); seasonSync(); }, 1000); tick();
 
   /* ---- Sizing: the scene cut to the screen's own shape ---------------------------------------
      From twice the grid's size upwards the canvas is scaled by a whole number of device pixels, which
@@ -453,6 +493,8 @@
       lastGood = v; failed = ST.failedSources(v, failed.since); store.defaults(v.defaults); showLive(v);
       // the realm: the tally's figures, and what is owned and placed by the knight
       if (realmSync(store.now().world ? store.now().world.id : 'medieval')) { settle(); E.invalidate(); }
+      // the season, at the first file after the collector's midnight: settle() alone, no E.invalidate()
+      else seasonSync();
       if (screen && typeof screen.realm === 'function') screen.realm();
       const r = ST.takeEvents(v, lastSeq); lastSeq = r.lastSeq;
       for (const e of r.play) {
@@ -534,13 +576,15 @@
      t= it stays at tod=, or at KW.sky.frozenClock() without tod=. A tod= with no date is on the
      display's date, the frozen clock's with t=. A page without KW.sky draws no sky and is given
      none. */
-  let todKey = null, todMs = null, todAt = 0;
   function skyClock(tod) {
     const wall = Date.now();
     if (tod !== todKey) { todKey = tod; todAt = wall; todMs = tod ? ST.todOf(tod, freeze ? KW.sky.frozenClock() : wall) : null; }
     if (todMs !== null) return freeze ? todMs : todMs + (wall - todAt);
     return freeze ? KW.sky.frozenClock() : wall;
   }
+  /* The page's date, as the sky's clock gives it: the demo's from its Sky row, tod= over it in both
+     modes, and with t= 3 December 2026 (KW.sky.frozenClock). The wall clock on a page without KW.sky. */
+  function pageDay() { return KW.sky ? skyClock((mode === 'demo' ? Demo.sky() : skyHook).tod || null) : Date.now(); }
   function skyNow() {
     const demo = mode === 'demo', spec = demo ? Demo.sky() : skyHook;
     const base = !demo && lastGood ? ST.skyOf(lastGood, Date.now()) : null;

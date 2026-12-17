@@ -619,6 +619,11 @@
     /* state.json's realm.bestiary with the first met creatures met and the first earned milestones
        earned, and its realm.trophies with the first n earned. */
     bestiary: bestiaryFor, trophies: trophiesFor,
+    /* The seasons on at the page's date ms, the sky's clock (main.js), as state.json's seasons would
+       list them: the demo has no collector, so it keeps the collector's rule (KW.state.seasonsOn). With
+       t= the sky's clock stands at 3 December 2026, when none is on, so a frozen shot shows no season
+       unless the address's tod= or sn= says otherwise. */
+    seasons: ms => ST.seasonsOn(ms),
     /* Applies the demo's settings again, after the settings screen changed something. */
     refresh() { if (running) apply(); },
     tick,

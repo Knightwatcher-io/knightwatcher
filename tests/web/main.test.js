@@ -47,14 +47,15 @@ const FROZEN = new Date(2026, 11, 3, 22).getTime();
    keep). o.respond() gives the answer to each fetch of data/state.json, in place of o.state; o.demo
    stands in for KW.demo beside anything(); o.opened() says whether the settings screen has been
    opened on this display (KW.settings.wasOpened); o.visitors gives the page the website's
-   kw-visitors meta tag, and o.style stands in for getComputedStyle. rec.perf is performance.now(), rec.reloads
+   kw-visitors meta tag, o.style stands in for getComputedStyle and o.engine gives KW.engine
+   properties of its own. rec.perf is performance.now(), rec.reloads
    counts the page's reloads, rec.poll() runs the next fetch of the state file and rec.second() the
    page's once-a-second interval. */
 function run(href, version = 'dev', o = {}) {
   const u = new URL(href);
   const rec = { KW: null, fetched: [], timers: [], listeners: {}, opened: [], connected: 0, replaced: [], warned: [], frames: [], intervals: [], wall: o.now || Date.UTC(2026, 11, 3, 14, 5), perf: 0, reloads: 0 };
   class Clock extends Date { static now() { return rec.wall; } }
-  const engine = withOwn({ input: {} });
+  const engine = withOwn(Object.assign({ input: {} }, o.engine || {}));
   const location = { protocol: u.protocol, search: u.search, pathname: u.pathname, hash: u.hash, reload() { rec.reloads += 1; } };
   const screen = { open: page => rec.opened.push(page), isOpen: () => false, note() {}, cue() {} };
   const own = o.display ? withOwn({ now: () => withOwn(Object.assign({ values: withOwn({ display: withOwn(o.display) }) }, o.store || {})) }) : null;
@@ -767,4 +768,92 @@ test('without dc= the settings screen is given no keep hook; with it, the page c
   assert.deepEqual(JSON.parse(JSON.stringify(hook.entry('medieval'))), { placed: { yard: { decor1: 'kw.medieval/shield' } } });
   // another world's entry is still dc='s
   assert.deepEqual(JSON.parse(JSON.stringify(hook.entry('kw.example/world.forest'))), { placed: { camp: { decor1: 'kw.example/horn' } } });
+});
+
+// ---- The season ------------------------------------------------------------------------------------
+
+const ST = require('../../web/js/state.js');
+const MIDWINTER = { id: 'midwinter', from: '2026-12-20', to: '2027-01-01' };
+/* Runs main.js at href with a world whose preset lays out the seasons laid (Midwinter alone when left
+   out) and the display settings display, and records in order each call main.js made to
+   KW.world.useSeason, each to useKeep and each E.invalidate(). o is run()'s, laid over these. */
+function seasonCalls(href, o = {}, laid = ['midwinter'], display = {}) {
+  const calls = [];
+  const world = Object.assign(WORLD([]), { useRealm: () => false, seasonsOf: () => laid,
+    useSeason: (id, from, to) => { calls.push(['season', id, from, to]); return false; }, useKeep: w => { calls.push(['keep', w]); return false; } });
+  const rec = run(href, 'dev', Object.assign({ world, display: Object.assign({ clock: 24 }, display), store: { world: { id: 'medieval' } }, engine: { invalidate: () => calls.push(['invalidate']) } }, o));
+  const last = () => calls.filter(c => c[0] === 'season').pop().slice(1);
+  return { calls, rec, last };
+}
+const iso = ms => new Date(ms).toISOString().slice(0, 19) + 'Z';
+
+test('in live mode the season is the state file\'s, laid before the layout, and the first file after midnight brings it in through settle() alone, with no E.invalidate()', async () => {
+  const wall = Date.UTC(2026, 11, 19, 23, 59, 50), state = liveState(wall, [], PARTS);
+  state.seasons = [];
+  const got = seasonCalls('http://192.0.2.5:8080/', { now: wall, state, els: readEls() });
+  await settled();
+  assert.deepEqual(got.last(), [null, null, null]);
+  // the collector's first poll after its midnight
+  const from = got.calls.length;
+  got.rec.wall = wall + 20000; state.generated_at = iso(got.rec.wall); state.seasons = [MIDWINTER];
+  got.rec.poll(); await settled();
+  assert.deepEqual(got.calls.slice(from), [['season', 'midwinter', '2026-12-20', '2027-01-01'], ['keep', 'medieval']]);
+  // the same season in the next file, and the page's own second, change nothing
+  got.rec.wall += 5000; state.generated_at = iso(got.rec.wall);
+  got.rec.poll(); await settled(); got.rec.second();
+  assert.equal(got.calls.length, from + 2);
+  // the season over: none again, the same way
+  got.rec.wall += 5000; state.generated_at = iso(got.rec.wall); state.seasons = [];
+  got.rec.poll(); await settled();
+  assert.deepEqual(got.calls.slice(from + 2), [['season', null, null, null], ['keep', 'medieval']]);
+  // a world that lays out none, the seasons setting off, and a collector of before give none
+  const none = async (laid, display, seasons) => {
+    const st = liveState(wall, [], PARTS);
+    if (seasons) st.seasons = seasons;
+    const g = seasonCalls('http://192.0.2.5:8080/', { now: wall, state: st, els: readEls() }, laid, display);
+    await settled();
+    return g.last();
+  };
+  assert.deepEqual(await none(['midwinter'], {}, [MIDWINTER]), ['midwinter', '2026-12-20', '2027-01-01']);
+  assert.deepEqual(await none([], {}, [MIDWINTER]), [null, null, null]);
+  assert.deepEqual(await none(['midwinter'], { seasons: false }, [MIDWINTER]), [null, null, null]);
+  assert.deepEqual(await none(['midwinter'], {}, null), [null, null, null]);
+  // the first season the world lays out, when more than one is on
+  assert.deepEqual(await none(['midwinter'], {}, [{ id: 'household', from: '2026-12-25', to: '2026-12-25' }, MIDWINTER]), ['midwinter', '2026-12-20', '2027-01-01']);
+});
+
+test('the demo takes its date from the sky\'s clock: none with t= alone, Midwinter on a tod= in it, and within a second of the page\'s midnight with no E.invalidate()', () => {
+  const demo = tod => ({ seasons: ms => ST.seasonsOn(ms), sky: () => ({ tod }) });
+  assert.deepEqual(seasonCalls('file:///srv/kw/web/index.html#t=0', { demo: demo(null) }).last(), [null, null, null]);
+  assert.deepEqual(seasonCalls('file:///srv/kw/web/index.html#t=0&tod=2026-12-24T12:00', { demo: demo('2026-12-24T12:00') }).last(), ['midwinter', '2026-12-20', '2027-01-01']);
+  // the wall clock: the turn of the day into Midwinter, the page's once-a-second check
+  const eve = new Date(2026, 11, 19, 23, 59, 59).getTime(), got = seasonCalls('file:///srv/kw/web/index.html', { demo: demo(null), now: eve });
+  assert.deepEqual(got.last(), [null, null, null]);
+  const from = got.calls.length;
+  got.rec.second();
+  assert.equal(got.calls.length, from);
+  got.rec.wall = eve + 2000;
+  got.rec.second();
+  assert.deepEqual(got.calls.slice(from), [['season', 'midwinter', '2026-12-20', '2027-01-01'], ['keep', 'medieval']]);
+});
+
+test('sn= puts a season on in place of the state file\'s or the demo\'s, in every mode, with the dates about the page\'s date; sn=none puts none on; another value is ignored with a line', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5), live = async (hash, seasons, display) => {
+    const state = liveState(wall, [], PARTS);
+    state.seasons = seasons;
+    const g = seasonCalls('http://192.0.2.5:8080/' + hash, { now: wall, state, els: readEls() }, ['midwinter', 'halloween'], display);
+    await settled();
+    return [g.last(), g.rec.warned];
+  };
+  assert.deepEqual(await live('#sn=midwinter', []), [['midwinter', '2026-12-20', '2027-01-01'], []]);
+  assert.deepEqual(await live('#sn=halloween', [MIDWINTER]), [['halloween', null, null], []]);
+  assert.deepEqual(await live('#sn=none', [MIDWINTER]), [[null, null, null], []]);
+  assert.deepEqual(await live('#sn=christmas', [MIDWINTER]), [['midwinter', '2026-12-20', '2027-01-01'], ['knightwatcher: sn=christmas is ignored: it is not a season or none']]);
+  // the seasons setting off, as se=off sets it at the address's level, is no season whatever sn= says
+  assert.deepEqual((await live('#sn=midwinter&se=off', [MIDWINTER], { seasons: false }))[0], [null, null, null]);
+  // waiting for the first file, and in the demo, frozen on 3 December
+  assert.deepEqual(seasonCalls('http://192.0.2.5:8080/#sn=midwinter', { now: wall }).last(), ['midwinter', '2026-12-20', '2027-01-01']);
+  assert.deepEqual(seasonCalls('file:///srv/kw/web/index.html#t=0&sn=midwinter', { demo: { seasons: () => [], sky: () => ({ tod: null }) } }).last(), ['midwinter', '2026-12-20', '2027-01-01']);
+  // the dates of the Midwinter about the page's date: on 1 January, the one that ends that day
+  assert.deepEqual(seasonCalls('http://192.0.2.5:8080/#sn=midwinter&tod=2027-01-01T09:00', { now: wall }).last(), ['midwinter', '2026-12-20', '2027-01-01']);
 });
