@@ -65,7 +65,7 @@ const DISK = 'pack.scenes.cellar.stages.disk_full', P0 = DISK + '.players[0]', D
 test('a pack of 1.9 with every addition reads clean, its preset complete with no creature', () => {
   const r = read(JSON.parse(WHOLE));
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual([plain(r.data.format), plain(PK.FORMAT)], [[1, 9], [1, 9]]);
+  assert.deepEqual([plain(r.data.format), plain(PK.FORMAT)], [[1, 9], [1, 10]]);
   // the roles a preset names a member of are as they were: a creature is chosen by the stages alone
   assert.deepEqual(plain(PK.WORLD_LISTS.ROLES), ['patron', 'foe', 'critter', 'pet']);
   assert.deepEqual(Object.keys(r.data.worlds['world.medieval'].cast).sort(), ['critter', 'foe', 'patron', 'pet']);
@@ -87,7 +87,7 @@ test('each addition is refused by name in a pack of 1.8', () => {
 });
 
 test('a library of 1.8 refuses a pack of 1.9 at format, and this one reads the shipped pack and a copy of it at 1.9 alike', () => {
-  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 9]);', 'const FORMAT = Object.freeze([1, 8]);');
+  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 10]);', 'const FORMAT = Object.freeze([1, 8]);');
   assert.notEqual(old, src);
   const box = vm.createContext({ window: {} });
   vm.runInContext(old, box);

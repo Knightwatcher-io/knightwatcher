@@ -84,13 +84,14 @@ test('the 1.6 pack reads clean, at the format step and every step after it', () 
   const r = load(WORLD());
   assert.equal(r.ok, true, r.reason);
   assert.deepEqual([r.id, plain(r.format)], ['test.sky', [1, 6]]);
-  assert.deepEqual(PK.FORMAT, [1, 9]);
-  assert.deepEqual(plain(load(Object.assign(WORLD(), { format: [1, 10] }))), { ok: false, step: 'format', reason: 'pack.format: is 1.10, newer than this engine\'s 1.9', id: 'test.sky' });
+  assert.deepEqual(PK.FORMAT, [1, 10]);
+  assert.deepEqual(plain(load(Object.assign(WORLD(), { format: [1, 11] }))), { ok: false, step: 'format', reason: 'pack.format: is 1.11, newer than this engine\'s 1.10', id: 'test.sky' });
   assert.deepEqual(plain(r.data.worlds['world.test'].keep), plain(keep(WORLD())));
 });
 
 test('the limits of 1.6 are stated and frozen: the moving part, the places, the keep and the reserve', () => {
-  assert.deepEqual(plain(PK.DECOR_LIMITS), { movingShapes: 16, movingCost: 400, places: 16, keepScenes: 32 });
+  // with format 1.10's lent places, at most 4 of a scene's 16
+  assert.deepEqual(plain(PK.DECOR_LIMITS), { movingShapes: 16, movingCost: 400, places: 16, keepScenes: 32, lent: 4 });
   assert.deepEqual(plain(PK.DECOR_RESERVE), { still: { n: 64, cost: 8000 }, frame: { n: 16, cost: 400 } });
   assert.ok(Object.isFrozen(PK.DECOR_LIMITS) && Object.isFrozen(PK.DECOR_RESERVE) && Object.isFrozen(PK.DECOR_RESERVE.frame));
 });

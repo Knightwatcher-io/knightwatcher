@@ -22,6 +22,7 @@ shorter commands below leave the wrapper out.
 | `tests/web/foe-fires.test.js` | a foe that fires: its pose `aim` compiled and played in place of the taunt, its shot at 1 350 missing over the head group or stopped at the shield, the foe on the right, and the flinch |
 | `tests/web/format-1.1.test.js` | the world sections of format 1.1: one refused copy of the world fixture for each rule |
 | `tests/web/format-1.5.test.js` | format 1.5: the sky sets, a preset's sky, a scene's sky, light and ground, the sky mark and the predicates, refused by name before 1.5; one refused copy of its fixture for each rule, each count at its edge, and the weather's costs ([The pack library's tests](#the-pack-librarys-tests)) |
+| `tests/web/format-1.10.test.js` | format 1.10: a lent decoration, a lent place and its still mark, and a preset's seasons, each read clean in one invented pack, refused with its reason for each rule, and refused by name in a pack of 1.9; `fitsPlace`'s two rules; a lent decoration's cost, a scene's lent places and a season's layout at each limit and one past it; the reserve of a lent place, still and not; and a library of 1.9 refusing 1.10 ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.9.test.js` | format 1.9: a creature, the stages with their players, keys and the pet's part, the trophies and their places, and the lectern, each read clean in one invented pack, refused with its reason for each rule, and refused by name in a pack of 1.8; what each keeps room for in a scene's counts; the milestones against the collector's list; and a library of 1.8 refusing 1.9 ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.8.test.js` | format 1.8: the tally's nail on the grid and clear of the decor places; its drawing within its box and caps; 1.7's corner refused in 1.8 and the tally in 1.7; the room it keeps in a scene's counts; a library of 1.7 refusing 1.8; a scene with the realm off and on; the board under the decorations; the figures' widths, their minute, their hold through an alert and the frozen shot; the figures' font, its zero apart from its 8; a tally that throws; and the contrast of the total and the rate in each phase and weather ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.7.test.js` | format 1.7: the shipped pack's realm part read clean; a price's range and never on an item its own world gives away; the currency's words; a pack of 1.7 with a counting corner read by 1.7's rules and drawn without it; the ledger and the coffer together within their boxes and caps; older packs and pages; the knight's placements under the owner's; and what was bought still drawn with the realm off ([The pack library's tests](#the-pack-librarys-tests)) |
@@ -1076,8 +1077,8 @@ exact reason it expects; accepts each limit at its edge; checks the costs the co
 against figures worked by hand; signs a 1.1 pack with a key made for the run and checks that the
 signature holds over a pretty-printed, minified or reordered copy and breaks at a changed value in
 any new section; checks that a `[1, 0]` pack still refuses every new section, that its world
-fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 9]` and that
-`[1, 10]` and `[1, 11]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
+fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 10]` and that
+`[1, 11]` and `[1, 12]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
 the reader mangled copies and values of the wrong type, none of which may throw. It checks too that
 the world's pack changes no look: `resolve()` gives the same with it loaded as without.
 
@@ -1086,7 +1087,7 @@ the world's pack changes no look: `resolve()` gives the same with it loaded as w
 code's `sky.medieval`; a preset that names it and takes every other part from another pack; an
 outdoor scene with a sky, a light and a ground, the sky mark and the phase's predicates; a scene
 that sees its sky through a window; and a cellar with a light alone. The test reads it clean, with
-the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 9]` and refuses `[1, 10]` at the
+the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 10]` and refuses `[1, 11]` at the
 format, and a pack of 1.1 to 1.4 as before; refuses the new fields, the sky mark and the new
 predicates by name in 1.1 to 1.4; checks the closed lists against the sky library's; reads a scene
 with a sky or a light by its own costs alone where the sky library cannot be had; refuses one copy
@@ -1166,8 +1167,17 @@ every scene to the calls it had without them while nothing is earned and no best
 world is `tests/web/world-loading.test.js`'s, which counts the reads of a start, of a start again
 with a downloaded pack, and of a text that changed.
 
+`tests/web/format-1.10.test.js` checks format 1.10 ([worlds.md](./worlds.md#format-110)) on the
+shipped medieval pack, unsigned in memory and made 1.10 with additions written in the test: a still
+wreath and moving candles, both lent, a still lent place and an open one on the battlement, a still
+one in the camp, and a Midwinter layout over both. It reads that whole, refuses one changed copy for
+each rule with the exact reason, refuses each addition by name in a pack of 1.9, and holds a library
+of 1.9 to refusing 1.10. It checks `fitsPlace`'s two rules, a lent decoration's 3000 and a scene's
+four lent places at the edge and one past, and the yard's frame with two open lent places kept and
+three refused while four still ones are kept.
+
 `tests/web/fire.test.js` checks format 1.2. On the library: the test world's copy of 1.2 is its
-generator's and reads on `dev` terms; formats 1.0 to 1.9 read and 1.10 is refused at the format;
+generator's and reads on `dev` terms; formats 1.0 to 1.10 read and 1.11 is refused at the format;
 each field 1.2 adds on a `main` item, and a foe's `fires` and `aim`, is refused at `fields` in a
 pack of 1.0 or 1.1; each rule of `use` (what a weapon that fires or is both must give, what a swung
 one may not, the muzzle on the barrel), each field's range and kind, a stowed view's anchors, a foe

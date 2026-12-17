@@ -117,7 +117,7 @@ loaded`).
 | `weapon` | `held` or `away` |
 | `still`, `moving`, `over` | arrays of layers |
 | `things` | the seven places for devices |
-| `rests`, `decor` | optional: places for gear at rest and for decorations, which the engine draws decorations in from format 1.6 (below) |
+| `rests`, `decor` | optional: places for gear at rest and for decorations, which the engine draws decorations in from format 1.6 (below); from format 1.10 a decor place may be lent, and still ([Lent places](#lent-places)) |
 | `bed`, `screen`, `seat`, `anvil`, `target` | optional: the parts an act needs |
 | `quench`, `bellows` | optional, format 1.3 and later: the parts of the smith's quiet act and of the CPU running hot ([worlds.md](./worlds.md#format-13)) |
 | `tv` | optional, format 1.4 and later: where the television stands while something streams, `{ x, stand, watch }` (below) |
@@ -194,7 +194,8 @@ frame `{ x, y, a }` for the weapon, `a` being `upright`, `flat` or a number of r
 under the weapon twice, where the weapon's blade puts them ([How a scene compiles](#how-a-scene-compiles)).
 Either may count its x from the watcher's spot with `"from": "spot"`; `x` is a whole number from
 -960 to 960 and `y` from 0 to 600. `decor` holds up to 16 places `{ kind, x, y, w, h }`: `kind` is
-`hang`, `surface` or `floor`, and from format 1.9 `trophy`, `x` from 0 to 960, `y` from 0 to 600, `w` and `h` from 1 to 240.
+`hang`, `surface` or `floor`, and from format 1.9 `trophy`, `x` from 0 to 960, `y` from 0 to 600, `w` and `h` from 1 to 240;
+from format 1.10 a place may also give `lent` and `still`, each `true` alone ([Lent places](#lent-places)).
 In a pack of format 1.6 or later, `x` and `y` mark a `hang` place's nail, the top middle of the
 place, and any other place's foot, its bottom middle; `w` is even, the place lies on the grid, and
 no two of a scene's places overlap. A decoration hangs from the nail or stands on the foot, centred
@@ -209,6 +210,34 @@ From format 1.9 a place may have the kind `trophy`, for a trophy the household h
 ([packs.md](./packs.md#trophies-in-format-19)). It hangs from its nail as a `hang` place does and
 keeps the same rules. One scene of a pack may hold them, and at most six. Which trophy hangs in which
 is in [world-loading.md](./world-loading.md#the-trophies); a place with none is bare wall.
+
+### Lent places
+
+From format 1.10 a `hang`, `surface` or `floor` place may be lent, `"lent": true`: it takes lent
+decorations alone, the items a world lends for a season
+([packs.md](./packs.md#lent-decorations-in-format-110)), so nothing the owner, the knight, the
+trophies or the world's default places can go there. A lent place
+may also be still, `"still": true`, which is given only beside `lent`: it takes lent decorations with
+no moving part alone.
+
+```json
+"decor": {
+  "decor1": { "kind": "hang", "x": 54, "y": 330, "w": 64, "h": 80 },
+  "season1": { "kind": "hang", "x": 200, "y": 386, "w": 64, "h": 84, "lent": true, "still": true },
+  "season2": { "kind": "hang", "x": 734, "y": 408, "w": 48, "h": 46, "lent": true, "still": true }
+}
+```
+
+A lent place keeps every other rule of a decor place: anchored at its nail or its foot, an even width,
+on the grid, clear of the scene's other places, of the tally and of the lectern. A trophy place is never
+lent (`pack.scenes.house.decor.trophy1.lent: a trophy place is never lent`), a scene has at most four
+lent places within its 16 (`pack.scenes.house.decor: must hold at most 4 lent places, not 5`), and a
+preset's `keep` places nothing in one. `still` without `lent` is refused at `fields`
+(`pack.scenes.camp.decor.season1.still: is given without lent`). A lent place keeps less room in the
+scene's counts than a decor place, and a still one none in a frame
+([worlds.md](./worlds.md#what-a-scene-of-110-keeps-room-for)). A decor place that is not lent takes a
+lent decoration that fits it as it takes any other, so a season may fill a decoration place the
+household leaves empty.
 
 ### The tally
 

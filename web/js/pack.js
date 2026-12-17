@@ -9,7 +9,7 @@
 
   /* ---- The format's constants -------------------------------------------------------------- */
 
-  /* The newest format this library reads. It reads [1, 0] to [1, 9]: 1.1 adds the world sections
+  /* The newest format this library reads. It reads [1, 0] to [1, 10]: 1.1 adds the world sections
      (docs/worlds.md, Format 1.1), which are checked and kept as data; the scene compiler, world.js,
      draws from them. 1.2 adds the fields of a weapon that fires, on a main item, and of a foe that
      fires (docs/packs.md, Weapons that fire). 1.3 adds a scene's quench and bellows, and the named
@@ -29,8 +29,11 @@
      adds the cast role creature (docs/cast.md), a scene's stages, where creatures play while a
      condition is acted, a trophy, the decoration with a milestone that goes in a trophy place, and
      the lectern beside the tally (docs/scenes.md). stages.js plays the stages, and world.js hangs
-     the trophies and draws the lectern. */
-  const FORMAT = Object.freeze([1, 9]);
+     the trophies and draws the lectern. 1.10 adds the seasons: a lent decoration, which is never sold,
+     owned or earned and goes only where a season puts it; a lent decor place, which takes lent
+     decorations alone, and its still mark; and a preset's seasons, the layout of each season's items
+     (docs/packs.md, Lent decorations in format 1.10). */
+  const FORMAT = Object.freeze([1, 10]);
   /* Signed ahead of the pack's canonical form, so that a signature made for anything else cannot
      pass as a pack's. */
   const PREFIX = 'knightwatcher pack v1\n';
@@ -40,15 +43,20 @@
     text: 1024 * 1024, depth: 12, packs: 32, items: 256, parts: 16, partShapes: 128, itemShapes: 400,
     polyPoints: 16, pixSide: 64, pixShape: 4096, pixPack: 160000, pixKeys: 24, sets: 16, setEntries: 32,
     swatches: 32, bands: 8, builds: 4, decorations: 64, decorShapes: 64, groups: 8, tracks: 16, keys: 32,
-    restShapes: 64, box: 240, lookShapes: 1200, itemCost: 8000, lookCost: 40000, decorCost: 8000, reason: 300, quote: 40 });
+    restShapes: 64, box: 240, lookShapes: 1200, itemCost: 8000, lookCost: 40000, decorCost: 8000, lentCost: 3000, reason: 300, quote: 40 });
   /* Format 1.6's limits on a decoration and a preset's keep: the moving part of a decoration, its
      shapes and its cost in fills, which is what it adds to each frame; the decor places of a scene;
-     and the scenes a keep's layout may name. Each decor place of a scene reserves room for the
-     largest decoration the format allows: still, LIMITS.decorShapes shapes and LIMITS.decorCost
-     fills painted into the backdrop, and in each frame, the largest moving part. */
-  const DECOR_LIMITS = Object.freeze({ movingShapes: 16, movingCost: 400, places: 16, keepScenes: 32 });
+     and the scenes a keep's layout may name, which a season's layout of 1.10 may name too. From 1.10
+     lent is the most lent places a scene may have, within its places. Each decor place of a scene
+     reserves room for the largest decoration the format allows: still, LIMITS.decorShapes shapes and
+     LIMITS.decorCost fills painted into the backdrop, and in each frame, the largest moving part. */
+  const DECOR_LIMITS = Object.freeze({ movingShapes: 16, movingCost: 400, places: 16, keepScenes: 32, lent: 4 });
   const DECOR_RESERVE = Object.freeze({ still: Object.freeze({ n: LIMITS.decorShapes, cost: LIMITS.decorCost }),
     frame: Object.freeze({ n: DECOR_LIMITS.movingShapes, cost: DECOR_LIMITS.movingCost }) });
+  /* Format 1.10's lent place keeps room for the largest lent decoration instead: LIMITS.decorShapes
+     shapes and LIMITS.lentCost fills in the backdrop, and in each frame the largest moving part,
+     unless the place is still, when it keeps nothing in a frame. */
+  const LENT_RESERVE = Object.freeze({ still: Object.freeze({ n: LIMITS.decorShapes, cost: LIMITS.lentCost }), frame: DECOR_RESERVE.frame });
   /* Format 1.7's realm: a decoration's price, whole crowns from 1 to 999,999 (the json step takes
      no number of a million or more); the currency's two
      words, each 1 to 16 characters; and, for a pack of 1.7 alone, the boxes of the ledger and the
@@ -80,6 +88,9 @@
     'backups.500', 'backups.year', 'watch.100', 'calm.month']);
   /* The most trophy places a pack may have, all in one scene. */
   const TROPHY_PLACES = 6;
+  /* Format 1.10's seasons, each of which a preset may give a layout: the collector's own list
+     (collector/seasons.py), in its order. When a season is on is the collector's alone. */
+  const SEASONS = Object.freeze(['midwinter', 'halloween', 'anniversary', 'household']);
   /* The farthest apart two anchors of one frame may lie, which the cost of a shape spanning two
      anchors assumes. The rig in knight.js keeps them within 273 of each other in every pose. */
   const ANCHOR_SPAN = 400;
@@ -146,8 +157,11 @@
      each read decodes a fresh copy that nothing can have changed. */
   const KEYS = Object.freeze({ get kw1() { return base64('L6J33tuj/6eKJTc+T6hHVATAS0m1bJnsgdOSgYYtxf4='); } });
 
+  /* The kinds of decor place. From format 1.10 a place of any of these may be lent, which is a mark
+     on the place and not a kind of its own. */
   const FITS = ['hang', 'surface', 'floor'];
-  /* Format 1.9 adds the trophy place, which a decoration with a milestone alone fits. */
+  /* Format 1.9 adds the trophy place, which a decoration with a milestone alone fits, and which is
+     never lent. */
   const FITS_19 = FITS.concat(['trophy']);
   /* Whether a place of this kind is given by its nail, the top middle of its box, and what goes in it
      hangs from there; any other is given by its foot, the bottom middle. */
@@ -627,13 +641,17 @@
     since19(v, path, 'trophy', 'a place kind', minor);
     oneOf(v, path, minor >= 9 ? FITS_19 : FITS);
   }
+  /* A mark of format 1.10, lent or still: true, or left out. */
+  function trueMark(v, path) { if (v !== true) fail(path, 'must be true'); }
   /* A decoration. minor is the pack's minor format: 1.7 or later alone takes price, and a decoration
-     with one is for sale; 1.9 alone milestone, and a decoration with one is a trophy. */
+     with one is for sale; 1.9 or later milestone, and a decoration with one is a trophy; 1.10 lent,
+     and a decoration with it is lent for a season. */
   function decoration(v, path, minor) {
-    obj(v, path, ['name', 'fits', 'box', 'groups', 'shapes', 'anim'].concat(minor >= 7 ? ['price'] : [], minor >= 9 ? ['milestone'] : []), ['name', 'fits', 'box', 'shapes']);
+    obj(v, path, ['name', 'fits', 'box', 'groups', 'shapes', 'anim'].concat(minor >= 7 ? ['price'] : [], minor >= 9 ? ['milestone'] : [], minor >= 10 ? ['lent'] : []), ['name', 'fits', 'box', 'shapes']);
     text(v.name, key(path, 'name'), 1, 48);
     if (has(v, 'price')) int(v.price, key(path, 'price'), REALM.price[0], REALM.price[1]);
     if (has(v, 'milestone')) oneOf(v.milestone, key(path, 'milestone'), MILESTONES);
+    if (has(v, 'lent')) trueMark(v.lent, key(path, 'lent'));
     const fp = key(path, 'fits');
     arr(v.fits, fp, 1, (minor >= 9 ? FITS_19 : FITS).length).forEach((f, i) => { placeKind(f, idx(fp, i), minor); if (v.fits.indexOf(f) !== i) fail(idx(fp, i), 'appears twice'); });
     box(v.box, key(path, 'box'), 512);
@@ -661,7 +679,7 @@
   const PACK_KEYS_11 = PACK_KEYS.concat(WORLD_SECTIONS), PROVIDES_11 = PROVIDES.concat(WORLD_SECTIONS);
   /* Format 1.5's section, the sky sets, listed in provides as the others are. */
   const PACK_KEYS_15 = PACK_KEYS_11.concat(['skies']), PROVIDES_15 = PROVIDES_11.concat(['skies']);
-  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 9]. */
+  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 10]. */
   const is11 = pack => pack.format[1] >= 1;
   /* Whether a pack is of format 1.2 or later, which adds the fields of weapons and foes that fire. */
   const is12 = pack => pack.format[1] >= 2;
@@ -684,6 +702,9 @@
   /* Whether a pack is of format 1.9, which adds the cast role creature, a scene's stages, trophies
      and their places, and the lectern. */
   const is19 = pack => pack.format[1] >= 9;
+  /* Whether a pack is of format 1.10, which adds a lent decoration, a lent decor place and its still
+     mark, and a preset's seasons. */
+  const is110 = pack => pack.format[1] >= 10;
   /* The sections a pack may provide, by its format. */
   const providable = pack => (is15(pack) ? PROVIDES_15 : is11(pack) ? PROVIDES_11 : PROVIDES);
   function fields(pack) {
@@ -1128,6 +1149,7 @@
       }
       if (is16(pack)) decorRules(pack, v, dp);
     }
+    if (is110(pack)) lentRules(pack);
     if (is19(pack)) trophyRules(pack);
     if (is11(pack)) worldRules(pack);
   }
@@ -1324,6 +1346,22 @@
       of[v.milestone] = d;
     }
   }
+  /* The lent decorations (format 1.10): lent for a season, so never sold and never earned, and never
+     hung in a trophy place. That none is given away by a preset, and that a season names them alone,
+     is held with the presets. */
+  function lentRules(pack) {
+    const dp = key('pack', 'decorations');
+    for (const d of Object.keys(pack.decorations || {})) {
+      const v = pack.decorations[d], p = key(dp, d);
+      if (!v.lent) continue;
+      if (has(v, 'price')) fail(key(p, 'price'), 'a lent decoration is never sold');
+      if (has(v, 'milestone')) fail(key(p, 'milestone'), 'a lent decoration is never earned');
+      if (v.fits.includes('trophy')) fail(key(p, 'fits'), 'a lent decoration fits no trophy place');
+    }
+  }
+  /* Whether a decoration of the pack's data has a moving part, by rule 4 of 1.6: one without is what
+     compileDecoration gives a movingCost of 0. */
+  const decorMoves = v => { const m = decorMotion(v); return v.shapes.some(s => decorMoving(s, m)); };
   function counts(pack) {
     const P = 'pack', items = pack.items || {}, ids = Object.keys(items), sums = {};
     if (ids.length > LIMITS.items) fail(key(P, 'items'), 'holds ' + ids.length + ' items, more than ' + LIMITS.items);
@@ -1340,8 +1378,9 @@
     const decs = Object.keys(pack.decorations || {}), decor = {};
     if (decs.length > LIMITS.decorations) fail(key(P, 'decorations'), 'holds ' + decs.length + ' decorations, more than ' + LIMITS.decorations);
     for (const d of decs) {
-      const c = decor[d] = decorCost(pack, pack.decorations[d]);
-      if (c > LIMITS.decorCost) fail(key(key(P, 'decorations'), d), 'costs up to ' + c + ' fills, more than ' + LIMITS.decorCost);
+      // a lent decoration (format 1.10) costs at most LIMITS.lentCost, the room a lent place keeps
+      const c = decor[d] = decorCost(pack, pack.decorations[d]), lent = !!pack.decorations[d].lent, most = lent ? LIMITS.lentCost : LIMITS.decorCost;
+      if (c > most) fail(key(key(P, 'decorations'), d), 'costs up to ' + c + ' fills, more than ' + most + (lent ? ', the most a lent decoration may cost' : ''));
     }
     if (pack.defaults) {
       const d = pack.defaults, it = s => (has(d.items, s) ? { item: items[d.items[s]], sum: sums[d.items[s]] } : null);
@@ -1938,9 +1977,12 @@
     if (has(v, 'rests')) for (const r of table(v.rests, f('rests'), LOCAL_ID, 0, 8, 'rests')) restPlace(v.rests[r], key(f('rests'), r));
     if (has(v, 'decor')) for (const d of table(v.decor, f('decor'), LOCAL_ID, 0, DECOR_LIMITS.places, 'places')) {
       const p = key(f('decor'), d), x = v.decor[d];
-      obj(x, p, ['kind', 'x', 'y', 'w', 'h'], ['kind', 'x', 'y', 'w', 'h']);
+      obj(x, p, ['kind', 'x', 'y', 'w', 'h'].concat(minor >= 10 ? ['lent', 'still'] : []), ['kind', 'x', 'y', 'w', 'h']);
       placeKind(x.kind, key(p, 'kind'), minor);
       int(x.x, key(p, 'x'), 0, 960); int(x.y, key(p, 'y'), 0, 600); int(x.w, key(p, 'w'), 1, LIMITS.box); int(x.h, key(p, 'h'), 1, LIMITS.box);
+      // format 1.10: a lent place takes lent decorations alone, and a still one those with no moving part
+      if (has(x, 'lent')) trueMark(x.lent, key(p, 'lent'));
+      if (has(x, 'still')) { trueMark(x.still, key(p, 'still')); if (!has(x, 'lent')) fail(key(p, 'still'), 'is given without lent'); }
     }
     if (has(v, 'bed')) {
       obj(v.bed, f('bed'), ['head', 'blanket', 'zeds'], ['head', 'blanket', 'zeds']);
@@ -2500,9 +2542,10 @@
     if (!(typeof v === 'string' && (LOCAL_ID.test(v) || (s && PACK_ID.test(s[0]) && LOCAL_ID.test(s[1]))))) fail(path, 'must be a local id or "<pack id>/<id>"');
   }
   /* A preset. m5 is whether the pack is of format 1.5, which alone takes sky, the sky set the world
-     uses; m6 whether it is of format 1.6, which alone takes keep. */
-  function preset(v, path, m5, m6) {
-    obj(v, path, ['name', 'body', 'outfit', 'scenes', 'cast', 'props', 'overlay', 'words', 'picture', 'sound', 'companion'].concat(m5 ? ['sky'] : [], m6 ? ['keep'] : []), []);
+     uses; m6 whether it is of format 1.6, which alone takes keep; m10 whether it is of format 1.10,
+     which alone takes seasons. */
+  function preset(v, path, m5, m6, m10) {
+    obj(v, path, ['name', 'body', 'outfit', 'scenes', 'cast', 'props', 'overlay', 'words', 'picture', 'sound', 'companion'].concat(m5 ? ['sky'] : [], m6 ? ['keep'] : [], m10 ? ['seasons'] : []), []);
     const f = k => key(path, k);
     if (has(v, 'name')) text(v.name, f('name'), 1, 48);
     for (const k of ['body', 'props', 'overlay', 'words', 'picture', 'sky']) if (has(v, k)) wname(v[k], f(k));
@@ -2521,6 +2564,7 @@
     if (has(v, 'cast')) { obj(v.cast, f('cast'), ROLES, []); for (const r of Object.keys(v.cast)) wname(v.cast[r], key(f('cast'), r)); }
     for (const k of ['sound', 'companion']) if (has(v, k) && !isObj(v[k])) fail(f(k), 'must be an object');
     if (has(v, 'keep')) keepField(v.keep, f('keep'));
+    if (has(v, 'seasons')) seasonsField(v.seasons, f('seasons'));
   }
   /* A preset's keep (format 1.6): free, the pack's own decorations a household owns from the start,
      each once, in the order the stores show them; and layout, where they go before anyone moves
@@ -2529,11 +2573,24 @@
     obj(v, path, ['free', 'layout'], ['free']);
     const fp = key(path, 'free');
     arr(v.free, fp, 0, LIMITS.decorations).forEach((d, i) => { id(d, idx(fp, i), LOCAL_ID); if (v.free.indexOf(d) !== i) fail(idx(fp, i), 'appears twice'); });
-    if (has(v, 'layout')) {
-      const lp = key(path, 'layout');
-      for (const s of table(v.layout, lp, LOCAL_ID, 0, DECOR_LIMITS.keepScenes, 'scenes')) {
-        for (const pl of table(v.layout[s], key(lp, s), LOCAL_ID, 0, DECOR_LIMITS.places, 'places')) id(v.layout[s][pl], key(key(lp, s), pl), LOCAL_ID);
-      }
+    if (has(v, 'layout')) layoutField(v.layout, key(path, 'layout'));
+  }
+  /* A layout of a keep (format 1.6) or a season (1.10): { <scene>: { <decor place>: <decoration> } },
+     up to DECOR_LIMITS.keepScenes scenes of up to DECOR_LIMITS.places places, every name local. */
+  function layoutField(v, path) {
+    for (const s of table(v, path, LOCAL_ID, 0, DECOR_LIMITS.keepScenes, 'scenes')) {
+      for (const pl of table(v[s], key(path, s), LOCAL_ID, 0, DECOR_LIMITS.places, 'places')) id(v[s][pl], key(key(path, s), pl), LOCAL_ID);
+    }
+  }
+  /* A preset's seasons (format 1.10): for each season of SEASONS it gives, { layout }, where the
+     season's lent decorations go. The dates are the collector's, never the pack's. */
+  function seasonsField(v, path) {
+    if (!isObj(v)) fail(path, 'must be an object');
+    for (const n of Object.keys(v)) {
+      const p = key(path, n);
+      oneOf(n, p, SEASONS);
+      obj(v[n], p, ['layout'], ['layout']);
+      layoutField(v[n].layout, key(p, 'layout'));
     }
   }
   function worldFields(pack) {
@@ -2549,7 +2606,7 @@
     sec('props', (v, p) => propSet(v, p, is14(pack), is17(pack), is18(pack), is19(pack)), 'prop sets');
     sec('words', (v, p) => wordsSet(v, p, is17(pack)), 'word sets');
     sec('overlays', overlay, 'overlays');
-    sec('worlds', (v, p) => preset(v, p, is15(pack), is16(pack)), 'worlds');
+    sec('worlds', (v, p) => preset(v, p, is15(pack), is16(pack), is110(pack)), 'worlds');
     if (has(pack, 'sounds') && !isObj(pack.sounds)) fail(key(P, 'sounds'), 'must be an object');
   }
 
@@ -2875,20 +2932,28 @@
     if (has(v, 'words')) look(v.words, f('words'), 'words', 'a word set');
     if (has(v, 'picture')) look(v.picture, f('picture'), 'scenes', 'a scene');
     if (has(v, 'sky')) look(v.sky, f('sky'), 'skies', 'a sky set');
-    if (v.keep) {
-      // the keep names the pack's own decorations, scenes and places
-      const kp = f('keep'), fp = key(kp, 'free'), lp = key(kp, 'layout');
-      v.keep.free.forEach((d, i) => { if (!(pack.decorations && has(pack.decorations, d))) fail(idx(fp, i), 'names a decoration, ' + quote(d) + ', that the pack does not have'); });
-      for (const s of Object.keys(v.keep.layout || {})) {
+    const ownDecoration = (d, p) => { if (!(pack.decorations && has(pack.decorations, d))) fail(p, 'names a decoration, ' + quote(d) + ', that the pack does not have'); };
+    // each scene of a layout is the pack's own and each place one of the scene's; then each name is
+    // held by the test of the keep or the season
+    const layoutRefs = (layout, lp, test) => {
+      for (const s of Object.keys(layout || {})) {
         const sp = key(lp, s), sc = pack.scenes && has(pack.scenes, s) ? pack.scenes[s] : null;
         if (!sc) fail(sp, 'names a scene, ' + quote(s) + ', that the pack does not have');
-        for (const pl of Object.keys(v.keep.layout[s])) {
-          const pp = key(sp, pl), d = v.keep.layout[s][pl];
+        for (const pl of Object.keys(layout[s])) {
+          const pp = key(sp, pl);
           if (!(sc.decor && has(sc.decor, pl))) fail(pp, 'names a decor place, ' + quote(pl) + ', that the scene does not have');
-          if (!v.keep.free.includes(d)) fail(pp, 'names ' + quote(d) + ', which keep.free does not list');
+          test(layout[s][pl], pp);
         }
       }
+    };
+    if (v.keep) {
+      // the keep names the pack's own decorations, scenes and places
+      const kp = f('keep'), fp = key(kp, 'free');
+      v.keep.free.forEach((d, i) => ownDecoration(d, idx(fp, i)));
+      layoutRefs(v.keep.layout, key(kp, 'layout'), (d, pp) => { if (!v.keep.free.includes(d)) fail(pp, 'names ' + quote(d) + ', which keep.free does not list'); });
     }
+    // and each season's layout (format 1.10) the pack's own decorations, scenes and places too
+    if (v.seasons) for (const n of Object.keys(v.seasons)) layoutRefs(v.seasons[n].layout, key(key(f('seasons'), n), 'layout'), ownDecoration);
   }
 
   /* ---- Step 7 for 1.1: rules ---- */
@@ -3082,6 +3147,12 @@
       home = n;
     }
   }
+  /* A scene's lent places (format 1.10): none a trophy place, and at most DECOR_LIMITS.lent of them. */
+  function lentPlaceRules(sc, sp) {
+    const D = sc.decor || {}, dp = key(sp, 'decor'), ks = Object.keys(D).filter(d => D[d].lent);
+    for (const d of ks) if (D[d].kind === 'trophy') fail(key(key(dp, d), 'lent'), 'a trophy place is never lent');
+    if (ks.length > DECOR_LIMITS.lent) fail(dp, 'must hold at most ' + DECOR_LIMITS.lent + ' lent places, not ' + ks.length);
+  }
   /* A decor place's box on the grid, [x0, y0, x1, y1]: x and y are the nail of a hang or a trophy
      place, the top middle of the place, and any other place's foot, its bottom middle (format 1.6). */
   const placeBox = pl => (hangs(pl.kind) ? [pl.x - pl.w / 2, pl.y, pl.x + pl.w / 2, pl.y + pl.h] : [pl.x - pl.w / 2, pl.y - pl.h, pl.x + pl.w / 2, pl.y]);
@@ -3267,14 +3338,28 @@
       for (const c of QUIET) if (!sc.can.includes(c)) fail(p, 'names ' + quote(n) + ', a quiet scene that cannot act ' + quote(c) + ', which plays in the quiet scene of the moment');
     });
     for (const c of Object.keys(v.scenes.for)) { const sc = local(v.scenes.for[c]); if (sc && !sc.can.includes(c)) fail(key(fp, c), 'names ' + quote(v.scenes.for[c]) + ', a scene whose can does not list ' + quote(c)); }
-    // the keep's layout: each decoration fits its place, and goes in one place of the whole layout
+    const unfit = (d, place) => 'names ' + quote(d) + ', which does not fit this ' + place.kind + ' place of ' + place.w + ' by ' + place.h;
+    // the keep's layout: each decoration fits its place, which is not lent (1.10), and goes in one place
+    // of the whole layout
     if (v.keep && v.keep.layout) {
       const lp = key(key(path, 'keep'), 'layout'), at = {};
       for (const s of Object.keys(v.keep.layout)) for (const pl of Object.keys(v.keep.layout[s])) {
         const d = v.keep.layout[s][pl], p = key(key(lp, s), pl), dec = pack.decorations[d], place = pack.scenes[s].decor[pl];
-        if (!fitsPlace(dec, place)) fail(p, 'names ' + quote(d) + ', which does not fit this ' + place.kind + ' place of ' + place.w + ' by ' + place.h);
+        if (place.lent) fail(p, 'names a lent place, which takes lent decorations alone');
+        if (!fitsPlace(dec, place)) fail(p, unfit(d, place));
         if (has(at, d)) fail(p, 'names ' + quote(d) + ', which the layout already places at ' + at[d]);
         at[d] = s + '.' + pl;
+      }
+    }
+    // each season's layout (format 1.10): lent decorations alone, each fitting its place, and one with
+    // no moving part in a still place; a decoration may go in more than one place
+    if (v.seasons) for (const n of Object.keys(v.seasons)) {
+      const L = v.seasons[n].layout, lp = key(key(key(path, 'seasons'), n), 'layout');
+      for (const s of Object.keys(L)) for (const pl of Object.keys(L[s])) {
+        const d = L[s][pl], p = key(key(lp, s), pl), dec = pack.decorations[d], place = pack.scenes[s].decor[pl];
+        if (!dec.lent) fail(p, 'names ' + quote(d) + ', which is not lent');
+        if (place.still && decorMoves(dec)) fail(p, 'names ' + quote(d) + ', which moves, and the place is still');
+        if (!fitsPlace(dec, place)) fail(p, unfit(d, place));
       }
     }
   }
@@ -3310,6 +3395,7 @@
       sceneRules(pack.scenes[n], key(key(P, 'scenes'), n), is14(pack));
       partRules(pack.scenes[n], key(key(P, 'scenes'), n));
       if (is16(pack)) decorPlaceRules(pack.scenes[n], key(key(P, 'scenes'), n));
+      if (is110(pack)) lentPlaceRules(pack.scenes[n], key(key(P, 'scenes'), n));
       if (is17(pack)) (is18(pack) ? tallyRules : realmRules)(pack.scenes[n], key(key(P, 'scenes'), n));
       stageRules(pack.scenes[n], key(key(P, 'scenes'), n));
     }
@@ -3337,7 +3423,8 @@
     for (const n of Object.keys(pack.props || {})) propRules(pack, pack.props[n], key(key(P, 'props'), n), is14(pack));
     // the tally's drawing (format 1.8), or the counting corner's two (1.7), and the lectern's (1.9) lie
     // in their boxes, from the box's top left; and what a world gives away is neither for sale nor
-    // earned, so no keep.free holds a priced decoration (1.7) or a trophy (1.9)
+    // earned, so no keep.free holds a priced decoration (1.7) or a trophy (1.9); nor, since it is only
+    // ever lent, a lent decoration (1.10)
     const boxed = (shapes, p, k, [w, h]) => shapes.forEach((s, i) => {
       const e = wextent(pack, s);
       if (e && (e[0] < 0 || e[1] < 0 || e[2] > w || e[3] > h)) fail(idx(p, i), 'paints ' + e.join(' ') + ', outside the ' + k + '\'s box, 0 0 ' + w + ' ' + h + ', from its top left');
@@ -3351,6 +3438,7 @@
       const kp = pack.worlds[n].keep;
       if (kp) for (const d of kp.free) if (pack.decorations && has(pack.decorations, d) && has(pack.decorations[d], 'price')) fail(key(key(P, 'decorations'), d), 'is priced and free in ' + n);
       if (kp) kp.free.forEach((d, i) => { if (has(pack.decorations[d], 'milestone')) fail(idx(key(key(key(key(P, 'worlds'), n), 'keep'), 'free'), i), 'names ' + quote(d) + ', a trophy, which is earned'); });
+      if (kp) kp.free.forEach((d, i) => { if (pack.decorations[d].lent) fail(idx(key(key(key(key(P, 'worlds'), n), 'keep'), 'free'), i), 'names ' + quote(d) + ', which is lent'); });
     }
     for (const n of Object.keys(pack.overlays || {})) overlayRules(pack.overlays[n], key(key(P, 'overlays'), n));
     for (const n of Object.keys(pack.words || {})) {
@@ -3496,10 +3584,15 @@
         // from 1.8 a scene with a tally keeps room for its drawing and its figures in the backdrop;
         // and in 1.7 one with a counting corner kept room for that, in the backdrop and every frame.
         // From 1.9 a trophy place keeps room in the backdrop alone, since a trophy has no moving part,
-        // and a scene with a lectern keeps room for it there too
-        const D = v.decor || {}, k = Object.keys(D).length, kf = Object.keys(D).filter(d => D[d].kind !== 'trophy').length, R = DECOR_RESERVE;
+        // and a scene with a lectern keeps room for it there too. From 1.10 a lent place keeps room for
+        // the largest lent decoration (LENT_RESERVE) in place of the largest decoration, and nothing in a
+        // frame when it is still
+        const D = v.decor || {}, ks = Object.keys(D), R = DECOR_RESERVE, LR = LENT_RESERVE;
+        const lent = ks.filter(d => D[d].lent), kl = lent.length, kls = lent.filter(d => D[d].still).length, k = ks.length;
+        const kf = ks.filter(d => D[d].kind !== 'trophy' && !D[d].lent).length;
         const m8 = is18(pack), corner = is17(pack) && !!v.realm, C = m8 ? TALLY.reserve : REALM.reserve, lect = corner && !!v.realm.lectern, Q = lect ? LECTERN.reserve.still : { n: 0, cost: 0 };
-        const rs = { n: k * R.still.n, cost: k * R.still.cost }, rf = { n: kf * R.frame.n, cost: kf * R.frame.cost };
+        const ls = { n: kl * LR.still.n, cost: kl * LR.still.cost }, lf = { n: (kl - kls) * LR.frame.n, cost: (kl - kls) * LR.frame.cost };
+        const rs = { n: (k - kl) * R.still.n + ls.n, cost: (k - kl) * R.still.cost + ls.cost }, rf = { n: kf * R.frame.n + lf.n, cost: kf * R.frame.cost + lf.cost };
         const cs = corner ? { n: C.still.n + Q.n, cost: C.still.cost + Q.cost } : { n: 0, cost: 0 }, cf = corner && C.frame ? C.frame : { n: 0, cost: 0 };
         const by = (k ? 'its decor places\' reserve' : '') + (k && corner ? (lect ? ', ' : ' and ') : '') + (corner ? (m8 ? 'the tally\'s' : 'the counting corner\'s') : '') + (lect ? ' and the lectern\'s' : '');
         if (k || corner) {
@@ -3509,6 +3602,8 @@
           cap(sp, frame.cost + (wx ? wx.fills : 0) + rf.cost + cf.cost, L.frameCost, 'costs up to', 'fills in one frame of its moving and over layers' + (wx ? ', the weather and ' : ' and ') + by);
         }
         out.scenes[n].decor = { places: k, still: rs, frame: rf };
+        // the lent places' part of it, from 1.10
+        if (is110(pack)) out.scenes[n].decor.lent = { places: kl, still: ls, frame: lf };
         if (corner) out.scenes[n].realm = m8 ? { still: { n: cs.n, cost: cs.cost } } : { still: { n: cs.n, cost: cs.cost }, frame: { n: cf.n, cost: cf.cost } };
         if (v.stages) {
           // format 1.9: each player of a stage is one shape and one blit in a frame, and one glow and a
@@ -3773,9 +3868,9 @@
      movingCost, the moving part's cost as counted. Each record keeps g, its group's index or -1,
      and what of its fill a track drives: fk, the palette entry of a fill that names one; fb, for a
      band list, each band's driven entry or null; pk and rows, for a pix shape, each key's driven
-     entry or null, and its rows. One of format 1.7 that is for sale has its price, and a trophy of
-     format 1.9 its milestone. A decoration of a pack before 1.6 has no shapes compiled and is not
-     drawn. */
+     entry or null, and its rows. One of format 1.7 that is for sale has its price, a trophy of
+     format 1.9 its milestone, and a lent decoration of format 1.10 lent. A decoration of a pack
+     before 1.6 has no shapes compiled and is not drawn. */
   function compileDecoration(v, cost, pack, own) {
     const out = { name: v.name, fits: v.fits.slice(), box: v.box.slice(), cost,
       groups: Object.keys(v.groups || {}).map(n => ({ name: n, pivot: v.groups[n].pivot.slice() })), anim: v.anim ? compileAnim(v.anim) : null };
@@ -3783,6 +3878,8 @@
     // a price (format 1.7): the decoration is for sale
     if (is17(pack) && has(v, 'price')) out.price = v.price;
     if (is19(pack) && has(v, 'milestone')) out.milestone = v.milestone;
+    // lent for a season (format 1.10): never sold, owned or earned, and placed by a season alone
+    if (is110(pack) && v.lent) out.lent = true;
     const m = decorMotion(v), at = { a: 0, dx: 0, dy: 0 }, gi = {}, scale = decorScales(v);
     const env = { diffs: ZERO_DIFFS, pal: Object.assign({ own }, NEUTRAL), hold: [0, 0], plume: at, rest: at };
     const drv = c => (typeof c === 'string' && c[0] === '@' && m.pal.has(c.slice(1)) ? c.slice(1) : null);
@@ -4192,8 +4289,11 @@
     }
     return out;
   }
-  /* Whether a decoration may go in a scene's place { kind, w, h }. */
-  const fitsPlace = (dec, pl) => !!(dec && pl && dec.fits.includes(pl.kind) && dec.box[0] <= pl.w && dec.box[1] <= pl.h);
+  /* Whether a decoration may go in a scene's place { kind, w, h }: of a kind it fits and no larger;
+     and, from format 1.10, a lent place takes a lent decoration alone, and a still one only a
+     decoration with no moving part. */
+  const fitsPlace = (dec, pl) => !!(dec && pl && dec.fits.includes(pl.kind) && dec.box[0] <= pl.w && dec.box[1] <= pl.h
+    && (!pl.lent || dec.lent === true) && (!pl.still || !dec.movingCost));
   /* Where a decoration's box has its top middle in a place { kind, x, y } of format 1.6: on the nail of
      a hang or a trophy place, and with its bottom middle on any other place's foot. */
   const decorOrigin = (dec, pl) => (hangs(pl.kind) ? [pl.x, pl.y] : [pl.x, pl.y - dec.box[1]]);
@@ -4332,6 +4432,9 @@
     // may be for, and the most places for them; the lists and limits of the stages; and whether what
     // goes in a place of a kind hangs from it
     LECTERN, MILESTONES, TROPHY_PLACES, STAGE_LISTS, hangs,
+    // format 1.10's: the seasons a preset may lay out, and the room a lent place keeps in its scene's
+    // counts (LIMITS.lentCost and DECOR_LIMITS.lent are its limits)
+    SEASONS, LENT_RESERVE,
     // the box a scene's shape paints, [x0, y0, x1, y1], at the ends of its values: for a pack's data
     // and a shape of it (the scene compiler takes the middle of a target's group from it)
     shapeBox: wextent };
