@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import math
 import re
 from typing import Any
 
-from collector import SCHEMA, text
+from collector import SCHEMA, seasons, text
 from collector.config import CONDITION_IDS, DEFAULT_TABLES, LONG_NAME, check_defaults
 from collector.kinds.streams import NAME_MAX, SESSION_KEYS, SESSIONS_MAX
 from collector.realm import bestiary
@@ -595,6 +596,43 @@ def _realm(r: Any) -> list[str]:
     return p
 
 
+def _date(value: Any) -> bool:
+    """A local day, YYYY-MM-DD, of the calendar."""
+    try:
+        return isinstance(value, str) and dt.date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
+
+
+def _seasons(given: Any) -> list[str]:
+    """Check `seasons`, the seasons on today (collector/seasons.py): each once, with its first and
+    last day."""
+    most = len(seasons.SEASONS)
+    if not isinstance(given, list) or len(given) > most:
+        return [f"seasons is not a list of at most {most}"]
+    p: list[str] = []
+    ids: list[str] = []
+    for i, s in enumerate(given):
+        w = f"seasons[{i}]"
+        if not isinstance(s, dict) or set(s) != {"id", "from", "to"}:
+            p.append(f"{w} is not an object of id, from and to")
+            continue
+        if s["id"] not in seasons.SEASONS:
+            p.append(f"{w}.id is not a season")
+        elif s["id"] in ids:
+            p.append(f"seasons lists {s['id']} twice")
+        else:
+            ids.append(s["id"])
+        dated = True
+        for key in ("from", "to"):
+            if not _date(s[key]):
+                p.append(f"{w}.{key} is not a date")
+                dated = False
+        if dated and s["to"] < s["from"]:
+            p.append(f"{w} ends before it starts")
+    return p
+
+
 def validate(state: Any) -> list[str]:
     """Return every way the document breaks the contract; an empty list means it keeps it."""
     p: list[str] = []
@@ -729,6 +767,8 @@ def validate(state: Any) -> list[str]:
             p.append("analytics is not an object with on, true or false, alone")
     if "realm" in state:
         p += _realm(state["realm"])
+    if "seasons" in state:
+        p += _seasons(state["seasons"])
 
     sources = state.get("sources")
     if not isinstance(sources, dict):

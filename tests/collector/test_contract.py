@@ -1,5 +1,5 @@
-"""The contract check against docs/state.md: facts.devices, device_down, defaults, the parts and the
-realm."""
+"""The contract check against docs/state.md: facts.devices, device_down, defaults, the parts, the
+realm and the seasons."""
 
 import copy
 import json
@@ -190,6 +190,7 @@ class DevicesContractTest(unittest.TestCase):
         self.assertTrue(any("quiet_parts" in d for d in documents))
         self.assertTrue(any(d.get("realm", {}).get("owned") for d in documents))
         self.assertTrue(any(d.get("realm", {}).get("trophies") for d in documents))
+        self.assertTrue(any(d.get("seasons") for d in documents))
         typed = {e["type"] for d in documents for e in d["events"] if "parts" in e}
         self.assertEqual(typed, set(contract.EVENT_PARTS))
 
@@ -360,6 +361,47 @@ class DefaultsContractTest(unittest.TestCase):
                 "defaults.quiet.minutes: must be a whole number from 1 to 240",
             ],
         )
+
+
+MIDWINTER = {"id": "midwinter", "from": "2026-12-20", "to": "2027-01-01"}
+
+
+def seasons(given) -> list[str]:
+    return broken(lambda s: s.update(seasons=copy.deepcopy(given)))
+
+
+class SeasonsContractTest(unittest.TestCase):
+    def test_none_on_midwinter_on_and_the_key_left_out(self):
+        self.assertEqual(seasons([]), [])
+        self.assertEqual(seasons([MIDWINTER]), [])
+        # a later occasion beside it, and a season of one day
+        halloween = {"id": "halloween", "from": "2026-10-31", "to": "2026-10-31"}
+        self.assertEqual(seasons([halloween, MIDWINTER]), [])
+        self.assertEqual(broken(lambda s: s.pop("seasons", None)), [])
+
+    def test_each_reason(self):
+        four = [{**MIDWINTER, "id": sid} for sid in ("household", "anniversary", "halloween")]
+        shape = "seasons[0] is not an object of id, from and to"
+        for given, problem in (
+            (None, "seasons is not a list of at most 4"),
+            ({"midwinter": MIDWINTER}, "seasons is not a list of at most 4"),
+            ([*four, MIDWINTER, MIDWINTER], "seasons is not a list of at most 4"),
+            (["midwinter"], shape),
+            ([{"id": "midwinter", "from": "2026-12-20"}], shape),
+            # `name` is for the household's own dates, which are not built yet
+            ([{**MIDWINTER, "name": "Yule"}], shape),
+            ([{**MIDWINTER, "id": "christmas"}], "seasons[0].id is not a season"),
+            ([{**MIDWINTER, "id": None}], "seasons[0].id is not a season"),
+            ([{**MIDWINTER, "from": "2026-12-32"}], "seasons[0].from is not a date"),
+            ([{**MIDWINTER, "from": "20261220"}], "seasons[0].from is not a date"),
+            ([{**MIDWINTER, "from": "2026-12-20T00:00:00Z"}], "seasons[0].from is not a date"),
+            ([{**MIDWINTER, "to": 20270101}], "seasons[0].to is not a date"),
+            ([{**MIDWINTER, "to": "2026-12-19"}], "seasons[0] ends before it starts"),
+            ([MIDWINTER, MIDWINTER], "seasons lists midwinter twice"),
+        ):
+            with self.subTest(problem=problem, given=given):
+                self.assertEqual(seasons(given), [problem])
+        self.assertEqual(seasons([*four, MIDWINTER]), [])
 
 
 if __name__ == "__main__":

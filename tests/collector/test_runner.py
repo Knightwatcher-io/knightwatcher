@@ -703,6 +703,26 @@ class RunnerTest(unittest.TestCase):
             ],
         )
 
+    def test_the_seasons_change_at_the_first_poll_after_local_midnight(self):
+        # Midnight on 20 December in Tokyo is 15:00 UTC on the 19th, whose day in UTC has nine
+        # hours to run; polls every 10 seconds from 14:59:40 UTC.
+        midwinter = [{"id": "midwinter", "from": "2026-12-20", "to": "2027-01-01"}]
+        for zone, want in (("Asia/Tokyo", [[], [], midwinter, midwinter]), ("UTC", [[]] * 4)):
+            with self.subTest(zone=zone):
+                config = make_config(
+                    {"collector": {"output_dir": self.out, "state_dir": self.var, "timezone": zone}}
+                )
+                self.clock.now = dt.datetime(2026, 12, 19, 14, 59, 40, tzinfo=dt.UTC)
+                r = self.runner([], config=config)
+                seen = []
+                for _ in range(4):
+                    state = r.cycle()
+                    self.assertEqual(contract.validate(state), [])
+                    self.assertEqual(self.read_state()["seasons"], state["seasons"], "written")
+                    seen.append(state["seasons"])
+                    self.clock.advance(10)
+                self.assertEqual(seen, want)
+
     def test_quiet_parts_leave_out_the_readings_that_are_missing(self):
         self.assertEqual(self.quiet({}), ([{"k": "quiet"}], "ALL QUIET"))
         self.assertEqual(

@@ -5,8 +5,8 @@ to a temporary name and then renamed into place, so the page never reads half a 
 fetches it every five seconds.
 
 Every value below is invented. The examples keep to the parts they are about: the collector writes
-`quiet_parts` and `config` in every file, and `realm` in every file its command line writes,
-and `facts` has a key for every section named below, `null` for one that has no reading.
+`quiet_parts`, `config` and `seasons` in every file, and `realm` in every file its command line
+writes, and `facts` has a key for every section named below, `null` for one that has no reading.
 
 ```json
 {
@@ -320,6 +320,35 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
 }
 ```
 
+The first of January, all quiet, on the last day of Midwinter: `seasons` lists it with its first
+and last day, as dates in the collector's timezone, the first of them in the year before. Only the
+section of `facts` and `sources` the quiet line comes from is shown:
+
+```json
+{
+  "schema": 1,
+  "generated_at": "2027-01-01T11:20:10Z",
+  "interval_s": 10,
+  "conditions": [],
+  "quiet_line": "ALL QUIET · 29 up",
+  "quiet_parts": [
+    { "k": "quiet" },
+    { "k": "up", "n": "29" }
+  ],
+  "events": [],
+  "facts": {
+    "containers": { "total": 29, "running": 29, "unhealthy": [], "restarting": [], "failed": [] }
+  },
+  "seasons": [
+    { "id": "midwinter", "from": "2026-12-20", "to": "2027-01-01" }
+  ],
+  "sources": {
+    "containers": { "ok": true, "at": "2027-01-01T11:20:10Z", "error": "" }
+  },
+  "defaults": { "look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {} }
+}
+```
+
 ## Fields
 
 - **`schema`** is `1`. A page that meets a number it does not know shows NO SIGNAL at once, saying
@@ -327,10 +356,10 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
   `facts.weather.temp_c` and `facts.weather.rain`, the parts `rain`, `snow`, `sleet` and `reading`
   of `quiet_parts`, `defaults.display.lightning`, `defaults.display.temperature`,
-  `defaults.economy`, `analytics`, `realm`, `machines` on `cpu_hot` and `fifths` on `disk_full`, are
-  optional: a page from before them ignores them, and a file from a collector before them lacks
-  them. So are the conditions `check:<name>`, which a page from before them skips as ids it does
-  not know.
+  `defaults.economy`, `analytics`, `realm`, `seasons`, `machines` on `cpu_hot` and `fifths` on
+  `disk_full`, are optional: a page from before them ignores them, and a file from a collector
+  before them lacks them. So are the conditions `check:<name>`, which a page from before them skips
+  as ids it does not know.
 - **`generated_at`** and **`interval_s`**: when the file was written and how often it should be,
   the collector's real interval (10 seconds by default). The page treats the file as stale once
   it is older than three intervals, and says so on screen.
@@ -775,6 +804,24 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
   came after 0.7.1, in the same way: a page that does not know them ignores them, and a collector
   of 0.7.1 writes none of them, so the wall shows no lectern, no trophies and one rat, and keeps the realm file's section as it finds it.
 
+- **`seasons`** lists the seasons on today, at most four, each once, the first the one to show
+  ([collector.md](./collector.md#seasons)). Each is an object of three fields alone:
+  - `id`: one of `midwinter`, `halloween`, `anniversary` and `household`, the seasons a world's
+    pack may give its decorations for (`SEASONS` in `collector/seasons.py`). Only `midwinter` is
+    written yet, from 20 December to 1 January.
+  - `from` and `to`: the season's first and last day, both included, as `YYYY-MM-DD`, in the
+    collector's timezone (`collector.timezone`). Today, in that timezone, lies between them, and
+    `from` is never after `to`.
+
+  The collector writes it in every file, an empty list when no season is on, and it changes at the
+  first poll after local midnight. It is written whether the realm is on or off, since nothing in a
+  season is owned or bought. When more than one is on, the household's own dates come first, then
+  the install's anniversary, then Halloween and Midwinter by their place in the year. A page shows
+  what the list says and compares no dates of its own in live mode; `from` and `to` are for its
+  words. Room is left for the household's own dates: an entry may later carry `name`, which a page
+  that does not know it ignores. A page from before the seasons ignores the key, and a file from a
+  collector before them has none, which reads as no season on.
+
 ## Under strain across versions
 
 Under strain replaced Running hot (`cpu_hot`) and Memory tight (`memory_tight`) without a change
@@ -822,6 +869,10 @@ tally shows it; the page writes the purse in full on the tally, or in a short fo
 draws the items where the owner's placements and then the knight's put them, and decides nothing
 about money. Which creatures have been met, what is counted and which milestones are reached are the
 collector's too.
+
+The seasons follow it as well. The collector decides which season is on and its first and last
+day, from its own clock in its own timezone, so that a pack cannot disagree with it; the world's
+pack decides what each season's decorations are and where they go, and the page lays them.
 
 The weather follows the same split. The collector decides the weather, the wind and the
 temperature from the provider's figures, the sun times, and rain on the way; the page decides the

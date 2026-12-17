@@ -1,6 +1,7 @@
 """Where the knight puts what it buys (collector/realm/place.py): the quiet scenes first, a free
-place, the owner's taking it, `away`, a trophy place left to the trophies, and the same answers as
-the page's fitsPlace on the kinds and sizes of the medieval pack's places.
+place, the owner's taking it, `away`, a trophy place left to the trophies, a lent place left to the
+seasons, and the same answers as the page's fitsPlace on the kinds and sizes of the medieval pack's
+places.
 
 tests/collector/fixtures/places.json holds the medieval pack's decor places by kind and size, not
 where they hang, a set of decorations' boxes and the names web/js/pack.js's fitsPlace says fit each
@@ -103,6 +104,57 @@ class TrophyTest(unittest.TestCase):
             up += 1
         self.assertGreater(up, 5)
         self.assertIsNone(place.place(world, SMALL, None, knight), "only trophy places are free")
+
+
+class LentTest(unittest.TestCase):
+    def test_the_knight_keeps_off_lent_places_and_takes_a_place_a_season_fills(self):
+        # A pack of format 1.10: a lent wreath with no price, two lent places, one of them still,
+        # and Midwinter's layout filling the decoration place as well.
+        wreath = {"name": "Wreath", "fits": ["hang"], "box": [40, 40], "lent": True}
+        pack = {
+            "id": "kw.medieval",
+            "format": [1, 10],
+            "decorations": {
+                "mug": {"name": "Mug", "fits": ["hang"], "box": [16, 16], "price": 40},
+                "season.wreath": wreath,
+            },
+            "scenes": {
+                "camp": {
+                    "decor": {
+                        "season1": {"kind": "hang", "w": 64, "h": 84, "lent": True, "still": True},
+                        "season2": {"kind": "hang", "w": 48, "h": 46, "lent": True},
+                        "decor1": {"kind": "hang", "w": 64, "h": 80},
+                    }
+                }
+            },
+            "worlds": {
+                "world.medieval": {
+                    "scenes": {"quiet": ["camp"]},
+                    "seasons": {
+                        "midwinter": {
+                            "layout": {
+                                "camp": {
+                                    "season1": "season.wreath",
+                                    "season2": "season.wreath",
+                                    "decor1": "season.wreath",
+                                }
+                            }
+                        }
+                    },
+                }
+            },
+        }
+        cat, said = catalogue.from_packs([pack])
+        self.assertEqual(said, [])
+        self.assertEqual(cat.prices, {"kw.medieval/mug": 40}, "the lent wreath is never sold")
+        world = cat.world("medieval")
+        self.assertEqual(world.places["camp"], {"decor1": Place("hang", 64, 80)})
+        self.assertEqual(world.layout, {})
+        mug = cat.decorations["kw.medieval/mug"]
+        self.assertEqual(place.place(world, mug, None, {}), ("camp", "decor1"))
+        # with the decoration place the owner's, the lent places stay empty and the mug is stored
+        owner = {"placed": {"camp": {"decor1": "kw.medieval/cask"}}}
+        self.assertIsNone(place.place(world, mug, owner, {}))
 
 
 class PlaceTest(unittest.TestCase):
