@@ -1,5 +1,5 @@
 """One poll: read the sources that are due in parallel, judge the conditions, take the realm's
-step, write state.json.
+step, write state.json with the seasons on today (collector/seasons.py).
 
 Each source is read at its own pace (`every_s`). Between reads its last reading stands: it is
 shown and judged again, but it is not observed again, so it raises no events, and its entry in
@@ -28,7 +28,7 @@ import traceback
 import urllib.parse
 from collections.abc import Callable
 
-from collector import SCHEMA, contract, text
+from collector import SCHEMA, contract, seasons, text
 from collector.conditions import FIRST_READ, Conditions
 from collector.config import Config
 from collector.kinds import kind_of
@@ -478,6 +478,8 @@ class Runner:
             "quiet_parts": quiet_parts,
             "events": list(self.memory.data["events"]),
             "facts": facts,
+            # The seasons on today, by the date in the collector's timezone.
+            "seasons": seasons.on(now.astimezone(self.config.tz).date()),
             "sources": {s.name: status[s.name] for s in self.sources},
             # The settings screen's household defaults, as the settings in use set them.
             "defaults": copy.deepcopy(self.config.defaults),

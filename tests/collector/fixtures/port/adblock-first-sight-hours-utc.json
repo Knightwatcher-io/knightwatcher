@@ -39,6 +39,7 @@
    "  \"devices\": null,",
    "  \"weather\": null",
    " },",
+   " \"seasons\": [],",
    " \"sources\": {",
    "  \"adblock\": {",
    "   \"ok\": true,",

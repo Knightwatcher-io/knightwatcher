@@ -1,0 +1,19 @@
+{
+ "about": "The seasons on each local date, as collector/seasons.py's on() gives them and as state.json's seasons lists them: the edges of Midwinter, both sides of the new year, a leap year and the day after. tests/collector/test_seasons.py holds the collector to it, and the page's own rule is held to the same table.",
+ "days": [
+  { "day": "2026-06-21", "seasons": [] },
+  { "day": "2026-12-19", "seasons": [] },
+  { "day": "2026-12-20", "seasons": [ { "id": "midwinter", "from": "2026-12-20", "to": "2027-01-01" } ] },
+  { "day": "2026-12-25", "seasons": [ { "id": "midwinter", "from": "2026-12-20", "to": "2027-01-01" } ] },
+  { "day": "2026-12-31", "seasons": [ { "id": "midwinter", "from": "2026-12-20", "to": "2027-01-01" } ] },
+  { "day": "2027-01-01", "seasons": [ { "id": "midwinter", "from": "2026-12-20", "to": "2027-01-01" } ] },
+  { "day": "2027-01-02", "seasons": [] },
+  { "day": "2026-01-01", "seasons": [ { "id": "midwinter", "from": "2025-12-20", "to": "2026-01-01" } ] },
+  { "day": "2028-02-29", "seasons": [] },
+  { "day": "2028-12-19", "seasons": [] },
+  { "day": "2028-12-20", "seasons": [ { "id": "midwinter", "from": "2028-12-20", "to": "2029-01-01" } ] },
+  { "day": "2028-12-31", "seasons": [ { "id": "midwinter", "from": "2028-12-20", "to": "2029-01-01" } ] },
+  { "day": "2029-01-01", "seasons": [ { "id": "midwinter", "from": "2028-12-20", "to": "2029-01-01" } ] },
+  { "day": "2029-01-02", "seasons": [] }
+ ]
+}

@@ -23,6 +23,12 @@ preset's keep (`free` and `layout`) and quiet scenes. This is a second reader of
 format beside web/js/pack.js, held to its answers by tests/collector/test_realm_place.py. A file
 that cannot be read, or a part that is not of its form, is left out, never fatal.
 
+The seasons (format 1.10) are the page's alone. A decor place with `"lent": true` takes a season's
+lent decorations and nothing else, so it is left out here and the knight never places in it. A
+preset's `seasons` is not read, so a decoration place that a season fills on the page is free to
+the knight, and what the knight places there replaces the season's item. A lent decoration has no
+price, so the shop never sells it.
+
 A world is named as the shared settings name it: `medieval`, the world the page ships with
 (kw.medieval's preset world.medieval), or a preset's long name, "<pack>/<preset>". A scene is named
 as the keep names it: a scene of kw.medieval by its own id, any other pack's by its long name.
@@ -138,6 +144,7 @@ def _decoration(d: Any) -> Decoration | None:
 
 
 def _places(scene: Any) -> dict[str, Place]:
+    """The scene's decor places that take what is bought or earned: every one but a lent place."""
     out: dict[str, Place] = {}
     decor = scene.get("decor") if isinstance(scene, dict) else None
     if not isinstance(decor, dict):
@@ -145,6 +152,7 @@ def _places(scene: Any) -> dict[str, Place]:
     for name, p in decor.items():
         if (
             isinstance(p, dict)
+            and p.get("lent") is not True
             and p.get("kind") in KINDS
             and _whole(p.get("w"), 1, 960)
             and _whole(p.get("h"), 1, 600)

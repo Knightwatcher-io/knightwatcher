@@ -43,8 +43,9 @@ standard library alone, and it runs as a container. Its settings are in
    read it. The memory file is then saved if anything in it changed. Every file also carries
    `defaults`, the settings screen's household defaults, copied unchanged from the `[look]`,
    `[display]`, `[quiet]`, `[scenes]` and `[economy]` tables of `config.toml`, `config`, which
-   says which settings are in use (see [Taking up a change](#taking-up-a-change)), and
-   `analytics`, whether the usage counts are on (see [The usage counts](#the-usage-counts)).
+   says which settings are in use (see [Taking up a change](#taking-up-a-change)),
+   `analytics`, whether the usage counts are on (see [The usage counts](#the-usage-counts)), and
+   `seasons`, the seasons on today (see [Seasons](#seasons)).
 
 Before step 1, the collector looks at whether `config.toml` or the admin page's `admin.json` has
 been written since it last read them, and takes up a change between polls.
@@ -852,8 +853,9 @@ rest by price and then by name. At each poll, after earning:
    active. It places the item in the world in use: the first free place that fits, in the quiet
    scenes in the order they take turns, then battlement, camp, house, yard, cellar, smithy and
    court, the same fit as the page's (`collector/realm/place.py`). A place the owner has used, or
-   that the world's own layout fills, is not free, and a place for trophies takes nothing bought.
-   With no place free the item goes to the stores.
+   that the world's own layout fills, is not free, and a place for trophies takes nothing bought,
+   nor does a place lent to the seasons (see [Seasons](#seasons)). With no place free the item goes
+   to the stores.
 
 ### The bestiary
 
@@ -981,6 +983,30 @@ realm: reset from the admin page applied (c03e5a71f9d24b6c8e0a2b4d6f8a1c3e); the
 cannot be read, an order in it is malformed, the realm file cannot be written, or an action in
 `realm-admin.json` cannot be read or is refused, or, with the realm off, that the realm file is
 damaged or from a later version.
+
+## Seasons
+
+A season is a set of decorations a world lends the household for a few days a year. The world's
+pack says what they are and where each goes; the collector says which season is on
+(`collector/seasons.py`), and writes it at every poll as `seasons`, each season on today with its
+first and last day, both included ([state.md](./state.md#fields)). The dates are the collector's
+alone, so a pack cannot disagree with them.
+
+The day is the collector's local date, in `collector.timezone` (UTC unless it is set), so the list
+changes at the first poll after local midnight. Midwinter is on from 20 December to 1 January, the
+same dates in both hemispheres: from 20 to 31 December 2026 the file says
+`{ "id": "midwinter", "from": "2026-12-20", "to": "2027-01-01" }`, on 1 January 2027 the same, and
+on 2 January an empty list. Halloween, the install's anniversary and the household's own dates are
+in the list of seasons, so the page and the collector agree on every id, and none of them is on
+yet. When more than one is on, the household's own dates come first, then the anniversary, then
+Halloween and Midwinter by their place in the year.
+
+`seasons` is written whether the realm is on or off, by the loop and by `--once` alike: nothing in
+a season is owned, bought or earned. The knight's shopping keeps off a decor place lent to the
+seasons (`"lent": true`), which takes a season's decorations alone, since the catalogue leaves such
+places out (`collector/realm/catalogue.py`). The collector does not read a world's seasons, so a
+decoration place that a season fills on the page is free to the knight, and what the knight places
+there replaces the season's item.
 
 ## The usage counts
 
