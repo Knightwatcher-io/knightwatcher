@@ -537,6 +537,31 @@ class SettingsApiTest(ServerCase):
             status, _, got = self.s.put(raw)
             self.assertEqual((status, got["error"]), (400, "the body is not JSON"), raw)
 
+    def test_a_body_nested_too_deeply_to_parse_is_refused_as_not_json(self):
+        # Under the settings' 16 KiB no body is deep enough to give out, so _body is called as the
+        # admin restore calls it, whose limit is 1 MiB; that route needs a session, which is not
+        # the point here.
+        raw = b"[" * 700_000
+
+        class Request:
+            close_connection = False
+
+            def __init__(self):
+                self.headers = {"Content-Length": str(len(raw)), "Content-Type": "application/json"}
+                self.rfile = io.BytesIO(raw)
+                self.refused = []
+
+            def _same_origin(self):
+                return True
+
+            def _refuse(self, status, problems):
+                self.refused.append((status, problems))
+
+        request = Request()
+        got = app.Handler._body(request, 1024 * 1024, "realm files")
+        self.assertIs(got, app._NO_BODY)
+        self.assertEqual(request.refused, [(400, ["the body is not JSON"])])
+
     def test_only_json_is_taken(self):
         for ctype in (
             "text/plain",

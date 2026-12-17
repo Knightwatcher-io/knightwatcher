@@ -462,7 +462,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return _NO_BODY
         try:
             return json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
-        except (UnicodeDecodeError, ValueError):
+        except (UnicodeDecodeError, ValueError, RecursionError):
             self._refuse(400, ["the body is not JSON"])
             return _NO_BODY
 
