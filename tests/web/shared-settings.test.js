@@ -53,7 +53,7 @@ async function settle() { for (let i = 0; i < 10; i++) await tick(); }
 /* A display: a store over its own storage, connected to srv. */
 function display(srv, opts) {
   const o = opts || {}, st = o.storage || storage(o.init), lines = [], notes = [];
-  const store = SET.create({ storage: st.get, pack: () => null, world: () => WORLD, cache: true, say: l => lines.push(l) });
+  const store = SET.create({ storage: st.get, pack: () => null, world: () => Object.assign({}, WORLD, o.world), cache: true, say: l => lines.push(l) });
   const d = { store, st, lines, notes, reloads: 0, open: false };
   d.sync = SET.connect({ store, request: srv.request, storage: st.get, reload: () => { d.reloads++; }, holding: () => d.open, note: t => notes.push(t), say: l => lines.push(l) });
   return d;
@@ -237,6 +237,20 @@ test('a reset on the server is undone there, in one write, and not once another 
   assert.equal(d.store.putBack(y), true); await settle();
   assert.deepEqual(srv.puts, [{ v: 1, look: was.look, quiet: was.quiet, scenes: was.scenes }]);
   assert.deepEqual(srv.data, was);
+});
+
+test('a reset is not undone over a world chosen since on another display; what a world does not set still is', async () => {
+  const srv = server({ data: Object.assign(plain(EMPTY), { look: { world: 'medieval', tabard: 'wine' }, display: { clock: 12 } }) }), w = { worlds: { medieval: {}, 'kw.acme/hall': {} } };
+  const a = display(srv, { world: w }), b = display(srv, { world: w });
+  await a.sync.poll(); await b.sync.poll(); await settle();
+  const look1 = a.store.undoable(() => a.store.reset('look', ['tabard'])), shown = a.store.undoable(() => a.store.reset('display')); await settle();
+  await a.sync.poll(); await settle();
+  assert.deepEqual([a.store.canPutBack(look1), a.store.canPutBack(shown)], [true, true], 'the server\'s own answer takes nothing away');
+  await b.sync.poll(); b.store.chooseWorld('kw.acme/hall'); await settle();
+  await a.sync.poll(); await settle();
+  assert.deepEqual([a.store.canPutBack(look1), a.store.canPutBack(shown)], [false, true]);
+  assert.equal(a.store.putBack(look1), false);
+  assert.deepEqual(srv.data.look, { world: 'kw.acme/hall' });
 });
 
 test('an answer to a poll sent before a choice does not undo it, and writes go one at a time', async () => {

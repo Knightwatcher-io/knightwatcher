@@ -1365,6 +1365,8 @@ class El {
   appendChild(c) { c.parent = this; this.children.push(c); return c; }
   append(...cs) { for (const c of cs) this.appendChild(c); }
   prepend(c) { if (c.parent) c.parent.children = c.parent.children.filter(x => x !== c); c.parent = this; this.children.unshift(c); }
+  get parentNode() { return this.parent; }
+  insertBefore(c, next) { c.parent = this; this.children.splice(this.children.indexOf(next), 0, c); }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   removeAttribute(k) { delete this.attrs[k]; }
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
@@ -1418,7 +1420,7 @@ function mounted(given, info, globals) {
   // an event given whole to an element's listeners, or with none to the window's
   const send = (type, e, el) => { for (const f of (el ? el.listeners[type] : win[type]) || []) f(Object.assign({ type }, e)); };
   const key = k => { for (const f of docL.keydown || []) f({ type: 'keydown', key: k }); };
-  return { KW, kws, send, key, done: ids['kws-done'], blur: () => { for (const f of win.blur || []) f({ type: 'blur' }); }, W: KW.world, store, wait, pointer, resize, lay, screen, useWorld, active, hide: v => { docHidden = v; for (const f of docL.visibilitychange || []) f({ type: 'visibilitychange' }); }, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
+  return { KW, kws, send, key, done: ids['kws-done'], scope: ids['kws-scope'], blur: () => { for (const f of win.blur || []) f({ type: 'blur' }); }, W: KW.world, store, wait, pointer, resize, lay, screen, useWorld, active, hide: v => { docHidden = v; for (const f of docL.visibilitychange || []) f({ type: 'visibilitychange' }); }, rail, main, focus, frame, press: f => focus(f).click(), keep: () => plain(store.now().keep.medieval || null) };
 }
 
 test('with the realm off the Decorate page stands alone, with no Shop and no Economy, and still lists and moves what was bought', () => {
@@ -1829,6 +1831,34 @@ test('a world chosen shows UNDO beside the line of what it cleared, which puts b
     server(now);
     assert.deepEqual([line(), undo(), m.active()], ['', null, cards[1]], JSON.stringify(now));
   }
+});
+
+test('a world chosen takes away the UNDO of each page\'s reset that would put parts back over it, and leaves the others', () => {
+  const was = { look: Object.assign({ monarch: 'b', pet_coat: 'ginger' }, TABARD), quiet: { scenes: ['camp'], minutes: 30 }, scenes: { disk_full: 'yard' }, display: { clock: 12 }, economy: { wage: 20 } }, HALL = 'kw.acme/hall';
+  const pages = { knight: 'reset|look|knight', monarch: 'reset|look|monarch', pet: 'reset|look|pet', quiet: 'reset|quiet', scenes: 'reset|scenes', display: 'reset|display', economy: 'reset|economy' };
+  const go = (m, page) => { m.rail.children.find(b => b.dataset.page === (page === 'economy' ? 'decorate' : page)).click(); if (page === 'economy') m.press('rt|economy'); };
+  const stands = (m, page) => { go(m, page); return !!m.focus('undo|' + pages[page]); };
+  const made = saved => withHall(mounted({ now: ON, saved: saved || was }));
+  for (const [page, after] of [['knight', false], ['monarch', false], ['pet', false], ['quiet', false], ['scenes', false], ['display', true], ['economy', true]]) {
+    for (const id of ['medieval', HALL]) {
+      const m = made(); m.screen.open(page); m.press(pages[page]); assert.ok(m.focus('undo|' + pages[page]), page);
+      go(m, 'world'); m.press('world=' + id);
+      const chosen = plain(m.store.sections().look);
+      assert.equal(stands(m, page), after, page + ', ' + id);
+      if (after) { m.press('undo|' + pages[page]); assert.deepEqual(plain(m.store.sections()[page]), was[page]); }
+      assert.deepEqual(plain(m.store.sections().look), chosen, page);
+      assert.deepEqual(chosen, { world: id }, page);
+    }
+  }
+  // a reset that cleared the length of the quiet scenes alone changed nothing a world sets
+  const q = made({ quiet: { minutes: 30 } }); q.screen.open('quiet'); q.press('reset|quiet'); go(q, 'world'); q.press('world=' + HALL);
+  assert.ok(stands(q, 'quiet'));
+  // the world chosen a moment ago, chosen again after a part was set over it and reset
+  const t = made(); t.screen.open('world'); t.press('world=' + HALL); go(t, 'knight'); t.store.choose('look', 'plume', 'gold'); t.press(pages.knight);
+  go(t, 'world'); t.press('world=' + HALL); assert.equal(stands(t, 'knight'), false);
+  // a world reset to the default is no choice of one: the knight's UNDO stays
+  const w = made(); w.store.chooseWorld(HALL); w.store.choose('look', 'plume', 'gold'); w.screen.open('knight'); w.press(pages.knight); go(w, 'world'); w.press('reset|look|world');
+  assert.ok(stands(w, 'knight'));
 });
 
 test('on a display where no world was chosen, the card of the world in use has no UNDO unless something gives way to it, and another\'s has', () => {
@@ -2419,6 +2449,67 @@ test('an UNDO whose time runs out under a finger or the mouse\'s button waits fo
     m.store.choose('look', 'tabard', 'wine'); m.press(key); m.wait(400); const last = undo(); assert.ok(last);
     down(); m.store.canPutBack = () => false; m.wait(400); assert.ok(undo() === last, type);
     up(); m.wait(400); assert.ok(!undo(), type);
+  }
+});
+
+/* What another display chose, as the server gives it at a poll: the settings whole, over what is saved here. */
+const elsewhere = (m, o) => m.store.shared(Object.assign({ v: 1 }, plain(m.store.sections()), o));
+
+test('a choice made on another display waits for the press that is down and its click, and shows straight after; one made here shows at once', () => {
+  const opt = (m, f) => m.focus(f).attrs['aria-pressed'] === 'true';
+  for (const type of ['touch', 'mouse']) {
+    const m = mounted({ now: OFF }), F = fingers(m), at = { pointerId: 1, pointerType: type, isPrimary: true, button: 0 };
+    const down = f => { const el = m.focus(f); m.send('pointerdown', at, m.kws); return el; }, up = () => m.send('pointerup', at);
+    elsewhere(m, {}); m.screen.open('display'); m.wait(1000);
+    for (const [says, news, shown] of [['a choice', () => elsewhere(m, { display: { clock: 12 } }), () => opt(m, 'clock=12')],
+      ['the server\'s word on a save', () => m.screen.note('Not saved: the disk is full'), () => m.scope.textContent === 'Not saved: the disk is full']]) {
+      const pressed = down('temperature=fahrenheit');
+      news(); m.wait(700);
+      assert.ok(pressed.isConnected, type + ', ' + says + ': the button pressed stays in the page');
+      up(); m.wait(40);
+      assert.ok(pressed.isConnected, type + ', ' + says + ': and for its click, a little after the lift');
+      F.click(pressed, 1); m.wait(1);
+      assert.deepEqual([m.store.sections().display.temperature, opt(m, 'temperature=fahrenheit'), shown()], ['fahrenheit', true, true], type + ', ' + says);
+      m.store.clear('display', 'temperature');
+    }
+    // a click that changes nothing lets the change in as soon; a press with no click, once its click is out of the question
+    const same = down('temperature=celsius'); elsewhere(m, { display: { clock: 24, temperature: 'celsius' } }); up(); F.click(same, 1); m.wait(1);
+    assert.ok(opt(m, 'clock=24') && !same.isConnected, type);
+    const none = down('temperature=celsius'); elsewhere(m, { display: { clock: 12 } }); up(); m.wait(290); assert.ok(none.isConnected, type);
+    m.wait(20); assert.ok(opt(m, 'clock=12') && !none.isConnected, type);
+    // and it is shown once: nothing builds the page again under the next press
+    const next = down('headline=large'); m.wait(1000); assert.ok(next.isConnected, type); up(); F.click(next, 1);
+  }
+  // the right button makes no click, and a menu may keep its release from the page: it holds nothing back
+  const m = mounted({ now: OFF }); m.screen.open('display'); m.send('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 2 }, m.kws);
+  elsewhere(m, { display: { clock: 12 } }); assert.ok(opt(m, 'clock=12'));
+});
+
+test('a scene switched in the rotation under another display\'s change of it: both stand, and the last scene still stays', () => {
+  const m = mounted({ now: OFF }), F = fingers(m), scenes = () => plain(m.store.now().values.quiet.scenes);
+  const during = (k, list) => { const el = m.focus('scene|' + k); F.down(1, 'scene|' + k); elsewhere(m, { quiet: { scenes: list } }); F.up(1); F.click(el, 1); m.wait(1); };
+  elsewhere(m, { quiet: { scenes: ['house', 'camp', 'yard'] } }); m.screen.open('quiet');
+  during('camp', ['house', 'camp', 'smithy']);
+  assert.deepEqual(scenes(), ['house', 'smithy']);
+  during('yard', ['house']);
+  assert.deepEqual(scenes(), ['house', 'yard']);
+  during('yard', ['yard']);
+  assert.deepEqual(scenes(), ['yard']);
+  assert.match(m.main.textContent, /One scene at least stays in the rotation\./);
+});
+
+test('another display\'s change during a drag, on the Decorate page and on the trophy wall: the drag goes on, and the drop and the change both stand', () => {
+  for (const [page, scene, from, to] of [['decorate', 'THE CAMP', 'decor1', 'decor2'], ['wall', '', 'trophy1', 'trophy6']]) {
+    const globals = { matchMedia: q => ({ matches: matches(...El.box)(q) }) }, m = mounted({ now: beasts(4, 2) }, null, globals), F = fingers(m), at = 'dc|place.' + from;
+    elsewhere(m, {}); m.screen.open(page); if (scene) steps(m, scene);
+    const here = () => (scene ? plain(m.W.keep.placed).camp : hungNow(m)), item = here()[from], pressed = m.focus(at), P = m.W.decorPlaces(scene ? 'camp' : 'house');
+    const box = p => SCREEN.placeBox(P[p]), v = scene ? { x: 0, y: 0, s: 1 } : plain(m.KW.bestiaryPage.viewOf('house', [1, 2, 3, 4, 5, 6].map(n => box('trophy' + n)), 960, 600, SCREEN.TOUCH, [960, 600]));
+    const x = ((box(to)[0] + box(to)[2]) / 2 - v.x) * v.s, y = ((box(to)[1] + box(to)[3]) / 2 - v.y) * v.s;
+    F.down(1, at); F.move(1, 40, 40);
+    elsewhere(m, { display: { clock: 12 }, keep: { medieval: { placed: { battlement: { decor1: D('candle') } }, away: [] } } }); m.wait(700);
+    assert.ok(pressed.isConnected, page);
+    F.move(1, x, y); F.up(1, x, y);
+    assert.deepEqual([here()[to], here()[from], plain(m.W.keep.placed).battlement.decor1, m.store.now().values.display.clock], [item, undefined, D('candle'), 12], page);
   }
 });
 

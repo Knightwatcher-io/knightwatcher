@@ -561,7 +561,11 @@ cut off after four seconds. `KW.settings.connect` does the rest:
   what the display shows, a choice made on another display, reloads the page at once, so that
   everything drawn (the knight, the gear at rest, the cached backdrops) starts again from it: a
   choice on one display reaches every other within one poll. While the screen is open the page
-  is not reloaded under it; the screen shows the change and reloads the page as it closes. Where
+  is not reloaded under it; the screen shows the change and reloads the page as it closes. A change
+  that comes while a finger or the mouse's button is down on the screen, or in the moment between the
+  lift and its click, waits for the click and shows straight after it, or 0.3 seconds after the lift
+  when no click comes; it also waits for a scroll to end. What the server answers to a save waits in
+  the same way. A choice made on the screen itself shows at once. Where
   the browser keeps no copy (a private window may refuse storage) the page is not reloaded, since
   it would start from something else each time, and the settings apply in place. A change to the
   keep alone, a layout made on another display's Decorate page, never reloads the page, the screen
@@ -616,13 +620,15 @@ line; `choose(section, key, value)` saves one choice and refuses a value it does
 uses; `reset(section, keys)` clears a section's saved choices, or only those of `keys`; `own(section, keys)` says whether anything is
 saved there, or for those keys; `undoable(fn)` runs a change of what is saved and returns what
 `putBack(u)` needs to undo it, or `null` when nothing changed; `canPutBack(u)` says whether the
-change is still as it was made, at the same level and with nothing it changed chosen again since;
+change is still as it was made, at the same level and with nothing it changed chosen again since, a
+world chosen counting as a choice of every part it sets;
 `putBack(u)` puts back exactly what was saved before it, in one write, and saves nothing when
 `canPutBack` is false; `offered()` gives the conditions offered, each with the scenes that can act it;
 `defaults(raw)` takes the state file's section; `setKeep(world, entry)` saves one world's entry of
 the keep, `{ placed, away }`, or removes it for `null`, and refuses an entry the cleaning would
 change and a seventeenth world; and `on(fn)` adds a listener, told whenever what the display shows
-changes, with `true`, or with `false` when only the keep changed. Choosing a world and the reset
+changes, with `true`, or with `false` when only the keep changed, and a second argument that is
+`true` when the change came from outside the page (another display, the state file, the packs). Choosing a world and the reset
 of a section leave the keep as it is: each world keeps its entry. For the shared settings, `mode()` says where choices are kept (`server` or
 `local`), `shared(j)` takes the server's settings as the saved level and says whether what the
 display shows changed apart from the keep, `local()` goes back to this browser's choices, `sections()` gives the saved
@@ -971,7 +977,8 @@ backup is watched, so none is paid for. The rate can still be set." The admin pa
 rates with their names in `config.toml`.
 
 The Realm's page is built again when a new state file changes what it shows, and never under a finger:
-while the screen is pressed or is scrolling the change waits. The keyboard's focus stays on the button
+while the screen is pressed or is scrolling the change waits, as another display's choice does
+([The shared settings](#the-shared-settings)). The keyboard's focus stays on the button
 it was on.
 
 **The trophy wall.** The Decorate page closer to, on the six places about the sword, opened by TROPHY
@@ -1196,7 +1203,10 @@ poll), or when the server refused the reset, so that it never undoes a newer cho
 soon as that page has choices of its own again, whichever key, for its words ("The knight is back to
 the default.", "Every rate is back to the default.", "The display is back to the default.") are then
 no longer true, and the button is there again; a rate's RESET and the Decorate resets keep theirs
-until a choice of what they changed. The Decorate page keeps the undo of each world apart, and shows
+until a choice of what they changed. Choosing a world is a choice of every part it sets, so it ends the
+UNDO of a reset of any of them (the look's, the quiet scenes' own and the scenes'), and leaves that of
+the display, the rates, the quiet scenes' length alone and the decorations; another world chosen on
+another display does the same. The Decorate page keeps the undo of each world apart, and shows
 it in that world alone. When UNDO is pressed or runs out with the keyboard on it, the keyboard goes
 back to the button that started the reset, or where that is greyed to the nearest control of its
 row (a rate's minus, the scene's arrow); the same after YES or NO. The choice of a world has the same

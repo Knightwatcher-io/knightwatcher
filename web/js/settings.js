@@ -985,13 +985,22 @@
        is what a page's reset falls back to. */
     const without = (section, keys) => { const left = {}; for (const k of Object.keys(saved[section])) if (!keys.includes(k)) left[k] = saved[section][k]; return left; };
     const fallback = (section, keys) => resolved(false, keys && has(KEYS, section) ? Object.assign({}, saved, isObj(saved[section]) ? { [section]: without(section, keys) } : {}) : null);
-    function changed() {
+    /* Tells the listeners, when what they hear of changed: moved, whether what the display shows did, and
+       news, true when it came from outside this page (another display, the state file, the packs)
+       and not by a choice made here. */
+    function changed(news) {
       const shown = shownKey(), key = shown + '\n' + JSON.stringify(keepOf(true)) + '\n' + JSON.stringify(wishesOf(true));
       if (key === last) return;
       const moved = shown !== lastShown;
       last = key; lastShown = shown;
-      for (const fn of listeners) fn(moved);
+      for (const fn of listeners) fn(moved, news === true);
     }
+    /* How many times a world has been chosen, here or on another display, and whether choosing one sets
+       the key k of a section (chooseWorld): what was reset before a world was chosen is not put back over
+       it, though the key itself is as the reset left it. */
+    let worlds = 0;
+    const ofWorld = (sec, k) => sec === 'look' || sec === 'scenes' || (sec === 'quiet' && k === 'scenes');
+    const savedWorld = () => (isObj(saved.look) ? saved.look.world : undefined);
     lastShown = shownKey(); last = lastShown + '\n' + JSON.stringify(keepOf(true)) + '\n' + JSON.stringify(wishesOf(true));
     return {
       now, fallback,
@@ -1018,6 +1027,7 @@
         if (has(quiet, 'scenes')) { cleared.push('quiet.scenes'); delete quiet.scenes; }
         for (const k of Object.keys(sc)) cleared.push('scenes.' + k);
         saved = Object.assign({}, saved, { look: { world: one.world }, quiet, scenes: {} });
+        worlds++;
         commit(['look', 'quiet', 'scenes']); changed();
         return cleared;
       },
@@ -1108,11 +1118,12 @@
         fn();
         const is = sections(), parts = [];
         for (const sec of SECTIONS) for (const k of new Set(Object.keys(was[sec]).concat(Object.keys(is[sec])))) if (sorted(was[sec][k]) !== sorted(is[sec][k])) parts.push({ sec, k, was: was[sec][k], is: is[sec][k] });
-        return parts.length ? { level: src === 'local', parts } : null;
+        return parts.length ? { level: src === 'local', worlds, parts } : null;
       },
       /* Whether the change is still as it was made: kept at the same level, with nothing it changed
-         chosen again since, here or on another display, and not refused by the server. */
-      canPutBack: u => isObj(u) && u.level === (src === 'local') && u.parts.every(p => sorted(isObj(saved[p.sec]) ? saved[p.sec][p.k] : undefined) === sorted(p.is)),
+         chosen again since, here or on another display, a world that sets it included, and not refused
+         by the server. */
+      canPutBack: u => isObj(u) && u.level === (src === 'local') && u.parts.every(p => (u.worlds === worlds || !ofWorld(p.sec, p.k)) && sorted(isObj(saved[p.sec]) ? saved[p.sec][p.k] : undefined) === sorted(p.is)),
       /* Puts back exactly what was saved before the change, in one write. Returns false, saving
          nothing, when canPutBack() is false. */
       putBack(u) {
@@ -1139,10 +1150,10 @@
       defaults(raw) {
         const next = isObj(raw) ? raw : null;
         if (JSON.stringify(next) === JSON.stringify(defaults)) return;
-        defaults = next; changed();
+        defaults = next; changed(true);
       },
       /* Tells the store that what it reads may have changed (the packs in use). */
-      check: changed,
+      check() { changed(true); },
       on(fn) { if (typeof fn === 'function') listeners.push(fn); },
       /* Where choices are kept: 'server', the shared settings (the server has answered, or the
          page starts from their copy), or 'local', this browser. */
@@ -1154,16 +1165,17 @@
          from the keep: a change of the keep alone is applied in place, with no reload, since the
          scenes' keys hold what is placed (KW.world.useKeep). The listeners hear of either. */
       shared(j) {
-        const before = shownKey();
+        const before = shownKey(), world = savedWorld();
         src = 'server'; saved = {};
         for (const sec of SECTIONS) saved[sec] = isObj(j[sec]) ? JSON.parse(JSON.stringify(j[sec])) : {};
-        changed();
+        if (savedWorld() !== undefined && savedWorld() !== world) worlds++;
+        changed(true);
         return shownKey() !== before;
       },
       /* Back to this browser's own choices, when no server keeps them after all. */
       local() {
         if (src === 'local') return;
-        src = 'local'; saved = load(storage, say); changed();
+        src = 'local'; saved = load(storage, say); changed(true);
       },
       /* This browser's own choices under KEY, each section cleaned quietly and only those with
          something in them, for the carry-over to the server; or null when there are none. */
@@ -1959,7 +1971,7 @@
     const cueBar = cue.querySelector('.kws-cue-bar');
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; };
     for (let i = 0; i < BLOCKS; i++) cueBar.appendChild(el('i'));
-    const st = { open: false, page: 'knight', lastTouch: 0, notes: {}, unsaved: '', undos: {}, world: '', fingers: new Map(), liftedAt: -1e9, scrollAt: -1e9, due: false };
+    const st = { open: false, page: 'knight', lastTouch: 0, notes: {}, unsaved: '', undos: {}, world: '', fingers: new Map(), liftedAt: -1e9, scrollAt: -1e9, due: 0 };
 
     /* ---- Undoing a reset, or the choice of a world
        Each reset, and each choice of a world that changed anything, keeps what it changed for
@@ -1968,7 +1980,8 @@
        choices have changed since, here or on another display, or that the server refused, loses its
        UNDO early, so that it never undoes a newer choice. A page's reset loses it too once that page
        has choices of its own again (gone), for its words are then no longer true, and a world's once
-       any part is chosen over it. */
+       any part is chosen over it. A world chosen is a choice of every part it sets (the store's
+       canPutBack). */
     const UNDO_MS = 20000, WORLD_UNDO = 'world';
     /* Runs fn, a reset of what the store keeps, and keeps its undo under key with the message text;
        gone, if given, says when it no longer stands whatever else holds. Returns whether it changed
@@ -3114,16 +3127,19 @@
       if (decorOn() ? dc.P && dc.key !== keepNow() : rl.key !== realmKey()) redraw();
     }
     const realmKey = () => JSON.stringify([realmIn(), rl.answer && rl.answer.state]);
-    /* Builds the page again for news from outside it, once nothing is held: a button rebuilt between
-       a press and its click would lose the click, and a list rebuilt as it scrolls would stop. */
+    /* Builds the page again for news from outside it (another display's choice, the server's word on a
+       save, a new state file), once nothing is pressed: a button rebuilt between a press and its click
+       would lose the click, and a list rebuilt as it scrolls would stop. st.due is the timer of news
+       that waits, which any building of the page takes up (render), and a click as it lands. */
     const SCROLL_MS = 300;
     const holding = () => st.fingers.size > 0 || !!(dc.press || rl.held || rl.step);
     /* Whether a press is down, or was lifted so lately that its click may still be to come. */
     const CLICK_MS = 300, pressing = () => holding() || performance.now() - st.liftedAt < CLICK_MS;
     function redraw() {
-      if (!st.open || st.page !== 'decorate') return;
-      if (!holding() && performance.now() - st.scrollAt >= SCROLL_MS) { render(); return; }
-      if (!st.due) { st.due = true; setTimeout(() => { st.due = false; redraw(); }, SCROLL_MS); }
+      if (!st.open) return;
+      const left = holding() ? SCROLL_MS : Math.max(st.liftedAt + CLICK_MS, st.scrollAt + SCROLL_MS) - performance.now();
+      if (left <= 0) { render(); return; }
+      if (!st.due) st.due = setTimeout(() => { st.due = 0; redraw(); }, left);
     }
     function realmTabs(box) {
       const bar = el('div', 'krl-tabs');
@@ -3498,10 +3514,12 @@
             const nm = el('div', 'sname', sn(k)); nm.appendChild(el('small', '', inIt ? (on.length === 1 ? 'The only scene: it stays on screen' : 'In the rotation') : 'Left out'));
             row2.appendChild(cv); row2.appendChild(nm);
             row2.appendChild(toggle(sn(k) + ' in the rotation', inIt, () => {
-              if (inIt && on.length === 1) { st.notes.quiet = 'One scene at least stays in the rotation.'; render(); return; }
+              // the rotation as it is now: another display may have changed it under this press
+              const was = store.now().values.quiet.scenes, rest = was.filter(x => x !== k);
+              if (inIt && !rest.length) { st.notes.quiet = 'One scene at least stays in the rotation.'; render(); return; }
               st.notes.quiet = '';
               // a scene switched back on joins the end of the rotation
-              store.choose('quiet', 'scenes', inIt ? on.filter(x => x !== k) : on.concat(k));
+              store.choose('quiet', 'scenes', inIt ? rest : was.includes(k) ? was : was.concat(k));
             }, 'scene|' + k));
             list.appendChild(row2);
           }
@@ -3675,6 +3693,7 @@
       // a rate held down, or a row of the Shop's list, is drawn by the hold alone, and the page built
       // again as it is let go
       if (rl.step || rl.held) return;
+      clearTimeout(st.due); st.due = 0;
       // what scrolls keeps its place while the same page, tab or wall is built again
       const r = store.now(), page = PAGES[st.page], view = [st.page, st.page === 'decorate' ? realmTab() : '', decorOn() && dc.wall ? 'wall' : ''].join('|'), same = main.dataset.view === view;
       const scrolls = () => ['.kws-list', '.kdc', '.kdc-bar'].map(q => main.querySelector(q)), tops = scrolls().map(e => (e ? e.scrollTop : 0));
@@ -3735,8 +3754,15 @@
     // page, so that everything it draws starts again from the new settings
     let changed = false;
     // a change of the keep alone (moved false) is applied in place, and needs no reload; while an
-    // item is pressed the page waits, and is built again as it is let go
-    store.on(moved => { if (st.open) { if (moved !== false) changed = true; if (!dc.press) render(); } });
+    // item is pressed the page waits, and is built again as it is let go. A choice made here shows at
+    // once, and news from outside once nothing is pressed (redraw). An UNDO that a change ends is ended
+    // there and then, whichever page it is on
+    store.on((moved, news) => {
+      if (!st.open) return;
+      if (moved !== false) changed = true;
+      for (const k of Object.keys(st.undos)) undoOf(k);
+      if (news) redraw(); else if (!dc.press) render();
+    });
     // built again for the window's new size where the page is measured, and for a new layout, as when a
     // phone is turned or the website gives the demo the whole window; with an item or a row of the
     // Shop's list held, once it is let go
@@ -3788,10 +3814,14 @@
     // (st.fingers, each pointer by its id with its type, so that one finger lifted leaves the other). A
     // first finger means that no other is down, whatever became of the last one's pointerup
     const noTouch = () => { for (const [id, type] of st.fingers) if (type === 'touch') st.fingers.delete(id); };
-    kws.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.isPrimary) noTouch(); st.fingers.set(e.pointerId, e.pointerType); }, true);
+    // another button of the mouse makes no click, and the menu it opens may keep its release from the page
+    kws.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.isPrimary) noTouch(); if (!(e.button > 0)) st.fingers.set(e.pointerId, e.pointerType); }, true);
     window.addEventListener('pointerup', e => { if (st.fingers.delete(e.pointerId)) st.liftedAt = performance.now(); });
     window.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') st.fingers.delete(e.pointerId); });
     for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (!e.touches || !e.touches.length) noTouch(); });
+    // the click has landed: the press is over, and the news that waited for it is shown, once the click
+    // has been dealt with (a click of the keyboard's has no press before it)
+    window.addEventListener('click', e => { if (e.detail) setTimeout(() => { st.liftedAt = -1e9; if (st.due) redraw(); }, 0); }, true);
     // Escape lets go of an item in hand on the Decorate page or a row held in the Shop, and else closes the screen
     document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !letRow() && !(decorOn() && letGo())) close(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (st.open) render(); });
@@ -3846,7 +3876,7 @@
       open, close, isOpen: () => st.open,
       /* The line that says a choice was not saved, "Not saved: ..." with the server's reason, or ''
          once a save succeeds. */
-      note(text) { st.unsaved = text || ''; if (st.open) render(); },
+      note(text) { st.unsaved = text || ''; redraw(); },
       /* The cue as it looks part way through a hold (q from 0 to 1) at (x, y), held there, for
          the screenshots. */
       cue(x, y, q) { showCue(x, y, q); },
