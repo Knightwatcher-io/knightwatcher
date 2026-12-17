@@ -19,14 +19,14 @@ day on watch and the bestiary each hold `behind_s` as well while the clock is be
 (earn.put_back), and leave it out otherwise.
 
 read() takes a file in one of three ways. One that reads is used, each field out of range mended to
-its empty value (an entry of a list dropped alone) and named in the problems it returns; a time or
-a day is in range when the calendar has it (bestiary.is_time, is_date). One of a newer version is
-left as it is, and the caller earns and writes nothing while it stands. One that cannot be read
-(not JSON, not an object, a field of the wrong type, larger than MAX_FILE) is damaged: load() sets
-it aside as realm.damaged-<time>.json and starts from the day's copy, realm.yesterday.json, when
-that reads, or else from an empty realm. A `bestiary` of the wrong form never makes a file damaged:
-it is mended, or starts again, and the purse stands. The watch matters more than the purse, so
-nothing here ever stops the collector.
+its empty value (an entry of a list dropped alone) and named in the problems it returns; a time or a
+day is in range when the calendar has it (bestiary.is_time, is_date). One of a newer version is left
+as it is, and the caller earns and writes nothing while it stands. One that cannot be read (not
+JSON, not an object, a field of the wrong type, nested more than MAX_DEPTH levels deep, larger than
+MAX_FILE) is damaged: load() sets it aside as realm.damaged-<time>.json and starts from the day's
+copy, realm.yesterday.json, when that reads, or else from an empty realm. A `bestiary` of the wrong
+form never makes a file damaged: it is mended, or starts again, and the purse stands. The watch
+matters more than the purse, so nothing here ever stops the collector.
 
 check() is every problem of a realm, mended or not, for the bundled server's restore, which takes
 a realm file only when it has none. dump() is the bytes written, with a character UTF-8 cannot hold
@@ -66,6 +66,10 @@ YESTERDAY = "realm.yesterday.json"
 VERSION = 1
 # The most of a realm file that is read: a year of purchases is a few kilobytes.
 MAX_FILE = 1024 * 1024
+# The most levels of objects and lists a realm file may nest, the file's own object being the first.
+# The file is five or six deep and a later version might add a few; deepcopy, which _mend relies on,
+# gives out near 500, so 64 is ten times what is held and eight times short of that.
+MAX_DEPTH = 64
 # The order ids answered that are kept, so an order is applied once while the server still lists it.
 ANSWERED_MAX = 64
 # Who bought an item.
@@ -140,7 +144,12 @@ _TYPES: dict[str, tuple[type, ...]] = {
 
 
 def _type_problems(realm: Any) -> list[str]:
-    """What makes a file unreadable: not an object, or a field of the wrong type."""
+    """What makes a file unreadable: nested too deeply, not an object, or a field of the wrong
+    type. The bestiary is left out of the depth, as it is of every type: a bestiary beyond use
+    starts again whatever its depth (bestiary.mend), and the purse stands."""
+    rest = {k: v for k, v in realm.items() if k != "bestiary"} if isinstance(realm, dict) else realm
+    if not bestiary.shallow(rest, MAX_DEPTH):
+        return [f"nested more than {MAX_DEPTH} levels deep"]
     if not isinstance(realm, dict):
         return ["not an object"]
     p = []

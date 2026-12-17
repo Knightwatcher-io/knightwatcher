@@ -82,6 +82,22 @@ BESTIARY = {
 }
 
 
+def nested(levels: int):
+    """An unknown key holding objects `levels` deep, built without recursion, and its JSON."""
+    value: object = 1
+    for _ in range(levels):
+        value = {"k": value}
+    return value, b'{"k":' * levels + b"1" + b"}" * levels
+
+
+def with_deep(levels: int) -> tuple[dict, bytes]:
+    """realm() with a key this version does not know, `levels` deep, as a value and as bytes."""
+    value, text = nested(levels)
+    out = realm(later=value)
+    body = realm_file.dump({**realm(), "later": 1})
+    return out, body.replace(b'"later": 1', b'"later": ' + text)
+
+
 class Folder(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -211,6 +227,22 @@ class ReadTest(Folder):
             got, how, said = realm_file.parse(data, T0)
             self.assertEqual((got, how), (None, "damaged"), data[:40])
             self.assertTrue(any(why in s for s in said), said)
+
+    def test_a_file_nested_too_deeply_is_damaged_not_a_crash(self):
+        # Deep enough to break deepcopy in _mend, shallow enough for json.loads to read.
+        _, data = with_deep(400)
+        got, how, said = realm_file.parse(data, T0)
+        self.assertEqual((got, how), (None, "damaged"))
+        self.assertEqual(said, [f"nested more than {realm_file.MAX_DEPTH} levels deep"])
+
+    def test_a_file_at_the_depth_limit_is_read_and_one_level_more_is_not(self):
+        # The unknown key sits one level down, in the root object, so the file is `levels` + 1 deep.
+        at, data = with_deep(realm_file.MAX_DEPTH - 1)
+        got, how, _ = realm_file.parse(data, T0)
+        self.assertEqual(how, "ok")
+        self.assertEqual(got["later"], at["later"])
+        _, data = with_deep(realm_file.MAX_DEPTH)
+        self.assertEqual(realm_file.parse(data, T0)[1], "damaged")
 
     def test_a_file_over_a_mebibyte_is_damaged(self):
         path = self.write(realm_file.FILE, b" " * (realm_file.MAX_FILE + 1))
@@ -360,6 +392,17 @@ class BestiaryTest(Folder):
 
 
 class AdminFileTest(unittest.TestCase):
+    def test_a_restore_nested_too_deeply_is_refused_with_a_reason(self):
+        oid = "c03e5a71f9d24b6c8e0a2b4d6f8a1c3e"
+        deep, _ = with_deep(400)
+        action, why = realm_file.admin_parse(realm_file.admin_dump(oid, "restore", deep))
+        self.assertIsNone(why)
+        self.assertEqual(
+            realm_file.check(action["realm"]),
+            [f"nested more than {realm_file.MAX_DEPTH} levels deep"],
+        )
+        self.assertEqual(realm_file.check(deep), realm_file.check(action["realm"]))
+
     def test_a_restore_and_a_reset_read_back(self):
         oid = "c03e5a71f9d24b6c8e0a2b4d6f8a1c3e"
         got = realm_file.admin_parse(realm_file.admin_dump(oid, "restore", realm()))
@@ -412,6 +455,19 @@ class LoadTest(Folder):
         with open(aside, "rb") as fh:
             self.assertEqual(fh.read(), b"\x00\x01 a power cut")
         self.assertFalse(os.path.exists(os.path.join(self.dir, realm_file.FILE)))
+
+    def test_a_file_nested_too_deeply_is_set_aside_and_the_days_copy_used(self):
+        _, data = with_deep(400)
+        self.write(realm_file.FILE, data)
+        self.write(realm_file.YESTERDAY, realm())
+        got, problem, said = realm_file.load(self.dir, T0)
+        self.assertEqual(got, realm())
+        self.assertEqual(problem, realm_file.SET_ASIDE)
+        self.assertIn("levels deep", said[0])
+        self.assertFalse(os.path.exists(os.path.join(self.dir, realm_file.FILE)))
+        aside = os.path.join(self.dir, "realm.damaged-20261223T142031Z.json")
+        with open(aside, "rb") as fh:
+            self.assertEqual(fh.read(), data)
 
     def test_with_no_good_copy_it_starts_afresh(self):
         self.write(realm_file.FILE, b"{")

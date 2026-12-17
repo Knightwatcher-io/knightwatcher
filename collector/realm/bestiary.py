@@ -263,7 +263,7 @@ def mend(value: Any) -> tuple[dict[str, Any] | None, list[str]]:
         not isinstance(value, dict)
         or not is_time(value.get("since"))
         or not is_time(value.get("last"))
-        or not _shallow(value)
+        or not shallow(value)
     ):
         return None, [STARTS_AGAIN]
     out, said = dict(value), []
@@ -388,11 +388,11 @@ def _day_ok(day: Any) -> bool:
     )
 
 
-def _shallow(value: Any, depth: int = _DEPTH) -> bool:
-    """Whether a value read from JSON is nested no deeper than depth, and so can be written again.
-    The realm file is written whole, so one part that cannot be would keep the purse from the
-    disk."""
+def shallow(value: Any, depth: int = _DEPTH) -> bool:
+    """Whether a value read from JSON is nested no deeper than depth, and so can be copied and
+    written again. The realm file is written whole, so one part that cannot be would keep the purse
+    from the disk. The recursion stops at depth, so it is safe on a value of any depth."""
     if not isinstance(value, dict | list):
         return True
     parts = value.values() if isinstance(value, dict) else value
-    return depth > 0 and all(_shallow(v, depth - 1) for v in parts)
+    return depth > 0 and all(shallow(v, depth - 1) for v in parts)
