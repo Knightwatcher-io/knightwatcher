@@ -88,14 +88,16 @@ page edit. A file of a kind `FEED_KINDS` has no heading for stops the build, nam
 
 ## The demo
 
-The demo is the real page, framed at `/demo/?demo#demo=1&bar=0` near the top of the home page,
-drawn at 1280 by 800 and scaled to the frame, so it keeps its own layout at every width. At a
-phone's width its settings and the two rows of controls below would be too small to use, so in a
-window up to 900 wide or 500 tall, or under a finger, the frame covers the whole window at its own
-size while the settings or a row are open, and goes back once both are closed (`site.js`, and
-`.over` in `site.css`). This asks the browser for nothing, so it works on an iPhone, which refuses
-full screen to a frame. The display's page gives a row larger controls in the same windows
-(`web/css/display.css`), so the two sets of limits change together.
+The demo is the real page, framed at `/demo/?demo#demo=1&bar=0` near the top of the home page, drawn
+at 1280 by 800 and scaled to the frame, so it keeps its own layout at every width. At a phone's
+width its settings and the two rows of controls below would be too small to use, so in a window up
+to 900 wide or 500 tall, or under a finger, the frame covers the whole window at its own size while
+the settings or a row are open, and goes back once both are closed, or once the window is no longer
+one of those (a desktop window that was widened), with them still open (`site.js`, and `.over` in
+`site.css`). A phone or a tablet, which a finger puts in those windows, stays covered however it is
+turned. This asks the browser for nothing, so it works on an iPhone, which refuses full screen to a
+frame. The display's page gives a row larger controls in the same windows (`web/css/display.css`),
+so the two sets of limits change together.
 
 - **The stamp.** The build stamps `demo/` as `tools/deploy.sh` stamps a deployed copy: the
   `kw-version` meta tag, `?v=` on every local script and stylesheet, and `version.json`. The

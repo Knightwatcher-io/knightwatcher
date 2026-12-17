@@ -121,15 +121,17 @@ test('each limit of the cramped window, at its edge and past it: 900 wide, 500 t
   }
 });
 
-test('a window that becomes small with the settings open is covered then, and once covered stays so until they close', () => {
+test('a window that becomes small with the settings open is covered then, and uncovered when it is wide again, the settings still open', () => {
   for (const legacy of [false, true]) {
     const h = home({ ...DESKTOP(), legacy });
     h.press('b-set'); h.open(true);
     assert.deepEqual(h.state(), [false, false]);
     h.size(900, 800);
     assert.deepEqual(h.state(), [true, true], legacy ? 'the older listener' : 'the change event');
+    assert.ok(h.inert().length);
+    h.log.length = 0;
     h.size(1280, 800);
-    assert.deepEqual(h.state(), [true, true], 'widened again, still covered');
+    assert.deepEqual([h.state(), h.inert(), h.log], [[false, false], [], ['b-set']], 'widened again: the page is back and focus is on the button');
     h.open(false);
     assert.deepEqual(h.state(), [false, false]);
     h.size(900, 800);
@@ -211,10 +213,23 @@ test('in a small window the frame covers it while a row is open too, and focus g
   const h = home(DESKTOP());
   h.press('b-sky'); h.row();
   assert.deepEqual([h.state(), h.log], [[false, false], []]);
-  h.size(390, 844); h.size(844, 390); h.size(1280, 800);
+  h.size(390, 844); h.size(844, 390);
   assert.deepEqual([h.state(), h.log], [[true, true], ['demoframe']]);
+  h.size(1280, 800);
+  assert.deepEqual([h.state(), h.inert(), h.log, h.pressed()], [[false, false], [], ['demoframe', 'b-sky'], ['false', 'true']], 'the row stays open');
   h.row('0');
-  assert.deepEqual([h.state(), h.log], [[false, false], ['demoframe', 'b-sky']]);
+  assert.deepEqual([h.state(), h.log], [[false, false], ['demoframe', 'b-sky', 'b-sky']]);
+});
+
+test('a phone or a tablet stays covered however it is turned, and only a window that was widened goes back', () => {
+  for (const [from, to] of [[[390, 844], [844, 390]], [[844, 390], [1024, 768]], [[820, 1180], [1180, 820]]]) {
+    const h = home({ width: from[0], height: from[1], coarse: true });
+    h.press('b-set'); h.open(true);
+    h.size(...to);
+    assert.deepEqual(h.state(), [true, true], from + ' to ' + to);
+    h.open(false);
+    assert.deepEqual(h.state(), [false, false]);
+  }
 });
 
 test('with the settings and a row both open the frame covers until both are closed, and each gives focus back to its own button', () => {
