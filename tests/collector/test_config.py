@@ -868,7 +868,7 @@ class DefaultsConfigTest(unittest.TestCase):
             {"headline": "medium", "clock": 24, "helmet_indoors": False},
             {"headline": "large"},
             {"temperature": "celsius"},
-            {"temperature": "fahrenheit", "lightning": False},
+            {"temperature": "fahrenheit", "lightning": False, "seasons": False},
         ):
             self.assertEqual(build({"display": display}).defaults["display"], display)
 
@@ -1355,6 +1355,7 @@ class LoadTest(unittest.TestCase):
                     "temperature": "celsius",
                     "helmet_indoors": False,
                     "lightning": True,
+                    "seasons": True,
                 },
                 "quiet": {
                     "scenes": ["battlement", "camp", "house", "yard", "smithy"],

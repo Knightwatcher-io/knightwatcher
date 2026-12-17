@@ -484,6 +484,7 @@ class TemplatesAgreeTest(unittest.TestCase):
         self.assertIn("\n# [sources.weather]\n", example)
         self.assertNotIn("weather", tomllib.loads(example).get("sources", {}))
         self.assertIn("lightning", example_keys()["display"])
+        self.assertIn("seasons", example_keys()["display"])
         with open(os.path.join(ROOT, ".env.example"), encoding="utf-8") as fh:
             self.assertIn("\nKW_WEATHER_API_KEY=\n", fh.read())
         blocks = services(compose_text())

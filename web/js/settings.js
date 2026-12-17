@@ -56,7 +56,8 @@
       clock: { values: [24, 12], page: 24 },
       temperature: { values: ['celsius', 'fahrenheit'], page: 'celsius' },
       helmet_indoors: { values: [true, false], page: false },
-      lightning: { values: [true, false], page: true }
+      lightning: { values: [true, false], page: true },
+      seasons: { values: [true, false], page: true }
     },
     quiet: {
       scenes: { values: ['battlement', 'camp', 'house', 'yard', 'smithy'], long: true, page: ['battlement', 'camp', 'house', 'yard', 'smithy'] },
@@ -144,7 +145,7 @@
   /* The page's own defaults, below every other level, from the schema: the base pack's defaults for
      the knight (read from the pack in use, see builtIn; the schema's are used without one), the
      first monarch with the court's own skin and each monarch's own hair and robe (null: as drawn),
-     a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, all five
+     a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on, all five
      quiet scenes for ten
      minutes each, each condition in its own scene (filled from the world, see builtIn), and the
      economy's page defaults, the normal speed at a wage of 12 with the knight shopping. The demo
@@ -1283,10 +1284,10 @@
   }
 
   /* The Display page's defaults in words, for its reset button: a medium headline, a 24-hour
-     clock, the helmet off indoors, the lightning flash on and the temperature in Celsius. */
+     clock, the helmet off indoors, the lightning flash on, the seasons on and the temperature in Celsius. */
   function displayWords(d) {
     return (d.headline === 'medium' ? 'a medium' : 'a ' + d.headline) + ' headline, a ' + d.clock + '-hour clock, the helmet ' + (d.helmet_indoors ? 'on' : 'off')
-      + ' indoors, the lightning flash ' + (d.lightning ? 'on' : 'off') + ' and the temperature in ' + (d.temperature === 'fahrenheit' ? 'Fahrenheit' : 'Celsius');
+      + ' indoors, the lightning flash ' + (d.lightning ? 'on' : 'off') + ', the seasons ' + (d.seasons ? 'on' : 'off') + ' and the temperature in ' + (d.temperature === 'fahrenheit' ? 'Fahrenheit' : 'Celsius');
   }
 
   /* What the page has loaded (see worldOf): each loaded scene's can and hosts, and each condition's own scene
@@ -1386,7 +1387,7 @@
   function partLabel(sec, k, labels) {
     if (sec === 'quiet') return k === 'scenes' ? 'Quiet scenes' : 'Each shows for';
     if (sec === 'scenes') return CONDITION_NAMES[k] || k;
-    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', temperature: 'Temperature', helmet_indoors: 'Helmet indoors', lightning: 'Lightning flash' }[k] || k;
+    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', temperature: 'Temperature', helmet_indoors: 'Helmet indoors', lightning: 'Lightning flash', seasons: 'Seasons' }[k] || k;
     const sub = k.indexOf('.') > 0 ? k.split('.') : null;
     if (sub) return partLabel(sec, sub[0], labels) + ', ' + (sub[0] === 'devices' ? (DEVICE_KINDS.find(d => d[0] === sub[1]) || [0, sub[1]])[1] : sub[1]);
     const patron = labelOf(labels, 'patron', 'The monarch').replace(/^The (.)/, (m, c) => c.toUpperCase());
@@ -3501,6 +3502,8 @@
           v.helmet_indoors, choose('display', 'helmet_indoors'), hookNote(r, 'display', 'helmet_indoors')));
         list.appendChild(row('lightning', 'Lightning flash', [{ id: true, chip: 'On', name: 'The sky flashes in a storm', kind: 'text' }, { id: false, chip: 'Off', name: 'The storm without the flash', kind: 'text' }],
           v.lightning, choose('display', 'lightning'), hookNote(r, 'display', 'lightning')));
+        list.appendChild(row('seasons', 'Seasons', [{ id: true, chip: 'On', name: 'Seasonal decorations in their season', kind: 'text' }, { id: false, chip: 'Off', name: 'No seasonal decorations', kind: 'text' }],
+          v.seasons, choose('display', 'seasons'), hookNote(r, 'display', 'seasons')));
         const d = defaultsOf('display');
         list.appendChild(reset('display', { what: 'choices', said: 'The display is', words: displayWords(d.values), fromConfig: d.fromConfig, hooked: hooked(r, 'display') }));
       } },

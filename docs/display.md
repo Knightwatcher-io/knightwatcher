@@ -357,7 +357,7 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
    its calico coat, the goblin, the fly,
    the medieval devices, overlay and words, all five quiet scenes, and each condition in its own
    scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on,
-   the temperature in Celsius, and ten minutes for each quiet scene in live mode and one in the demo.
+   the seasons on, the temperature in Celsius, and ten minutes for each quiet scene in live mode and one in the demo.
 
 The keys, the values each may take and the page's own defaults come from the settings schema,
 `collector/settings-schema.json`, through the copy `tools/settings-schema.js` writes between the
@@ -368,7 +368,7 @@ a long name, is held to its `long_name` by `tests/web/settings-schema.test.js`. 
 `arms`, `hands`, `legs`, `feet` and `back`), `monarch`, `monarch_skin`, `monarch_hair`,
 `monarch_robe`, `pet`, `pet_coat`, `foe`, `critter`, `props`, `overlay` and `words`, and two tables, `items` (a slot to
 an item's long name) and `devices` (a kind of device to a prop set);
-`display` holds `headline`, `clock`, `temperature`, `helmet_indoors` and `lightning`; `quiet` holds `scenes` and `minutes`;
+`display` holds `headline`, `clock`, `temperature`, `helmet_indoors`, `lightning` and `seasons`; `quiet` holds `scenes` and `minutes`;
 `scenes` holds a scene id for each condition offered, by its condition id. Which conditions are
 offered, and which scenes each may take, the store works out from the world it is given: each
 scene's `can` and each condition's own scene in the base world, from the medieval preset or, without
@@ -1075,10 +1075,11 @@ address still opens it with `set=pet`.
 **Display.** The headline size (small, medium, large), the clock (24 hour, 12 hour), the
 temperature (Celsius, `7°C`, or Fahrenheit, `45°F`), the helmet indoors (off in the house and the
 smithy, or kept on everywhere) and the lightning flash (On, the sky flashes in a storm; Off, the
-storm without the flash). The flash lights the sky alone, never the knight or the words, so the
+storm without the flash) and the seasons (On, seasonal decorations in their season; Off, no
+seasonal decorations). The flash lights the sky alone, never the knight or the words, so the
 status colours stay true. The temperature converts the weather's reading alone: the household's
 readings in the quiet line are shown as their sources give them. The reset button names the
-defaults: "a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on and
+defaults: "a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on and
 the temperature in Celsius".
 
 **Quiet scenes.** The five quiet scenes, each with a picture drawn by its own code and a switch,
@@ -1283,6 +1284,7 @@ down is used.
 | `ck=` | the clock: `24`, or `12` for 9:42 with a small PM |
 | `tu=` | the temperature's unit: `c` Celsius or `f` Fahrenheit, at the address's level of `display.temperature`. Another value goes to the settings as it is, which ignore it with a line in the console, as for `ck=` |
 | `lt=` | the lightning flash: `on` or `off` |
+| `se=` | the seasons: `on` or `off` |
 | `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
 | `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00` |
 | `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
@@ -1416,7 +1418,7 @@ collector" until the state file's `realm.admin` answers it, then the answer
 ([server.md](./server.md#the-realm-file)).
 
 The Household display section holds the rows of a wall's Display page, from the headline size to
-the lightning flash, the temperature's unit (Celsius or Fahrenheit) among them. The entries of
+the seasons, the temperature's unit (Celsius or Fahrenheit) among them. The entries of
 `[[sources.json]]` are listed as `config.toml` has them, read only, each by what it is: a check
 says the condition it acts as and its words; a reading says what its `show` puts in the quiet
 line, `Shows "{value}W" in the quiet line while all is quiet.`, and how often it is read; and one
