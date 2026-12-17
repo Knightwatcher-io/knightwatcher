@@ -2,7 +2,8 @@
 // by each kind a household can configure, name, remove, up and down, the page's limits of places, the set kept in this browser's
 // storage and restored, Reset), device_down's words and the adverts' short count held to the
 // collector's, the conditions up as the engine is told them, the Pi added for pi_silent, the address's dv= hook and the demo loop taking the set's
-// place, nothing sent anywhere, and nothing done once the demo has stopped for live mode. Run with:
+// place, nothing sent anywhere, nothing done once the demo has stopped for live mode, and the seasons
+// the demo has on at a date. Run with:
 // node --test 'tests/web/**/*.test.js'
 //
 // demo.js runs in a sandbox with the real KW.state, a small stand-in for the document (elements
@@ -698,4 +699,12 @@ test('the demo loop shows four skies, each with its own time and weather, and no
   s.key('wn:breezy').click();
   assert.equal(s.KW.opts.demo, '0');
   assert.deepEqual(plain(s.D.sky()), { tod: '12:00', wx: 'fog', wn: 'breezy' });
+});
+
+test('the demo\'s seasons are those the collector would write for the page\'s date, which main.js takes from the sky\'s clock', () => {
+  const s = start(), on = (y, m, d) => plain(s.D.seasons(new Date(y, m - 1, d, 12).getTime()));
+  // 3 December 2026, where the sky's clock stands with t= alone: none, so no frozen shot shows one
+  assert.deepEqual(on(2026, 12, 3), []);
+  for (const [y, m, d] of [[2026, 12, 20], [2026, 12, 31], [2027, 1, 1]]) assert.deepEqual(on(y, m, d), [{ id: 'midwinter', from: '2026-12-20', to: '2027-01-01' }], [y, m, d].join('-'));
+  assert.deepEqual([on(2026, 12, 19), on(2027, 1, 2)], [[], []]);
 });

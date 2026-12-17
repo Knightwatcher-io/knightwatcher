@@ -458,7 +458,9 @@
        weather    facts.weather as weatherOf reads it, or null when there is none or it breaks the
                   contract: the sky is then night, clear and calm (skyOf)
        realm      the knight's purse and shop as realmOf reads it, or null when the file has no
-                  realm section (a collector from before the realm) */
+                  realm section (a collector from before the realm)
+       seasons    the seasons on today as seasonsOf reads them, the first the one to show, or an
+                  empty list (below) */
   /* The realm section of state.json (docs/collector.md, The realm): null when there is none or it
      is not an object with on; { on: false, owned, knight, trophies } while the realm is off, since
      what is owned or earned stays where it hangs, each empty when the file does not give it; { on: true, open,
@@ -535,6 +537,43 @@
     return (Number(f) < 100 ? f : Math.max(Math.floor(n / 1e6), 100)) + 'M';
   };
   const ledgerRate = n => (n < 1000 ? '+' + n + '/h' : '+' + Math.floor(n / 1000) + 'k/h');
+
+  /* ---- The seasons -------------------------------------------------------------------------------
+     A season is a set of decorations a world lends the household for a few days a year (format 1.10,
+     docs/worlds.md). Which is on is the collector's (collector/seasons.py), and live mode shows what
+     state.json's seasons lists: seasonsOf reads it as the entries the page can read, in order, each
+     { id, from, to }, id one of the pack library's SEASONS and from and to the first and last day as
+     YYYY-MM-DD, each id once; an empty list for none, or for a key it cannot read, which a collector
+     from before the seasons writes none of. The demo and a page from disk have no collector, so they
+     lay the season from the sky's clock by the collector's own rule, seasonsOn: Midwinter from 20
+     December to 1 January, both included, on the local date. tests/web/fixtures/seasons.json holds
+     the two rules to one table. seasonAbout gives the address's sn= its dates: the Midwinter about
+     a date, this year's from July and the last one before, and none for a season the page keeps no
+     dates for. */
+  const DAY = /^\d{4}-\d\d-\d\d$/;
+  const seasonIds = () => (KW.pack || (typeof require === 'function' ? require('./pack.js') : {})).SEASONS || [];
+  const ymd = (y, m, d) => String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  const midwinter = y => ({ id: 'midwinter', from: ymd(y, 12, 20), to: ymd(y + 1, 1, 1) });
+  function seasonsOf(v) {
+    const known = seasonIds();
+    return once((Array.isArray(v) ? v : []).filter(e => isObj(e) && known.includes(e.id) && DAY.test(e.from) && DAY.test(e.to) && e.from <= e.to).map(e => ({ id: e.id, from: e.from, to: e.to })));
+  }
+  /* The seasons on at ms, on its local date, as collector/seasons.py's on() gives them for a day. */
+  function seasonsOn(ms) {
+    const c = new Date(ms), y = c.getFullYear(), m = c.getMonth() + 1, d = c.getDate();
+    if (m === 12 && d >= 20 && y < 9999) return [midwinter(y)];
+    if (m === 1 && d === 1 && y > 1) return [midwinter(y - 1)];
+    return [];
+  }
+  /* The season id about ms, { id, from, to }, from and to null where the page keeps no dates for it;
+     null for an id that is not a season. */
+  function seasonAbout(id, ms) {
+    if (!seasonIds().includes(id)) return null;
+    if (id !== 'midwinter') return { id, from: null, to: null };
+    const c = new Date(ms);
+    return midwinter(c.getMonth() >= 6 ? c.getFullYear() : c.getFullYear() - 1);
+  }
+
   function map(file, nowMs) {
     if (!isObj(file)) return { ok: false, problem: 'malformed', generatedAt: null };
     const gen = typeof file.generated_at === 'string' ? Date.parse(file.generated_at) : NaN;
@@ -587,6 +626,7 @@
       }) : [],
       analytics: isObj(file.analytics) && typeof file.analytics.on === 'boolean' ? file.analytics.on : null,
       realm: realmOf(file.realm),
+      seasons: seasonsOf(file.seasons),
       weather: weatherOf(facts.weather),
       // a weather section given but refused for a breach of the contract: the status page says so,
       // rather than that the collector reads no weather
@@ -802,7 +842,7 @@
 
   const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, CREATURES, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, WAITING, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
     SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput,
-    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, tallyCount, ledgerRate, FAILED_MS, FAILED_TURN_MS, FAULT_WORDS, faultOf, sourceName, failedSources, failedTurn, withFailed, failedFromHook };
+    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, tallyCount, ledgerRate, seasonsOf, seasonsOn, seasonAbout, FAILED_MS, FAILED_TURN_MS, FAULT_WORDS, faultOf, sourceName, failedSources, failedTurn, withFailed, failedFromHook };
   KW.state = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? (window.KW = window.KW || {}) : {});

@@ -941,3 +941,40 @@ test('failed sources are named as the owner knows them, what only they can mend 
   assert.deepEqual(ST.failedFromHook('sonarr/badkey,json:tank/reply,x,pi/constructor,<b>/file'), [{ name: 'Sonarr', fault: 'badkey' }, { name: 'tank', fault: 'reply' }]);
   assert.deepEqual(ST.failedFromHook(''), []);
 });
+
+// ---- The seasons ----------------------------------------------------------------------------------
+
+const PK = require('../../web/js/pack.js');
+const SEASONS_TABLE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/seasons.json'), 'utf8')).days;
+
+test('the seasons: as the example gives them, none from a collector of before, and each entry the page cannot read left out', () => {
+  const ex = BLOCKS.find(b => Array.isArray(b.seasons)), v = ST.map(ex, Date.parse(ex.generated_at));
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.seasons, [{ id: 'midwinter', from: '2026-12-20', to: '2027-01-01' }]);
+  // a collector from before the seasons writes none, and a file with none on an empty list
+  assert.deepEqual([ST.map(EXAMPLE, at(10)).seasons, ST.map(file({ seasons: [] }), at(10)).seasons], [[], []]);
+  // a key the page cannot read is none, and of a list each entry of an id the page does not know,
+  // given twice, with a date that is not YYYY-MM-DD or that ends before it starts, is left out
+  for (const bad of [{}, 'midwinter', 7, null]) assert.deepEqual(ST.seasonsOf(bad), [], JSON.stringify(bad));
+  const mid = { id: 'midwinter', from: '2026-12-20', to: '2027-01-01' };
+  assert.deepEqual(ST.seasonsOf([{ id: 'christmas', from: '2026-12-24', to: '2026-12-26' }, { id: 'halloween', from: '2026-10-31', to: '2026-10-30' }, { id: 'household', from: '2026-12-20T00:00', to: '2026-12-21' },
+    { id: 'anniversary', from: '2026-12-20', to: 20261221 }, null, Object.assign({ name: 'later' }, mid), mid, { id: 'anniversary', from: '2026-12-20', to: '2026-12-20' }]),
+  [mid, { id: 'anniversary', from: '2026-12-20', to: '2026-12-20' }]);
+});
+
+test('the seasons are the collector\'s, in its order, and the page\'s own rule for the demo agrees with the collector\'s on the shared table of dates', () => {
+  const py = /^SEASONS = \(([^)]*)\)/m.exec(fs.readFileSync(path.join(__dirname, '../../collector/seasons.py'), 'utf8'))[1].match(/"(\w+)"/g).map(s => s.slice(1, -1));
+  assert.deepEqual(Array.from(PK.SEASONS), py);
+  assert.ok(SEASONS_TABLE.length >= 10);
+  // each day at its first and last moment, local, as the sky's clock gives it
+  for (const { day, seasons } of SEASONS_TABLE) {
+    const [y, m, d] = day.split('-').map(Number);
+    for (const [h, mi] of [[0, 0], [12, 0], [23, 59]]) assert.deepEqual(ST.seasonsOn(new Date(y, m - 1, d, h, mi).getTime()), seasons, day + ' ' + h + ':' + mi);
+  }
+  // sn='s dates: the Midwinter about the page's date, this year's from July and the last one before;
+  // none kept for the others; and nothing for a season the page does not know
+  const mid = y => ({ id: 'midwinter', from: y + '-12-20', to: (y + 1) + '-01-01' });
+  assert.deepEqual([ST.seasonAbout('midwinter', new Date(2026, 11, 3, 22).getTime()), ST.seasonAbout('midwinter', new Date(2027, 0, 1).getTime()), ST.seasonAbout('midwinter', new Date(2027, 5, 30).getTime()),
+    ST.seasonAbout('midwinter', new Date(2027, 6, 1).getTime())], [mid(2026), mid(2026), mid(2026), mid(2027)]);
+  assert.deepEqual([ST.seasonAbout('halloween', 0), ST.seasonAbout('christmas', 0)], [{ id: 'halloween', from: null, to: null }, null]);
+});

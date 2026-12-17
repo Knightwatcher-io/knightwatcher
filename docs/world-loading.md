@@ -37,12 +37,13 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `useWords(name)`, `useOverlay(name)` | put in use the word set or the overlay the settings choose: `'medieval'` for the base world's, or another pack's by its long name ([Other worlds](./worlds.md#other-worlds)) |
 | `useSky(name)`, `sky` | put in use the sky set of the world the settings choose, `'medieval'` or a preset's long name, and say which: `{ source, set }`, `pack` with the set's long name, or `code` with `null` ([The sky set](#the-sky-set)) |
 | `skyFell(name, e)` | what `sky.js` calls when the sky of the scene `name` throws while drawing ([When a part throws](#when-a-part-throws)) |
-| `useKeep(world, entry, only, realm)`, `keep` | put in use the decorations' layout of the world the settings choose, `'medieval'` or a preset's long name, from that world's entry of the shared keep or `null` and the realm in use or `null`, and say what it is: `{ world, free, placed, knight, stores, ignored }`, or `null` before the first call; `useKeep` returns whether the layout changed ([Decorations](#decorations)) |
+| `useKeep(world, entry, only, realm)`, `keep` | put in use the decorations' layout of the world the settings choose, `'medieval'` or a preset's long name, from that world's entry of the shared keep or `null` and the realm in use or `null`, and say what it is: `{ world, free, placed, knight, stores, ignored, trophies }`, with `lent` while a season is laid, or `null` before the first call; `useKeep` returns whether the layout changed ([Decorations](#decorations)) |
+| `useSeason(id, from, to)`, `seasonsOf(world)` | put in use the season `useKeep` lays last, an id of `KW.pack.SEASONS` or `null` for none, with its first and last day as `YYYY-MM-DD` or `null`, and return whether it changed; and the seasons the world `world` lays out, in the order of `SEASONS`, none for a preset that gives none ([The season](#the-season)) |
 | `useRealm(r)`, `realm` | put in use the realm's two figures as they are written, `{ total, rate }`, or `null` for the realm off, and say what the tally shows: `{ shown: { total, rate }, set }`, `set` the prop set its drawing is from, or `null` with the realm off; `useRealm` returns whether the figures shown changed ([The tally](#the-tally)) |
 | `covered`, `drawLectern(x, y)`, `HANG` | whether the settings screen is open over the page, which `settings.js` sets and a trophy waiting to be hung heeds; the lectern drawn as it stands, for the Bestiary tab; and the moment a trophy is hung, in milliseconds and pixels ([page.md](./page.md#a-trophy-being-hung)) |
 | `priced()` | the long name of every priced decoration (format 1.7) of the packs the last `start` loaded, the base world's first: what the realm's shop sells |
 | `tallyOf(set)` | one prop set's tally compiled, `{ art, why }`: its drawing, or `null` and the reason it cannot give one |
-| `decorPlaces(scene)` | the decor places of a scene as `KW.scenes` names it, from its compiled scene, or `null` where it draws no decorations: a code scene, a scene of a pack before 1.6 or one with no places |
+| `decorPlaces(scene)` | the decor places of a scene as `KW.scenes` names it, from its compiled scene, each `{ kind, x, y, w, h }` with `lent: true` and `still: true` where a place of format 1.10 has them, or `null` where it draws no decorations: a code scene, a scene of a pack before 1.6 or one with no places |
 | `decorationOf(long)` | the compiled decoration a long name names, `"<pack>/<decoration>"`, as the packs the last `start` loaded give it, or `null` for a name no loaded pack of format 1.6 gives, or a short name; the settings screen's Decorate page draws and names an item by it |
 | `withoutDecor(fn)` | runs `fn` with nothing placed in any scene, and returns what it returns, for a picture of a scene as its own pack draws it |
 | `others` | what the last `start` found of the other world packs, `{ packs, parts, faults }`, or `null` before it |
@@ -273,7 +274,7 @@ world, or, while the realm is on and open, every priced decoration loaded (`pric
 realm off (`on` false) `realm.owned` and `realm.knight` count as they do with it on, so what was
 bought stays drawn; `open` does not, so an item that was free to place and never bought goes.
 A trophy (format 1.9) is the world's once its milestone is in `realm.trophies`, with the realm on or
-off. `useKeep` works out what each scene draws in four passes:
+off. `useKeep` works out what each scene draws in five passes:
 
 1. **The owner's placements**, from `placed`, each decoration once.
 2. **The knight's placements**, from `realm.knight[world]`, each skipped as `under owner` where the
@@ -281,6 +282,8 @@ off. `useKeep` works out what each scene draws in four passes:
 3. **The trophies** that hang by themselves ([The trophies](#the-trophies)).
 4. **The world's default**, its preset's `keep.layout` ([Format 1.6](./worlds.md#format-16)), in
    each place still empty, leaving out a decoration placed already or named in `away`.
+5. **The season** in use, where the world's preset lays it out ([The season](#the-season)), in each
+   place still empty.
 
 A placement is taken only if it passes each of these checks, in this order. One that fails goes into
 `KW.world.keep.ignored` as `{ scene, place, decoration, reason }` and stays in the keep, so a pack
@@ -292,26 +295,28 @@ that comes back brings it back:
 | `the scene has no such place` | the scene draws no decorations, or has no place of that name |
 | `no pack the page has loaded gives it` | the decoration's pack is not loaded, is of a format before 1.6, or has no such decoration |
 | `it is not earned` | it is a trophy whose milestone the household has not earned |
-| `the world does not own it` | it is not in the world's `keep.free`, and the realm does not own it |
-| `it does not fit the place` | its kinds or its box do not fit the place (`fitsPlace`) |
+| `the world does not own it` | it is not in the world's `keep.free`, and the realm does not own it; or it is lent (format 1.10), which no one owns |
+| `it does not fit the place` | its kinds or its box do not fit the place, or from format 1.10 it is not lent and the place is, or it moves and the place is still (`fitsPlace`) |
 | `it is placed already` | an owner's second placement of one decoration, or a knight's of one the knight placed already |
 | `under owner` | a knight's placement of a decoration the owner placed or put away, or in a place the owner took |
 
-A knight's placement left out carries `by: 'knight'` as well.
+A knight's placement left out carries `by: 'knight'` as well, and one of the season's `by: 'season'`.
 
 A world whose preset no loaded pack gives is the base world, as for the sky set, and then the entry
 given for the other world is not used. `KW.world.keep` holds the result: `world`, `free` (the long
 names the world's preset gives), `placed`, `knight` (the knight's placements taken, each `{ scene,
 place, decoration }`), `stores` (the owned names placed nowhere: what the realm bought, newest first,
 then `free`'s in its order), `ignored` and `trophies`
-([The trophies](#the-trophies)); `placed` holds the trophies that hang, and `stores` lists none.
+([The trophies](#the-trophies)), and `lent` while a season is laid ([The season](#the-season));
+`placed` holds the trophies that hang and the season's items, and `stores` lists neither.
 `useKeep` returns whether what is drawn changed. The engine needs no word of it, since
 each scene's key holds its placements and a new key paints the backdrop again. A trophy earned while
 the page is open is in `placed` at once and is drawn once it has been hung in front of the household
 ([page.md](./page.md#a-trophy-being-hung)).
 
-`only` true takes `placed` as the whole layout, with no default under it, and lets a decoration be
-placed in more than one place. The address's `dc=` passes it, so that a screenshot can show any set
+`only` true takes `placed` as the whole layout, with no default under it (the season still lays
+in the places it leaves empty, which `sn=none` turns off), and lets a decoration be placed in more
+than one place. The address's `dc=` passes it, so that a screenshot can show any set
 ([shots.md](./shots.md#the-decorations)): `dc=none` places nothing, and
 `dc=<scene>.<place>:<decoration>`, separated by commas, places exactly those, a decoration named by
 its long name or by its id in the pack of the world in use. An item without a scene, a place and a
@@ -320,6 +325,52 @@ decoration is left out, with the line `knightwatcher: dc=camp:horn is ignored: i
 
 Decorations have no code copy. A scene drawn from code, because the pack was refused or the scene
 threw, shows none ([Two copies, held equal](#two-copies-held-equal)).
+
+## The season
+
+A world's preset of format 1.10 may give `seasons`: for each season of `KW.pack.SEASONS`
+(`midwinter`, `halloween`, `anniversary`, `household`) that it lays out, `{ layout }`, its lent
+decorations by scene and place, written as `keep.layout` is, one decoration in as many places as it
+names ([worlds.md](./worlds.md)). A lent decoration is never sold, owned, stored or earned, and a
+lent decor place takes lent decorations alone, a still one only those with no moving part
+(`fitsPlace`). Each compiled scene keeps both marks on its places, so the layout and the settings
+screen's Decorate page ask `fitsPlace` of the place as the pack gives it.
+
+Which season is on is not the world's. Whenever `main.js` applies the settings it works it out and
+calls `KW.world.useSeason(id, from, to)` before `useKeep()`:
+
+- in live mode, the state file's `seasons` as `KW.state.map` reads it ([state.md](./state.md));
+- in the demo and from disk, where there is no collector, the seasons on at the page's date by the
+  collector's own rule (`KW.state.seasonsOn`, through `KW.demo.seasons`): the date of the sky's
+  clock, so that `t=` alone stands at 3 December 2026, when none is on, and `tod=` moves it;
+- while the page waits for its first state file, none;
+- with the address's `sn=` ([display.md](./display.md#the-address)), that season in place of any of
+  these, in every mode, with the dates of the one about the page's date (`KW.state.seasonAbout`), or
+  none for `sn=none`.
+
+Of those on, the first that the world in use lays out (`seasonsOf(world)`) is laid, and none while
+the display's `seasons` setting is off (`se=off`). A world whose preset gives no seasons shows none,
+and a scene of another world, or a scene drawn from code, takes nothing of the season, as it takes
+nothing of the default layout.
+
+`useKeep` lays the season last, after the owner's placements, the knight's, the trophies and the
+world's default, each of its placements in its place while that place is still empty, under `dc=`
+too. It does not ask whether the world owns the decoration. A place taken already is passed over, as
+the default's are, and a placement the page cannot use for another reason of the table above (the
+scene draws no decorations or lacks the place, no loaded pack gives the decoration, it does not fit)
+goes into `ignored` with `by: 'season'`. A lent place takes nothing of the first four passes, so
+the season's item always shows there. `KW.world.keep.lent` is `{ season, from, to, placed }`, the
+season laid with its first and last day and what it placed, `{ <scene>: { <place>: <long name> } }`;
+it is left out of `keep` while no season is laid, so that a page with none keeps exactly what it
+kept before the seasons.
+
+A change of season is a change of what is placed, so the key of every scene it touches changes and
+each backdrop is painted again, as for any other change of the layout ([page.md](./page.md#the-still-layers)).
+`main.js` takes it up through its settings alone: at the first state file after the collector's
+midnight, within a second of the page's own midnight in the demo, and at once when the setting
+changes, with no reload. It never calls `E.invalidate()` for it, which would forget the backdrop
+the sky library keeps on screen while the new one is painted and paint the new one whole in one
+frame.
 
 ## The trophies
 
@@ -496,6 +547,8 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
   layout and with every place filled, and holds each call to what `drawDecoration` draws: the still
   parts after the last still layer, the moving parts first in the frame, the key and the cost; and
   under `dc=none` and inside `withoutDecor()` it holds every scene to its calls with nothing placed.
+  `tests/web/world-seasons.test.js` holds a pack of format 1.10 with no season laid, or one it does
+  not lay out, to the calls, keys and costs of the pack of 1.9 it was made from.
 - `tests/web/sky.test.js` holds the code's copy of the sky set, `sky.medieval` in `sky.js`, equal
   to the pack's, value for value, and draws every scene through every phase and weather from code
   and from the pack within the same frame budget.

@@ -58,7 +58,10 @@ The website's copy also carries a `kw-visitors` meta tag, which its build adds: 
 bar is hidden and a tap does not bring it, unless the address has `bar=1` (The address, below).
 The website's Your devices and Sky and weather buttons show one row of the bar alone, with a DONE
 button that hides it again.
-Browsers refuse to fetch from disk, so from disk the page does not try.
+Browsers refuse to fetch from disk, so from disk the page does not try. With no collector to say
+which season is on, the demo lays the one on at the sky's clock's date by the collector's own rule,
+Midwinter from 20 December to 1 January, and takes up the next within a second of midnight
+([The season](./world-loading.md#the-season)); in live mode the season is the state file's.
 
 **Waiting.** Served without `?demo`, the page shows the plain idle scene, with no devices and no
 words, until the first answer for the state file. While there is no `data/state.json`, or the
@@ -340,7 +343,7 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
 
 1. **The address's hooks**: `wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
    `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`,
-   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=`, `tu=`, `lt=` and `sc=` (see [The address](#the-address)).
+   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=`, `tu=`, `lt=`, `se=` and `sc=` (see [The address](#the-address)).
    They keep screenshots the same whatever is saved.
 2. **The saved settings**, made on the settings screen. Served by the bundled server they are the
    deployment's, kept by the server and the same on every display (see
@@ -1248,7 +1251,7 @@ the page looks exactly as before there were settings.
 The hash holds the demo's settings and a set of test hooks. `h=`, `hs=`, `t=`, `kx=`, `pt=`, `pl=`,
 the creatures' and the trophies' (`cp=`, `rl=`, `bm=`, `bt=` and `tn=`), `set=`, the Decorate page's (`ds=`, `dp=` and `dg=`), `dc=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
 `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`, `pc=`,
-`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `sc=`) and the sky's (`tod=`, `wx=`, `wn=` and
+`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `se=`, `sc=`), the season's `sn=` and the sky's (`tod=`, `wx=`, `wn=` and
 `wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `fl=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=` and `rg=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
 settings hooks, `h=` and `hs=` are the highest of the settings' levels (see [Settings](#settings)):
 each outranks this display's saved choices and the state file's defaults while the address holds
@@ -1284,7 +1287,8 @@ down is used.
 | `ck=` | the clock: `24`, or `12` for 9:42 with a small PM |
 | `tu=` | the temperature's unit: `c` Celsius or `f` Fahrenheit, at the address's level of `display.temperature`. Another value goes to the settings as it is, which ignore it with a line in the console, as for `ck=` |
 | `lt=` | the lightning flash: `on` or `off` |
-| `se=` | the seasons: `on` or `off` |
+| `se=` | the seasons: `on` or `off`, at the address's level of `display.seasons`. Off, no season is laid, whatever `sn=` says |
+| `sn=` | the season on, in place of the state file's in live mode and of the page's date in the demo: a season, `midwinter`, `halloween`, `anniversary` or `household`, with the dates of the one about the page's date, such as `sn=midwinter`; or `none` for no season. The world in use lays it out where its pack gives that season a layout ([world-loading.md](./world-loading.md#the-season)). Without it the demo lays the season on at the sky's clock's date, so with `t=` and no `tod=`, on 3 December 2026, none. Another value is ignored, with the line `knightwatcher: sn=christmas is ignored: it is not a season or none` |
 | `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
 | `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00` |
 | `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
@@ -1334,7 +1338,7 @@ force, `tod=`, `wx=` and `wn=` while the Sky row sets them, and `rg=1` while its
 on. A sky hook's value the page does
 not know is ignored with a line in the console, `knightwatcher: sky: wx= "hail" in the address is
 ignored: not off or a weather the page knows`. `t=` alone freezes the knight's time and leaves the
-weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `cp=`, `rl=`, `bm=`, `bt=`, `dv=`, `pl=`, `set=`, `ds=`, `dp=`, `dg=`, `dc=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=`, `sm=`, and the readings' `tc=`, `rn=` and `rd=`)
+weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `cp=`, `rl=`, `bm=`, `bt=`, `dv=`, `pl=`, `set=`, `ds=`, `dp=`, `dg=`, `dc=`, `sn=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=`, `sm=`, and the readings' `tc=`, `rn=` and `rd=`)
 are read once when the page loads, and the rewritten hash leaves them out, so they last until the
 page is opened again. `set=` and `bar=` are also read on a change of the hash, as the table says. The
 demo rewrites the hash with `history.replaceState`, which is no such change.

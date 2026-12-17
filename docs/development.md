@@ -71,8 +71,10 @@ tests/
                      a pack of 1.6 in memory, the weather's section of a state file
                      (weather-facts.json), the base pack's read, first stored from the library
                      before format 1.1 (base-read.json), a state file with the settings'
-                     defaults (state-defaults.json), and crossbow.js, the trial crossbow of
-                     format 1.2 that the tests of weapons that fire make in memory
+                     defaults (state-defaults.json), crossbow.js, the trial crossbow of
+                     format 1.2 that the tests of weapons that fire make in memory, the seasons
+                     on each date (seasons.json), shared with the collector's tests, and
+                     season-pack.js, the shipped pack made 1.10 with a season in memory
   tools/             node tests for tools/capped.sh, tools/check.sh, tools/deploy.sh,
                      tools/pack-carrier.js, tools/sign-pack.js, tools/settings-schema.js,
                      tools/cat-stamps.js, tools/check-private.sh and tools/shot-scale.js
