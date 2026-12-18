@@ -248,7 +248,18 @@ class DatesTest(unittest.TestCase):
             ({"list": [{**good, "on": 1}]}, ["dates: date 1: on: must be true or false"]),
             ({"list": [{}], "since": None}, [NAME, DAY, SINCE]),
         ]
-        for name in ("", " Ada", "Ada ", "A" * 25, "Ada\nB", "Ada\x7f", "Ada\x85B", "\ud83d", 7):
+        for name in (
+            "",
+            " Ada",
+            "Ada ",
+            "A" * 25,
+            "Ada\nB",
+            "Ada\x7f",
+            "Ada\x85B",
+            "\ud83d",
+            "\ufeffAda",
+            7,
+        ):
             cases.append(({"list": [{**good, "name": name}]}, [NAME]))
         for day in ("02-30", "13-01", "00-10", "5-14", "05-14 ", "2027-05-14", "٠٥-١٤", 514):
             cases.append(({"list": [{**good, "day": day}]}, [DAY]))

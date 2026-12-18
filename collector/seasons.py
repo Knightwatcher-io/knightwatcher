@@ -154,11 +154,12 @@ def on(
 
 def is_name(value: Any) -> bool:
     """Whether value is a date's name: 1 to NAME_MAX characters, none of them a control character
-    or half of a surrogate pair, which no file could hold, and no space at either end."""
+    or half of a surrogate pair, which no file could hold, and no space at either end, the
+    zero-width one (U+FEFF) among them, which a browser trims as a space and strip() does not."""
     return (
         isinstance(value, str)
         and 1 <= len(value) <= NAME_MAX
-        and value == value.strip()
+        and value == value.strip().strip("\ufeff")
         and not any(unicodedata.category(c) in ("Cc", "Cs") for c in value)
     )
 
