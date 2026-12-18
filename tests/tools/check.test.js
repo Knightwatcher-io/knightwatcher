@@ -58,6 +58,13 @@ test('KW_TEST_CONCURRENCY must be a positive whole number', () => {
   assert.match(r.stderr, /KW_TEST_CONCURRENCY/);
 });
 
+test('two test files run at once by default, within capped.sh\'s own ceiling, never one the script raises', () => {
+  const script = fs.readFileSync(TOOL, 'utf8');
+  const code = script.split('\n').filter(l => !/^\s*#/.test(l)).join('\n');
+  assert.match(code, /^concurrency="\$\{KW_TEST_CONCURRENCY:-2\}"$/m);
+  assert.doesNotMatch(code, /\bKW_(CPU|MEM)=/, 'the script sets its own ceiling');
+});
+
 test('node --test is given glob patterns, never a folder, which Node 24 would load as a module', () => {
   const script = fs.readFileSync(TOOL, 'utf8');
   const patterns = [...script.matchAll(/^[A-Z]+_TESTS='([^']+)'$/gm)].map(m => m[1]);
