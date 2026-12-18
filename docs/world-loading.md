@@ -38,7 +38,7 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `useSky(name)`, `sky` | put in use the sky set of the world the settings choose, `'medieval'` or a preset's long name, and say which: `{ source, set }`, `pack` with the set's long name, or `code` with `null` ([The sky set](#the-sky-set)) |
 | `skyFell(name, e)` | what `sky.js` calls when the sky of the scene `name` throws while drawing ([When a part throws](#when-a-part-throws)) |
 | `useKeep(world, entry, only, realm)`, `keep` | put in use the decorations' layout of the world the settings choose, `'medieval'` or a preset's long name, from that world's entry of the shared keep or `null` and the realm in use or `null`, and say what it is: `{ world, free, placed, knight, stores, ignored, trophies }`, with `lent` while a season is laid, or `null` before the first call; `useKeep` returns whether the layout changed ([Decorations](#decorations)) |
-| `useSeason(id, from, to)`, `seasonsOf(world)` | put in use the season `useKeep` lays last, an id of `KW.pack.SEASONS` or `null` for none, with its first and last day as `YYYY-MM-DD` or `null`, and return whether it changed; and the seasons the world `world` lays out, in the order of `SEASONS`, none for a preset that gives none ([The season](#the-season)) |
+| `useSeason(id, from, to, name)`, `seasonsOf(world)` | put in use the season `useKeep` lays last, an id of `KW.pack.SEASONS` or `null` for none, with its first and last day as `YYYY-MM-DD` or `null` and the name the household gave a date of its own, and return whether it changed; and the seasons the world `world` lays out, in the order of `SEASONS`, none for a preset that gives none ([The season](#the-season)) |
 | `useRealm(r)`, `realm` | put in use the realm's two figures as they are written, `{ total, rate }`, or `null` for the realm off, and say what the tally shows: `{ shown: { total, rate }, set }`, `set` the prop set its drawing is from, or `null` with the realm off; `useRealm` returns whether the figures shown changed ([The tally](#the-tally)) |
 | `covered`, `drawLectern(x, y)`, `HANG` | whether the settings screen is open over the page, which `settings.js` sets and a trophy waiting to be hung heeds; the lectern drawn as it stands, for the Bestiary tab; and the moment a trophy is hung, in milliseconds and pixels ([page.md](./page.md#a-trophy-being-hung)) |
 | `priced()` | the long name of every priced decoration (format 1.7) of the packs the last `start` loaded, the base world's first: what the realm's shop sells |
@@ -338,7 +338,7 @@ keeps both marks on its places, so the layout and the settings screen's Decorate
 `fitsPlace` of the place as the pack gives it.
 
 Which season is on is not the world's. Whenever `main.js` applies the settings it works it out and
-calls `KW.world.useSeason(id, from, to)` before `useKeep()`:
+calls `KW.world.useSeason(id, from, to, name)` before `useKeep()`:
 
 - in live mode, the state file's `seasons` as `KW.state.map` reads it ([state.md](./state.md));
 - in the demo and from disk, where there is no collector, the seasons on at the page's date by the
@@ -346,11 +346,12 @@ calls `KW.world.useSeason(id, from, to)` before `useKeep()`:
   clock, so that `t=` alone stands at 3 December 2026, inside Midwinter, and `tod=` moves it;
 - while the page waits for its first state file, none;
 - with the address's `sn=` ([display.md](./display.md#the-address)), that season in place of any of
-  these, in every mode, with the dates of the one about the page's date (`KW.state.seasonAbout`), or
-  none for `sn=none`.
+  these, in every mode, with the dates of the one about the page's date (`KW.state.seasonAbout`), the
+  anniversary and a date of the household's being that day alone, or none for `sn=none`.
 
-Of those on, the first that the world in use lays out (`seasonsOf(world)`) is laid, and none while
-the display's `seasons` setting is off (`se=off`). A world whose preset gives no seasons shows none,
+Of those on, the first whose own switch is on (`season_<id>` of the display's settings, `oc=`) and
+that the world in use lays out (`seasonsOf(world)`) is laid, so a season switched off gives way to the
+next on that day. None is laid while the display's `seasons` setting is off (`se=off`). A world whose preset gives no seasons shows none,
 and a scene of another world, or a scene drawn from code, takes nothing of the season, as it takes
 nothing of the default layout.
 
@@ -362,7 +363,8 @@ scene draws no decorations or lacks the place, no loaded pack gives the decorati
 goes into `ignored` with `by: 'season'`. A lent place takes nothing of the first four passes, so
 the season's item always shows there. `KW.world.keep.lent` is `{ season, from, to, placed }`, the
 season laid with its first and last day and what it placed, `{ <scene>: { <place>: <long name> } }`;
-it is left out of `keep` while no season is laid, so that a page with none keeps exactly what it
+for a date of the household's own it has `name` too, what the household calls it. It is left out of
+`keep` while no season is laid, so that a page with none keeps exactly what it
 kept before the seasons.
 
 A change of season is a change of what is placed, so the key of every scene it touches changes and

@@ -83,17 +83,27 @@ test('the conditions the page offers, and the scenes that can act each, are the 
   for (const s of settings('scenes')) assert.deepEqual(s.values, SET.ALL_SCENES, s.key + ': the collector takes any scene');
 });
 
-test('every display setting is offered on the wall\'s Display page and the admin page\'s Household display, under the schema\'s labels', () => {
+test('every display setting is offered on the wall\'s Display page or, a season\'s own switch, its Seasons page, and in the admin page\'s Household display, under the schema\'s labels', () => {
   const wall = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), admin = fs.readFileSync(path.join(WEB, 'admin/admin.js'), 'utf8');
-  const page = wall.slice(wall.indexOf("display: { label: 'Display'"), wall.indexOf("quiet: { label: 'Quiet scenes'"));
+  const display = wall.slice(wall.indexOf("display: { label: 'Display'"), wall.indexOf("seasons: { label: 'Seasons'"));
   const card = admin.slice(admin.indexOf('function pageDisplay('), admin.indexOf('function pageQuiet('));
-  for (const s of settings('display')) {
+  // the seasons' switch over them all has one row, on both of the wall's pages
+  const both = wall.slice(wall.indexOf('const seasonsRow = '), wall.indexOf('const datesNow = '));
+  assert.equal(wall.split('seasonsRow(r)').length, 3);
+  const season = s => s.key.startsWith('season_'), seasons = settings('display').filter(season);
+  for (const s of settings('display')) assert.equal(s.gui.admin.section, 'Household display', s.key);
+  // tests/web/seasons-page.test.js holds the Seasons page's rows to these labels, in this order; the
+  // admin page builds its rows from the schema
+  assert.equal(seasons.length, 11);
+  for (const s of seasons) assert.equal(s.gui.wall.section, 'Seasons', s.key);
+  assert.match(card, /TABLES\.display\.settings\.filter\(x => x\.key\.startsWith\('season_'\)\)\) c\.appendChild\(row\(D \+ s\.key\)\)/);
+  for (const s of settings('display').filter(x => !season(x))) {
+    const page = s.key === 'seasons' ? both : display;
     assert.equal(s.gui.wall.section, 'Display', s.key);
-    assert.equal(s.gui.admin.section, 'Household display', s.key);
     assert.ok(page.includes("row('" + s.key + "', '" + s.gui.wall.label + "'"), 'the Display page offers ' + s.key);
     assert.ok(page.includes("choose('display', '" + s.key + "')"), 'the Display page saves ' + s.key);
     assert.ok(card.includes("row(D + '" + s.key + "'"), 'the admin page offers ' + s.key);
   }
   // the boolean ones are switches on the admin page that save the opposite of what they show
-  for (const s of settings('display').filter(x => x.type === 'boolean')) assert.ok(card.includes("apply({ [D + '" + s.key + "']: !"), s.key);
+  for (const s of settings('display').filter(x => x.type === 'boolean' && !season(x))) assert.ok(card.includes("apply({ [D + '" + s.key + "']: !"), s.key);
 });

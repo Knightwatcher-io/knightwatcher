@@ -620,7 +620,8 @@
        earned, and its realm.trophies with the first n earned. */
     bestiary: bestiaryFor, trophies: trophiesFor,
     /* The seasons on at the page's date ms, the sky's clock (main.js), as state.json's seasons would
-       list them: the demo has no collector, so it keeps the collector's rule (KW.state.seasonsOn). With
+       list them: the demo has no collector, so it keeps the collector's rule (KW.state.seasonsOn), with
+       no date of a household's own and no anniversary, which only a collector knows. With
        t= the sky's clock stands at 3 December 2026, inside Midwinter, so a frozen shot shows it unless
        the address's tod= or sn= says otherwise (tools/shots.sh gives sn=none). */
     seasons: ms => ST.seasonsOn(ms),

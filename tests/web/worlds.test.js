@@ -177,7 +177,7 @@ test('a world counts as setting every part at the level it was chosen at: config
   for (const k of ['build', 'weapon', 'skin', 'monarch', 'props', 'helmet']) assert.equal(r.from.look[k], 'world', k);
   assert.deepEqual([r.values.quiet.scenes, r.from.quiet.scenes, r.from.quiet.minutes], [['camp', 'yard'], 'world', 'built-in']);
   assert.deepEqual([r.values.scenes.cpu_hot, r.from.scenes.cpu_hot, r.values.scenes.attack], ['camp', 'world', 'battlement']);
-  assert.deepEqual(r.from.display, { headline: 'built-in', clock: 'built-in', temperature: 'built-in', helmet_indoors: 'built-in', lightning: 'built-in', seasons: 'built-in' }, 'the display\'s preferences are not parts');
+  assert.deepEqual(r.from.display, { headline: 'built-in', clock: 'built-in', temperature: 'built-in', helmet_indoors: 'built-in', lightning: 'built-in', seasons: 'built-in', ...Object.fromEntries(SET.SEASON_IDS.map(id => ['season_' + id, 'built-in'])) }, 'the display\'s preferences are not parts');
   assert.deepEqual([r.masked, r.faults, lines], [[], [], []]);
   // the knight wears the world's outfit, in the coat set beside it
   assert.deepEqual(SET.knightLook(r), { build: 'kw.base/build.b', items: { main: 'kw.base/main.arming', off: 'kw.base/off.round', hair: 'kw.base/hair.short', helmet: 'kw.base/helm.open',
@@ -290,7 +290,7 @@ test('choosing a world saves it and clears every part chosen on the display, in 
   let told = 0; s.on(() => told++);
   assert.deepEqual(s.chooseWorld(NEON), ['look.tabard', 'look.monarch', 'look.devices', 'quiet.scenes', 'scenes.cpu_hot']);
   assert.equal(told, 1);
-  assert.deepEqual(JSON.parse(m.get(SET.KEY)), { v: 1, look: { world: NEON }, display: { clock: 12 }, quiet: { minutes: 5 }, scenes: {}, economy: {}, keep: {}, wishes: {} });
+  assert.deepEqual(JSON.parse(m.get(SET.KEY)), { v: 1, look: { world: NEON }, display: { clock: 12 }, quiet: { minutes: 5 }, scenes: {}, economy: {}, keep: {}, wishes: {}, dates: {} });
   const r = s.now();
   assert.deepEqual([r.world.id, r.world.from, r.values.look.tabard, r.values.display.clock, r.values.quiet.minutes], [NEON, 'saved', 'forest', 12, 5]);
   // the same again clears nothing; a world the page has not loaded is refused
@@ -309,7 +309,7 @@ test('with the shared settings, choosing a world sends the look, the quiet scene
   s.sending(secs => sent.push(secs));
   assert.deepEqual(s.chooseWorld('medieval'), ['look.skin', 'quiet.scenes']);
   assert.deepEqual(sent, [['look', 'quiet', 'scenes']]);
-  assert.deepEqual(plain(s.sections()), { look: { world: 'medieval' }, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {} });
+  assert.deepEqual(plain(s.sections()), { look: { world: 'medieval' }, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {}, dates: {} });
 });
 
 /* ---- The engine's scene for a condition ------------------------------------------------------- */

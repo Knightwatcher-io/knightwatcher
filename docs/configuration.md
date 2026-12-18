@@ -52,7 +52,8 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
    pack's defaults for the knight, monarch A with each monarch's own colours, the goblin, the fly,
    the medieval devices, words and overlay, all five quiet scenes, and each condition in its own
    scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on,
-   the seasons on, the temperature in Celsius and ten minutes for each quiet scene.
+   the seasons on and each of them but Pride Month, the temperature in Celsius and ten minutes for
+   each quiet scene.
 
 A value a level holds that the page does not know is ignored at that level, and the next one down
 is used. So is a long name, `"<pack>/<id>"`, of something the display has not loaded.
@@ -466,7 +467,7 @@ Weather and a real day and night, from Open-Meteo or the address url names: the 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. Set in config.toml alone, not on the admin page, since it decides whether the location is sent out. |
-| `latitude` | a number, from -90 to 90 | required | household | The location's latitude in degrees, north positive, such as 51.50. Rounded to two decimal places (about 1 km) before it is sent, and never sent, logged or kept with more. Set in config.toml alone, not on the admin page. |
+| `latitude` | a number, from -90 to 90 | required | household | The location's latitude in degrees, north positive, such as 51.50. Rounded to two decimal places (about 1 km) before it is sent, and never sent, logged or kept with more. South of the equator the seasons' blossom, midsummer and harvest take the southern dates, whether this source is on or off. Set in config.toml alone, not on the admin page. |
 | `longitude` | a number, from -180 to 180 | required | household | The location's longitude in degrees, east positive, such as -0.12. Rounded to two decimal places as latitude is. Set in config.toml alone, not on the admin page. |
 | `every_s` | a whole number of seconds, at least 600 | `900` | household | How often the source is read, each time plus an offset of up to three minutes drawn afresh, so that installs started together drift apart. Set in config.toml alone. |
 | `url` | an http:// or https:// address, with no query | `"https://api.open-meteo.com"` | household | Where the weather is asked for, and the only place the location goes: Open-Meteo's free API by default, which is for non-commercial use. A business sets Open-Meteo's paid API, https://customer-api.open-meteo.com, with its key in .env as KW_WEATHER_API_KEY, or a copy of Open-Meteo it runs itself. A path is kept and a trailing / dropped. Set in config.toml alone, not on the admin page, since it decides where the location and the key are sent. |
@@ -731,7 +732,18 @@ How every display shows the words. A choice made on a wall's settings screen or 
 | `temperature` | `"celsius"` or `"fahrenheit"` | none; the page's own is `"celsius"` | display | Whether the temperature by the clock is in degrees Celsius or Fahrenheit. It converts the weather's temperature alone; the household's own readings are shown as their sources give them. |
 | `helmet_indoors` | `true` or `false` | none; the page's own is `false` | display | Whether the helmet stays on in the house and the smithy. |
 | `lightning` | `true` or `false` | none; the page's own is `true` | display | Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true. |
-| `seasons` | `true` or `false` | none; the page's own is `true` | display | Whether the world's seasonal decorations show in their season, Midwinter's holly and candles from 1 December to 1 January. |
+| `seasons` | `true` or `false` | none; the page's own is `true` | display | Whether the world's seasonal decorations show at all. Each season and holiday also has a switch of its own. |
+| `season_valentine` | `true` or `false` | none; the page's own is `true` | display | Whether Valentine's Day's hearts and roses show, 10 to 14 February. |
+| `season_stpatrick` | `true` or `false` | none; the page's own is `true` | display | Whether St Patrick's Day's shamrocks and bunting show, 13 to 17 March. |
+| `season_blossom` | `true` or `false` | none; the page's own is `true` | display | Whether the spring blossom shows, in April, or October south of the equator. |
+| `season_pride` | `true` or `false` | none; the page's own is `false` | display | Whether Pride Month's rainbow banners and bunting show through June. |
+| `season_solstice` | `true` or `false` | none; the page's own is `true` | display | Whether midsummer's straw sun and flowers show, 18 to 24 June, or 18 to 24 December south of the equator. |
+| `season_harvest` | `true` or `false` | none; the page's own is `true` | display | Whether the harvest's wheat, apples and corn dolly show, 20 September to 19 October, or 20 March to 19 April south of the equator. |
+| `season_halloween` | `true` or `false` | none; the page's own is `true` | display | Whether Halloween's pumpkins, ghost and bats show, 24 to 31 October. |
+| `season_bonfire` | `true` or `false` | none; the page's own is `true` | display | Whether Bonfire Night's Catherine wheel and brazier show, 1 to 5 November. |
+| `season_midwinter` | `true` or `false` | none; the page's own is `true` | display | Whether Midwinter's holly and candles show, 1 December to 1 January. |
+| `season_anniversary` | `true` or `false` | none; the page's own is `true` | display | Whether a raspberry pie and bunting show on the anniversary of the day the knight first went on watch. |
+| `season_household` | `true` or `false` | none; the page's own is `true` | display | Whether bunting and a cake show on the household's own dates, which are set on a wall's Seasons page. |
 
 ### [quiet]
 
@@ -951,8 +963,18 @@ not chosen for itself: a storm is then dark rain and cloud with no flash. Each w
 its settings screen's Display page ([display.md](./display.md#the-settings-screen)).
 
 **The seasons.** `seasons` in `[display]` turns the world's seasonal decorations off for every display
-that has not chosen for itself. It is on unless set. Each wall may choose on its settings screen's
-Display page.
+that has not chosen for itself, and each season and holiday has a switch of its own beside it,
+`season_halloween` and the rest. All are on unless set but `season_pride`. With `seasons` off none
+shows, whatever its own switch says; with it on, a season switched off gives way to the next that is
+on that day. Each wall may choose on its settings screen's Seasons page, and the admin page has every
+switch under Household display.
+
+**The household's own dates.** Birthdays and the like, and the day the knight first went on watch, are
+set on a wall's Seasons page and nowhere else: they have no table in `config.toml`, and the admin page
+does not show them. The bundled server keeps them with the shared settings, in `settings.json`, so
+anyone who can open the display can read every name and date
+([display.md](./display.md#the-shared-settings)). `season_household` and `season_anniversary` switch
+off what they put up.
 
 **The temperature.** Each wall shows the temperature under its clock, as a whole number of degrees
 with no letter: `7°` while all is quiet, and `7° · RAIN 18:00` beside a headline that is not a

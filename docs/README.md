@@ -13,7 +13,7 @@ The words these pages use most, as [Design](design.md#terms) defines them:
 | Provider | A TOML file that says how to read one service: the requests to make, the login, and where in the replies each value is ([Providers](providers.md)). |
 | Device | A machine you list to watch, such as a NAS or a camera. It stands in the scene as a medieval thing and breaks when it goes down. |
 | Pack | A JSON file that carries the knight's gear or a world's parts as data. |
-| Season | A set of decorations a world lends the household for a few days a year, such as the medieval world's Midwinter, from 1 December to 1 January. The collector says which is on and the world's pack says what goes up. |
+| Season | A set of decorations a world lends the household for a few days a year, such as the medieval world's Midwinter, from 1 December to 1 January. The collector says which is on, the world's pack says what goes up, and the household switches each on or off and adds dates of its own. |
 | World | The knight's surroundings as one set: the scenes, the cast, the drawings of the devices, the words and the overlay, carried in a world pack. The medieval world ships with the page. |
 
 For people running it:
@@ -21,7 +21,7 @@ For people running it:
 - [Installing](install.md): what you need, the quick start step by step, the image, where the files are and folders on the host instead, upgrading from 0.3.0, the internet and DNS checks, turning on sources with a Docker API proxy, the admin page and the usage counts
 - [Configuration](configuration.md): how settings work, `config.toml`, `.env`, the weather, and a reference of every setting
 - [Providers](providers.md): the provider files the services are read through, the path syntax, `--probe`, the safety rules, and provider files of your own
-- [The display](display.md): a display on the wall and keeping its screen on, the modes (the temperature and rain on the way among them), the demo's sky and readings, the settings and worlds, the settings screen (the Realm entry's Decorate, Shop, Bestiary and Economy tabs among them, and the seasons switch on the Display page) and its status page, the address's hooks, the admin page and deploying
+- [The display](display.md): a display on the wall and keeping its screen on, the modes (the temperature and rain on the way among them), the demo's sky and readings, the settings and worlds, the settings screen (the Realm entry's Decorate, Shop, Bestiary and Economy tabs among them, and the Seasons page, with a switch for each and the household's own dates) and its status page, the address's hooks, the admin page and deploying
 - [The server](server.md): what it serves, the settings API and store, the admin page, its security, and a reverse proxy in front
 - [Security](security.md): what never enters this repository, and the collector's and the server's privileges
 - [Usage counts](telemetry.md): every field of the heartbeat the collector sends, and what the project keeps

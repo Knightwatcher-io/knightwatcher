@@ -382,7 +382,7 @@
     sources: 'What the collector reads. Each source is on or off, with its address, its pace and its own options. Credentials are never typed here: each source that needs one says whether .env holds it.',
     devices: 'Machines on the network to watch, each checked at its own pace and drawn as a prop in the scene. The first Pi, the first three cameras and the first three others are drawn, in this order.',
     look: 'The world, the knight, the monarch at court and the cast, for every display, from every world whose pack is loaded. These are the same settings as each wall\'s settings screen: a change here shows on every wall within about five seconds, and a choice made on a wall shows here as Set here.',
-    display: 'How every display shows the words. The same settings as each wall\'s settings screen.',
+    display: 'How every display shows the words, and which seasons and holidays it keeps. The same settings as each wall\'s settings screen, where the household\'s own dates are set too.',
     quiet: 'The scenes that take turns while all is quiet, for every display. The same settings as each wall\'s settings screen.',
     scenes: 'Where the knight acts out the conditions that more than one scene can play. The same settings as each wall\'s settings screen.',
     realm: 'The knight\'s purse and shop. The knight earns crowns by keeping watch and buys from the wish list; the owner buys from a wall. The two switches are the collector\'s, set in config.toml or here and never on a wall. The rates are shared settings, saved for the whole household as the household look is, and the collector earns at them from its next poll.',
@@ -872,6 +872,8 @@
     c.appendChild(row(D + 'lightning', sw(lt, () => apply({ [D + 'lightning']: !lt }, { ctx: D + 'lightning', say: 'Lightning flash: ' + (lt ? 'off' : 'on') }), 'Lightning flash')));
     const se = val(D + 'seasons');
     c.appendChild(row(D + 'seasons', sw(se, () => apply({ [D + 'seasons']: !se }, { ctx: D + 'seasons', say: 'Seasons: ' + (se ? 'off' : 'on') }), 'Seasons')));
+    // each season and holiday, in the order of the year; the household's dates themselves are a wall's to set
+    for (const s of TABLES.display.settings.filter(x => x.key.startsWith('season_'))) c.appendChild(row(D + s.key));
     m.appendChild(c);
   }
   function pageQuiet(m) {
@@ -1044,7 +1046,7 @@
       }
       m.appendChild(c);
     }
-    const back = card('Put everything back', null, 'Clears everything set on this page, and the household look, display, quiet scenes, scenes and the realm\'s rates chosen here or on any wall\'s settings screen, so that config.toml and the defaults rule again. The decorations placed and the wish list stay, and so does the realm file. Download config.toml first to keep them.');
+    const back = card('Put everything back', null, 'Clears everything set on this page, and the household look, display, quiet scenes, scenes and the realm\'s rates chosen here or on any wall\'s settings screen, so that config.toml and the defaults rule again. The decorations placed, the wish list and the household\'s own dates stay, and so does the realm file. Download config.toml first to keep them.');
     const bx = el('div', 'backrow');
     if (refusedHere('reset')) bx.appendChild(msgBox());
     bx.appendChild(btn('btn danger', 'Put everything back to config.toml', () => { st.resetAsk = true; render(); }));

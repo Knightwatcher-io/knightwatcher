@@ -54,6 +54,10 @@ const saved = obj => JSON.stringify(Object.assign({ v: 1 }, obj));
 const HOMES = { attack: 'battlement', wan_down: 'battlement', container_unhealthy: 'house', disk_full: 'cellar', backup_overdue: 'house', pi_silent: 'house',
   cpu_hot: 'yard', ssh_session: 'court', updating: 'smithy', night: 'house' };
 
+/* The page's own switch for each season and holiday, in the order of the year: all on but Pride Month. */
+const SWITCHES = { season_valentine: true, season_stpatrick: true, season_blossom: true, season_pride: false, season_solstice: true, season_harvest: true, season_halloween: true,
+  season_bonfire: true, season_midwinter: true, season_anniversary: true, season_household: true };
+
 /* ---- The levels ------------------------------------------------------------------------------- */
 
 test('with nothing set, every value is the page\'s own and the knight\'s look is empty, so the knight is as before', () => {
@@ -63,7 +67,7 @@ test('with nothing set, every value is the page\'s own and the knight\'s look is
     look: { world: 'medieval', build: 'a', weapon: 'greatsword', skin: 'warm', hair: 'brown', hair_style: 'short', tabard: 'blue', plume: 'red',
       shield: 'heater', helmet: 'open', plume_style: 'crest', body: 'tabard', shoulders: 'plate', arms: 'plate', hands: 'plate', legs: 'plate', feet: 'leather', back: 'none',
       monarch: 'a', monarch_skin: 'warm', monarch_hair: null, monarch_robe: null, pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} },
-    display: { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true, seasons: true },
+    display: { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true, seasons: true, ...SWITCHES },
     quiet: { scenes: ['battlement', 'camp', 'house', 'yard', 'smithy'], minutes: 10 },
     scenes: { attack: 'battlement', disk_full: 'cellar', backup_overdue: 'house', pi_silent: 'house', cpu_hot: 'yard' },
     economy: { preset: 'normal', wage: 12, work_times: 2, sleep_times: 0.5, device_wage: 1, goblin_bounty: 2, crate_bounty: 5, flies_bounty: 5, backup_bounty: 20,
@@ -221,7 +225,7 @@ test('a choice is saved under one key as version 1 with the contract\'s names, a
   assert.equal(a.s.choose('display', 'clock', 12), true);
   assert.equal(a.s.choose('quiet', 'scenes', ['house', 'battlement']), true);
   assert.equal(told, 3);
-  assert.deepEqual(JSON.parse(st.m.get('knightwatcher.settings')), { v: 1, look: { skin: 'deep' }, display: { clock: 12 }, quiet: { scenes: ['house', 'battlement'] }, scenes: {}, economy: {}, keep: {}, wishes: {} });
+  assert.deepEqual(JSON.parse(st.m.get('knightwatcher.settings')), { v: 1, look: { skin: 'deep' }, display: { clock: 12 }, quiet: { scenes: ['house', 'battlement'] }, scenes: {}, economy: {}, keep: {}, wishes: {}, dates: {} });
   const b = store({ storage: st });
   assert.deepEqual([b.s.now().values.look.skin, b.s.now().from.look.skin], ['deep', 'saved']);
   assert.equal(b.s.now().values.display.clock, 12);
@@ -303,9 +307,9 @@ test('the reset of a section clears only that section\'s saved choices, which th
   assert.equal(r.values.quiet.minutes, 60);
   assert.equal(told, 1);
   assert.equal(s.own('look'), false);
-  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: { clock: 12 }, quiet: { minutes: 60 }, scenes: {}, economy: {}, keep: {}, wishes: {} });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: { clock: 12 }, quiet: { minutes: 60 }, scenes: {}, economy: {}, keep: {}, wishes: {}, dates: {} });
   s.reset('display'); s.reset('quiet');
-  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {} });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {}, dates: {} });
   assert.equal(told, 3);
 });
 
@@ -388,7 +392,7 @@ test('the state file\'s defaults reach the store through KW.state.map, with its 
     monarch: 'b', monarch_skin: 'brown', monarch_hair: 'silver', monarch_robe: 'teal', pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} });
   for (const k of ['shield', 'helmet', 'plume_style', 'body', 'shoulders', 'arms', 'hands', 'legs', 'feet', 'back']) assert.equal(r.from.look[k], 'built-in', k);
   assert.deepEqual([r.values.scenes.cpu_hot, r.from.scenes.cpu_hot, r.values.scenes.pi_silent, r.from.scenes.pi_silent], ['camp', 'defaults', 'battlement', 'defaults']);
-  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, temperature: 'celsius', helmet_indoors: true, lightning: true, seasons: true });
+  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, temperature: 'celsius', helmet_indoors: true, lightning: true, seasons: true, ...SWITCHES });
   assert.deepEqual(r.values.quiet, { scenes: ['battlement', 'yard'], minutes: 15 });
   assert.deepEqual(SET.knightLook(r), { build: 'kw.base/build.a', items: { main: 'kw.base/main.arming', off: 'kw.base/off.heater', hair: 'kw.base/hair.curls' },
     swatches: { skin: 'kw.base/deep', hair: 'kw.base/black', tabard: 'kw.base/sable', plume: 'kw.base/gold' } });
@@ -573,7 +577,7 @@ test('a choice of scene is saved under scenes, read back, and reset; a text save
   const st = storage(), a = store({ storage: st });
   assert.equal(a.s.choose('scenes', 'cpu_hot', 'camp'), true);
   assert.equal(a.s.choose('scenes', 'pi_silent', 'battlement'), true);
-  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: { cpu_hot: 'camp', pi_silent: 'battlement' }, economy: {}, keep: {}, wishes: {} });
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)), { v: 1, look: {}, display: {}, quiet: {}, scenes: { cpu_hot: 'camp', pi_silent: 'battlement' }, economy: {}, keep: {}, wishes: {}, dates: {} });
   const b = store({ storage: st });
   assert.deepEqual([b.s.now().values.scenes.cpu_hot, b.s.now().from.scenes.cpu_hot], ['camp', 'saved']);
   assert.ok(b.s.own('scenes'));
@@ -588,7 +592,7 @@ test('a choice of scene is saved under scenes, read back, and reset; a text save
   assert.ok(Object.values(r.from.scenes).every(f => f === 'built-in'));
   assert.deepEqual(old.lines, []);
   assert.equal(old.s.choose('scenes', 'attack', 'yard'), true);
-  assert.deepEqual(JSON.parse(old.st.m.get(SET.KEY)), { v: 1, look: { skin: 'deep', monarch: 'c' }, display: { clock: 12 }, quiet: { minutes: 30 }, scenes: { attack: 'yard' }, economy: {}, keep: {}, wishes: {} });
+  assert.deepEqual(JSON.parse(old.st.m.get(SET.KEY)), { v: 1, look: { skin: 'deep', monarch: 'c' }, display: { clock: 12 }, quiet: { minutes: 30 }, scenes: { attack: 'yard' }, economy: {}, keep: {}, wishes: {}, dates: {} });
 });
 
 /* ---- The engine, the court and the knight in a sandbox ------------------------------------------ */
@@ -1110,7 +1114,7 @@ test('the temperature\'s unit comes from each level in turn: tu= in the address,
   assert.match(text, /choose\('display', 'temperature'\), hookNote\(r, 'display', 'temperature'\)/);
   assert.ok(text.indexOf("row('clock', 'Clock'") < text.indexOf("row('temperature', 'Temperature'") && text.indexOf("row('temperature', 'Temperature'") < text.indexOf("row('helmet_indoors'"));
   assert.match(text, /reset\('display', \{[^}]*displayWords\(/);
-  const own = { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true, seasons: true };
+  const own = { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true, seasons: true, ...SWITCHES };
   assert.equal(SET.displayWords(own), 'a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on and the temperature in Celsius');
   assert.equal(SET.displayWords(Object.assign({}, own, { headline: 'large', clock: 12, temperature: 'fahrenheit', helmet_indoors: true, lightning: false, seasons: false })),
     'a large headline, a 12-hour clock, the helmet on indoors, the lightning flash off, the seasons off and the temperature in Fahrenheit');
@@ -1222,7 +1226,7 @@ test('the keep is cleaned by the server\'s rules, entry by entry, each thing lef
   assert.equal(Object.keys(clean({ medieval: { placed: { camp: many(17, i => ['p' + i, D('d' + i)]) } } }).medieval.placed.camp).length, 16);
   assert.equal(clean({ medieval: { away: Array.from({ length: 129 }, (_, i) => D('d' + i)) } }).medieval.away.length, 128);
   assert.deepEqual(SET.KEEP, { worlds: 16, scenes: 32, places: 16, away: 128 });
-  assert.deepEqual(SET.SECTIONS, ['look', 'display', 'quiet', 'scenes', 'economy', 'keep', 'wishes']);
+  assert.deepEqual(SET.SECTIONS, ['look', 'display', 'quiet', 'scenes', 'economy', 'keep', 'wishes', 'dates']);
   assert.deepEqual(SET.LEVEL_SECTIONS, ['look', 'display', 'quiet', 'scenes', 'economy']);
 });
 
@@ -1600,7 +1604,7 @@ test('the status page left open as the signal is lost stops showing the conditio
    browser: the rail's height, and the scene's picture as the page draws it, at the scale
    min(W / 960, H / 600) of the room above the bar, under the row of the realm's tabs. */
 const SIZES = [
-  { size: '960 by 600', small: true, rail: 467, scene: [442, 276] },
+  { size: '960 by 600', small: true, low: true, rail: 493, scene: [485, 303] },
   { size: '1480 by 924, the tablet', small: false, rail: 748, scene: [834, 521] },
   { size: '1920 by 1080', small: false, rail: 904, scene: [1084, 677] },
   { size: '800 by 1280, a tablet upright', small: true, rail: 1147, scene: [563, 351] }
@@ -1656,22 +1660,30 @@ test('on a phone on its side the preview scrolls with the options, first of them
   }
 });
 
-test('the Decorate page at the four sizes: the rail\'s nine entries fit it, no button reaches under the footer, every place\'s touch area is at least 48 by 48 about its box, and the tray\'s page fits', () => {
-  // the rail: nine entries, Decorate second after World, spaced as settings.css spaces them
+test('the Decorate page at the four sizes: the rail\'s ten entries fit it, no button reaches under the footer, every place\'s touch area is at least 48 by 48 about its box, and the tray\'s page fits', () => {
+  // the rail: ten entries, Decorate second after World and Seasons after Display, spaced as settings.css spaces them
   const src = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), css = fs.readFileSync(path.join(WEB, 'css/settings.css'), 'utf8');
   const pages = [...src.match(/const PAGES = \{([\s\S]*?)\n {4}\};/)[1].matchAll(/^ {6}([a-z]+): \{/gm)].map(m => m[1]);
   assert.deepEqual(pages.slice(0, 3), ['world', 'decorate', 'knight']);
-  assert.equal(pages.length, 9);
+  assert.equal(pages.length, 10);
+  assert.equal(pages[pages.indexOf('display') + 1], 'seasons');
   const px = (re, text) => +(text.match(re) || [])[1];
   const small = css.slice(css.indexOf('@media (max-width: 1200px), (max-height: 760px)'));
   const full = { button: px(/\.kws-rail button \{[^}]*min-height: (\d+)px/, css), gap: px(/\.kws-rail \{[^}]*gap: (\d+)px/, css), pad: 2 * px(/--gap: (\d+)px/, css) };
   const sm = { button: px(/\.kws-rail button \{[^}]*min-height: (\d+)px/, small), gap: px(/\.kws-rail \{[^}]*gap: (\d+)px/, small),
     pad: px(/\.kws-rail \{[^}]*padding-top: (\d+)px/, small) + px(/\.kws-rail \{[^}]*padding-bottom: (\d+)px/, small) };
-  assert.deepEqual([full, sm], [{ button: 56, gap: 6, pad: 32 }, { button: 48, gap: 2, pad: 12 }]);
+  // a window no taller than 650, which the small window's entries would not fit, spaces them closer still, and
+  // a full-size one lower than 800 has them 52 tall
+  const of = q => css.slice(css.indexOf('@media ' + q + ' {'), css.indexOf('\n}\n', css.indexOf('@media ' + q + ' {'))), low = of('(max-height: 650px)');
+  const lo = { button: sm.button, gap: px(/\.kws-rail \{[^}]*gap: (\d+)px/, low), pad: px(/\.kws-rail \{[^}]*padding-top: (\d+)px/, low) + px(/\.kws-rail \{[^}]*padding-bottom: (\d+)px/, low) };
+  const mid = { ...full, button: px(/\.kws-rail button \{[^}]*min-height: (\d+)px/, of('(max-height: 794px)')) };
+  assert.deepEqual([full, mid, sm, lo], [{ button: 56, gap: 3, pad: 32 }, { button: 52, gap: 3, pad: 32 }, { button: 48, gap: 2, pad: 12 }, { button: 48, gap: 1, pad: 4 }]);
   const stack = r => pages.length * r.button + (pages.length - 1) * r.gap + r.pad;
-  assert.deepEqual([stack(full), stack(sm)], [584, 460]);
-  // the 1280 by 800 of the settings shot has 624 for the rail
-  for (const z of SIZES.concat({ size: '1280 by 800', small: false, rail: 624 })) assert.ok(stack(z.small ? sm : full) <= z.rail, z.size);
+  assert.deepEqual([full, mid, sm, lo].map(stack), [619, 579, 510, 493]);
+  // the 1280 by 800 of the settings shot has 624 for the rail, and the lowest window of each layout what is
+  // left of it under the frame, the head and the foot: 176 pixels in full, 133 in the small window's
+  for (const z of SIZES.concat({ size: '1280 by 800', small: false, rail: 624 })) assert.ok(stack(z.low ? lo : z.small ? sm : full) <= z.rail, z.size);
+  assert.ok(stack(full) <= 795 - 176 && stack(mid) <= 761 - 176 && stack(sm) <= 651 - 133);
 
   // the bar: its left column, the scene's name on two lines with the count under it between the
   // arrows and the two resets below, is no taller than the bar, which the page ends with, so every
@@ -1794,10 +1806,9 @@ test('the season\'s words: each season by the page\'s own name, its end as the p
   // in a place of the season's own nothing of the household's can go
   assert.equal(L.tap(lent, false), 'Here for Midwinter until 1 January.');
   assert.equal(L.status(lent), 'Midwinter, from 20 December to 1 January.');
-  // a season with no dates and nothing named of what it puts up, as the address's sn= gives Halloween
+  // a season with no dates, as the address's sn= gave Halloween before the page knew its days
   const bare = { season: 'halloween', from: null, to: null, placed: {} };
-  assert.deepEqual([L.here(bare), L.tap(bare, true), L.status(bare)], ['Here for Halloween', 'Here for Halloween. Put something of yours here and it takes its place.', 'Halloween.']);
-  assert.equal(L.status({ season: 'anniversary', from: '2027-03-14', to: '2027-03-14' }), 'The anniversary, from 14 March to 14 March.');
+  assert.deepEqual([L.here(bare), L.tap(bare, true), L.status(bare)], ['Here for Halloween: pumpkins, a ghost and bats', 'Here for Halloween. Put something of yours here and it takes its place.', 'Halloween.']);
   // a placement of the season's left out says whose it is; the keep's own as before
   assert.deepEqual(SCREEN.keepLines([{ scene: 'camp', place: 'season1', decoration: D('season.arch'), reason: 'it does not fit the place', by: 'season' },
     { scene: 'camp', place: 'decor1', decoration: D('horn'), reason: 'under owner', by: 'knight' }], {}, lent),
@@ -1998,7 +2009,7 @@ test('a world chosen shows UNDO beside the line of what it cleared, which puts b
   tap(cards[1]); m.store.choose('quiet', 'minutes', 45); assert.ok(undo(), 'a preference does not');
   m.screen.open('world'); assert.deepEqual([line(), undo()], ['', null], 'opening the screen ends it');
   // the server's answers: a refused write is back as it was, and another display's choice stands
-  const server = look => m.store.shared({ look, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {} });
+  const server = look => m.store.shared({ look, display: {}, quiet: {}, scenes: {}, economy: {}, keep: {}, wishes: {}, dates: {} });
   for (const now of [TABARD, { world: 'medieval' }, { world: HALL, tabard: 'teal' }]) {
     server(TABARD); tap(cards[1]);
     assert.match(line(), /^Hall chosen for every display: .*UNDO$/);
@@ -2010,7 +2021,7 @@ test('a world chosen shows UNDO beside the line of what it cleared, which puts b
 
 test('a world chosen takes away the UNDO of each page\'s reset that would put parts back over it, and leaves the others', () => {
   const was = { look: Object.assign({ monarch: 'b', pet_coat: 'ginger' }, TABARD), quiet: { scenes: ['camp'], minutes: 30 }, scenes: { disk_full: 'yard' }, display: { clock: 12 }, economy: { wage: 20 } }, HALL = 'kw.acme/hall';
-  const pages = { knight: 'reset|look|knight', monarch: 'reset|look|monarch', pet: 'reset|look|pet', quiet: 'reset|quiet', scenes: 'reset|scenes', display: 'reset|display', economy: 'reset|economy' };
+  const pages = { knight: 'reset|look|knight', monarch: 'reset|look|monarch', pet: 'reset|look|pet', quiet: 'reset|quiet', scenes: 'reset|scenes', display: 'reset|display|display', economy: 'reset|economy' };
   const go = (m, page) => { m.rail.children.find(b => b.dataset.page === (page === 'economy' ? 'decorate' : page)).click(); if (page === 'economy') m.press('rt|economy'); };
   const stands = (m, page) => { go(m, page); return !!m.focus('undo|' + pages[page]); };
   const made = saved => withHall(mounted({ now: ON, saved: saved || was }));

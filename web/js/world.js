@@ -2430,10 +2430,11 @@
      decorations by scene and place, as keep.layout is written, one decoration in as many places as it
      names. The page lays those of KW.pack.SEASONS alone, whatever else the preset gives. Which season is
      on is the collector's, or the demo's clock's (docs/state.md, seasons); main.js chooses the first on
-     that the world in use lays out, or none while the seasons setting is off, and gives it here. useKeep
-     then lays it last, in each place still empty. season is the one in use, { id, from, to }, id null
-     for none. */
-  let season = { id: null, from: null, to: null };
+     whose own switch is on and that the world in use lays out, or none while the seasons setting is off,
+     and gives it here. useKeep then lays it last, in each place still empty. season is the one in use,
+     { id, from, to, name }, id null for none and name the household's own for a date of its own. */
+  const NO_SEASON = { id: null, from: null, to: null, name: null };
+  let season = NO_SEASON;
   /* The seasons of KW.pack.SEASONS the world world ('medieval' or a preset's long name) lays out, by
      id, in that order: none for a world whose preset gives none, or of a pack before 1.10. */
   function seasonsOf(world) {
@@ -2441,11 +2442,13 @@
     return v ? KW.pack.SEASONS.filter(id => has(v, id) && isObj(v[id]) && isObj(v[id].layout)) : [];
   }
   /* Puts in use the season id, one of KW.pack.SEASONS or null for none, with its first and last day,
-     from and to, as YYYY-MM-DD or null, which the Decorate page's words name. Returns whether it
+     from and to, as YYYY-MM-DD or null, which the Decorate page's words name, and name, what the
+     household calls a date of its own, kept for the season household alone. Returns whether it
      changed; useKeep lays it out. */
-  function useSeason(id, from, to) {
-    const day = v => (typeof v === 'string' ? v : null), next = typeof id === 'string' && KW.pack.SEASONS.includes(id) ? { id, from: day(from), to: day(to) } : { id: null, from: null, to: null };
-    const changed = next.id !== season.id || next.from !== season.from || next.to !== season.to;
+  function useSeason(id, from, to, name) {
+    const text = v => (typeof v === 'string' && v ? v : null);
+    const next = typeof id === 'string' && KW.pack.SEASONS.includes(id) ? { id, from: text(from), to: text(to), name: id === 'household' ? text(name) : null } : NO_SEASON;
+    const changed = Object.keys(NO_SEASON).some(k => next[k] !== season[k]);
     season = next;
     return changed;
   }
@@ -2475,8 +2478,8 @@
      taken already is passed over, as the default's are, and a placement left out for another reason
      goes into ignored with by: 'season'. Nothing of a season is owned: a lent decoration (format 1.10) is
      never the owner's or the knight's to place and never in the stores. KW.world.keep gives what the
-     season placed in lent: { season, from, to, placed: { <scene>: { <place>: <long name> } } }, which
-     is left out while no season is in use or the world lays out none; placed holds it as well.
+     season placed in lent: { season, from, to, placed: { <scene>: { <place>: <long name> } } }, with
+     name for a date of the household's that has one, which is left out while no season is in use or the world lays out none; placed holds it as well.
      Returns whether what is drawn changed: each scene's key says so to the engine, which paints its
      backdrop again. */
   function useKeep(world, entry, only, realmNow) {
@@ -2584,7 +2587,7 @@
     const trophies = { scene: wall ? wall.scene : null, hung: onWall, stores: won.filter(m => m.long && !upAs.has(m.id)).map(m => m.long).reverse() };
     api.keep = { world: w.world, free, placed, knight, stores, ignored, trophies };
     // with no season laid the keep is as it was before the seasons
-    if (isObj(lay)) api.keep.lent = { season: season.id, from: season.from, to: season.to, placed: lent };
+    if (isObj(lay)) api.keep.lent = Object.assign({ season: season.id, from: season.from, to: season.to }, season.name ? { name: season.name } : {}, { placed: lent });
     return changed;
   }
   /* The long name of every decoration for sale (format 1.7) in the packs the page has loaded, the

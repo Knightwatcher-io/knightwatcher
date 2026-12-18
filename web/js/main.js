@@ -38,7 +38,7 @@
      devices: kinds separated by commas, each followed by - for down or ! for down and alerting; dv
      is the list in the contract's shape, or null without the hook. set= opens the settings screen
      at load on a page (world, decorate, shop, bestiary, economy, wall for the trophy wall, knight,
-     monarch, pet for the cast, display, quiet, scenes, status), or shows the hold's cue (hold). */
+     monarch, pet for the cast, display, seasons, quiet, scenes, status), or shows the hold's cue (hold). */
   const tHook = hv('t') == null ? NaN : +hv('t');
   const dvHook = (H0.match(/[#&]dv=([^&]*)/) || [])[1];
   KW.hooks = { hv, frozen: Number.isFinite(tHook), t: Number.isFinite(tHook) ? tHook : 0, kx: hv('kx'), pt: hv('pt'),
@@ -108,13 +108,24 @@
      set, wo= the words and ov= the overlay (medieval), or a loaded world's by its long name; hs= the
      headline size (s, m, l), h= the helmet (on, or auto and off for the helmet off indoors; off
      also takes it off outdoors), ck= the clock (12 or 24), tu= the temperature's unit (c or f) and
-     lt= the lightning flash (on or off), se= the seasons (on or off);
+     lt= the lightning flash (on or off), se= the seasons (on or off)
+     and oc=<season>:<on or off>, separated by commas, the switch of each season named;
      and sc=<condition>:<scene>,
      separated by commas, the scene each condition plays in. A value a level does not know is ignored, with a line in the console. */
+  /* The seasons the page knows, by id (KW.pack.SEASONS). */
+  const SEASONS = KW.pack && KW.pack.SEASONS ? KW.pack.SEASONS : [];
   // The helmet and the headline size are read from S each time, since the review bar may set
   // them as the address does.
+  /* oc='s switches, read once, as the settings name them: season_<id>. An item that names no season, or
+     neither on nor off, is ignored, with a line. */
+  const ocIs = {};
+  for (const item of (rawHook('oc') || '').split(',').filter(Boolean)) {
+    const [id, v, more] = item.split(':');
+    if (!SEASONS.includes(id) || (v !== 'on' && v !== 'off') || more !== undefined) { console.warn('knightwatcher: oc=' + item + ' is ignored: it is not <season>:<on or off>'); continue; }
+    ocIs['season_' + id] = v === 'on';
+  }
   const HOOK = { look: {}, quiet: {}, scenes: {}, get display() {
-    const d = {};
+    const d = Object.assign({}, ocIs);
     if (hv('ck') !== undefined) d.clock = { 12: 12, 24: 24 }[hv('ck')] || hv('ck');
     if (hv('tu') !== undefined) d.temperature = { c: 'celsius', f: 'fahrenheit' }[hv('tu')] || hv('tu');
     if (hv('lt') !== undefined) d.lightning = hv('lt') === 'on' ? true : hv('lt') === 'off' ? false : hv('lt');
@@ -231,27 +242,38 @@
   /* The season: which is on comes from the state file in live mode (KW.state.map's seasons) and from
      the page's own date in the demo (KW.demo.seasons), and none while the page waits. The address's
      sn=<season> puts that season on in its place, in every mode, with the dates of the one about
-     the page's date (KW.state.seasonAbout), and sn=none puts none on; another value is ignored, with
-     a line. The world in use lays the first season on that its preset lays out, and none while the
-     seasons setting (display.seasons, se=) is off (KW.world.useSeason, before useKeep). The season
+     the page's date (KW.state.seasonAbout), the anniversary and a date of the household's being the
+     page's date itself, and sn=none puts none on; another value is ignored, with a line. The world in
+     use lays the first season on whose own switch is on (display.season_<id>, oc=) and that its preset
+     lays out, so that one switched off gives way to the next, and none while the seasons setting
+     (display.seasons, se=) is off, sn='s among them (KW.world.useSeason, before useKeep). The season
      is taken up by settle() alone, from the next state file or within a second of the page's
      midnight in the demo, and never by E.invalidate(), which would forget the backdrop the sky
      library keeps on screen while the new one is painted. */
-  const snHook = rawHook('sn'), SEASONS = KW.pack && KW.pack.SEASONS ? KW.pack.SEASONS : [];
+  const snHook = rawHook('sn');
   const snIs = snHook === undefined || snHook === 'none' || SEASONS.includes(snHook) ? snHook : undefined;
   if (snHook !== undefined && snIs === undefined) console.warn('knightwatcher: sn=' + snHook + ' is ignored: it is not a season or none');
-  /* The seasons on now, each { id, from, to }, the first the one to show. */
+  /* The seasons on now, each { id, from, to }, with name, the household's own, on a date of its own; the
+     first the one to show. */
   function seasonsNow() {
     if (snIs === 'none') return [];
-    if (snIs !== undefined) return [ST.seasonAbout(snIs, pageDay())];
+    if (snIs !== undefined) {
+      const e = ST.seasonAbout(snIs, pageDay());
+      // the two no calendar holds: today, whatever day that is
+      if (e && e.from === null && (snIs === 'household' || snIs === 'anniversary')) {
+        const c = new Date(pageDay()), day = c.getFullYear() + '-' + String(c.getMonth() + 1).padStart(2, '0') + '-' + String(c.getDate()).padStart(2, '0');
+        return [{ id: e.id, from: day, to: day }];
+      }
+      return [e];
+    }
     const list = mode === 'live' && lastGood ? lastGood.seasons : mode === 'demo' ? Demo.seasons(pageDay()) : [];
     return Array.isArray(list) ? list : [];
   }
-  /* The season the world world lays now with the display settings d, { id, from, to }, or null. */
+  /* The season the world world lays now with the display settings d, an entry of seasonsNow(), or null. */
   function seasonFor(world, d) {
     if (!KW.world || !KW.world.seasonsOf || d.seasons === false) return null;
     const ids = KW.world.seasonsOf(world);
-    return (Array.isArray(ids) && seasonsNow().find(e => e && ids.includes(e.id))) || null;
+    return (Array.isArray(ids) && seasonsNow().find(e => e && d['season_' + e.id] !== false && ids.includes(e.id))) || null;
   }
   /* Lays the season again when the one due is not the one laid: true when it did. */
   let seasonKey = 'null';
@@ -298,7 +320,7 @@
         // the season, laid last by useKeep
         const sn = seasonFor(world, d);
         seasonKey = JSON.stringify(sn);
-        if (KW.world.useSeason) KW.world.useSeason(sn ? sn.id : null, sn ? sn.from : null, sn ? sn.to : null);
+        if (KW.world.useSeason) KW.world.useSeason(sn ? sn.id : null, sn ? sn.from : null, sn ? sn.to : null, (sn && sn.name) || null);
         realmSync(world);
         KW.world.useKeep(world, dcItems ? dcEntry(world) : saved, !!dcItems, realmNow(world));
       }

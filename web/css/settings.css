@@ -37,7 +37,7 @@
 .kws-done { flex: none; min-width: 150px; min-height: 64px; background: #ffb000; color: #1a1524; font-size: calc(var(--t-label) + 4px); box-shadow: inset 0 0 0 3px #c98600, inset 4px 4px 0 3px #ffe28a, 0 0 0 3px #1a1524; }
 .kws-done:active { background: #c98600; }
 .kws-body { flex: 1; min-height: 0; display: flex; }
-.kws-rail { flex: none; width: var(--rail); padding: var(--gap); display: flex; flex-direction: column; gap: 6px; border-right: 3px solid #2b2333; overflow-y: auto; }
+.kws-rail { flex: none; width: var(--rail); padding: var(--gap); display: flex; flex-direction: column; gap: 3px; border-right: 3px solid #2b2333; overflow-y: auto; }
 .kws-rail button { flex: none; min-height: 56px; padding: 6px 14px 4px; text-align: left; border: 0; background: transparent; font-size: var(--t-rail); line-height: 1; color: #d8e0ea;
   box-shadow: inset 0 0 0 3px #2b2333; }
 .kws-rail button[aria-current="page"] { background: #ffb000; color: #1a1524; box-shadow: inset 0 0 0 3px #c98600, inset 4px 4px 0 3px #ffe28a; }
@@ -151,6 +151,35 @@
 .kws-scene .sname { font-size: var(--t-label); line-height: 1; }
 .kws-scene .sname small { display: block; margin-top: 4px; font-size: var(--t-name); color: #aab6c6; }
 .kws-scene.out .sname { color: #7d899b; }
+
+/* The Seasons page: a row for each of the household's dates and for each season and holiday, its name
+   over a line of what shows and when, and beside them its switch and buttons, or under them where
+   there is no room. One switched off is grey, and all of them wait, dimmed, while the switch over them
+   is off. */
+.kws-date { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 0; border-bottom: 2px solid #221c2c; }
+.kws-date .dname { flex: 1 1 0; min-width: 0; font-size: var(--t-label); line-height: 1; overflow-wrap: anywhere; }
+.kws-date .dname small { display: block; margin-top: 4px; max-width: 40em; font-size: var(--t-name); line-height: 1.05; color: #aab6c6; overflow-wrap: normal; }
+.kws-date .dacts { flex: none; display: flex; align-items: center; gap: 12px; }
+.kws-date.out .dname { color: #7d899b; }
+.kws-date.dim > .dname, .kws-date.dim .kws-switch { opacity: .6; }
+/* a name longer than the room beside its buttons takes the row, and they go under it */
+.kws-date.own .dname { flex-basis: 9em; }
+.kws-date .kws-note { flex-basis: 100%; }
+.kws-undoline, .kws-add { margin-top: 10px; }
+.kws-reset .kws-undoline, .krl-rate .kws-undoline, .kws-worlds .kws-undoline { margin-top: 0; }
+.kws-add { display: flex; flex-wrap: wrap; gap: 12px; padding: 3px; }
+/* The form of a date: its name in a field, which may be selected as the rest of the screen may not, and
+   its day stepped. */
+.kws-formhead:focus { outline: none; }
+.kws-text { box-sizing: border-box; width: 100%; max-width: 20em; min-height: 56px; margin: 0; padding: 4px 14px 0; border: 0; border-radius: 0; background: #0e0b13; color: #f6f9fc; caret-color: #ffb000;
+  font: inherit; font-size: var(--t-label); line-height: 1; box-shadow: inset 0 0 0 3px #525c6e; user-select: text; -webkit-user-select: text; }
+.kws-text::placeholder { color: #7d899b; opacity: 1; }
+.kws-text:focus { outline: none; box-shadow: inset 0 0 0 3px #ffb000; }
+.kws-dates { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.kws-dates .krl-val { min-width: 5.2em; }
+.kws-dates .krl-step:first-child .krl-val { min-width: 1.8em; }
+.kws-line.kws-formline { margin: 12px 0 4px; font-size: var(--t-name); }
+.kws .kws-save { min-width: 150px; background: #8a5800; color: #ffe28a; box-shadow: inset 0 0 0 3px #ffb000, 0 0 0 3px #1a1524; }
 
 /* Status: what the display knows, as text. */
 .kws-stat { display: grid; grid-template-columns: 210px 1fr; gap: 6px 18px; margin: 0; padding: 12px 0; border-bottom: 2px solid #221c2c; font-size: var(--t-body); line-height: 1.05; }
@@ -281,6 +310,11 @@
   .kws-main[data-page="monarch"] { --prev: 300px; }
 }
 
+/* A full-size window lower than 1280 by 800, such as a laptop's: the rail's ten entries still fit it. */
+@media (max-height: 794px) {
+  .kws-rail button { min-height: 52px; }
+}
+
 /* A small window: the same screen, a little tighter, targets still 48 pixels or more. */
 @media (max-width: 1200px), (max-height: 760px) {
   .kws { --t-title: 38px; --t-rail: 28px; --t-label: 26px; --t-body: 23px; --t-name: 20px; --chip: 52px; --rail: 190px; --prev: 290px; --inset: 10px; --gap: 12px; }
@@ -350,6 +384,16 @@
    narrower. */
 @media (max-width: 1000px) {
   .kws { --rail: 170px; --prev: 230px; --t-rail: 26px; }
+}
+/* A window no taller than a small tablet on its side: the frame, the head and the foot give the rail the
+   height of its ten entries, each still 48 pixels. */
+@media (max-height: 650px) {
+  .kws { --t-title: 32px; --inset: 6px; }
+  .kws-head { padding: 4px 16px; }
+  .kws-head p { margin-top: 4px; }
+  .kws-done { min-height: 48px; }
+  .kws-rail { gap: 1px; padding-top: 2px; padding-bottom: 2px; }
+  .kws-foot { padding: 4px 16px; }
 }
 
 /* An upright window, or one too narrow for the line beside the tabs: the line on a row of its own,
@@ -514,6 +558,16 @@
   .kws-scene { gap: 12px; }
   .kws-scene canvas { width: 96px; height: 60px; }
   .kws-scene .kws-switch .word { display: none; }
+  .kws-date { column-gap: 12px; }
+  /* the form of a date in the height a phone leaves it: the three names on one line, and the day's steps */
+  .kws-ready .kws-grid.g-text { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kws-ready .kws-opt.wide .chip { font-size: var(--t-name); padding: 4px 4px 0; }
+  .kws-dates { gap: 10px 12px; }
+  .kws-dates .krl-step { gap: 3px; }
+  .kws-dates .krl-val { min-width: 3.8em; }
+  .kws-dates .krl-step:first-child .krl-val { min-width: 1.2em; }
+  .kws-date.own .dname { flex-basis: 100%; }
+  .kws-date:not(.own) .kws-switch .word { display: none; }
   .kws-stat { grid-template-columns: 1fr; }
   .kws-stat a { display: inline-block; min-height: 40px; align-content: center; }
   .kws-undoline { gap: 10px; padding-left: 10px; }

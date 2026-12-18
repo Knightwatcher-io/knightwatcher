@@ -331,7 +331,19 @@ ignore_sources = []
 # temperature = "celsius"     # celsius or fahrenheit; converts the weather's temperature alone
 # helmet_indoors = false      # true keeps the helmet on in the house and the smithy
 # lightning = true            # false: a storm is dark rain and cloud with no flash
-# seasons = true              # false: no seasonal decorations
+# seasons = true              # false: no seasonal decorations at all
+# Each season and holiday has a switch of its own, on unless set but Pride Month's.
+# season_valentine = true     # 10 to 14 February
+# season_stpatrick = true     # 13 to 17 March
+# season_blossom = true       # April, or October south of the equator
+# season_pride = false        # true: rainbow banners and bunting through June
+# season_solstice = true      # midsummer, 18 to 24 June, or December in the south
+# season_harvest = true       # 20 September to 19 October, or March to April in the south
+# season_halloween = true     # 24 to 31 October
+# season_bonfire = true       # 1 to 5 November
+# season_midwinter = true     # 1 December to 1 January
+# season_anniversary = true   # the day the knight first went on watch, each year after
+# season_household = true     # your own dates, set on a wall's Seasons page
 
 # [quiet]
 # scenes = ["battlement", "camp", "house", "yard", "smithy"]   # one or more of these five, no repeats

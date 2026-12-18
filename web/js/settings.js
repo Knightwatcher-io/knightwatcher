@@ -57,7 +57,18 @@
       temperature: { values: ['celsius', 'fahrenheit'], page: 'celsius' },
       helmet_indoors: { values: [true, false], page: false },
       lightning: { values: [true, false], page: true },
-      seasons: { values: [true, false], page: true }
+      seasons: { values: [true, false], page: true },
+      season_valentine: { values: [true, false], page: true },
+      season_stpatrick: { values: [true, false], page: true },
+      season_blossom: { values: [true, false], page: true },
+      season_pride: { values: [true, false], page: false },
+      season_solstice: { values: [true, false], page: true },
+      season_harvest: { values: [true, false], page: true },
+      season_halloween: { values: [true, false], page: true },
+      season_bonfire: { values: [true, false], page: true },
+      season_midwinter: { values: [true, false], page: true },
+      season_anniversary: { values: [true, false], page: true },
+      season_household: { values: [true, false], page: true }
     },
     quiet: {
       scenes: { values: ['battlement', 'camp', 'house', 'yard', 'smithy'], long: true, page: ['battlement', 'camp', 'house', 'yard', 'smithy'] },
@@ -102,14 +113,16 @@
   const KEYS = { look: Object.keys(ONE_OF.look), display: Object.keys(ONE_OF.display), quiet: Object.keys(SCHEMA.quiet), scenes: [], economy: Object.keys(SCHEMA.economy) };
   /* The sections the levels set, config.toml's tables, which resolve() works out; and the sections
      saved, in this browser and on the server: those and the keep, the household's decorations in
-     each world, and the wish list, what the knight buys first and never (docs/display.md, The
-     shared settings). The keep and the wish list have no key of the contract, no default and no
-     level but the saved one; the address's dc= says what is placed in the keep's stead (main.js).
-     KEEP and WISHES hold their limits, server/store.py's. */
+     each world, the wish list, what the knight buys first and never, and the dates, the household's
+     own and the day the knight first went on watch (docs/display.md, The shared settings). The three
+     have no key of the contract, no default and no level but the saved one; the address's dc= says
+     what is placed in the keep's stead (main.js). KEEP, WISHES and DATES hold their limits,
+     server/store.py's and, for the dates, collector/seasons.py's. */
   const LEVEL_SECTIONS = Object.keys(KEYS);
-  const SECTIONS = LEVEL_SECTIONS.concat('keep', 'wishes');
+  const SECTIONS = LEVEL_SECTIONS.concat('keep', 'wishes', 'dates');
   const KEEP = { worlds: 16, scenes: 32, places: 16, away: 128 };
   const WISHES = { order: 64, off: 128, long: 80 };
+  const DATES = { list: 16, name: 24, first: '2000-01-01' };
   const MINUTES = { least: SCHEMA.quiet.minutes.min, most: SCHEMA.quiet.minutes.max };
   /* A long name, "<pack>/<id>", which a key marked long takes besides its short names: the
      schema's long_name, which tests/web/settings-schema.test.js holds this equal to. The look's two
@@ -128,6 +141,11 @@
      world's, the monarch's, the cast's (pet), and the knight's, every other key. */
   const LOOK_PAGES = { world: ['world', 'props', 'devices', 'overlay', 'words'], monarch: ['monarch', 'monarch_skin', 'monarch_hair', 'monarch_robe'], pet: ['pet', 'pet_coat', 'foe', 'critter'] };
   LOOK_PAGES.knight = KEYS.look.filter(k => !Object.values(LOOK_PAGES).some(ks => ks.includes(k)));
+  /* The seasons' ids in the order of the year, as the schema lists their switches, display.season_<id>;
+     and the display's keys by the page that chooses each, as the look's are above. The seasons'
+     switch over them all is on both. */
+  const SEASON_IDS = KEYS.display.filter(k => k.indexOf('season_') === 0).map(k => k.slice(7));
+  const DISPLAY_PAGES = { display: KEYS.display.filter(k => k.indexOf('season_') !== 0), seasons: ['seasons'].concat(SEASON_IDS.map(id => 'season_' + id)) };
   /* The base world: the medieval world the page ships with, whose names are the schema's short
      names, and the page's own level. Its name and its card's scene when kw.medieval gives no
      preset. */
@@ -145,9 +163,8 @@
   /* The page's own defaults, below every other level, from the schema: the base pack's defaults for
      the knight (read from the pack in use, see builtIn; the schema's are used without one), the
      first monarch with the court's own skin and each monarch's own hair and robe (null: as drawn),
-     a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on, all five
-     quiet scenes for ten
-     minutes each, each condition in its own scene (filled from the world, see builtIn), and the
+     a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on
+     and each of them but Pride Month, all five quiet scenes for ten minutes each, each condition in its own scene (filled from the world, see builtIn), and the
      economy's page defaults, the normal speed at a wage of 12 with the knight shopping. The demo
      keeps its own minute while no level above this one sets the length. */
   const BUILT_IN = { look: pick('look', 'page'), display: pick('display', 'page'), quiet: pick('quiet', 'page'), scenes: {}, economy: pick('economy', 'page') };
@@ -501,12 +518,60 @@
     return out;
   }
 
+  /* ---- The household's dates
+     A date of the list is { name, day, on }: day a day of any year as MM-DD, 29 February among them, and
+     on left out while it is on. since is the day the knight first went on watch, as YYYY-MM-DD. */
+  const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  /* Whether v is a day of a leap year, as MM-DD. */
+  function isYearDay(v) {
+    const m = typeof v === 'string' ? /^(\d\d)-(\d\d)$/.exec(v) : null;
+    return !!m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= MONTH_DAYS[+m[1] - 1];
+  }
+  const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  /* How many days the month m, 1 to 12, has in the year y, or in a leap year without one. */
+  const daysIn = (m, y) => (m === 2 && y !== undefined && !isLeap(y) ? 28 : MONTH_DAYS[m - 1]);
+  /* Whether v is a date, as YYYY-MM-DD, from DATES.first on. */
+  const isSince = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && isYearDay(v.slice(5)) && +v.slice(8) <= daysIn(+v.slice(5, 7), +v.slice(0, 4)) && v >= DATES.first;
+  /* Why e is no date of the list, or '' for one that is; a name is counted in code points, as the
+     collector counts it. */
+  function dateFault(e) {
+    if (!isObj(e)) return 'not an object';
+    const k = Object.keys(e).find(x => x !== 'name' && x !== 'day' && x !== 'on');
+    if (k !== undefined) return 'it has an unknown key ' + show(k);
+    if (typeof e.name !== 'string' || !e.name || Array.from(e.name).length > DATES.name) return 'its name is not 1 to ' + DATES.name + ' characters';
+    if (/[\u0000-\u001f\u007f-\u009f]/.test(e.name)) return 'its name holds a control character';
+    if (e.name !== e.name.trim()) return 'its name has a space at an end';
+    if (!isYearDay(e.day)) return 'its day is not a day of the year, MM-DD';
+    return has(e, 'on') && typeof e.on !== 'boolean' ? 'its on is not true or false' : '';
+  }
+  /* The dates, cleaned by the rules the server checks them by: { list, since }, each there only if
+     saved. What breaks a rule is left out with no(key, value, why); the rest is kept in the order
+     given. */
+  function cleanDates(raw, no) {
+    const out = {};
+    for (const k of Object.keys(raw)) if (k !== 'list' && k !== 'since') no(k, raw[k], 'not a key of the dates: list or since');
+    if (has(raw, 'list')) {
+      if (!Array.isArray(raw.list)) no('list', raw.list, 'not a list');
+      else {
+        out.list = [];
+        for (const e of raw.list) {
+          const why = out.list.length >= DATES.list ? 'more than ' + DATES.list + ' dates' : dateFault(e);
+          if (why) no('list', isObj(e) && has(e, 'name') ? e.name : e, why);
+          else out.list.push(Object.assign({ name: e.name, day: e.day }, e.on === false ? { on: false } : {}));
+        }
+      }
+    }
+    if (has(raw, 'since')) { if (isSince(raw.since)) out.since = raw.since; else no('since', raw.since, 'not a date from ' + DATES.first + ' on, YYYY-MM-DD'); }
+    return out;
+  }
+
   /* One section of one level, with only the keys and values the page knows. say(line, fault) is
      told of each thing left out, fault being { section, key, value, where, why }. ready is the list
      of builds the packs make ready: a build outside it is left out as well. world is what the page
      has loaded (see worldOf): a long name it has not loaded is left out, and so is a scene that
      cannot act the condition it is given. A long name the page has loaded is kept as the name it
-     stands for, kw.medieval/props.medieval as 'medieval'. The keep is cleaned by cleanKeep. */
+     stands for, kw.medieval/props.medieval as 'medieval'. The keep is cleaned by cleanKeep, the wish
+     list by cleanWishes and the dates by cleanDates. */
   function clean(section, raw, where, ready, say, world) {
     const out = {};
     if (raw === undefined || raw === null) return out;
@@ -514,6 +579,7 @@
     const no = (k, v, why) => say('knightwatcher: settings: ' + section + '.' + k + ' ' + show(v) + ' in ' + WHERE[where] + ' is ignored: ' + why, { section, key: k, value: v, where, why });
     if (section === 'keep') return cleanKeep(raw, no);
     if (section === 'wishes') return cleanWishes(raw, no);
+    if (section === 'dates') return cleanDates(raw, no);
     if (section === 'economy') {
       // a number within the schema's range, or one of its values
       for (const k of Object.keys(raw)) {
@@ -976,8 +1042,10 @@
     const keepOf = quiet => clean('keep', saved.keep, src === 'local' ? 'saved' : 'shared', [], quiet ? () => {} : say, null);
     /* The saved wish list, cleaned (see cleanWishes): { order, off }, each present only if saved. */
     const wishesOf = quiet => clean('wishes', saved.wishes, src === 'local' ? 'saved' : 'shared', [], quiet ? () => {} : say, null);
-    /* What the display shows, and keep and wishes, the saved keep and wish list. */
-    const now = () => Object.assign(resolved(true), { keep: keepOf(false), wishes: wishesOf(false) });
+    /* The household's saved dates, cleaned (see cleanDates): { list, since }, each there only if saved. */
+    const datesOf = quiet => clean('dates', saved.dates, src === 'local' ? 'saved' : 'shared', [], quiet ? () => {} : say, null);
+    /* What the display shows, and keep, wishes and dates, the saved keep, wish list and dates. */
+    const now = () => Object.assign(resolved(true), { keep: keepOf(false), wishes: wishesOf(false), dates: datesOf(false) });
     /* What the display shows apart from the keep, as text to compare: what was ignored, and where,
        changes nothing on screen. */
     const shownKey = () => { const r = resolved(true); delete r.ignored; return JSON.stringify(r); };
@@ -989,8 +1057,11 @@
     /* Tells the listeners, when what they hear of changed: moved, whether what the display shows did, and
        news, true when it came from outside this page (another display, the state file, the packs)
        and not by a choice made here. */
+    /* The keep, the wish list, the dates and whether this browser keeps the choices, as text to compare:
+       the display shows nothing of them but through its keep, and the settings screen shows them all. */
+    const apartKey = () => [keepOf(true), wishesOf(true), datesOf(true), src === 'local'].map(x => '\n' + JSON.stringify(x)).join('');
     function changed(news) {
-      const shown = shownKey(), key = shown + '\n' + JSON.stringify(keepOf(true)) + '\n' + JSON.stringify(wishesOf(true));
+      const shown = shownKey(), key = shown + apartKey();
       if (key === last) return;
       const moved = shown !== lastShown;
       last = key; lastShown = shown;
@@ -1002,7 +1073,7 @@
     let worlds = 0;
     const ofWorld = (sec, k) => sec === 'look' || sec === 'scenes' || (sec === 'quiet' && k === 'scenes');
     const savedWorld = () => (isObj(saved.look) ? saved.look.world : undefined);
-    lastShown = shownKey(); last = lastShown + '\n' + JSON.stringify(keepOf(true)) + '\n' + JSON.stringify(wishesOf(true));
+    lastShown = shownKey(); last = lastShown + apartKey();
     return {
       now, fallback,
       /* Saves value for section.key on this display. A value the page does not know is refused
@@ -1062,6 +1133,17 @@
         if (left || !isObj(entry)) return false;
         saved = Object.assign({}, saved, { wishes: one });
         commit(['wishes']); changed();
+        return true;
+      },
+      /* Saves the household's dates ({ list, since }, either left out for none) on this display, in one
+         write naming the dates. Returns false, saving nothing, for dates the server would not hold as
+         they are (see cleanDates). */
+      setDates(entry) {
+        let left = 0;
+        const one = clean('dates', isObj(entry) ? entry : {}, 'saved', [], () => { left++; }, null);
+        if (left || !isObj(entry)) return false;
+        saved = Object.assign({}, saved, { dates: one });
+        commit(['dates']); changed();
         return true;
       },
       /* Saves the part id for the key k on this display, in one write naming the look: an item of
@@ -1302,7 +1384,7 @@
     return Object.assign({ can, hosts, homes }, cat);
   }
 
-  const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, LOOK_PAGES, SECTIONS, LEVEL_SECTIONS, KEEP, WISHES, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
+  const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, LOOK_PAGES, DISPLAY_PAGES, SEASON_IDS, SECTIONS, LEVEL_SECTIONS, KEEP, WISHES, DATES, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
     isLong, isPart, itemId, itemChoices, itemsOf, buildsOf, buildName, buildChoices, lookOf, builtIn, worldOf, worldParts, offered, clean, resolve, knightLook, greyed, engineInput, clock, usageLines, activeLines, fileLines, HELP_LINE, OPENED_KEY, wasOpened, markOpened,
     WEATHER_WORDS, WIND_WORDS, RAIN_WORDS, WEATHER_CREDIT, weatherOn, creditOn, weatherLines, displayWords,
     load, save, sharedOf, create, connect, pageWorld };
@@ -1388,7 +1470,7 @@
   function partLabel(sec, k, labels) {
     if (sec === 'quiet') return k === 'scenes' ? 'Quiet scenes' : 'Each shows for';
     if (sec === 'scenes') return CONDITION_NAMES[k] || k;
-    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', temperature: 'Temperature', helmet_indoors: 'Helmet indoors', lightning: 'Lightning flash', seasons: 'Seasons' }[k] || k;
+    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', temperature: 'Temperature', helmet_indoors: 'Helmet indoors', lightning: 'Lightning flash', seasons: 'Seasons' }[k] || (k.indexOf('season_') === 0 ? seasonLabel(k.slice(7)) : k);
     const sub = k.indexOf('.') > 0 ? k.split('.') : null;
     if (sub) return partLabel(sec, sub[0], labels) + ', ' + (sub[0] === 'devices' ? (DEVICE_KINDS.find(d => d[0] === sub[1]) || [0, sub[1]])[1] : sub[1]);
     const patron = labelOf(labels, 'patron', 'The monarch').replace(/^The (.)/, (m, c) => c.toUpperCase());
@@ -1958,29 +2040,81 @@
     hook: 'Set by the address: not saved.'
   };
   /* ---- The seasons' words. A season (format 1.10) lends the household a world's decorations for a
-     few days a year (KW.world.keep.lent: { season, from, to, placed }). The page names each season in
-     its own words, not a word set's, and never calls an item lent: it is here for the season. */
-  const SEASON_NAMES = { midwinter: 'Midwinter', halloween: 'Halloween', anniversary: 'the anniversary', household: 'the household\'s day',
+     few days a year (KW.world.keep.lent: { season, from, to, name, placed }, name the household's own
+     for a date of its own). The page names each season in its own words, not a word set's, and never
+     calls an item lent: it is here for the season. */
+  const SEASON_NAMES = { midwinter: 'Midwinter', halloween: 'Halloween', anniversary: 'the anniversary of the watch', household: 'the household\'s day',
     valentine: 'Valentine\'s Day', stpatrick: 'St Patrick\'s Day', blossom: 'the blossom', pride: 'Pride Month', solstice: 'midsummer', harvest: 'the harvest', bonfire: 'Bonfire Night' };
-  /* What a season puts up, for the page's line; a season with none here is named alone. */
-  const SEASON_THINGS = { midwinter: 'holly and candles' };
+  /* What a season puts up, for the page's line and the Seasons page. */
+  const SEASON_THINGS = { midwinter: 'holly and candles', halloween: 'pumpkins, a ghost and bats', anniversary: 'a raspberry pie and bunting', household: 'bunting and a cake',
+    valentine: 'hearts and roses', stpatrick: 'shamrocks and bunting', blossom: 'blossom and flowers', pride: 'rainbow banners and bunting', solstice: 'a straw sun and flowers',
+    harvest: 'wheat, apples and a corn dolly', bonfire: 'a Catherine wheel and a brazier' };
+  /* When each is on, for the Seasons page: the collector's calendar (collector/seasons.py), with the
+     other half of the world's dates where they differ. */
+  const SEASON_WHEN = { midwinter: '1 December to 1 January', halloween: '24 to 31 October', anniversary: 'on the day the knight first went on watch, each year after the first',
+    household: 'on each of your own dates', valentine: '10 to 14 February', stpatrick: '13 to 17 March', blossom: 'in April, or in October south of the equator', pride: 'all through June',
+    solstice: '18 to 24 June, or 18 to 24 December south of the equator', harvest: '20 September to 19 October, or 20 March to 19 April south of the equator', bonfire: '1 to 5 November' };
+  /* A season's name on its switch, the schema's label for it. */
+  const seasonLabel = id => (id === 'household' ? 'Your dates' : has(SEASON_NAMES, id) ? upperFirst(SEASON_NAMES[id]) : id);
   const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   /* A day as YYYY-MM-DD in the page's words, '1 January', or '' for anything else. */
   function dayWords(day) {
     const m = typeof day === 'string' ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(day) : null;
     return m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 ? +m[3] + ' ' + MONTH_NAMES[+m[2] - 1] : '';
   }
-  const seasonName = lent => (isObj(lent) && has(SEASON_NAMES, lent.season) ? SEASON_NAMES[lent.season] : 'the season');
-  const until = lent => (isObj(lent) && dayWords(lent.to) ? ' until ' + dayWords(lent.to) : '');
+  /* The name the household gave the date laid, or '' for a season that is none of its dates. */
+  const ownName = lent => (isObj(lent) && lent.season === 'household' && typeof lent.name === 'string' ? lent.name : '');
+  const seasonName = lent => ownName(lent) || (isObj(lent) && has(SEASON_NAMES, lent.season) ? SEASON_NAMES[lent.season] : 'the season');
+  /* When it goes: ' until 1 January', ' today' for a season of one day, and '' without dates. */
+  const oneDay = lent => isObj(lent) && !!dayWords(lent.to) && lent.from === lent.to;
+  const until = lent => (oneDay(lent) ? ' today' : isObj(lent) && dayWords(lent.to) ? ' until ' + dayWords(lent.to) : '');
   const seasonLines = {
     // the page's line while the scene has items of the season and nothing else is said:
-    // 'Here for Midwinter: holly and candles until 1 January'
-    here: lent => 'Here for ' + seasonName(lent) + (isObj(lent) && has(SEASON_THINGS, lent.season) ? ': ' + SEASON_THINGS[lent.season] : '') + until(lent),
+    // 'Here for Midwinter: holly and candles until 1 January', 'Here for Ada's birthday: bunting and a cake, today'
+    here(lent) {
+      const what = isObj(lent) && has(SEASON_THINGS, lent.season) ? ': ' + SEASON_THINGS[lent.season] : '';
+      return 'Here for ' + seasonName(lent) + what + (what && oneDay(lent) ? ',' : '') + until(lent);
+    },
     // a tap on one; free, whether its place is a decoration place, which takes the household's own
     tap: (lent, free) => 'Here for ' + seasonName(lent) + until(lent) + '.' + (free ? ' Put something of yours here and it takes its place.' : ''),
-    // the Status page: the season laid, with its days where the page has them
-    status: lent => upperFirst(seasonName(lent)) + (dayWords(lent.from) && dayWords(lent.to) ? ', from ' + dayWords(lent.from) + ' to ' + dayWords(lent.to) : '') + '.'
+    // the Status page: the season laid, with its days, or its one day, where the page has them
+    status: lent => (ownName(lent) || upperFirst(seasonName(lent))) + (oneDay(lent) ? ', ' + dayWords(lent.to)
+      : dayWords(lent.from) && dayWords(lent.to) ? ', from ' + dayWords(lent.from) + ' to ' + dayWords(lent.to) : '') + '.',
+    // the Seasons page: what a season puts up and when
+    about: id => upperFirst(SEASON_THINGS[id]) + ', ' + SEASON_WHEN[id] + '.'
   };
+  /* The Seasons page's defaults in words, for its reset: 'the seasons on, with Pride Month off'. */
+  function seasonsWords(d) {
+    const off = SEASON_IDS.filter(id => d['season_' + id] === false).map(id => (id === 'household' ? 'your dates' : SEASON_NAMES[id]));
+    return 'the seasons ' + (d.seasons ? 'on' : 'off') + ', with ' + (off.length === SEASON_IDS.length ? 'each of them off' : off.length ? listed(off) + ' off' : 'each of them on');
+  }
+  /* ---- The household's dates in words, and the steps of their form. A day here is { month, day }. */
+  const two = n => String(n).padStart(2, '0');
+  const yearDayWords = day => dayWords('2000-' + day);
+  /* A day of any year, '14 May', and for 29 February when it falls in a year without one. */
+  const eachYear = day => yearDayWords(day) + (day === '02-29' ? ', or the 28th in other years' : '');
+  const sinceWords = since => dayWords(since) + ' ' + since.slice(0, 4);
+  /* The names ready to tap, so that a wall with no keyboard can set a date, and the page's lines. */
+  const READY_NAMES = ['Birthday', 'Wedding anniversary', 'Moving-in day'];
+  const dateLines = {
+    off: 'The seasons are off. Each choice here waits for them.',
+    local: 'Dates of your own, such as a birthday, and the day the knight first went on watch are kept by the Knightwatcher server, where the collector reads them. This page has no server, so none can be set here.',
+    what: 'Bunting and a cake on each date, for that day alone. Anyone who can open this display can see them.',
+    none: 'No dates yet.',
+    waits: 'Your dates are switched off below, so none of them shows.',
+    full: DATES.list + ' dates is the most. Remove one to add another.',
+    unnamed: 'Give it a name first: type one, or tap one of the three.',
+    since: 'The day the knight first went on watch, as set here. Its anniversary shows on this day each year after the first.',
+    own: 'The collector keeps its own record of the day the knight first went on watch. Set the day here where that record is wrong.',
+    unsaved: 'That could not be saved.'
+  };
+  /* A typed name as it is kept: control characters and runs of spaces as one space, none at either end,
+     and at most DATES.name characters, in code points. */
+  const clipName = s => Array.from(s).slice(0, DATES.name).join('');
+  const tidyName = s => clipName(String(s).replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim()).trim();
+  /* The dates that show on their day but for an earlier one of the list on the same day: for each entry
+     the entry that shows in its stead, or null. */
+  const shadowed = list => list.map((e, i) => (e.on === false ? null : list.slice(0, i).find(x => x.on !== false && x.day === e.day) || null));
   /* The Status page's lines for the keep's entries left out (KW.world.keep.ignored): [what, why],
      'The camp, place decor1' and ': kw.medieval/urn. No pack the page has loaded gives it.'; one of
      the season's says whose it is, lent being KW.world.keep.lent: ': kw.medieval/season.arch, for Midwinter. ...' */
@@ -1990,7 +2124,7 @@
   api.screen = { DEVICE_KINDS, partKeys, changedParts, partLabel, valueName, chosenLine, deviceRows, devicesAfter, fallbackLines,
     slotOf, drawnValue, worldOfValue, roleLabels, grouped, changedLine, knightRows, patronRows, castRows, sceneRows, quietGroups, noFoeLine, hostsFoe,
     DECOR_ORDER, TOUCH, LAYOUTS, TRAY, layoutOf, decorLayout, decorWhere, decorStores, decorate, decorSceneBack, openPlaces, decorRoom, decorScenes, placeBox, touchArea, snapPlace, trayPer, decorKinds, sceneTitle, decorLines, keepLines,
-    SEASON_NAMES, dayWords, seasonLines };
+    SEASON_NAMES, seasonLabel, dayWords, seasonLines, seasonsWords, eachYear, sinceWords, READY_NAMES, dateLines, tidyName, shadowed };
 
   function mount(o) {
     const store = o.store, K = KW.knight, D = KW.draw, V = KW.view, P = KW.props, U = V.U;
@@ -2033,7 +2167,7 @@
     function undo(key) { const u = undoOf(key); delete st.undos[key]; if (u) { if (key.indexOf('keep|') === 0) dropNote(decorLines.back); u.back(); } render(); }
     function undoButton(key) {
       const b = el('button', 'kws-btn kws-undo', 'UNDO');
-      b.type = 'button'; b.dataset.focus = 'undo|' + key; b.setAttribute('aria-label', key === WORLD_UNDO ? 'Undo: put back the world and the parts as they were' : 'Undo: put back what was reset');
+      b.type = 'button'; b.dataset.focus = 'undo|' + key; b.setAttribute('aria-label', key === WORLD_UNDO ? 'Undo: put back the world and the parts as they were' : key.indexOf('dates|') === 0 ? 'Undo: put back what was there' : 'Undo: put back what was reset');
       b.addEventListener('click', () => undo(key));
       return b;
     }
@@ -2063,6 +2197,9 @@
       const m = /^undo\|(.*)$/.exec(key), k = m ? m[1] : key;
       if (k.indexOf('rate|') === 0) return ['r|' + k.slice(5), 'm|' + k.slice(5), 'p|' + k.slice(5)];
       if (k.indexOf('reset|') === 0) return [k];
+      // the household's dates: from an UNDO to the buttons beside it, and into their form to its heading
+      if (m && k.indexOf('dates|') === 0) return [k === 'dates|since' ? k : 'dates|add'];
+      if (k.indexOf('dates|') === 0) return dt.form ? ['dates|head'] : ['dates|add'];
       if (m && k === WORLD_UNDO) return ['world=' + st.world];
       if (k.indexOf('keep|') === 0 || key === 'dc|yes' || key === 'dc|no') return [dc.from, 'dc|every', 'dc|reset', 'dc|earned', 'dc|after', 'dc|before'];
       // in and out of the trophy wall: its door, its BACK, and the trophy HANG IT put in hand
@@ -2072,7 +2209,7 @@
     }
     /* Takes an UNDO away once it no longer stands, and nothing is pressed. */
     function undoTick() {
-      if (!pressing() && Array.from(main.querySelectorAll('.kws-undoline')).some(r => !undoOf(r.dataset.undo))) render();
+      if (!pressing() && !writing() && Array.from(main.querySelectorAll('.kws-undoline')).some(r => !undoOf(r.dataset.undo))) render();
     }
 
     /* ---- Drawing into canvases of the screen's own
@@ -3195,7 +3332,8 @@
     const realmKey = () => JSON.stringify([realmIn(), rl.answer && rl.answer.state]);
     /* Builds the page again for news from outside it (another display's choice, the server's word on a
        save, a new state file), once nothing is pressed: a button rebuilt between a press and its click
-       would lose the click, and a list rebuilt as it scrolls would stop. st.due is the timer of news
+       would lose the click, and a list rebuilt as it scrolls would stop. Nor while a name is being written
+       (writing): the field would be a new one under the keyboard. st.due is the timer of news
        that waits, which any building of the page takes up (render), and a click as it lands. */
     const SCROLL_MS = 300;
     const holding = () => st.fingers.size > 0 || !!(dc.press || rl.held || rl.step);
@@ -3203,7 +3341,7 @@
     const CLICK_MS = 300, pressing = () => holding() || performance.now() - st.liftedAt < CLICK_MS;
     function redraw() {
       if (!st.open) return;
-      const left = holding() ? SCROLL_MS : Math.max(st.liftedAt + CLICK_MS, st.scrollAt + SCROLL_MS) - performance.now();
+      const left = holding() || writing() ? SCROLL_MS : Math.max(st.liftedAt + CLICK_MS, st.scrollAt + SCROLL_MS) - performance.now();
       if (left <= 0) { render(); return; }
       if (!st.due) st.due = setTimeout(() => { st.due = 0; redraw(); }, left);
     }
@@ -3396,7 +3534,7 @@
       const again = () => {
         const next = h.to(h.v);
         if (next === h.v) return;
-        h.v = next; h.n++; h.val.textContent = rateText(h.v, h.times); touch();
+        h.v = next; h.n++; h.val.textContent = h.say(h.v); touch();
         h.timer = setTimeout(again, h.n === 1 ? HOLD_FIRST : h.n < HOLD_QUICK ? HOLD_SLOW : HOLD_FAST);
       };
       again();
@@ -3406,7 +3544,7 @@
       if (!h || (e && e.pointerId !== h.pid)) return;
       clearTimeout(h.timer); rl.step = null;
       const n = dc.renders;
-      if (h.v !== h.was && (!e || e.type === 'pointerup')) store.choose('economy', h.k, h.v);
+      if (h.v !== h.was && (!e || e.type === 'pointerup')) h.save(h.v);
       if (st.open && dc.renders === n) render();
     }
     /* Ends the hold without saving it. */
@@ -3422,6 +3560,23 @@
     const dropHeld = () => { dropStep(); letRow(); };
     window.addEventListener('blur', dropHeld);
     document.addEventListener('visibilitychange', () => { if (document.hidden) dropHeld(); });
+    /* A value between − and +, each held down as holdRate says. x: key, the two's names for the keyboard;
+       v, the value; say(v), its words; less and more, each [its label, the value a step on]; and
+       save(v), told the value let go of, or a key's. One whose step changes nothing is greyed. */
+    function stepper(x) {
+      const box = el('div', 'krl-step'), minus = el('button', 'kws-btn', '−'), plus = el('button', 'kws-btn', '+'), val = el('span', 'krl-val', x.say(x.v));
+      minus.dataset.focus = 'm|' + x.key; plus.dataset.focus = 'p|' + x.key;
+      for (const [b, [label, to]] of [[minus, x.less], [plus, x.more]]) {
+        b.type = 'button'; b.setAttribute('aria-label', label); b.disabled = to(x.v) === x.v;
+        b.addEventListener('pointerdown', e => holdRate(e, { v: x.v, val, to, say: x.say, save: x.save }));
+        b.addEventListener('lostpointercapture', lostStep);
+        b.addEventListener('contextmenu', e => e.preventDefault());
+        // Enter or Space: a click no pointer made
+        b.addEventListener('click', e => { if (e.detail === 0) x.save(to(x.v)); });
+      }
+      box.append(minus, val, plus);
+      return box;
+    }
     const SPEED = { slow: ['Slow', 'Half', 'Slow halves every wage and bounty.'], normal: ['Normal', 'As set', 'Normal pays every wage and bounty as set below.'], fast: ['Fast', 'Double', 'Fast doubles every wage and bounty.'] };
     /* Whether the state file's sources read what pays the rate: null when there is no state file. */
     function sourceRead(src) {
@@ -3461,18 +3616,7 @@
       else for (const [k, label, step, src, says, times] of RATES) {
         const v = E[k], f = S[k], read = sourceRead(src), mine = r.from.economy[k] === 'saved', rowEl = el('div', 'krl-rate' + (read ? '' : ' grey'));
         const to = d1 => n => Math.max(f.min, Math.min(f.max, Math.round((n + d1) * 100) / 100));
-        const stepEl = el('div', 'krl-step'), minus = el('button', 'kws-btn', '−'), plus = el('button', 'kws-btn', '+'), val = el('span', 'krl-val', rateText(v, times));
-        minus.type = plus.type = 'button'; minus.dataset.focus = 'm|' + k; plus.dataset.focus = 'p|' + k;
-        minus.setAttribute('aria-label', 'Less: ' + label); plus.setAttribute('aria-label', 'More: ' + label);
-        minus.disabled = v <= f.min; plus.disabled = v >= f.max;
-        for (const [b, d1] of [[minus, -step], [plus, step]]) {
-          b.addEventListener('pointerdown', e => holdRate(e, { k, v, val, times, to: to(d1) }));
-          b.addEventListener('lostpointercapture', lostStep);
-          b.addEventListener('contextmenu', e => e.preventDefault());
-          // Enter or Space: a click no pointer made
-          b.addEventListener('click', e => { if (e.detail === 0) store.choose('economy', k, to(d1)(v)); });
-        }
-        stepEl.append(minus, val, plus);
+        const stepEl = stepper({ key: k, v, say: n => rateText(n, times), less: ['Less: ' + label, to(-step)], more: ['More: ' + label, to(step)], save: n => store.choose('economy', k, n) });
         const rs = el('button', 'kws-btn krl-reset', 'RESET'), key = 'rate|' + k, dflt = dv.values[k]; rs.type = 'button'; rs.dataset.focus = 'r|' + k; rs.disabled = !mine;
         rs.setAttribute('aria-label', 'Reset: ' + label);
         rs.addEventListener('click', () => { if (keepUndo(key, 'Back to ' + rateText(dflt, times) + '.', () => store.clear('economy', k))) toUndo(key); });
@@ -3498,8 +3642,204 @@
       else buildDecorate(box, prev, r, head);
     }
 
-    /* ---- The pages ---------------------------------------------------------------------------------- */
     const choose = (sec, k) => v => store.choose(sec, k, v);
+
+    /* ---- The Seasons page ---------------------------------------------------------------------------
+       The switch over them all, the household's dates, the day the knight first went on watch, and a
+       switch for each season and holiday in the order of the year (docs/display.md, Seasons). dt.form
+       is the date being written, in the page's place until it is saved or cancelled:
+       { kind: 'date', was, at, name, month, day, note }, was the date it changes and at its place in
+       the list, or null for a new one; or { kind: 'since', year, month, day, note }. The page is built
+       from it, so that a page built again loses nothing written. dt.field is its text field, and dt.by
+       the button that opened it and how far the page was scrolled. */
+    const dt = { form: null, field: null, by: null };
+    /* Whether a name is being written. */
+    const writing = () => !!(dt.form && dt.field && document.activeElement === dt.field);
+    /* The switch over them all, on the Display page and at the head of the Seasons page. */
+    const seasonsRow = r => row('seasons', 'Seasons', [{ id: true, chip: 'On', name: 'Seasonal decorations in their season', kind: 'text' }, { id: false, chip: 'Off', name: 'No seasonal decorations', kind: 'text' }],
+      r.values.display.seasons, choose('display', 'seasons'), hookNote(r, 'display', 'seasons'));
+    const datesNow = () => store.now().dates, listNow = () => datesNow().list || [];
+    /* Saves the dates with next laid over them, in one write; an empty list, and a key of next that is
+       undefined, are left out. */
+    function putDates(next) {
+      const d = Object.assign({}, datesNow(), next);
+      for (const k of Object.keys(d)) if (d[k] === undefined || (Array.isArray(d[k]) && !d[k].length)) delete d[k];
+      return store.setDates(d);
+    }
+    /* Where the date e, shown at i, is in the list now: another display may have changed the list since
+       the page was built. -1 once it is gone. */
+    function dateAt(list, e, i) {
+      const is = x => !!x && x.name === e.name && x.day === e.day;
+      return is(list[i]) ? i : list.findIndex(is);
+    }
+    /* Puts to in the place of the date e, or takes e off the list with null. */
+    function changeDate(e, i, to) {
+      const list = listNow().slice(), at = dateAt(list, e, i);
+      if (at < 0) { render(); return; }
+      list.splice(at, 1, ...(to ? [to] : []));
+      if (!putDates({ list })) { st.notes.dates = dateLines.unsaved; render(); }
+    }
+    const dateOf = (name, day, on) => Object.assign({ name, day }, on ? {} : { on: false });
+    /* A name, a line under it and what may be done with it, beside them or under them. */
+    function itemRow(cls, name, line, acts) {
+      const r = el('div', 'kws-date' + cls), nm = el('div', 'dname', name), box = el('div', 'dacts');
+      nm.appendChild(el('small', '', line));
+      box.append(...acts); r.append(nm, box);
+      return r;
+    }
+    function button(text, label, focus, cls, fn) {
+      const b = el('button', 'kws-btn' + cls, text);
+      b.type = 'button'; b.dataset.focus = focus; if (label) b.setAttribute('aria-label', label);
+      b.addEventListener('click', fn);
+      return b;
+    }
+    function buildSeasons(list, prev, r) {
+      dt.field = null;
+      // a server that has gone leaves nothing to save a date to
+      if (dt.form && store.mode() !== 'server') dropForm();
+      if (dt.form) { buildDateForm(list); return; }
+      const v = r.values.display, dates = r.dates || {}, mine = dates.list || [], served = store.mode() === 'server', off = v.seasons === false;
+      list.appendChild(seasonsRow(r));
+      if (off) list.appendChild(el('p', 'kws-line', dateLines.off));
+      list.appendChild(el('p', 'kws-intro kws-head2', 'Your dates'));
+      if (!served) list.appendChild(el('p', 'kws-intro', dateLines.local));
+      else {
+        list.appendChild(el('p', 'kws-intro', dateLines.what));
+        if (mine.length && !off && v.season_household === false) list.appendChild(el('p', 'kws-line', dateLines.waits));
+        const hid = shadowed(mine);
+        mine.forEach((e, i) => {
+          const on = e.on !== false, says = e.name + ', ' + yearDayWords(e.day);
+          list.appendChild(itemRow(' own' + (on ? '' : ' out') + (off || v.season_household === false ? ' dim' : ''), e.name, eachYear(e.day) + (hid[i] ? '. ' + hid[i].name + ' shows that day.' : ''), [
+            toggle(says, on, () => changeDate(e, i, dateOf(e.name, e.day, !on)), 'dates|on.' + i),
+            button('EDIT', 'Edit: ' + says, 'dates|edit.' + i, '', x => openForm({ kind: 'date', was: e, at: i, name: e.name, month: +e.day.slice(0, 2), day: +e.day.slice(3), note: '' }, 'dates|edit.' + i, x)),
+            button('REMOVE', 'Remove: ' + says, 'dates|remove.' + i, '', () => { if (keepUndo('dates|list', e.name + ' is removed.', () => changeDate(e, i, null))) toUndo('dates|list'); })
+          ]));
+        });
+        const gone = undoLine('dates|list');
+        if (gone) list.appendChild(gone);
+        else if (!mine.length) list.appendChild(el('p', 'kws-intro', dateLines.none));
+        if (st.notes.dates) list.appendChild(el('p', 'kws-line', st.notes.dates));
+        if (mine.length >= DATES.list) list.appendChild(el('p', 'kws-intro', dateLines.full));
+        else {
+          const add = el('div', 'kws-add'), now = new Date();
+          add.appendChild(button('ADD A DATE', '', 'dates|add', '', x => openForm({ kind: 'date', was: null, at: -1, name: '', month: now.getMonth() + 1, day: now.getDate(), note: '' }, 'dates|add', x)));
+          list.appendChild(add);
+        }
+        // the day the knight first went on watch, which only the household can tell the page: the collector's
+        // own record is not in the state file
+        list.appendChild(el('p', 'kws-intro kws-head2', 'On watch since'));
+        const set = dates.since, now = new Date();
+        const from = set ? { year: +set.slice(0, 4), month: +set.slice(5, 7), day: +set.slice(8) } : { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+        const edit = button(set ? 'EDIT' : 'SET THE DAY', set ? 'Edit: on watch since ' + sinceWords(set) : '', 'dates|since', '', x => openForm(Object.assign({ kind: 'since', note: '' }, from), 'dates|since', x));
+        if (set) {
+          list.appendChild(itemRow(' own', sinceWords(set), dateLines.since, [edit, button('USE THE COLLECTOR\'S', 'Use the collector\'s own record', 'dates|own', '',
+            () => { if (keepUndo('dates|since', 'The collector\'s own record is used again.', () => putDates({ since: undefined }))) toUndo('dates|since'); })]));
+        } else {
+          list.appendChild(el('p', 'kws-intro', dateLines.own));
+          const back = undoLine('dates|since'), add = el('div', 'kws-add');
+          if (back) list.appendChild(back);
+          add.appendChild(edit); list.appendChild(add);
+        }
+      }
+      list.appendChild(el('p', 'kws-intro kws-head2', 'Seasons and holidays'));
+      for (const id of SEASON_IDS) {
+        const k = 'season_' + id, on = v[k] === true, x = itemRow((on ? '' : ' out') + (off ? ' dim' : ''), seasonLabel(id), seasonLines.about(id), [toggle(seasonLabel(id), on, () => store.choose('display', k, !on), 'season|' + id)]);
+        const note = hookNote(r, 'display', k);
+        if (note) x.appendChild(el('div', 'kws-note', note));
+        list.appendChild(x);
+      }
+      const keys = DISPLAY_PAGES.seasons, d = defaultsOf('display', keys);
+      list.appendChild(reset('display', { what: 'choices', said: 'The seasons are', words: seasonsWords(d.values) + (served ? '. Your dates stay as they are' : ''), fromConfig: d.fromConfig, hooked: hooked(r, 'display', keys) }, keys));
+    }
+    /* Opens the form in the page's place. With the keyboard the first field takes the focus; a finger
+       leaves it to the heading, so that no keyboard comes up over the form unasked. */
+    function openForm(form, key, e) {
+      const list = main.querySelector('.kws-list');
+      dt.by = { key, top: list ? list.scrollTop : 0 }; dt.form = form; st.notes = {};
+      render();
+      focusFirst(e && e.detail === 0 ? [form.kind === 'date' ? 'dates|name' : 'm|date.day'] : ['dates|head']);
+    }
+    /* Closes the form, keeping nothing of it, and goes back to where it was opened. Returns whether
+       one was open. */
+    function leaveForm() {
+      if (!dt.form) return false;
+      dropStep();
+      const by = dt.by;
+      dropForm(); render();
+      const list = main.querySelector('.kws-list');
+      if (list) list.scrollTop = by.top;
+      focusFirst([by.key, 'dates|add', 'dates|since']);
+      return true;
+    }
+    const dropForm = () => { dt.form = dt.field = dt.by = null; };
+    const round = (n, most) => (n < 1 ? most : n > most ? 1 : n);
+    /* The form's day held to one there is, and the watch's to today at the latest. */
+    function holdDay(f) {
+      f.day = Math.min(f.day, daysIn(f.month, f.year));
+      const now = new Date(), t = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+      if (f.kind === 'since' && f.year + two(f.month) + two(f.day) > t[0] + two(t[1]) + two(t[2])) [f.year, f.month, f.day] = t;
+    }
+    function buildDateForm(list) {
+      const f = dt.form, since = f.kind === 'since', head = el('p', 'kws-intro kws-head2 kws-formhead', since ? 'On watch since' : f.was ? 'Change a date' : 'A new date');
+      head.tabIndex = -1; head.dataset.focus = 'dates|head';
+      list.appendChild(head);
+      const line = (label, node) => { const r = el('div', 'kws-row'), box = el('div', 'kws-opts'); box.appendChild(node); r.append(el('div', 'kws-label', label), box); list.appendChild(r); };
+      if (!since) {
+        const field = dt.field = el('input', 'kws-text');
+        Object.assign(field, { type: 'text', value: f.name, autocomplete: 'off', spellcheck: false, enterKeyHint: 'next', placeholder: 'Such as Grandma\'s birthday' });
+        field.dataset.focus = 'dates|name'; field.setAttribute('aria-label', 'Name, at most ' + DATES.name + ' characters');
+        const wrote = e => {
+          touch();
+          if (e.isComposing) return;
+          const cut = clipName(field.value);
+          if (cut !== field.value) { const at = Math.min(field.selectionStart, cut.length); field.value = cut; field.setSelectionRange(at, at); }
+          f.name = field.value; f.note = '';
+          const is = tidyName(f.name);
+          sayLine();
+          READY_NAMES.forEach(n => { const b = main.querySelector('[data-focus="dates.ready=' + n + '"]'); if (b) { b.classList.toggle('on', n === is); b.setAttribute('aria-pressed', String(n === is)); } });
+        };
+        field.addEventListener('input', wrote); field.addEventListener('compositionend', () => wrote({}));
+        // Enter goes on to the day, and saves nothing by itself
+        field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); focusFirst(['m|date.day']); } });
+        line('Name', field);
+        const ready = row('dates.ready', 'Or tap one', READY_NAMES.map(n => ({ id: n, chip: n, kind: 'wide' })), tidyName(f.name), n => { f.name = n; f.note = ''; render(); });
+        ready.classList.add('kws-ready'); list.appendChild(ready);
+      }
+      const steps = el('div', 'kws-dates'), step = (k, name, say, to) => steps.appendChild(stepper({ key: 'date.' + k, v: f[k], say, less: [name + ' before', to(-1)], more: [name + ' after', to(1)],
+        save: n => { f[k] = n; f.note = ''; holdDay(f); render(); } }));
+      step('day', 'The day', String, d1 => n => round(n + d1, daysIn(f.month, f.year)));
+      step('month', 'The month', n => MONTH_NAMES[n - 1], d1 => n => round(n + d1, 12));
+      if (since) step('year', 'The year', String, d1 => n => Math.max(+DATES.first.slice(0, 4), Math.min(new Date().getFullYear(), n + d1)));
+      line('Day', steps);
+      const day = two(f.month) + '-' + two(f.day), next = f.year + 1;
+      // what the day comes to, or in its place why it is not saved
+      const says = el('p'), sayLine = () => {
+        says.className = f.note ? 'kws-line kws-formline' : 'kws-intro kws-formline';
+        says.textContent = f.note || (since ? 'The first anniversary is on ' + dayWords(next + '-' + (day === '02-29' ? '02-28' : day)) + ' ' + next + '.' : 'Every year on ' + eachYear(day) + '. Anyone who can open this display can see it.');
+      };
+      sayLine(); says.setAttribute('role', 'status'); list.appendChild(says);
+      const acts = el('div', 'kws-add');
+      acts.append(button('SAVE', '', 'dates|save', ' kws-save', saveForm), button('CANCEL', '', 'dates|cancel', '', leaveForm));
+      list.appendChild(acts);
+    }
+    function saveForm() {
+      const f = dt.form, say = text => { f.note = text; render(); };
+      let next;
+      if (f.kind === 'since') next = { since: f.year + '-' + two(f.month) + '-' + two(f.day) };
+      else {
+        const name = tidyName(f.name), list = listNow().slice(), at = f.was ? dateAt(list, f.was, f.at) : -1;
+        if (!name) { say(dateLines.unnamed); return; }
+        // one taken off the list meanwhile, on another display, is put on again
+        if (at < 0 && list.length >= DATES.list) { say(dateLines.full); return; }
+        const one = dateOf(name, two(f.month) + '-' + two(f.day), at < 0 || list[at].on !== false);
+        if (at < 0) list.push(one); else list[at] = one;
+        next = { list };
+      }
+      if (!putDates(next)) { say(dateLines.unsaved); return; }
+      leaveForm();
+    }
+
+    /* ---- The pages ---------------------------------------------------------------------------------- */
     /* Each page, in the rail's order; a label as a function takes the words of the world in use. */
     const PAGES = {
       world: { label: 'World', build: buildWorld },
@@ -3569,11 +3909,11 @@
           v.helmet_indoors, choose('display', 'helmet_indoors'), hookNote(r, 'display', 'helmet_indoors')));
         list.appendChild(row('lightning', 'Lightning flash', [{ id: true, chip: 'On', name: 'The sky flashes in a storm', kind: 'text' }, { id: false, chip: 'Off', name: 'The storm without the flash', kind: 'text' }],
           v.lightning, choose('display', 'lightning'), hookNote(r, 'display', 'lightning')));
-        list.appendChild(row('seasons', 'Seasons', [{ id: true, chip: 'On', name: 'Seasonal decorations in their season', kind: 'text' }, { id: false, chip: 'Off', name: 'No seasonal decorations', kind: 'text' }],
-          v.seasons, choose('display', 'seasons'), hookNote(r, 'display', 'seasons')));
-        const d = defaultsOf('display');
-        list.appendChild(reset('display', { what: 'choices', said: 'The display is', words: displayWords(d.values), fromConfig: d.fromConfig, hooked: hooked(r, 'display') }));
+        list.appendChild(seasonsRow(r));
+        const keys = DISPLAY_PAGES.display, d = defaultsOf('display', keys);
+        list.appendChild(reset('display', { what: 'choices', said: 'The display is', words: displayWords(d.values), fromConfig: d.fromConfig, hooked: hooked(r, 'display', keys) }, keys));
       } },
+      seasons: { label: 'Seasons', build: buildSeasons },
       quiet: { label: 'Quiet scenes', build(list, prev, r) {
         const on = r.values.quiet.scenes, mins = r.values.quiet.minutes, cat = store.catalogue(), groups = quietGroups(r, cat), sn = k => named('scenes', '', k);
         for (const g of groups) {
@@ -3758,19 +4098,28 @@
     const labelText = p => (typeof p.label === 'function' ? p.label() : p.label);
     for (const [k, p] of Object.entries(PAGES)) {
       const b = el('button', '', labelText(p)); b.type = 'button'; b.dataset.page = k;
-      b.addEventListener('click', () => { st.page = k; st.notes = {}; leaveWall(); render(); });
+      b.addEventListener('click', () => { st.page = k; st.notes = {}; leaveWall(); dropForm(); render(); });
       rail.appendChild(b);
     }
 
+    /* The line under the title: a failed save says so until the next one succeeds; otherwise where
+       choices are kept. */
+    function scopeLine() {
+      const page = PAGES[st.page], own = typeof page.scope === 'function' ? page.scope() : page.scope;
+      scope.textContent = own || (st.unsaved || SCOPE[store.mode()]);
+      scope.style.color = !own && st.unsaved ? '#ffb000' : '';
+    }
     function render() {
       // a rate held down, or a row of the Shop's list, is drawn by the hold alone, and the page built
       // again as it is let go
       if (rl.step || rl.held) return;
       clearTimeout(st.due); st.due = 0;
       // what scrolls keeps its place while the same page, tab or wall is built again
-      const r = store.now(), page = PAGES[st.page], view = [st.page, st.page === 'decorate' ? realmTab() : '', decorOn() && dc.wall ? 'wall' : ''].join('|'), same = main.dataset.view === view;
+      const r = store.now(), page = PAGES[st.page], view = [st.page, st.page === 'decorate' ? realmTab() : '', decorOn() && dc.wall ? 'wall' : dt.form ? 'form' : ''].join('|'), same = main.dataset.view === view;
       const scrolls = () => ['.kws-list', '.kdc', '.kdc-bar'].map(q => main.querySelector(q)), tops = scrolls().map(e => (e ? e.scrollTop : 0));
       const focus = document.activeElement && main.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+      // where the cursor is in a name being written
+      const cursor = writing() ? [dt.field.selectionStart, dt.field.selectionEnd] : null;
       // the pictures are painted again when the look changes, and when what the world draws does
       // (KW.world.changes: it started again with the downloaded packs, or a part gave way to code)
       const pk = JSON.stringify(knightLook(r)) + '|' + r.values.display.helmet_indoors + '|' + (KW.world ? KW.world.changes : 0);
@@ -3789,16 +4138,14 @@
       st.layout = layoutNow();
       if (prev && st.layout === 'flat') list.prepend(prev);
       if (same) scrolls().forEach((e, i) => { if (e && tops[i]) e.scrollTop = tops[i]; });
-      // a failed save says so until the next one succeeds; otherwise where choices are kept
-      const own = typeof page.scope === 'function' ? page.scope() : page.scope;
-      scope.textContent = own || (st.unsaved || SCOPE[store.mode()]);
-      scope.style.color = !own && st.unsaved ? '#ffb000' : '';
+      scopeLine();
       rail.querySelectorAll('button').forEach(b => {
         const text = labelText(PAGES[b.dataset.page]);
         if (b.textContent !== text) b.textContent = text;
         if (b.dataset.page === st.page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
       if (focus && !focusFirst([focus])) focusFirst(focusAfter(focus));
+      if (cursor && writing()) dt.field.setSelectionRange(...cursor);
       paintStill(r); idleTick();
     }
     /* What does not move: the monarchs, the pets and the scenes. */
@@ -3841,7 +4188,7 @@
     // Shop's list held, once it is let go
     window.addEventListener('resize', () => {
       if (!st.open) return;
-      if (dc.press) refit(); else if (rl.held) { if (!rl.held.moved) rl.held.by = null; } else if (decorOn() || st.layout !== layoutNow()) render();
+      if (dc.press) refit(); else if (rl.held) { if (!rl.held.moved) rl.held.by = null; } else if (writing()) redraw(); else if (decorOn() || st.layout !== layoutNow()) render();
     });
 
     /* ---- Opening, closing, the idle close */
@@ -3856,7 +4203,7 @@
       else if (page === 'wall') { st.page = 'decorate'; rl.tab = 'decorate'; } else if (page && PAGES[page]) st.page = page;
       // the Decorate page opens on the scene shown, nothing in hand
       Object.assign(dc, { scene: null, wall: page === 'wall', by: null, pick: null, drag: null, press: null, page: 0, note: '', ask: false });
-      rl.held = null; st.fingers.clear(); dc.pressed.clear();
+      rl.held = null; st.fingers.clear(); dc.pressed.clear(); dropForm();
       st.notes = {}; st.undos = {}; st.open = true; changed = false; covered(true); kws.hidden = false; hideCue(); touch(); render();
       // once opened on this display, a tap no longer says how to reach the screen (main.js)
       markOpened(() => window.localStorage);
@@ -3865,7 +4212,7 @@
       kws.querySelector('.kws-panel').focus({ preventScroll: true });
     }
     function close() {
-      letStep(); rl.held = null; dc.drag = null; dc.press = null; ghost.hidden = true; st.fingers.clear(); dc.pressed.clear();
+      letStep(); rl.held = null; dc.drag = null; dc.press = null; ghost.hidden = true; st.fingers.clear(); dc.pressed.clear(); dropForm();
       st.open = false; kws.hidden = true; covered(false); clearInterval(idleTimer); if (kws.contains(document.activeElement)) document.activeElement.blur();
       if (changed) { changed = false; location.reload(); }
     }
@@ -3895,9 +4242,10 @@
     // the click has landed: the press is over, and the news that waited for it is shown, once the click
     // has been dealt with (a click of the keyboard's has no press before it)
     window.addEventListener('click', e => { if (e.detail) setTimeout(() => { st.liftedAt = -1e9; if (st.due) redraw(); }, 0); }, true);
-    // Escape lets go of an item in hand on the Decorate page or a row held in the Shop, and else closes the screen
-    document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !letRow() && !(decorOn() && letGo())) close(); });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (st.open) render(); });
+    // Escape lets go of an item in hand on the Decorate page or a row held in the Shop, or cancels the form
+    // of a date, and else closes the screen; one that ends a word still being composed is the keyboard's
+    document.addEventListener('keydown', e => { if (!st.open) return; touch(); if (e.key === 'Escape' && !e.isComposing && !letRow() && !leaveForm() && !(decorOn() && letGo())) close(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (st.open) redraw(); });
 
     /* ---- The hold
        A press on the display starts it. The cue shows above the press after CUE_AFTER_MS and
@@ -3949,7 +4297,7 @@
       open, close, isOpen: () => st.open,
       /* The line that says a choice was not saved, "Not saved: ..." with the server's reason, or ''
          once a save succeeds. */
-      note(text) { st.unsaved = text || ''; redraw(); },
+      note(text) { st.unsaved = text || ''; if (st.open && writing()) scopeLine(); redraw(); },
       /* The cue as it looks part way through a hold (q from 0 to 1) at (x, y), held there, for
          the screenshots. */
       cue(x, y, q) { showCue(x, y, q); },
