@@ -437,7 +437,7 @@ CPU, memory and load from the host's /proc, and the size of each configured disk
 | `cpu_pct` | a percentage, above 0, at most 100 | conditions.cpu_hot.pct | household | This host's own CPU threshold for Under strain, in place of conditions.cpu_hot.pct. Must be above conditions.cpu_hot.band. |
 | `memory_pct` | a percentage, above 0, at most 100 | conditions.cpu_hot.memory_pct | household | This host's own memory threshold for Under strain, in place of conditions.cpu_hot.memory_pct. Must be above conditions.cpu_hot.band. |
 | `every_s` | a whole number of seconds, above 0, at most 604800 | `10` | household | How often the source is read. Should be at least as often as the averaging window is long; when it is read less often, an average reaches back to the previous read instead. |
-| `disks` | tables of mount and path, such as { mount = "/data", path = "/host/disks/data" } | `[]` | household | Disks to report. mount is the label written to the file; path is any path inside the container on that filesystem. |
+| `disks` | tables of mount and path, such as { mount = "/data", path = "/host/disks/data" } | `[]` | household | Disks to report. mount is the label written to the file, 1 to 20 printable ASCII characters with no space at either end; path is any path inside the container on that filesystem. |
 
 ### [sources.containers]
 
@@ -458,7 +458,7 @@ Whether the internet answers.
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
-| `urls` | one or more http:// or https:// addresses | `["https://1.1.1.1/cdn-cgi/trace"]` | household | Tried in turn; the internet is up if any answers with a 2xx. An address avoids depending on DNS. |
+| `urls` | 1 to 8 http:// or https:// addresses | `["https://1.1.1.1/cdn-cgi/trace"]` | household | Tried in turn, at most 8; the internet is up if any answers with a 2xx. An address avoids depending on DNS. |
 
 ### [sources.weather]
 
@@ -528,7 +528,7 @@ Open SSH sessions.
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above 0, at most 604800 | `10` | household | How often the source is read. |
-| `port` | a whole number, from 1 to 65535 | `22` | household | The SSH server's port. |
+| `port` | a whole number, from 1 to 65535 | `22` | household | The SSH server's port. The source lists whoever is connected to this port of the host, whatever service listens there, so a port that is not SSH's reports that service's visitors as SSH sessions. |
 | `ignore_sources` | address ranges, such as "198.51.100.0/24" | `[]` | household | Address ranges whose sessions are not counted. |
 
 ### [sources.streams]

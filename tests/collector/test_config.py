@@ -355,6 +355,32 @@ class BuildTest(unittest.TestCase):
         with self.assertRaises(ConfigError):
             build({"sources": {"host": {"disks": [{"mount": "/data"}]}}})
 
+    def test_a_disk_is_held_to_a_label_and_a_path_of_its_own(self):
+        def disk(**d):
+            return problems({"sources": {"host": {"disks": [{"mount": "/data", **d}]}}})
+
+        label = "1 to 20 printable ASCII characters, no space at either end"
+        for mount in (7, "", " /data", "/data ", "x" * 21, "caf\u00e9", "a\nb"):
+            self.assertEqual(
+                disk(path="/host/disks/data", mount=mount),
+                [f"sources.host.disks[0].mount: {label}"],
+                repr(mount),
+            )
+        for path in (7, "", "/data\0"):
+            self.assertEqual(
+                disk(path=path), ["sources.host.disks[0].path: must be a path, as text"]
+            )
+        self.assertEqual(disk(path="/host/disks/data"), [])
+        self.assertEqual(disk(path="/host/disks/data", mount="x" * 20), [])
+
+    def test_the_wan_takes_at_most_eight_addresses(self):
+        def wan(n):
+            urls = [f"https://192.0.2.{i + 1}/" for i in range(n)]
+            return problems({"sources": {"wan": {"urls": urls}}})
+
+        self.assertEqual(wan(8), [])
+        self.assertEqual(wan(9), ["sources.wan.urls: at most 8 addresses"])
+
     def test_the_latitude_is_held_for_the_seasons_with_the_weather_on_or_off(self):
         for weather, want in (
             (None, None),

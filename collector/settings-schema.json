@@ -213,7 +213,7 @@
         { "key": "disks", "type": "list", "items": "table", "item_keys": ["mount", "path"], "default": [],
           "form": "tables of mount and path, such as { mount = \"/data\", path = \"/host/disks/data\" }", "scope": "household",
           "gui": { "admin": { "section": "Sources: host", "label": "Disks" } }, "editable": true,
-          "help": "Disks to report. mount is the label written to the file; path is any path inside the container on that filesystem." }
+          "help": "Disks to report. mount is the label written to the file, 1 to 20 printable ASCII characters with no space at either end; path is any path inside the container on that filesystem." }
       ]
     },
     {
@@ -244,9 +244,9 @@
         { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: internet", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
-        { "key": "urls", "type": "list", "items": "string", "default": ["https://1.1.1.1/cdn-cgi/trace"], "form": "one or more http:// or https:// addresses", "scope": "household",
+        { "key": "urls", "type": "list", "items": "string", "default": ["https://1.1.1.1/cdn-cgi/trace"], "min_items": 1, "max_items": 8, "form": "1 to 8 http:// or https:// addresses", "scope": "household",
           "gui": { "admin": { "section": "Sources: internet", "label": "Addresses" } }, "editable": true,
-          "help": "Tried in turn; the internet is up if any answers with a 2xx. An address avoids depending on DNS." }
+          "help": "Tried in turn, at most 8; the internet is up if any answers with a 2xx. An address avoids depending on DNS." }
       ]
     },
     {
@@ -367,7 +367,7 @@
           "help": "How often the source is read." },
         { "key": "port", "type": "integer", "default": 22, "min": 1, "max": 65535, "scope": "household",
           "gui": { "admin": { "section": "Sources: SSH", "label": "Port" } }, "editable": true,
-          "help": "The SSH server's port." },
+          "help": "The SSH server's port. The source lists whoever is connected to this port of the host, whatever service listens there, so a port that is not SSH's reports that service's visitors as SSH sessions." },
         { "key": "ignore_sources", "type": "list", "items": "string", "default": [], "form": "address ranges, such as \"198.51.100.0/24\"", "scope": "household",
           "gui": { "admin": { "section": "Sources: SSH", "label": "Leave out" } }, "editable": true,
           "help": "Address ranges whose sessions are not counted." }

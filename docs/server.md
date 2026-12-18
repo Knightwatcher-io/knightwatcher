@@ -692,8 +692,12 @@ the collector applies after keeping the file it replaces. What it can still do i
 a device's host and ports, `[sources.pi]`, `[sources.dns]`'s server, `[sources.containers]`'s url
 and `[sources.wan]`'s urls, which take any path and query, are all set there, so a session can
 have the collector try any address and port the host reaches and see on the wall whether each
-answered, and send a GET with no credential to any address. No reply's content reaches the state
-file. On the host's network, the default, that includes services bound to the host's loopback;
+answered, and send a GET with no credential to any address. Of a reply, a device, `[sources.pi]`,
+`[sources.dns]` and `[sources.wan]` keep whether it came, and `[sources.containers]` keeps a
+little more: a reply in the Docker API's form puts its count of containers and of those running
+in `state.json`, with the names of those unhealthy, restarting or failed, and a failed one's exit
+code, and any other reply there shows as its status code or a fixed phrase. On the host's
+network, the default, that includes services bound to the host's loopback;
 [configuration.md](./configuration.md#the-collector-off-the-hosts-network) says how to keep the
 collector off it. Keep the password long and to yourself, as you keep `.env`.
 

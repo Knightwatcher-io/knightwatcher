@@ -123,8 +123,11 @@ query would carry it. Every address in the configuration is held to the same for
 no space and no user name or password, so that no address reaches the network layer only for its
 error to quote the query it carried.
 `credentials.json`, which the collector writes for the admin page, holds the names of the
-credential variables and whether each holds a value, never a value. Treat `.env` as you would the
-services' own configuration.
+credential variables and whether each holds a value, never a value, and the server never serves
+it. `state.json` is served, though, and its `config.problems` names each variable that a source
+needs and the environment lacks, so anyone who can open the wall can read which credentials are
+missing. The names are public (the docs list them) and no value is among them. Treat `.env` as
+you would the services' own configuration.
 
 The display often hangs where guests can read it, and `state.json` is served to anyone who can
 reach the page. So the collector decides how much of the streams leaves it, with `show` in
@@ -302,7 +305,13 @@ port, so it gets less than the collector:
   reports. A session can still use the collector as a probe: the devices, `[sources.pi]`,
   `[sources.dns]`, `[sources.containers]` and `[sources.wan]`'s urls reach any address and port
   the host reaches, the host's loopback too while the collector is on the host's network, and the
-  wall shows whether each answered, though never what it said.
+  wall shows whether each answered. What an answer says reaches `state.json` only through
+  `[sources.containers]`: a reply in the Docker API's form puts the number of containers and of
+  those running in it, with the names of those unhealthy, restarting or failed, and for a failed
+  one the exit code its status gives, so a service of the attacker's own choosing can write
+  those names to the wall. Any other reply there shows as its status code (`HTTP 404`) or a
+  fixed phrase (`response is not JSON`), and nothing a device, `[sources.pi]`, `[sources.dns]` or
+  `[sources.wan]` is answered with is kept.
 
 ## The page
 
