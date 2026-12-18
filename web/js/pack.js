@@ -42,8 +42,9 @@
   const LIMITS = Object.freeze({
     text: 1024 * 1024, depth: 12, packs: 32, items: 256, parts: 16, partShapes: 128, itemShapes: 400,
     polyPoints: 16, pixSide: 64, pixShape: 4096, pixPack: 160000, pixKeys: 24, sets: 16, setEntries: 32,
-    swatches: 32, bands: 8, builds: 4, decorations: 64, decorShapes: 64, groups: 8, tracks: 16, keys: 32,
-    restShapes: 64, box: 240, lookShapes: 1200, itemCost: 8000, lookCost: 40000, decorCost: 8000, lentCost: 3000, reason: 300, quote: 40 });
+    swatches: 32, bands: 8, builds: 4, decorations: 64, lentDecorations: 48, decorShapes: 64, groups: 8, tracks: 16, keys: 32,
+    restShapes: 64, box: 240, lookShapes: 1200, itemCost: 8000, lookCost: 40000, decorCost: 8000, lentCost: 3000, seasons: 16,
+    reason: 300, quote: 40 });
   /* Format 1.6's limits on a decoration and a preset's keep: the moving part of a decoration, its
      shapes and its cost in fills, which is what it adds to each frame; the decor places of a scene;
      and the scenes a keep's layout may name, which a season's layout of 1.10 may name too. From 1.10
@@ -88,9 +89,12 @@
     'backups.500', 'backups.year', 'watch.100', 'calm.month']);
   /* The most trophy places a pack may have, all in one scene. */
   const TROPHY_PLACES = 6;
-  /* Format 1.10's seasons, each of which a preset may give a layout: the collector's own list
-     (collector/seasons.py), in its order. When a season is on is the collector's alone. */
-  const SEASONS = Object.freeze(['midwinter', 'halloween', 'anniversary', 'household']);
+  /* The seasons the page lays, a preset's layout for each (format 1.10): the collector's own list
+     (collector/seasons.py), in its order. It is no rule of the format, which takes a layout under any
+     id of SEASON_ID; one not listed here is checked, kept and never laid. When a season is on is the
+     collector's alone. */
+  const SEASONS = Object.freeze(['midwinter', 'halloween', 'anniversary', 'household', 'valentine', 'stpatrick', 'blossom',
+    'pride', 'solstice', 'harvest', 'bonfire']);
   /* The farthest apart two anchors of one frame may lie, which the cost of a shape spanning two
      anchors assumes. The rig in knight.js keeps them within 273 of each other in every pose. */
   const ANCHOR_SPAN = 400;
@@ -176,6 +180,8 @@
   const LOCAL_ID = /^[a-z][a-z0-9.-]{0,47}$/;
   const SET_NAME = /^[a-z][a-z0-9-]{0,31}$/;
   const ENTRY_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
+  /* A season's id, a key of a preset's seasons (format 1.10). */
+  const SEASON_ID = /^[a-z]{1,24}$/;
   const VERSION = /^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$/;
   const KID = /^[a-z0-9][a-z0-9.-]{0,31}$/;
   const HEX = /^#[0-9a-f]{6}$/;
@@ -339,12 +345,13 @@
     if (v.length < min || v.length > max) fail(path, 'must hold ' + min + ' to ' + max + ' entries, not ' + v.length);
     return v;
   }
-  /* An object of entries whose keys match re: at least min, at most max. */
-  function table(v, path, re, min, max, what) {
+  /* An object of entries whose keys match re: at least min, at most max. bad is the reason for a key
+     that does not match. */
+  function table(v, path, re, min, max, what, bad = 'is not a valid id') {
     if (!isObj(v)) fail(path, 'must be an object');
     const ks = Object.keys(v);
     if (ks.length < min || ks.length > max) fail(path, 'must hold ' + min + ' to ' + max + ' ' + what + ', not ' + ks.length);
-    for (const k of ks) if (!re.test(k)) fail(key(path, k), 'is not a valid id');
+    for (const k of ks) if (!re.test(k)) fail(key(path, k), bad);
     return ks;
   }
   function oneOf(v, path, list) { if (!list.includes(v)) fail(path, 'must be one of ' + list.map(quote).join(', ')); }
@@ -1376,7 +1383,10 @@
     if (is11(pack)) eachWorldShape(pack, s => { if (s.k === 'pix') px += s.rows.length * s.rows[0].length; });
     if (px > LIMITS.pixPack) fail(P, 'holds ' + px + ' pixels in pix shapes, more than ' + LIMITS.pixPack);
     const decs = Object.keys(pack.decorations || {}), decor = {};
-    if (decs.length > LIMITS.decorations) fail(key(P, 'decorations'), 'holds ' + decs.length + ' decorations, more than ' + LIMITS.decorations);
+    // the lent ones (format 1.10) are counted apart from the rest
+    const lents = decs.filter(d => pack.decorations[d].lent).length, rest = decs.length - lents;
+    if (rest > LIMITS.decorations) fail(key(P, 'decorations'), 'holds ' + rest + ' decorations' + (is110(pack) ? ' that are not lent' : '') + ', more than ' + LIMITS.decorations);
+    if (lents > LIMITS.lentDecorations) fail(key(P, 'decorations'), 'holds ' + lents + ' lent decorations, more than ' + LIMITS.lentDecorations);
     for (const d of decs) {
       // a lent decoration (format 1.10) costs at most LIMITS.lentCost, the room a lent place keeps
       const c = decor[d] = decorCost(pack, pack.decorations[d]), lent = !!pack.decorations[d].lent, most = lent ? LIMITS.lentCost : LIMITS.decorCost;
@@ -2582,13 +2592,12 @@
       for (const pl of table(v[s], key(path, s), LOCAL_ID, 0, DECOR_LIMITS.places, 'places')) id(v[s][pl], key(key(path, s), pl), LOCAL_ID);
     }
   }
-  /* A preset's seasons (format 1.10): for each season of SEASONS it gives, { layout }, where the
-     season's lent decorations go. The dates are the collector's, never the pack's. */
+  /* A preset's seasons (format 1.10): for each season it gives, up to LIMITS.seasons of them under any
+     id of SEASON_ID, { layout }, where the season's lent decorations go. One the page does not lay
+     (SEASONS) is held to every rule all the same. The dates are the collector's, never the pack's. */
   function seasonsField(v, path) {
-    if (!isObj(v)) fail(path, 'must be an object');
-    for (const n of Object.keys(v)) {
+    for (const n of table(v, path, SEASON_ID, 0, LIMITS.seasons, 'seasons', 'must be 1 to 24 lowercase letters')) {
       const p = key(path, n);
-      oneOf(n, p, SEASONS);
       obj(v[n], p, ['layout'], ['layout']);
       layoutField(v[n].layout, key(p, 'layout'));
     }
@@ -4432,9 +4441,10 @@
     // may be for, and the most places for them; the lists and limits of the stages; and whether what
     // goes in a place of a kind hangs from it
     LECTERN, MILESTONES, TROPHY_PLACES, STAGE_LISTS, hangs,
-    // format 1.10's: the seasons a preset may lay out, and the room a lent place keeps in its scene's
-    // counts (LIMITS.lentCost and DECOR_LIMITS.lent are its limits)
-    SEASONS, LENT_RESERVE,
+    // format 1.10's: the seasons the page lays, what a season's id in a preset must match, and the room
+    // a lent place keeps in its scene's counts (LIMITS.lentCost, LIMITS.lentDecorations, LIMITS.seasons
+    // and DECOR_LIMITS.lent are its limits)
+    SEASONS, SEASON_ID, LENT_RESERVE,
     // the box a scene's shape paints, [x0, y0, x1, y1], at the ends of its values: for a pack's data
     // and a shape of it (the scene compiler takes the middle of a target's group from it)
     shapeBox: wextent };

@@ -1960,7 +1960,8 @@
   /* ---- The seasons' words. A season (format 1.10) lends the household a world's decorations for a
      few days a year (KW.world.keep.lent: { season, from, to, placed }). The page names each season in
      its own words, not a word set's, and never calls an item lent: it is here for the season. */
-  const SEASON_NAMES = { midwinter: 'Midwinter', halloween: 'Halloween', anniversary: 'the anniversary', household: 'the household\'s day' };
+  const SEASON_NAMES = { midwinter: 'Midwinter', halloween: 'Halloween', anniversary: 'the anniversary', household: 'the household\'s day',
+    valentine: 'Valentine\'s Day', stpatrick: 'St Patrick\'s Day', blossom: 'the blossom', pride: 'Pride Month', solstice: 'midsummer', harvest: 'the harvest', bonfire: 'Bonfire Night' };
   /* What a season puts up, for the page's line; a season with none here is named alone. */
   const SEASON_THINGS = { midwinter: 'holly and candles' };
   const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

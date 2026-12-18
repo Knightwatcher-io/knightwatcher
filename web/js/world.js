@@ -2426,15 +2426,16 @@
     return out;
   }
   /* ---- The season ------------------------------------------------------------------------------
-     A world's preset of format 1.10 may give seasons: for each season of KW.pack.SEASONS it lays out,
-     { layout }, its lent decorations by scene and place, as keep.layout is written, one decoration in
-     as many places as it names. Which season is on is the collector's, or the demo's clock's
-     (docs/state.md, seasons); main.js chooses the first on that the world in use lays out, or none
-     while the seasons setting is off, and gives it here. useKeep then lays it last, in each place
-     still empty. season is the one in use, { id, from, to }, id null for none. */
+     A world's preset of format 1.10 may give seasons: for each season it lays out, { layout }, its lent
+     decorations by scene and place, as keep.layout is written, one decoration in as many places as it
+     names. The page lays those of KW.pack.SEASONS alone, whatever else the preset gives. Which season is
+     on is the collector's, or the demo's clock's (docs/state.md, seasons); main.js chooses the first on
+     that the world in use lays out, or none while the seasons setting is off, and gives it here. useKeep
+     then lays it last, in each place still empty. season is the one in use, { id, from, to }, id null
+     for none. */
   let season = { id: null, from: null, to: null };
-  /* The seasons the world world ('medieval' or a preset's long name) lays out, by id, in the order of
-     KW.pack.SEASONS: none for a world whose preset gives none, or of a pack before 1.10. */
+  /* The seasons of KW.pack.SEASONS the world world ('medieval' or a preset's long name) lays out, by
+     id, in that order: none for a world whose preset gives none, or of a pack before 1.10. */
   function seasonsOf(world) {
     const v = keepOf(world).seasons;
     return v ? KW.pack.SEASONS.filter(id => has(v, id) && isObj(v[id]) && isObj(v[id].layout)) : [];

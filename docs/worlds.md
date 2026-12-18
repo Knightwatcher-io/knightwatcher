@@ -466,10 +466,10 @@ before the caps of [Costs and limits](#costs-and-limits) are applied, so a scene
 a full set of the largest decorations is refused at `counts`: `pack.scenes.yard: costs up to 16012
 fills in one frame of its moving and over layers, the weather and its decor places' reserve, more
 than 16000`. The loaded pack's `world.scenes` gives each scene's reserve as `decor: { places, still:
-{ n, cost }, frame: { n, cost } }`. A pack's other counts are unchanged: 64 decorations, each of at
-most 64 shapes and 8 000 fills, and the 160 000 pixels of `pix` shapes the whole pack may hold.
-At run time a scene's `cost`, which the weather's fall is thinned by, adds the moving cost of each
-decoration placed in it.
+{ n, cost }, frame: { n, cost } }`. A pack's other counts are unchanged: 64 decorations (the lent
+ones of 1.10 [counted apart](#format-110)), each of at most 64 shapes and 8 000 fills, and the
+160 000 pixels of `pix` shapes the whole pack may hold. At run time a scene's `cost`, which the
+weather's fall is thinned by, adds the moving cost of each decoration placed in it.
 
 ## Format 1.7
 
@@ -577,7 +577,8 @@ The page checks all of it and, while a season is on, lays its items in their pla
 version 0.16.0, with Midwinter's set ([Midwinter's set](#midwinters-set)). What 1.10 adds:
 
 - **A lent decoration**, `"lent": true`: never sold, owned, stored or earned, at most 3 000 fills,
-  placed by a season alone ([packs.md](./packs.md#lent-decorations-in-format-110)).
+  placed by a season alone ([packs.md](./packs.md#lent-decorations-in-format-110)). A pack has at most
+  48, counted apart from the 64 it may have of the rest.
 - **A lent decor place**, `"lent": true` on a `hang`, `surface` or `floor` place, which takes lent
   decorations alone, and its `still` mark, for lent decorations with no moving part; at most four in
   a scene ([scenes.md](./scenes.md#lent-places)).
@@ -606,22 +607,27 @@ exactly as before, with no lent item, no lent place and no season, and a page of
 
 | Field | Rule |
 |---|---|
-| a key | one of `midwinter`, `halloween`, `anniversary` and `household` (`SEASONS`), the collector's list in its order; each once |
+| a key | a season's id, 1 to 24 lowercase letters (`SEASON_ID`); at most 16 of them (`LIMITS.seasons`) |
 | `layout` | required: up to 32 of the pack's own scenes, each an object of up to 16 of its decor places, each naming a lent decoration of the pack |
 
 At `fields` the keys, the shape, the ids and the counts are checked
-(`pack.worlds["world.medieval"].seasons.christmas: must be one of "midwinter", "halloween",
-"anniversary", "household"`); at `references`, that each scene of a layout is a scene of the pack,
-each place one of its decor places and each decoration one of the pack's; and at `rules`, that each
-decoration is lent, fits its place, and has no moving part where the place is still
+(`pack.worlds["world.medieval"].seasons.Christmas: must be 1 to 24 lowercase letters`); at
+`references`, that each scene of a layout is a scene of the pack, each place one of its decor places
+and each decoration one of the pack's; and at `rules`, that each decoration is lent, fits its place,
+and has no moving part where the place is still
 (`pack.worlds["world.medieval"].seasons.midwinter.layout.camp.season1: names "season.candles", which
-moves, and the place is still`). A season's layout may place one decoration in several places, where a
-keep's places each once. A layout may name a decoration place as well as a lent one, for the season to
-fill while the household leaves it empty.
+moves, and the place is still`). A season's layout may place one decoration in several places, where
+a keep's places each once. A layout may name a decoration place as well as a lent one, for the season
+to fill while the household leaves it empty.
 
-The list of seasons is closed, as the milestones are: a fifth occasion moves the format on. Each of the
-four is open to a pack of 1.10 now, and a world gives a layout for those it has items for. The loaded
-pack keeps `seasons` in the preset's data, frozen, as it keeps `keep`.
+The format does not list the seasons. The page lays those the collector may write (`SEASONS`):
+`midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`, `blossom`, `pride`,
+`solstice`, `harvest` and `bonfire`. The collector writes Midwinter alone today
+([collector.md](./collector.md#seasons)). A world gives a layout for those it has items for. A layout
+under any other id is held to every rule above, kept and never laid, so a season added to the list
+later needs no new format. The loaded pack keeps all of `seasons` in the preset's data, frozen, as it
+keeps `keep`. `tests/web/world.test.js` holds the shipped medieval pack's seasons to the list, so an
+id misspelt there fails.
 
 ### What a scene of 1.10 keeps room for
 

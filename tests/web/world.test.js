@@ -176,6 +176,10 @@ test('the medieval world\'s pack reads clean: kw.medieval 0.16.0, format 1.10, t
   assert.equal(Object.keys(r.decorations).length, 38);
   // the lent ones are lent, and nothing else is
   assert.deepEqual(Object.keys(r.decorations).filter(d => r.decorations[d].lent), Object.keys(r.decorations).filter(d => d.startsWith('season.')));
+  // the format takes a season under any id, and the page lays those it lists: one misspelt here would never show
+  const seasons = Object.keys(r.data.worlds['world.medieval'].seasons);
+  assert.ok(seasons.length > 0);
+  assert.deepEqual(seasons.filter(s => !PK.SEASONS.includes(s)), [], 'each season of the pack is one the page lays');
   // the starter set is free and sells nothing; each of the ten has its price
   const priced = Object.keys(r.decorations).filter(d => r.decorations[d].price);
   assert.deepEqual(priced.map(d => r.decorations[d].price), [40, 80, 150, 300, 600, 1200, 2500, 5000, 10000, 20000]);

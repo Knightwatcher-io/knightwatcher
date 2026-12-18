@@ -772,6 +772,8 @@ and, while a season is on, lays its items in their places
 - It costs at most 3000 fills (`LIMITS.lentCost`), counted as any decoration's cost is
   ([Cost](#cost)). Its shapes, groups, tracks, box and moving part keep every rule of
   [Decorations in format 1.6](#decorations-in-format-16).
+- A pack has at most 48 of them (`LIMITS.lentDecorations`), counted apart from its other decorations,
+  of which it may have 64 (`LIMITS.decorations`).
 - Its id follows the rule for any decoration's. The examples here name lent items `season.<id>`,
   which the format does not require.
 
@@ -806,11 +808,15 @@ A preset's `seasons` gives, for each season it has items for, where they go
 }
 ```
 
-Each key is one of four, the collector's list (`SEASONS` in `pack.js`): `midwinter`, `halloween`,
-`anniversary` and `household`. The list is closed: a season the page does not know is refused. A
-season's `layout` is written as a keep's is, up to 32 of the pack's own scenes, each of up to 16 of
-its decor places, and names lent decorations alone; unlike a keep's, it may place one decoration in
-more than one place.
+Each key is a season's id, 1 to 24 lowercase letters (`SEASON_ID`), and a preset gives at most 16
+seasons (`LIMITS.seasons`). The page lays those of the collector's list alone (`SEASONS` in
+`pack.js`): `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`,
+`blossom`, `pride`, `solstice`, `harvest` and `bonfire`. The format does not hold a pack to that
+list: a layout under any other id is checked by every rule below, kept in the preset's data and never
+laid, so a season can join the list without a new format. Today the collector writes `midwinter`
+alone ([collector.md](./collector.md#seasons)). A season's `layout` is written as a keep's is, up to
+32 of the pack's own scenes, each of up to 16 of its decor places, and names lent decorations alone;
+unlike a keep's, it may place one decoration in more than one place.
 
 `compile` keeps `lent: true` on a lent decoration. The checks and reasons:
 
@@ -818,7 +824,8 @@ more than one place.
 |---|---|---|
 | `fields` | `lent` on a decoration or a place is `true` alone | `pack.decorations["season.wreath"].lent: must be true` |
 | `fields` | `still` on a place is `true` alone, and only with `lent` | `pack.scenes.camp.decor.season1.still: is given without lent` |
-| `fields` | `seasons` keys from the list, each `{ layout }` | `pack.worlds["world.medieval"].seasons.christmas: must be one of "midwinter", "halloween", "anniversary", "household"` |
+| `fields` | each key of `seasons` is 1 to 24 lowercase letters, and its value `{ layout }` | `pack.worlds["world.medieval"].seasons.Christmas: must be 1 to 24 lowercase letters` |
+| `fields` | at most 16 seasons | `pack.worlds["world.medieval"].seasons: must hold 0 to 16 seasons, not 17` |
 | `references` | each scene of a season's layout is the pack's own, each place one of the scene's and each decoration the pack's own | `pack.worlds["world.medieval"].seasons.midwinter.layout.camp.season3: names a decor place, "season3", that the scene does not have` |
 | `rules` | a lent decoration has no price and no milestone, and fits no trophy place | `pack.decorations["season.wreath"].price: a lent decoration is never sold` |
 | `rules` | a lent decoration is in no `keep.free` | `pack.worlds["world.medieval"].keep.free[3]: names "season.wreath", which is lent` |
@@ -826,6 +833,8 @@ more than one place.
 | `rules` | each fits its place, and a still place's has no moving part | `pack.worlds["world.medieval"].seasons.midwinter.layout.camp.season1: names "season.candles", which moves, and the place is still` |
 | `rules` | a lent place is no trophy place, and a scene has at most four | `pack.scenes.house.decor: must hold at most 4 lent places, not 5` |
 | `rules` | a keep's layout names no lent place | `pack.worlds["world.medieval"].keep.layout.camp.season1: names a lent place, which takes lent decorations alone` |
+| `counts` | at most 48 lent decorations | `pack.decorations: holds 49 lent decorations, more than 48` |
+| `counts` | at most 64 of the rest | `pack.decorations: holds 65 decorations that are not lent, more than 64` |
 | `counts` | a lent decoration costs at most 3000 | `pack.decorations["season.garland"]: costs up to 3120 fills, more than 3000, the most a lent decoration may cost` |
 | `counts` | each scene holds its lent places' reserve | `pack.scenes.yard: costs up to 16012 fills in one frame of its moving and over layers, the weather and its decor places' reserve and the tally's, more than 16000` |
 
@@ -889,16 +898,17 @@ text, and a page must show it as text, never as markup.
 | swatches | 32 per set per pack |
 | bands per fill | 8 |
 | builds | 4 |
-| decorations | 64 per pack; 64 shapes, 8 groups, 16 tracks and 32 keys each |
+| decorations | 64 per pack, the lent ones of format 1.10 not among them; 64 shapes, 8 groups, 16 tracks and 32 keys each |
 | a decoration's moving part, from format 1.6 | 16 shapes, a cost of 400 |
 | a decoration's price, from format 1.7 | a whole number from 1 to 999,999 |
 | the counting corner's drawings, in format 1.7 alone | the ledger 32 shapes and a cost of 8000; the coffer 32 shapes and a cost of 3000 |
 | the tally's drawing, from format 1.8 | 32 shapes and a cost of 5000 |
 | the lectern's drawing, from format 1.9 | the stand with any one book, 64 shapes and a cost of 2000 |
 | trophy places, from format 1.9 | 6, in one scene |
+| lent decorations, from format 1.10 | 48 per pack, counted apart from the 64 |
 | a lent decoration's cost, from format 1.10 | 3000, its moving part as any decoration's, 16 shapes and 400 |
 | lent places, from format 1.10 | 4 a scene, within its 16 decor places |
-| a preset's seasons, from format 1.10 | the four of `SEASONS`, each once; a season's layout 32 scenes of 16 places each, as a keep's |
+| a preset's seasons, from format 1.10 | 16, each under an id of 1 to 24 lowercase letters; a season's layout 32 scenes of 16 places each, as a keep's |
 | keyframe period | 0.2 to 600 seconds |
 | rest view | 64 shapes, a box of 240 by 240 |
 | one frame of the knight | 1200 shapes, counted when a look is compiled |

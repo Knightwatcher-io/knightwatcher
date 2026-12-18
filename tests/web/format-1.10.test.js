@@ -40,7 +40,7 @@ test('a pack of 1.10 with every addition reads clean, and keeps what it lends as
   const r = read(JSON.parse(WHOLE));
   assert.equal(r.ok, true, r.reason);
   assert.deepEqual([plain(r.data.format), plain(PK.FORMAT)], [[1, 10], [1, 10]]);
-  assert.deepEqual(plain(PK.SEASONS), ['midwinter', 'halloween', 'anniversary', 'household']);
+  assert.deepEqual(plain(PK.SEASONS), ['midwinter', 'halloween', 'anniversary', 'household', 'valentine', 'stpatrick', 'blossom', 'pride', 'solstice', 'harvest', 'bonfire']);
   assert.ok(Object.isFrozen(PK.SEASONS));
   // a compiled lent decoration says so, and nothing else does
   assert.deepEqual(Object.keys(r.decorations).filter(d => r.decorations[d].lent).sort(), ['season.candles', 'season.wreath']);
@@ -49,7 +49,7 @@ test('a pack of 1.10 with every addition reads clean, and keeps what it lends as
   const seasons = r.data.worlds['world.medieval'].seasons;
   assert.deepEqual(plain(seasons.midwinter.layout.camp), { season1: 'season.wreath' });
   assert.ok(Object.isFrozen(seasons) && Object.isFrozen(seasons.midwinter.layout.battlement));
-  // each of the four seasons may have a layout, and a preset may give none
+  // each season the page lays may have a layout, and a preset may give none
   ok(p => { for (const s of PK.SEASONS) PRESET(p).seasons[s] = { layout: {} }; });
   ok(p => { delete PRESET(p).seasons; });
 });
@@ -115,6 +115,26 @@ test('a lent decoration costs at most 3000, and any other decoration still 8000'
   refused(p => { WREATH(p).shapes = bars(27); }, 'counts', DEC + ': costs up to 8100 fills, more than 3000, the most a lent decoration may cost');
 });
 
+test('a pack has at most 48 lent decorations, counted apart from the 64 it may have of the rest', () => {
+  assert.deepEqual([PK.LIMITS.decorations, PK.LIMITS.lentDecorations], [64, 48]);
+  const rest = p => Object.keys(p.decorations).filter(d => !p.decorations[d].lent).length, lents = p => Object.keys(p.decorations).length - rest(p);
+  const fill = (n, l) => p => {
+    for (let i = rest(p); i < n; i++) { p.decorations['more' + i] = wreath(); delete p.decorations['more' + i].lent; }
+    for (let i = lents(p); i < l; i++) p.decorations['season.more' + i] = wreath();
+    assert.deepEqual([rest(p), lents(p)], [n, l]);
+  };
+  assert.equal(Object.keys(ok(fill(64, 48)).decorations).length, 112);
+  refused(fill(65, 48), 'counts', 'pack.decorations: holds 65 decorations that are not lent, more than 64');
+  refused(fill(64, 49), 'counts', 'pack.decorations: holds 49 lent decorations, more than 48');
+  // neither count lends the other its room
+  refused(fill(65, 2), 'counts', 'pack.decorations: holds 65 decorations that are not lent, more than 64');
+  refused(fill(40, 49), 'counts', 'pack.decorations: holds 49 lent decorations, more than 48');
+  // a pack of 1.9 has no lent decoration, and its count and its reason are as they were
+  const old = n => p => { for (let i = rest(p); i < n; i++) { p.decorations['more' + i] = wreath(); delete p.decorations['more' + i].lent; } };
+  assert.equal(read(edited(old(64), SHIPPED)).ok, true);
+  refused(old(65), 'counts', 'pack.decorations: holds 65 decorations, more than 64', SHIPPED);
+});
+
 // ---- A lent place --------------------------------------------------------------------------------------
 
 test('a lent place is marked lent: true alone, and still: true only beside it', () => {
@@ -162,8 +182,45 @@ test('a keep places nothing in a lent place, and fitsPlace keeps an owner\'s ite
 
 // ---- A preset's seasons ----------------------------------------------------------------------------------
 
-test('a preset\'s seasons are of the closed list, each { layout }, its layout as a keep\'s is written', () => {
-  refused(p => { PRESET(p).seasons.christmas = { layout: {} }; }, 'fields', W + '.seasons.christmas: must be one of "midwinter", "halloween", "anniversary", "household"');
+test('a season\'s id is 1 to 24 lowercase letters, and a preset gives at most 16 seasons', () => {
+  const keyed = (id, reason) => refused(p => { PRESET(p).seasons[id] = { layout: {} }; }, 'fields', reason), BAD = ': must be 1 to 24 lowercase letters';
+  assert.equal(PK.SEASON_ID.source, '^[a-z]{1,24}$');
+  ok(p => { PRESET(p).seasons.a = { layout: {} }; PRESET(p).seasons['a'.repeat(24)] = { layout: {} }; });
+  keyed('Christmas', W + '.seasons.Christmas' + BAD);
+  keyed('a'.repeat(25), W + '.seasons.' + 'a'.repeat(25) + BAD);
+  keyed('', W + '.seasons[""]' + BAD);
+  keyed('st-patrick', W + '.seasons["st-patrick"]' + BAD);
+  keyed('season.yule', W + '.seasons["season.yule"]' + BAD);
+  keyed('yule2', W + '.seasons.yule2' + BAD);
+  keyed('no\u00ebl', W + '.seasons["no\u00ebl"]' + BAD);
+  keyed('yule\n', W + '.seasons["yule\\n"]' + BAD);
+  // a name of Object.prototype outside the pattern is refused as any other; the one inside it,
+  // constructor, is refused before, as a key no pack may hold anywhere
+  keyed('toString', W + '.seasons.toString' + BAD);
+  refused(p => { PRESET(p).seasons.constructor = { layout: {} }; }, 'json', W + '.seasons.constructor: this key is not allowed anywhere in a pack');
+  assert.equal(PK.LIMITS.seasons, 16);
+  const many = n => p => { const s = PRESET(p).seasons; for (let i = Object.keys(s).length; i < n; i++) s['yule' + String.fromCharCode(97 + i)] = { layout: {} }; };
+  assert.equal(Object.keys(ok(many(16)).data.worlds['world.medieval'].seasons).length, 16);
+  refused(many(17), 'fields', W + '.seasons: must hold 0 to 16 seasons, not 17');
+});
+
+test('a season the page does not lay is kept as data, and held to every rule one it lays is', () => {
+  assert.ok(!PK.SEASONS.includes('yule'));
+  const YULE = W + '.seasons.yule', yule = layout => p => { PRESET(p).seasons.yule = { layout }; };
+  const r = ok(yule({ camp: { season1: 'season.wreath' } })), kept = r.data.worlds['world.medieval'].seasons;
+  assert.deepEqual(plain(kept.yule), { layout: { camp: { season1: 'season.wreath' } } });
+  assert.ok(Object.isFrozen(kept.yule.layout.camp));
+  refused(p => { PRESET(p).seasons.yule = {}; }, 'fields', YULE + '.layout: is missing');
+  refused(p => { PRESET(p).seasons.yule = { layout: {}, from: '12-20' }; }, 'fields', YULE + '.from: is not a field here');
+  refused(yule({ garden: {} }), 'references', YULE + '.layout.garden: names a scene, "garden", that the pack does not have');
+  refused(yule({ camp: { season3: 'season.wreath' } }), 'references', YULE + '.layout.camp.season3: names a decor place, "season3", that the scene does not have');
+  refused(yule({ camp: { season1: 'season.bough' } }), 'references', YULE + '.layout.camp.season1: names a decoration, "season.bough", that the pack does not have');
+  refused(yule({ yard: { decor1: 'banner' } }), 'rules', YULE + '.layout.yard.decor1: names "banner", which is not lent');
+  refused(yule({ camp: { season1: 'season.candles' } }), 'rules', YULE + '.layout.camp.season1: names "season.candles", which moves, and the place is still');
+  refused(yule({ battlement: { season2: 'season.wreath' } }), 'rules', YULE + '.layout.battlement.season2: names "season.wreath", which does not fit this surface place of 48 by 48');
+});
+
+test('each season of a preset is { layout }, its layout as a keep\'s is written', () => {
   refused(p => { PRESET(p).seasons = []; }, 'fields', W + '.seasons: must be an object');
   refused(p => { delete PRESET(p).seasons.midwinter.layout; }, 'fields', W + '.seasons.midwinter.layout: is missing');
   refused(p => { PRESET(p).seasons.midwinter.from = '12-20'; }, 'fields', W + '.seasons.midwinter.from: is not a field here');

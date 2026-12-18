@@ -797,10 +797,11 @@ keep's entry, whatever the address's `dp=` and `dg=` or a realm's file name. Whi
 of them and nothing else is said, the page's line reads "Here for Midwinter: holly and candles until
 1 January", without the box the line has when it says what to do or what was done
 (`KW.settings.screen.seasonLines`). The season's name and what it puts up are the page's own words,
-not a word set's: Midwinter, holly and candles; Halloween, the anniversary and the household's day,
-each named alone. Its last day is `KW.world.keep.lent.to`, written as the page writes a date, "1
-January", and left out where the season has no dates, as Halloween under the address's `sn=` has
-none. The page never calls an item lent.
+not a word set's: Midwinter, holly and candles; and each other season, such as Halloween, the
+anniversary or the household's day, named alone (`KW.settings.screen.SEASON_NAMES`). Its last day is
+`KW.world.keep.lent.to`, written as the page writes a date, "1 January", and left out where the
+season has no dates, as Halloween under the address's `sn=` has none. The page never calls an item
+lent.
 
 Each decor place of the scene is a button over the picture at its box, its touch area the box
 grown to at least 48 by 48 about its middle (the house's 48-by-48 place is 22 pixels across at 960
@@ -1313,7 +1314,7 @@ down is used.
 | `tu=` | the temperature's unit: `c` Celsius or `f` Fahrenheit, at the address's level of `display.temperature`. Another value goes to the settings as it is, which ignore it with a line in the console, as for `ck=` |
 | `lt=` | the lightning flash: `on` or `off` |
 | `se=` | the seasons: `on` or `off`, at the address's level of `display.seasons`. Off, no season is laid, whatever `sn=` says |
-| `sn=` | the season on, in place of the state file's in live mode and of the page's date in the demo: a season, `midwinter`, `halloween`, `anniversary` or `household`, with the dates of the one about the page's date, such as `sn=midwinter`; or `none` for no season. The world in use lays it out where its pack gives that season a layout ([world-loading.md](./world-loading.md#the-season)). Without it the demo lays the season on at the sky's clock's date, so with `t=` and no `tod=`, on 3 December 2026, Midwinter. Another value is ignored, with the line `knightwatcher: sn=christmas is ignored: it is not a season or none` |
+| `sn=` | the season on, in place of the state file's in live mode and of the page's date in the demo: a season, `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`, `blossom`, `pride`, `solstice`, `harvest` or `bonfire`, with the dates of the one about the page's date, such as `sn=midwinter`; or `none` for no season. The world in use lays it out where its pack gives that season a layout ([world-loading.md](./world-loading.md#the-season)). Without it the demo lays the season on at the sky's clock's date, so with `t=` and no `tod=`, on 3 December 2026, Midwinter. Another value is ignored, with the line `knightwatcher: sn=christmas is ignored: it is not a season or none` |
 | `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
 | `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00` |
 | `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |

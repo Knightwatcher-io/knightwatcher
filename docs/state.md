@@ -806,11 +806,12 @@ section of `facts` and `sources` the quiet line comes from is shown:
   came after 0.7.1, in the same way: a page that does not know them ignores them, and a collector
   of 0.7.1 writes none of them, so the wall shows no lectern, no trophies and one rat, and keeps the realm file's section as it finds it.
 
-- **`seasons`** lists the seasons on today, at most four, each once, the first the one to show
+- **`seasons`** lists the seasons on today, at most eleven, each once, the first the one to show
   ([collector.md](./collector.md#seasons)). Each is an object of three fields alone:
-  - `id`: one of `midwinter`, `halloween`, `anniversary` and `household`, the seasons a world's
-    pack may give its decorations for (`SEASONS` in `collector/seasons.py`). Only `midwinter` is
-    written yet, from 1 December to 1 January.
+  - `id`: one of `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`,
+    `blossom`, `pride`, `solstice`, `harvest` and `bonfire`, the seasons the page lays a world's
+    decorations for (`SEASONS` in `collector/seasons.py`). Only `midwinter` is written yet, from 1
+    December to 1 January.
   - `from` and `to`: the season's first and last day, both included, as `YYYY-MM-DD`, in the
     collector's timezone (`collector.timezone`). Today, in that timezone, lies between them, and
     `from` is never after `to`.

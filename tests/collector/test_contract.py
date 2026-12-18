@@ -9,6 +9,7 @@ import unittest
 
 from collector import contract
 from collector.realm import bestiary
+from collector.seasons import SEASONS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -380,12 +381,14 @@ class SeasonsContractTest(unittest.TestCase):
         self.assertEqual(broken(lambda s: s.pop("seasons", None)), [])
 
     def test_each_reason(self):
-        four = [{**MIDWINTER, "id": sid} for sid in ("household", "anniversary", "halloween")]
+        # the eleven, each once, the most a day's list may hold
+        every = [{**MIDWINTER, "id": sid} for sid in SEASONS]
+        self.assertEqual(len(every), 11)
         shape = "seasons[0] is not an object of id, from and to"
         for given, problem in (
-            (None, "seasons is not a list of at most 4"),
-            ({"midwinter": MIDWINTER}, "seasons is not a list of at most 4"),
-            ([*four, MIDWINTER, MIDWINTER], "seasons is not a list of at most 4"),
+            (None, "seasons is not a list of at most 11"),
+            ({"midwinter": MIDWINTER}, "seasons is not a list of at most 11"),
+            ([*every, MIDWINTER], "seasons is not a list of at most 11"),
             (["midwinter"], shape),
             ([{"id": "midwinter", "from": "2026-12-01"}], shape),
             # `name` is for the household's own dates, which are not built yet
@@ -401,7 +404,7 @@ class SeasonsContractTest(unittest.TestCase):
         ):
             with self.subTest(problem=problem, given=given):
                 self.assertEqual(seasons(given), [problem])
-        self.assertEqual(seasons([*four, MIDWINTER]), [])
+        self.assertEqual(seasons(every), [])
 
 
 if __name__ == "__main__":
