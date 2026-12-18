@@ -180,6 +180,8 @@ DEVICE_DEFAULTS: dict[str, Any] = {
 DEVICE_SETTINGS = tuple(_DEVICE)
 # 1 to 20 printable ASCII characters, with no space at either end.
 _DEVICE_NAME = re.compile(r"^[!-~](?:[ -~]{0,18}[!-~])?$")
+# How many addresses [sources.wan] tries in turn at every read.
+MAX_WAN_URLS = schema.setting("sources.wan", "urls")["max_items"]
 # A web address is printable ASCII with no space in it.
 _PLAIN_URL = re.compile(r"^[!-~]+$")
 # The name the Pi of [sources.pi] has as a device.
@@ -502,12 +504,22 @@ def _validate_source(name: str, s: dict, problems: list[str], registry, where=No
                 }
             ):
                 problems.append(f"sources.host.disks[{i}]: needs exactly mount and path")
+                continue
+            if not isinstance(d["mount"], str) or not _DEVICE_NAME.match(d["mount"]):
+                problems.append(
+                    f"sources.host.disks[{i}].mount: "
+                    "1 to 20 printable ASCII characters, no space at either end"
+                )
+            if not isinstance(d["path"], str) or not d["path"] or "\0" in d["path"]:
+                problems.append(f"sources.host.disks[{i}].path: must be a path, as text")
     elif name == "containers":
         if not all(isinstance(p, str) for p in s["ignore"]):
             problems.append("sources.containers.ignore: must be a list of strings")
     elif name == "wan":
         if not s["urls"] or not all(isinstance(u, str) for u in s["urls"]):
             problems.append("sources.wan.urls: must be a non-empty list of URLs")
+        elif len(s["urls"]) > MAX_WAN_URLS:
+            problems.append(f"sources.wan.urls: at most {MAX_WAN_URLS} addresses")
         else:
             for i, u in enumerate(s["urls"]):
                 why = _url_problem(u)

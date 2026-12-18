@@ -329,6 +329,10 @@ as old, so a restart raises nothing, and a poll where the source cannot be read 
 of sessions as it was. With `show_for_s` at 0 the condition is up for as long as `min_sessions`
 sessions are open.
 
+The source counts the established connections to `[sources.ssh]`'s `port`, not sessions of `sshd`
+as such, so with a `port` that another service listens on, such as a web server's, that service's
+visitors are listed and raise the condition as SSH sessions.
+
 ### Clearing
 
 A condition clears once its cause has been absent for `clear_after_s` seconds (30 by default),
@@ -516,7 +520,7 @@ its own fitting. The line is built from the same parts, so the two always agree.
 | `backup` | `backup.py` | the tail of the backup log | `backup` |
 | `pi` | `devices.py` | a TCP connection to every port at once; a refusal counts as an answer | `pi` |
 | `updates` | `updates.py` | the host's lock table, `/proc/locks`, and the command line of each process holding a lock | `updates` |
-| `ssh` | `ssh.py` | established connections to the SSH port in the host's `/proc/1/net/tcp` and `tcp6` | `ssh` |
+| `ssh` | `ssh.py` | established connections to `port` in the host's `/proc/1/net/tcp` and `tcp6`, whatever service listens there | `ssh` |
 | `streams` | the streams kind, `kinds/streams.py`, through its `from` provider, `tautulli` by default | Tautulli's `get_activity`, Plex Media Server's `/status/sessions` with the owner's token, Tracearr's `/api/v2/public/streams` with its API key, or Jellyfin's `/Sessions` with an API key: of each stream its title, and its user's name only when `show` is `names` | `streams` |
 | `adblock` | the adblock kind, `kinds/adblock.py`, through its `from` provider, `adguard` by default | AdGuard Home's `/control/stats`, Pi-hole 6's `/api/stats/summary` and `/api/history` through a session, or Technitium's `/api/dashboard/stats/get` for the last hour and the last day, with an API token | `adblock` |
 | `security` | the security kind, `kinds/security.py`, through its `from` provider, `fail2ban` (`providers/fail2ban.py`) by default | the `bans` table of fail2ban's SQLite database, read-only | `security` |
