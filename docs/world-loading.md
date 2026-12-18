@@ -328,13 +328,14 @@ threw, shows none ([Two copies, held equal](#two-copies-held-equal)).
 
 ## The season
 
-A world's preset of format 1.10 may give `seasons`: for each season of `KW.pack.SEASONS`
-(`midwinter`, `halloween`, `anniversary`, `household`) that it lays out, `{ layout }`, its lent
-decorations by scene and place, written as `keep.layout` is, one decoration in as many places as it
-names ([worlds.md](./worlds.md)). A lent decoration is never sold, owned, stored or earned, and a
-lent decor place takes lent decorations alone, a still one only those with no moving part
-(`fitsPlace`). Each compiled scene keeps both marks on its places, so the layout and the settings
-screen's Decorate page ask `fitsPlace` of the place as the pack gives it.
+A world's preset of format 1.10 may give `seasons`: for each season it lays out, under an id of 1 to
+24 lowercase letters, `{ layout }`, its lent decorations by scene and place, written as
+`keep.layout` is, one decoration in as many places as it names ([worlds.md](./worlds.md)). The page
+lays those of `KW.pack.SEASONS` alone, the collector's eleven, whatever else the preset gives. A
+lent decoration is never sold, owned, stored or earned, and a lent decor place takes lent
+decorations alone, a still one only those with no moving part (`fitsPlace`). Each compiled scene
+keeps both marks on its places, so the layout and the settings screen's Decorate page ask
+`fitsPlace` of the place as the pack gives it.
 
 Which season is on is not the world's. Whenever `main.js` applies the settings it works it out and
 calls `KW.world.useSeason(id, from, to)` before `useKeep()`:

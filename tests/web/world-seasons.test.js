@@ -6,8 +6,8 @@
 // node --test tests/web/world-seasons.test.js
 //
 // The page's scripts run under Node in a sandbox with a pack of format 1.10 that has a season
-// (fixtures/season-pack.js), since the shipped pack has none yet. What is owned, placed and earned is
-// invented.
+// (fixtures/season-pack.js), the shipped pack with its own lent items and places taken out and these
+// put in. What is owned, placed and earned is invented.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -194,6 +194,27 @@ test('with no season, a season the world lays out none of, or a world with no se
   two.W.useKeep('kw.example/world.medieval', null, false, null);
   assert.deepEqual([plain(two.W.seasonsOf('kw.example/world.medieval')), 'lent' in two.W.keep], [[], false]);
   assert.ok(!JSON.stringify(two.W.keep.placed).includes('season.'));
+});
+
+test('the page lays a season of its own list alone: a layout under any other id is kept in the pack and never laid', () => {
+  const yule = { layout: { camp: { season1: 'season.wreath' }, battlement: { season2: 'season.candles' } } };
+  const m = load([seasonPack(p => { Object.assign(p.worlds['world.medieval'].seasons, { yule, bonfire: yule, stpatrick: yule }); })]);
+  // those on the list, in its order and not the pack's
+  assert.deepEqual(plain(m.W.seasonsOf('medieval')), ['midwinter', 'stpatrick', 'bonfire']);
+  m.W.useSeason(null);
+  m.W.useKeep('medieval', null, false, null);
+  const keep = plain(m.W.keep);
+  // put in use by name, as a collector that wrote it would ask, it is no season
+  for (const id of ['yule', 'constructor', 'toString']) {
+    assert.equal(m.W.useSeason(id, '2026-12-21', '2026-12-22'), false, id);
+    assert.equal(m.W.useKeep('medieval', null, false, null), false, id);
+    assert.deepEqual(plain(m.W.keep), keep, id);
+  }
+  // the same layout under an id of the list is laid
+  assert.equal(m.W.useSeason('bonfire', '2026-11-05', '2026-11-05'), true);
+  assert.equal(m.W.useKeep('medieval', null, false, null), true);
+  assert.deepEqual(plain(m.W.keep.lent), { season: 'bonfire', from: '2026-11-05', to: '2026-11-05',
+    placed: { camp: { season1: M('season.wreath') }, battlement: { season2: M('season.candles') } } });
 });
 
 test('a placement of the season the page cannot use is left out with its reason and by: \'season\', and the rest laid', () => {

@@ -193,12 +193,14 @@ counting corner, which is read and not drawn), and for format 1.8 `TALLY` (the t
 drawing's caps, 64 shapes and 2000 fills, which are also the room a scene keeps for it),
 `MILESTONES` (the thirteen a trophy may be for, the collector's list), `TROPHY_PLACES` (6) and
 `STAGE_LISTS` (the conditions a stage may be for, the cast's roles with `creature`, a decoration's
-place kinds with `trophy`, and a stage's limits), and for format 1.10 `SEASONS` (the four seasons a
-preset may lay out, `midwinter`, `halloween`, `anniversary` and `household`, the collector's list) and
-`LENT_RESERVE` (the room a lent place keeps in its scene's counts: 64 shapes and 3000 fills in the
-still layers, and 16 shapes and 400 fills in a frame unless the place is still), with
-`LIMITS.lentCost` (a lent decoration's cost, at most 3000) and `DECOR_LIMITS.lent` (4 lent places in a
-scene).
+place kinds with `trophy`, and a stage's limits), and for format 1.10 `SEASONS` (the eleven seasons
+the page lays a preset's layout for, the collector's list, `midwinter` the first), `SEASON_ID` (what
+any season's id in a preset must match, 1 to 24 lowercase letters) and `LENT_RESERVE` (the room a
+lent place keeps in its scene's counts: 64 shapes and 3000 fills in the still layers, and 16 shapes
+and 400 fills in a frame unless the place is still), with `LIMITS.lentCost` (a lent decoration's
+cost, at most 3000), `LIMITS.lentDecorations` (48 lent decorations in a pack, beside the 64 of
+`LIMITS.decorations`), `LIMITS.seasons` (16 seasons in a preset) and `DECOR_LIMITS.lent` (4 lent
+places in a scene).
 
 ### One read of each text
 

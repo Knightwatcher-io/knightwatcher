@@ -1,7 +1,7 @@
 """The seasons: which are on, by the local date, for `seasons` in state.json (docs/state.md).
 
 A season is a set of decorations a world lends the household for a few days a year. The pack says
-what its items are and where each goes, under a key of SEASONS in a world's preset (format 1.10,
+what its items are and where each goes, under the season's id in a world's preset (format 1.10,
 docs/packs.md); when a season is on is the collector's alone, so a pack cannot disagree with it.
 
 on(day) gives the seasons on the local date `day`, each { id, from, to }, its first and last day,
@@ -9,8 +9,8 @@ both included, as YYYY-MM-DD. The runner passes the date in the collector's time
 (`collector.timezone`), so the list changes at the first poll after local midnight. Midwinter is on
 from 1 December to 1 January, the same dates in both hemispheres: on any day of December, from that
 year's 1 December to the next year's 1 January; on 1 January, from the last year's 1 December to
-that day. Halloween, the install's anniversary and the household's own dates are
-listed, so the page and the collector agree on every id, and are never on yet.
+that day. The other ten are listed, so the page and the collector agree on every id, and are never
+on yet.
 
 When more than one is on, the first is the one the page shows: the household's own dates, then the
 anniversary, then Halloween and Midwinter by their place in the year. Only Midwinter is on today,
@@ -23,8 +23,21 @@ from __future__ import annotations
 
 import datetime as dt
 
-# Every season a pack may give a layout for, in the format's order: SEASONS of web/js/pack.js.
-SEASONS = ("midwinter", "halloween", "anniversary", "household")
+# Every season the page lays a pack's layout for: SEASONS of web/js/pack.js, in the same order. A
+# pack may give a layout under another id, which is never written here and so never laid.
+SEASONS = (
+    "midwinter",
+    "halloween",
+    "anniversary",
+    "household",
+    "valentine",
+    "stpatrick",
+    "blossom",
+    "pride",
+    "solstice",
+    "harvest",
+    "bonfire",
+)
 # Midwinter's first day, (month, day); its last is 1 January of the next year.
 MIDWINTER_FROM = (12, 1)
 

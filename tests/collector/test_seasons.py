@@ -19,8 +19,23 @@ def midwinter(first: str, last: str) -> list[dict]:
 
 
 class SeasonsTest(unittest.TestCase):
-    def test_the_four_seasons_in_the_formats_order(self):
-        self.assertEqual(seasons.SEASONS, ("midwinter", "halloween", "anniversary", "household"))
+    def test_the_eleven_seasons_in_the_pages_order(self):
+        self.assertEqual(
+            seasons.SEASONS,
+            (
+                "midwinter",
+                "halloween",
+                "anniversary",
+                "household",
+                "valentine",
+                "stpatrick",
+                "blossom",
+                "pride",
+                "solstice",
+                "harvest",
+                "bonfire",
+            ),
+        )
 
     def test_the_shared_table_of_dates(self):
         with open(os.path.join(ROOT, "tests", "web", "fixtures", "seasons.json"), "rb") as fh:
@@ -44,7 +59,7 @@ class SeasonsTest(unittest.TestCase):
                 self.assertEqual(seasons.on(dt.date.fromisoformat(day)), want)
 
     def test_every_day_of_a_leap_year_and_the_next(self):
-        # Midwinter alone, on the 32 days of each turn of the year and no other; the other three
+        # Midwinter alone, on the 32 days of each turn of the year and no other; the other ten
         # are listed and never on.
         day, on = dt.date(2027, 12, 1), []
         while day < dt.date(2030, 2, 1):

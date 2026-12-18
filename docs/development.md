@@ -148,10 +148,13 @@ README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example 
   ([world-loading.md](./world-loading.md#decorations), [cast.md](./cast.md#the-tallys-drawing),
   [worlds.md](./worlds.md#the-creatures)).
 - **The seasons' ids are in two places.** `SEASONS` in `collector/seasons.py` and in
-  `web/js/pack.js` list the same four, in the same order, and `tests/web/fixtures/seasons.json`
+  `web/js/pack.js` list the same eleven, in the same order, and `tests/web/fixtures/seasons.json`
   holds the dates a season is on in one table that the collector's tests and the page's both read.
   A season added to one is added to the other in the same commit, and its dates are the collector's
-  alone ([collector.md](./collector.md#seasons)).
+  alone ([collector.md](./collector.md#seasons)). Its name on the page goes in `SEASON_NAMES` of
+  `web/js/settings.js`, which a test holds to the list. The pack format takes a layout under any id
+  of 1 to 24 lowercase letters, so a season added needs no new format
+  ([packs.md](./packs.md#lent-decorations-in-format-110)).
 - **A setting starts in the schema.** Every setting of `config.toml` and every variable of `.env`
   is described in `collector/settings-schema.json`. A new or changed one is written there first,
   then in `config.example.toml` or `.env.example`; then run `node tools/settings-schema.js`, which

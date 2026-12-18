@@ -996,10 +996,13 @@ The day is the collector's local date, in `collector.timezone` (UTC unless it is
 changes at the first poll after local midnight. Midwinter is on from 1 December to 1 January, the
 same dates in both hemispheres: from 1 to 31 December 2026 the file says
 `{ "id": "midwinter", "from": "2026-12-01", "to": "2027-01-01" }`, on 1 January 2027 the same, and
-on 2 January an empty list. Halloween, the install's anniversary and the household's own dates are
-in the list of seasons, so the page and the collector agree on every id, and none of them is on
-yet. When more than one is on, the household's own dates come first, then the anniversary, then
-Halloween and Midwinter by their place in the year.
+on 2 January an empty list. Ten more are in the list of seasons (`SEASONS`), so the page and the
+collector agree on every id, and none of them is on yet: Halloween (`halloween`), the install's
+anniversary (`anniversary`), the household's own dates (`household`), Valentine's Day (`valentine`),
+St Patrick's Day (`stpatrick`), the blossom (`blossom`), Pride Month (`pride`), midsummer
+(`solstice`), the harvest (`harvest`) and Bonfire Night (`bonfire`). When more than one is on, the
+household's own dates come first, then the anniversary, then Halloween and Midwinter by their place
+in the year.
 
 `seasons` is written whether the realm is on or off, by the loop and by `--once` alike: nothing in
 a season is owned, bought or earned. The knight's shopping keeps off a decor place lent to the
