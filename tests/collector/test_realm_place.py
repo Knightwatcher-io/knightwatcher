@@ -76,10 +76,10 @@ class TrophyTest(unittest.TestCase):
         self.assertIsNone(place.place(world, mug, None, {}), "to the stores")
 
     def test_the_shipped_pack_reads_without_a_word_and_nothing_bought_goes_on_the_trophy_wall(self):
-        # The pack as it ships, of format 1.9 with its creatures, its stages and its trophies.
+        # The pack as it ships, of format 1.10 with its creatures, stages, trophies and season.
         with open(os.path.join(catalogue.PACKS, "medieval.pack.json"), encoding="utf-8") as fh:
             pack = json.load(fh)["pack"]
-        self.assertEqual(pack["format"], [1, 9])
+        self.assertEqual(pack["format"], [1, 10])
         self.assertTrue(any(m["role"] == "creature" for m in pack["cast"].values()))
         trophies = {f"kw.medieval/{n}" for n, d in pack["decorations"].items() if "milestone" in d}
         self.assertEqual(len(trophies), 13)

@@ -29,7 +29,8 @@ const HOUSE_WALL = ['0.0 rect', '0.1 rafters', '0.2 rect', '0.3 planks', '0.4 ti
    on one, and for any other the row under its foot does. least is the smallest share, in per cent, of
    any decoration's pixels over on; what is over the rest of behind is a trunk's or a pillar's
    edge, with the wood or the wall beyond it, or the sky beside a merlon. No limit for a place that
-   stands, whose decoration rises over what is behind it. */
+   stands, whose decoration rises over what is behind it. floor marks a place whose foot lies within
+   what it stands on, and not on its top edge: the Yule log on the house's floor before the hearth. */
 const PLACES = {
   'battlement.decor1': { on: ['3.2 rect'], behind: ['0.1 ridge', '0.2 ridge'] },
   'camp.decor1': { on: ['0.4 tree'], behind: ['0.1 pines', '0.2 pines'], least: 85 },
@@ -48,7 +49,22 @@ const PLACES = {
   'house.trophy5': { on: ['0.2 rect', '0.3 planks', '0.4 tile'], behind: [], least: 100 },
   'house.trophy6': { on: ['0.2 rect', '0.3 planks', '0.4 tile'], behind: [], least: 100 },
   'court.decor1': { on: ['0.0 bricks'], behind: [], least: 100 },
-  'court.decor2': { on: ['0.1 tile'], behind: ['0.0 bricks'], least: 80 }
+  'court.decor2': { on: ['0.1 tile'], behind: ['0.0 bricks'], least: 80 },
+  // Midwinter's lent places (format 1.10), each with the lent decorations that fit it. Some of behind
+  // lies under what the place hangs on and never shows: the ridges behind the merlon, the hood and
+  // the back wall behind the chimney, the end of the cellar's shelf behind the pillar, and the
+  // house's wall behind its floor, its mantel and its window
+  'battlement.season1': { on: ['3.3 tile', '3.0 bricks', '3.1 rect', '3.2 rect'], behind: ['0.1 ridge', '0.2 ridge'], least: 100 }, // the second merlon and the parapet under it
+  'battlement.season2': { on: ['3.2 rect'], behind: ['0.1 ridge', '0.2 ridge'] }, // the coping of the embrasure at the right
+  'camp.season1': { on: ['0.13 poly', '0.14 poly', '0.15 strip', '0.16 strip', '0.17 poly', '0.18 poly', '0.19 rect', '0.20 rect'], behind: ['0.1 pines', '0.2 pines'], least: 70 }, // the tent's peak, over its door
+  'camp.season2': { on: ['0.26 strip', '0.27 strip'], behind: ['0.1 pines', '0.2 pines'], least: 1 }, // the tip of the bough over the fire, the sprig hanging from it
+  'yard.season1': { on: ['0.2 bricks'], behind: [], least: 100 }, // the curtain wall between the rack and the torch
+  'house.season1': { on: ['0.40 rect', '0.43 tile'], behind: ['0.41 rect', '0.20 bricks', '0.23 rrect', '0.24 rrect', '0.26 strip', '0.27 strip', '0.28 ell', '0.32 rect', '0.2 rect', '0.3 planks'], floor: true }, // the floor before the hearth
+  'house.season2': { on: ['0.33 rrect', '0.34 rect'], behind: ['0.20 bricks', '0.21 rect', '0.2 rect', '0.3 planks', '0.4 tile'], least: 15 }, // the edge of the mantel
+  'house.season3': { on: ['0.17 rect'], behind: ['0.8 rrect', '0.10 rect', '0.11 rect', '0.16 rrect', '0.7 rrect', '0.2 rect', '0.3 planks'] }, // the window sill
+  'smithy.season1': { on: ['0.59 bricks'], behind: ['0.0 bricks', '0.58 hood'], least: 100 }, // the chimney over the forge
+  'cellar.season1': { on: ['0.10 tile'], behind: ['0.0 bricks', '0.2 shelf'], least: 50 }, // the pillar at the right
+  'court.season1': { on: ['0.0 bricks'], behind: [], least: 100 } // the wall right of the throne
 };
 /* The same for each scene's tally, whose nail lies on one of on. The tree of the camp is narrower than
    the board, which shows against the pines at each side of it. The house's hangs from the beam, over the
@@ -92,6 +108,8 @@ function load() {
 }
 const M = load(), { KW, R, paint } = M, LIB = KW.pack, SCENES = JSON.parse(TEXT).pack.scenes;
 const places = Object.keys(SCENES).flatMap(s => Object.keys(SCENES[s].decor).map(p => [s, p, SCENES[s].decor[p]]));
+/* Midwinter's layout (format 1.10): what the season lays in each of its places. */
+const MIDWINTER = JSON.parse(TEXT).pack.worlds['world.medieval'].seasons.midwinter.layout;
 const boxOf = p => [p.x - p.w / 2, LIB.hangs(p.kind) ? p.y : p.y - p.h, p.x + p.w / 2, LIB.hangs(p.kind) ? p.y + p.h : p.y];
 const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
@@ -140,9 +158,13 @@ function boardOf(s) {
   return (boards[s] = { box: sc.tally, item: g.reduce((a, q, i) => (q && a.push(i), a), []) });
 }
 
-test('every decor place is described here, and something fits it', () => {
+test('every decor place is described here, and something fits it: four decorations at least a decoration place, and the season\'s own item a lent place, which takes lent ones alone', () => {
   assert.deepEqual(places.map(([s, p]) => s + '.' + p).sort(), Object.keys(PLACES).sort());
-  for (const [s, p, pl] of places) assert.ok(fitting(pl).length >= 4, `${s}.${p}: ${fitting(pl).length} decorations fit it`);
+  for (const [s, p, pl] of places) {
+    if (!pl.lent) { assert.ok(fitting(pl).length >= 4, `${s}.${p}: ${fitting(pl).length} decorations fit it`); continue; }
+    assert.ok(fitting(pl).some(([id]) => id === MIDWINTER[s][p]), `${s}.${p}: ${MIDWINTER[s][p]} does not fit it`);
+    assert.ok(fitting(pl).every(([id]) => R.decorations[id].lent), `${s}.${p}: takes what is not lent`);
+  }
 });
 
 test('each decoration in each place has behind it only the wall, the trunk or the view named for the place, never furniture, a crate or an opening', () => {
@@ -168,7 +190,7 @@ test('a hanging decoration\'s nail is on what its place hangs on, with the most 
       if (!g[pl.y * W + pl.x]) bad.push(`${key}: its nail at ${pl.x}, ${pl.y} is on nothing`);
       for (const [id, item] of fitting(pl)) { const share = 100 * count(item, g) / item.length; if (share < want.least) bad.push(`${key}: ${share.toFixed(1)} per cent of ${id} is on what it hangs on`); }
     } else {
-      for (let x = pl.x - pl.w / 2; x < pl.x + pl.w / 2; x++) if (!g[pl.y * W + x] || g[(pl.y - 1) * W + x]) { bad.push(`${key}: its foot at ${x}, ${pl.y} is not on the top of what it stands on`); break; }
+      for (let x = pl.x - pl.w / 2; x < pl.x + pl.w / 2; x++) if (!g[pl.y * W + x] || (!want.floor && g[(pl.y - 1) * W + x])) { bad.push(`${key}: its foot at ${x}, ${pl.y} is not on ${want.floor ? 'what' : 'the top of what'} it stands on`); break; }
     }
   }
   assert.deepEqual(bad, []);
@@ -187,10 +209,18 @@ function frameAt(name, id, t, phase) {
     phase, fair: true, patron: { id: 'a', skin: null, hair: null, robe: null } };
 }
 
-test('no moving or over layer of a scene reaches a decor place or the tally, in any condition the scene is drawn in, by day and by night', () => {
-  const bad = new Set();
+/* What moves in a scene that may pass over a lent place's items, with the most pixels of any of them
+   it may take, as the Midwinter mock-up allowed: the camp's fireflies drift past the arch a few
+   pixels at a time, the house's hearth burns on the log, and the smithy's embers fly up the chimney
+   while the CPU runs hot. A lent place takes known items alone, so it is held to their pixels and
+   not to its box. */
+const PASSING = { 'camp.season1': 2500, 'house.season1': 45, 'smithy.season1': 170 };
+
+test('no moving or over layer of a scene reaches a decor place or the tally, in any condition the scene is drawn in, by day and by night, nor the items of a lent place but what passes on purpose', () => {
+  const bad = new Set(), over = [];
   for (const s of Object.keys(SCENES)) {
-    const sc = KW.scenes[s], at = places.filter(q => q[0] === s).map(([, p, pl]) => [p, boxOf(pl)]), [tx, ty, tw, th] = sc.tally;
+    const sc = KW.scenes[s], here = places.filter(q => q[0] === s), at = here.filter(q => !q[2].lent).map(([, p, pl]) => [p, boxOf(pl)]), [tx, ty, tw, th] = sc.tally;
+    const lent = here.filter(q => q[2].lent), seen = new Uint8Array(W * H);
     at.push(['the tally', [tx, ty, tx + tw, ty + th]]);
     for (const id of ['idle', 'night', 'streaming', ...SCENES[s].can]) for (const phase of ['day', 'night']) for (let t = 0; t < 6000; t += 150) {
       const f = frameAt(s, id, t, phase);
@@ -198,9 +228,12 @@ test('no moving or over layer of a scene reaches a decor place or the tally, in 
       for (const [p, b] of at) {
         for (let y = b[1]; y < b[3]; y++) for (let x = b[0]; x < b[2]; x++) if (g[y * W + x]) { bad.add(`${s}.${p}, ${id}`); y = H; break; }
       }
+      if (lent.length) for (let i = 0; i < g.length; i++) seen[i] |= g[i];
     }
+    for (const [, p, pl] of lent) for (const [id, item] of fitting(pl)) { const n = count(item, seen); if (n > (PASSING[s + '.' + p] || 0)) over.push(`${s}.${p}: ${n} pixels of ${id}`); }
   }
   assert.deepEqual([...bad], []);
+  assert.deepEqual(over, []);
 });
 
 /* What each class of place may hold, a device up or gone with its question mark and its pole, the
@@ -226,18 +259,22 @@ function stands(s) {
 
 /* The question marks that may stand over a decor place, kept on purpose: a mark shows only while the
    device under it is gone and alerts, and it is there to be seen first. */
-const MARKED = ['battlement.decor1: g1', 'camp.decor2: g3', 'court.decor1: g3', 'court.decor2: g1'];
+const MARKED = ['battlement.decor1: g1', 'battlement.season2: g3', 'camp.decor2: g3', 'camp.season1: g2', 'court.decor1: g3', 'court.decor2: g1'];
 /* The device that stands in front of a decoration, with the most pixels of it that device may cover:
    the third machine's crystal at the camp, the last of the ground places to fill, before the foot of
    the birdcage. Higher, the horn on the same trunk would lie over the cat's bough. */
 const COVERED = { 'camp.decor2: g3 (machine)': { birdcage: 15 } };
+
+/* The pixels of a box, as a grid. */
+const boxGrid = ([x0, y0, x1, y1]) => { const g = new Uint8Array(W * H); for (let y = Math.max(0, y0); y < Math.min(H, y1); y++) for (let x = Math.max(0, x0); x < Math.min(W, x1); x++) g[y * W + x] = 1; return g; };
 
 test('no device, pole, television or gear at rest covers a decoration in its place but the one named, and no question mark but the accepted ones', () => {
   const bad = [], marks = new Set();
   for (const [s, p, pl] of places) for (const [what, b, g] of stands(s)) {
     if (!b || !meet(boxOf(pl), b)) continue;
     const key = `${s}.${p}: ${what}`;
-    if (what.endsWith("question mark)")) marks.add(`${s}.${p}: ${what.split(' ')[0]}`);
+    // a lent place takes the season's items alone, so a mark stands over it when it stands over one of them
+    if (what.endsWith("question mark)")) { if (!pl.lent || fitting(pl).some(([, item]) => count(item, boxGrid(b)))) marks.add(`${s}.${p}: ${what.split(' ')[0]}`); }
     else if (!g) bad.push(`${key} at ${b.join(', ')}`);
     else for (const [id, item] of fitting(pl)) { const n = count(item, g); if (n > ((COVERED[key] || {})[id] || 0)) bad.push(`${key} covers ${n} pixels of ${id}`); }
   }

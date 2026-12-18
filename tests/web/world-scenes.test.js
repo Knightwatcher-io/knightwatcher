@@ -439,6 +439,15 @@ const DECOR = {
     ...Object.fromEntries([[699, 152], [738, 152], [777, 152], [706, 260], [742, 260], [778, 260]].map(([x, y], i) => ['trophy' + (i + 1), { kind: 'trophy', x, y, w: 32, h: 40 }])) },
   court: { decor1: { kind: 'hang', x: 227, y: 352, w: 64, h: 80 }, decor2: { kind: 'hang', x: 75, y: 349, w: 64, h: 80 } }
 };
+/* And Midwinter's lent places (format 1.10), after each scene's decoration places, six of them still. */
+const lent = (kind, x, y, w, h, still) => Object.assign({ kind, x, y, w, h, lent: true }, still ? { still: true } : {});
+Object.assign(DECOR.battlement, { season1: lent('hang', 160, 417, 64, 72, true), season2: lent('surface', 880, 464, 48, 48) });
+Object.assign(DECOR.camp, { season1: lent('hang', 200, 386, 64, 84, true), season2: lent('hang', 734, 408, 48, 46, true) });
+Object.assign(DECOR.yard, { season1: lent('hang', 238, 318, 72, 88, true) });
+Object.assign(DECOR.cellar, { season1: lent('hang', 797, 168, 64, 72, true) });
+Object.assign(DECOR.smithy, { season1: lent('hang', 848, 168, 64, 72) });
+Object.assign(DECOR.house, { season1: lent('floor', 899, 548, 96, 34), season2: lent('hang', 890, 322, 136, 54), season3: lent('surface', 336, 316, 48, 48) });
+Object.assign(DECOR.court, { season1: lent('hang', 920, 190, 72, 88, true) });
 const M = d => 'kw.medieval/' + d;
 /* The world's default layout, one item in each quiet scene, and the full set the shot sheet places. */
 const DEFAULT = { battlement: { decor1: M('lantern') }, camp: { decor1: M('horn') }, yard: { decor1: M('banner') }, house: { decor1: M('shield') }, smithy: { decor1: M('herbs') } };

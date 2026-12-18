@@ -756,7 +756,9 @@ A season is a set of decorations lent to a household for a few days a year. A le
 never sold, owned, stored or earned, and goes only where a season puts it. A world says which items
 it lends, the places kept for them, and for each season where each item goes; when a season is on is
 the collector's alone, so a pack holds no dates ([state.md](./state.md)). The page checks all of it
-and lays none of it yet, and no shipped pack is of 1.10.
+and, while a season is on, lays its items in their places
+([world-loading.md](./world-loading.md#the-season)). The medieval world's pack is of 1.10 from version
+0.16.0, with Midwinter's set ([worlds.md](./worlds.md#midwinters-set)).
 
 ```json
 "season.wreath": {

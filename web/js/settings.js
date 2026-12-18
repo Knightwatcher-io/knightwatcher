@@ -1842,8 +1842,9 @@
     return keep.away.length || Object.keys(keep.placed).length ? keep : null;
   }
   /* The places of a scene this page fills: every one but the trophy places (format 1.9), which take
-     what is earned and fill by themselves (KW.world.useKeep). */
-  const openPlaces = places => (isObj(places) ? Object.fromEntries(Object.entries(places).filter(([, pl]) => pl.kind !== 'trophy')) : {});
+     what is earned and fill by themselves (KW.world.useKeep), and the lent places (format 1.10), which
+     take a season's items alone. */
+  const openPlaces = places => (isObj(places) ? Object.fromEntries(Object.entries(places).filter(([, pl]) => pl.kind !== 'trophy' && !pl.lent)) : {});
   /* What a scene has for the item in hand: 'free', a free place takes it; 'full', one would but every
      place is taken; 'taken', one would, but it is taken and the free ones do not take it; 'none', no
      place there takes it. fits(place) says whether a place takes the item. A trophy place counts for
