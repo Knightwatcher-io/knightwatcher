@@ -59,8 +59,9 @@ bar is hidden and a tap does not bring it, unless the address has `bar=1` (The a
 The website's Your devices and Sky and weather buttons show one row of the bar alone, with a DONE
 button that hides it again.
 Browsers refuse to fetch from disk, so from disk the page does not try. With no collector to say
-which season is on, the demo lays the one on at the sky's clock's date by the collector's own rule,
-Midwinter from 1 December to 1 January, and takes up the next within a second of midnight
+which season is on, the demo lays the one on at the sky's clock's date by the collector's own rule
+for the year's nine, as a household north of the equator has them, with no date of the household's own and no
+anniversary, and takes up the next within a second of midnight
 ([The season](./world-loading.md#the-season)); in live mode the season is the state file's.
 
 **Waiting.** Served without `?demo`, the page shows the plain idle scene, with no devices and no
@@ -814,10 +815,8 @@ of them and nothing else is said, the page's line reads "Here for Midwinter: hol
 not a word set's, for all eleven: "Here for Halloween: pumpkins, a ghost and bats until 31 October"
 (`KW.settings.screen.SEASON_NAMES`). One of a single day says today in place of its date, and a date
 of the household's goes by its own name, "Here for Ada's birthday: bunting and a cake, today", or "the
-household's day" without one. Its last day is
-`KW.world.keep.lent.to`, written as the page writes a date, "1 January", and left out where the
-season has no dates. The page never calls an item
-lent.
+household's day" without one. Its last day is `KW.world.keep.lent.to`, written as the page writes a
+date, "1 January". The page never calls an item lent.
 
 Each decor place of the scene is a button over the picture at its box, its touch area the box
 grown to at least 48 by 48 about its middle (the house's 48-by-48 place is 22 pixels across at 960

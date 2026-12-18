@@ -151,7 +151,9 @@ README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example 
   `web/js/pack.js` list the same eleven, in the same order, and `tests/web/fixtures/seasons.json`
   holds the dates a season is on in one table that the collector's tests and the page's both read.
   A season added to one is added to the other in the same commit, and its dates are the collector's
-  alone ([collector.md](./collector.md#seasons)). Its name on the page goes in `SEASON_NAMES` of
+  alone ([collector.md](./collector.md#seasons)). Its switch is a key `display.season_<id>` in
+  `collector/settings-schema.json`, where the order of the keys is the order of the year on the
+  Seasons page, and its words go in `SEASON_NAMES`, `SEASON_THINGS` and `SEASON_WHEN` of
   `web/js/settings.js`, which a test holds to the list. The pack format takes a layout under any id
   of 1 to 24 lowercase letters, so a season added needs no new format
   ([packs.md](./packs.md#lent-decorations-in-format-110)).

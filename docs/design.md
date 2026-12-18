@@ -40,7 +40,7 @@ is [state.md](./state.md).
   page puts the items in places still empty, so they never cover what the household placed, and
   shows them as "here for Midwinter". The pack format calls such an item lent, a word the page never
   shows ([worlds.md](./worlds.md#format-110)). The medieval world has sets for ten more occasions, from
-  Valentine's Day to Bonfire Night and the household's own dates, which the collector does not put on yet
+  Valentine's Day to Bonfire Night and the household's own dates, which the collector puts on by their dates
   ([worlds.md](./worlds.md#the-ten-occasions-sets)).
 
 ## What the display is for
@@ -413,7 +413,8 @@ style, tabard, plume, and under Armour the shield, helmet, plume style, body, sh
 hands, legs, feet and back), the monarch and the monarch's skin, hair and robe, the cat's coat, the display preferences
 (headline size, a 24-hour or 12-hour clock, the temperature in degrees Celsius or Fahrenheit,
 whether the helmet stays on indoors, whether lightning flashes in a storm, whether the world's
-seasonal decorations show in their season), which quiet
+seasonal decorations show, and a switch for each season and holiday on a Seasons page, where the
+household's own dates are set too), which quiet
 scenes take turns and for how long, the scene each offered condition plays in, where the world's
 decorations hang and stand, and a read-only status page: the page's version, the state file's age, the sources and the packs. A side rail keeps every page one tap away. A choice applies at once, to the scene
 behind as well, which keeps running dimmed, and there is no Save button; each page ends with a

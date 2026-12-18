@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 523 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 525 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -466,6 +466,13 @@ and `site` add `sn=none` to every address that names none, and no other shot sho
 shots are new; from before Midwinter's, all 35 and the two `settings-decorate-lent` shots are. Against either `settings-status` and
 `settings-status-world` differ, since they name the medieval world's pack's version and whether it
 is signed. Nothing else differs.
+
+`settings-seasons` and `settings-seasons-tablet` show the Seasons page (`set=seasons`) over the
+battlement, at 960 by 600 and at the tablet's 1480 by 924, with no date of the household's own and
+the switches at their defaults, Pride Month's off. They sit among the first settings shots,
+after `settings-display`. Against a reference from before the page these two are missing, and every
+settings shot that shows the side rail differs in it, which now has ten entries, Seasons after
+Display; `settings-hold`, with the screen shut, does not differ.
 
 ### The realm
 
