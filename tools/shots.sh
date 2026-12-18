@@ -608,6 +608,29 @@ SHOTS=(
   "season-full-cellar|bar=0&t=2300&on=disk&$FULL&$DECOR_FULL&sn=midwinter"
   "season-full-court|bar=0&t=2300&on=ssh&$FULL&$DECOR_FULL&sn=midwinter"
   "season-off|bar=0&t=2300&is=camp&$CAMS&sn=midwinter&se=off"
+  # the ten occasions (the pack's 0.17.0), each by its own sn=, two shots: the house, and the battlement
+  # or the camp, whichever shows its set best; the five from St Patrick's Day to the harvest, and the
+  # house on Valentine's Day, at noon, and the rest at night
+  "season-valentine-house|bar=0&t=2300&is=house&tod=12:00&$PI_MIX&sn=valentine"
+  "season-valentine-battlement|bar=0&t=2300&is=battlement&$PI_MIX&sn=valentine"
+  "season-stpatrick-house|bar=0&t=2300&is=house&tod=12:00&$PI_MIX&sn=stpatrick"
+  "season-stpatrick-camp|bar=0&t=2300&is=camp&tod=12:00&$PI_MIX&sn=stpatrick"
+  "season-blossom-house|bar=0&t=2300&is=house&tod=12:00&$PI_MIX&sn=blossom"
+  "season-blossom-battlement|bar=0&t=2300&is=battlement&tod=12:00&$PI_MIX&sn=blossom"
+  "season-pride-house|bar=0&t=2300&is=house&tod=12:00&$PI_MIX&sn=pride"
+  "season-pride-camp|bar=0&t=2300&is=camp&tod=12:00&$PI_MIX&sn=pride"
+  "season-solstice-house|bar=0&t=2300&is=house&tod=12:00&$PI_MIX&sn=solstice"
+  "season-solstice-battlement|bar=0&t=2300&is=battlement&tod=12:00&$PI_MIX&sn=solstice"
+  "season-harvest-house|bar=0&t=2300&is=house&tod=12:00&$PI_MIX&sn=harvest"
+  "season-harvest-battlement|bar=0&t=2300&is=battlement&tod=12:00&$PI_MIX&sn=harvest"
+  "season-halloween-house|bar=0&t=2300&is=house&$PI_MIX&sn=halloween"
+  "season-halloween-camp|bar=0&t=2300&is=camp&$PI_MIX&sn=halloween"
+  "season-bonfire-house|bar=0&t=2300&is=house&$PI_MIX&sn=bonfire"
+  "season-bonfire-battlement|bar=0&t=2300&is=battlement&$PI_MIX&sn=bonfire"
+  "season-household-house|bar=0&t=2300&is=house&$PI_MIX&sn=household"
+  "season-household-battlement|bar=0&t=2300&is=battlement&$PI_MIX&sn=household"
+  "season-anniversary-house|bar=0&t=2300&is=house&$PI_MIX&sn=anniversary"
+  "season-anniversary-battlement|bar=0&t=2300&is=battlement&$PI_MIX&sn=anniversary"
   # the Decorate page on the camp with Midwinter on, at 960 by 600 and the tablet's size: the arch and
   # the sprig in their own places, and with dc= leaving decor1 empty, the wreath in it, all three
   # drawn lighter, decor1 free under the wreath, and the line that says whose they are

@@ -1,7 +1,7 @@
-// Tests for where the medieval world's pack puts Midwinter's lent places (docs/worlds.md, Midwinter's
-// lent set): that the season's layout fills each with an item that fits it, that each item hangs on,
-// or stands on, the part of the scene named here with nothing behind it that shows but what is named,
-// and that nothing the page draws in its scene lies over it but the passings named in PASSES: the
+// Tests for the medieval world's lent places and what each season's layout lays in them (docs/worlds.md,
+// Midwinter's set and The ten occasions' sets): that a layout fills each with an item that fits it, or
+// leaves it empty on purpose (EMPTY), that each item hangs on, or stands on, the part of the scene named
+// here with nothing behind it that shows but what is named, and that nothing the page draws in its scene lies over it but the passings named in PASSES: the
 // knight on its patrol and at its work, what moves in the scene, the goblin, the crate, the cat and its
 // part in the stages, the devices up and gone with their question marks and poles, the television,
 // the gear at rest, the decoration and trophy places, the tally, the lectern and the words. The
@@ -11,7 +11,7 @@
 // The lighter sweep of the Midwinter mock-up's: the knight is drawn by the engine through every act
 // of every scene with the greatsword on the Classic build, and with every other weapon and build only
 // where it stands still on its patrol, between the walks (STEP). The mock-up's full sweep, every weapon
-// and build through every act, was run once when the set landed. What is drawn is kept as filled pixels:
+// and build through every act, was run once when Midwinter's set landed and once when the ten occasions' did. What is drawn is kept as filled pixels:
 // each shape of a scene's still layers drawn alone, with only what shows of it kept, each item drawn
 // alone in its place, and what is compared is what the page paints, as in decor-places.test.js. The
 // decoration places, the tally and the lectern are their whole boxes.
@@ -27,7 +27,16 @@ const { once } = require('./fixtures/once.js');
 const W = 960, H = 600;
 const BASE_TEXT = fs.readFileSync(path.join(L.WEB, 'packs/base.pack.json'), 'utf8');
 const PACK = JSON.parse(L.MEDIEVAL).pack, SCENES = PACK.scenes;
-const MIDWINTER = PACK.worlds['world.medieval'].seasons.midwinter.layout;
+const LAYOUTS = Object.fromEntries(Object.entries(PACK.worlds['world.medieval'].seasons).map(([o, v]) => [o, v.layout]));
+/* The lent places each season leaves empty, on purpose. The house's season1 is before the hearth, whose
+   flames burn in front of whatever lies there: the Yule log is a thing to burn, and any other item would
+   look as if it were on fire. St Patrick's Day and Pride Month have nothing that stands, Bonfire Night's
+   wheel does not hang on the tent's canvas, and a string of bunting does not fit the bough over the fire. */
+const HEARTH = 'house.season1';
+const EMPTY = {
+  midwinter: [], valentine: [HEARTH], stpatrick: ['battlement.season2', HEARTH, 'house.season3'], blossom: [HEARTH], pride: ['battlement.season2', HEARTH, 'house.season3'],
+  solstice: [HEARTH], harvest: [HEARTH], halloween: [HEARTH], bonfire: ['camp.season1', HEARTH, 'house.season3'], household: ['camp.season2', HEARTH], anniversary: ['camp.season2', HEARTH]
+};
 /* Without the sky a scene is drawn as by a clear night, when every light of it burns. */
 const SCRIPTS = [...fs.readFileSync(path.join(L.WEB, 'index.html'), 'utf8').matchAll(/<script src="([^"?]+)"><\/script>/g)].map(m => m[1])
   .filter(s => !s.startsWith('packs/') && !['js/settings.js', 'js/demo.js', 'js/main.js', 'js/sky.js'].includes(s));
@@ -50,6 +59,9 @@ const WALLS = {
   'cellar.season1': { on: ['0.10 tile'], behind: ['0.0 bricks'], least: 50 },
   'court.season1': { on: ['0.0 bricks'], behind: [], least: 100 }
 };
+/* What else one item alone may have behind it: a thread of the cellar's cobweb shows past one end of the
+   bunting, which is wider than the pillar it hangs on. */
+const BESIDE = { 'cellar.season1 season.bunting': ['0.19 strip'] };
 /* What may pass in front of an item, or stand before it, on purpose: [what, the most pixels of the item
    it may take, why]. Anything not named may take none. */
 const MARK = 'a question mark shows only while that device is gone, and is there to be seen first', LEAP = 'the cat leaps past for a moment after a fly';
@@ -103,16 +115,20 @@ const LOOKS = Object.keys(L.ITEMS).flatMap(a => Object.keys(L.BUILDS).map(b => [
 const STEP = { patrol: 200, act: 200, long: 600, event: 120, stands: 2000 };
 const compiled = v => KW.world.compile(Object.assign({}, R, { data: Object.assign({}, R.data, { scenes: { x: v } }) }), 'x');
 
-/* The lent places, each with the item Midwinter lays there and the index of every pixel it paints,
-   its moving part through a whole period among them. */
-const seats = Object.keys(SCENES).flatMap(s => Object.entries(SCENES[s].decor).filter(([, pl]) => pl.lent).map(([p, pl]) => {
-  const id = (MIDWINTER[s] || {})[p], d = R.decorations[id], px = [];
+/* The lent places, each once for every item a season lays there, with the seasons that do (of) and the
+   index of every pixel the item paints, its moving part through a whole period among them. A place's
+   first is Midwinter's. The zones of a scene are worked out once, so an item more costs a count alone. */
+const lentPlaces = Object.keys(SCENES).flatMap(s => Object.entries(SCENES[s].decor).filter(([, pl]) => pl.lent).map(([p, pl]) => [s, p, pl]));
+const seats = lentPlaces.flatMap(([s, p, pl]) => [...new Set(Object.values(LAYOUTS).map(l => (l[s] || {})[p]).filter(Boolean))].map(id => {
+  const d = R.decorations[id], px = [];
   if (d) {
     const [x, y] = LIB.decorOrigin(d, pl);
     paint(() => { LIB.drawDecoration(d, 'still', x, y, 0, KW.draw); for (let t = 0; t < 3; t += 0.1) LIB.drawDecoration(d, 'moving', x, y, t, KW.draw); }).forEach((v, i) => { if (v) px.push(i); });
   }
-  return { s, p, key: s + '.' + p, pl, id, px };
+  return { s, p, key: s + '.' + p, pl, id, px, of: Object.keys(LAYOUTS).filter(o => (LAYOUTS[o][s] || {})[p] === id) };
 }));
+/* The width and the height of what an item paints. */
+const spanOf = px => { const xs = px.map(i => i % W), ys = px.map(i => Math.floor(i / W)); return [Math.max(...xs) - Math.min(...xs) + 1, Math.max(...ys) - Math.min(...ys) + 1]; };
 
 /* The still shapes of a scene, each drawn alone, with only what shows of it kept: a later shape of a
    layer every condition shows hides what is under it. */
@@ -251,28 +267,40 @@ function zones(scene) {
 
 // ---- The layout -------------------------------------------------------------------------------------
 
-test('every scene has a lent place, Midwinter\'s layout fills each with a lent item that fits it, a still one in the cellar, the court, the yard and the camp', () => {
-  for (const s of Object.keys(SCENES)) assert.ok(seats.some(q => q.s === s), s + ' has no lent place');
-  assert.deepEqual(seats.map(q => q.key).sort(), Object.keys(WALLS).sort());
-  for (const q of seats) {
-    assert.ok(q.id, q.key + ' is left empty by the layout');
-    const d = R.decorations[q.id];
-    assert.ok(d && d.lent && LIB.fitsPlace(d, q.pl), `${q.id} does not fit ${q.key}`);
+test('every scene has a lent place, each season\'s layout fills every one but those it leaves empty on purpose, each with a lent item that fits it, a still one in the cellar, the court, the yard and the camp', () => {
+  for (const s of Object.keys(SCENES)) assert.ok(lentPlaces.some(q => q[0] === s), s + ' has no lent place');
+  assert.deepEqual(lentPlaces.map(([s, p]) => s + '.' + p).sort(), Object.keys(WALLS).sort());
+  assert.deepEqual(Object.keys(LAYOUTS), Object.keys(EMPTY));
+  for (const [o, layout] of Object.entries(LAYOUTS)) {
+    assert.deepEqual(lentPlaces.filter(([s, p]) => !(layout[s] || {})[p]).map(([s, p]) => s + '.' + p).sort(), EMPTY[o].slice().sort(), o + ' leaves these empty');
+    for (const s of Object.keys(SCENES)) assert.ok(seats.some(q => q.s === s && q.of.includes(o)), `${o} shows nothing sure in ${s}`);
+    // what it lays in a decoration place while nothing is there fits it too
+    for (const [s, ps] of Object.entries(layout)) for (const [p, id] of Object.entries(ps)) { const d = R.decorations[id]; assert.ok(d && d.lent && LIB.fitsPlace(d, SCENES[s].decor[p]), `${o}: ${id} does not fit ${s}.${p}`); }
+    // the cellar and the court show only during an alert, and get their one lent item alone; they, the
+    // yard and the camp take nothing that moves, the last two having the least room in a frame
+    for (const s of ['cellar', 'court']) assert.deepEqual(Object.keys(layout[s]), ['season1'], `${o}: ${s}`);
+    for (const s of ['cellar', 'court', 'yard', 'camp']) for (const [p, id] of Object.entries(layout[s])) assert.equal(R.decorations[id].movingCost, 0, `${o}: ${s}.${p}: ${id} moves`);
   }
-  // and what it lays in a decoration place while nothing is there fits it too
-  for (const [s, ps] of Object.entries(MIDWINTER)) for (const [p, id] of Object.entries(ps)) assert.ok(LIB.fitsPlace(R.decorations[id], SCENES[s].decor[p]), `${id} does not fit ${s}.${p}`);
-  // the cellar and the court show only during an alert, and the yard and the camp have the least room in a frame
-  for (const s of ['cellar', 'court', 'yard', 'camp']) for (const [p, id] of Object.entries(MIDWINTER[s])) assert.equal(R.decorations[id].movingCost, 0, `${s}.${p}: ${id} moves`);
 });
 
-test('each scene has an item in a lent place large enough to read across the room: 1800 pixels painted, and 64 the long way', () => {
+test('each scene has an item of Midwinter\'s in a lent place large enough to read across the room: 1800 pixels painted, and 64 the long way', () => {
   for (const s of Object.keys(SCENES)) {
-    const best = seats.filter(q => q.s === s).sort((a, b) => b.px.length - a.px.length)[0];
-    const xs = best.px.map(i => i % W), ys = best.px.map(i => Math.floor(i / W)), w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1;
+    const best = seats.filter(q => q.s === s && q.of.includes('midwinter')).sort((a, b) => b.px.length - a.px.length)[0], [w, h] = spanOf(best.px);
     assert.ok(best.px.length >= 1800 && Math.max(w, h) >= 64, `${s}: its largest, ${best.id}, paints ${best.px.length} pixels, ${w} by ${h}`);
   }
 });
 
+/* The other seasons' items are smaller than Midwinter's, since each set shows for days or weeks and most
+   of their items hang in places 48 wide: the least painted is the Catherine wheel, 838 pixels, and the
+   shortest the long way the cloth ghost, 39. The floor is just under the two, so an item redrawn any
+   smaller fails here. */
+const FLOOR = { pixels: 830, long: 38 };
+test('every item of the other seasons paints enough to be made out, and the smallest sets the floor', () => {
+  const small = seats.filter(q => !q.of.includes('midwinter')).map(q => [q.key + ' ' + q.id, q.px.length, Math.max(...spanOf(q.px))]);
+  assert.deepEqual(small.filter(([, n, long]) => n < FLOOR.pixels || long < FLOOR.long), []);
+  // and no lower than it need be
+  assert.deepEqual([Math.min(...small.map(q => q[1])) - FLOOR.pixels < 10, Math.min(...small.map(q => q[2])) - FLOOR.long < 2], [true, true]);
+});
 // ---- The wall -----------------------------------------------------------------------------------------
 
 test('each item hangs on, or stands on, what is named for its place, with nothing else behind it that shows', () => {
@@ -281,7 +309,7 @@ test('each item hangs on, or stands on, what is named for its place, with nothin
     const want = WALLS[q.key], shapes = shapesOf(q.s);
     for (const n of want.on.concat(want.behind)) if (!shapes.some(x => x[0] === n)) bad.push(`${q.key}: the scene has no still shape ${n}`);
     const g = new Uint8Array(W * H); for (const [n, x] of shapes) if (want.on.includes(n)) or(g, x);
-    for (const [n, x] of shapes) if (!want.on.includes(n) && !want.behind.includes(n)) { const c = count(q.px, x); if (c) bad.push(`${q.key}: ${c} pixels of ${q.id} lie over ${n}`); }
+    for (const [n, x] of shapes) if (!want.on.includes(n) && !want.behind.includes(n) && !(BESIDE[q.key + ' ' + q.id] || []).includes(n)) { const c = count(q.px, x); if (c) bad.push(`${q.key}: ${c} pixels of ${q.id} lie over ${n}`); }
     const at = (x, y) => g[y * W + x];
     if (LIB.hangs(q.pl.kind)) {
       if (!at(q.pl.x, q.pl.y)) bad.push(`${q.key}: its nail at ${q.pl.x}, ${q.pl.y} is on nothing`);
@@ -293,10 +321,10 @@ test('each item hangs on, or stands on, what is named for its place, with nothin
 
 test('no lent place lies in a part of a scene that sways in the wind, nor has its box over another place', () => {
   const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], bad = [];
-  for (const q of seats) {
-    const b = placeBox(q.pl);
-    for (const [x, , w, h] of (SCENES[q.s].ground || {}).sway || []) { const x0 = typeof x === 'number' ? x : -1e4, x1 = typeof x === 'number' ? (typeof w === 'number' ? x + w : 1e4) : (w.c || 0); if (hit(b, [x0, -1e4, x1, h])) bad.push(`${q.key} sways`); }
-    for (const [p, pl] of Object.entries(SCENES[q.s].decor)) if (p !== q.p && hit(b, placeBox(pl))) bad.push(`${q.key} overlaps ${p}`);
+  for (const [s, p, pl] of lentPlaces) {
+    const b = placeBox(pl), key = s + '.' + p;
+    for (const [x, , w, h] of (SCENES[s].ground || {}).sway || []) { const x0 = typeof x === 'number' ? x : -1e4, x1 = typeof x === 'number' ? (typeof w === 'number' ? x + w : 1e4) : (w.c || 0); if (hit(b, [x0, -1e4, x1, h])) bad.push(`${key} sways`); }
+    for (const [n, o] of Object.entries(SCENES[s].decor)) if (n !== p && hit(b, placeBox(o))) bad.push(`${key} overlaps ${n}`);
   }
   assert.deepEqual(bad, []);
 });
@@ -314,7 +342,8 @@ for (const s of Object.keys(SCENES)) {
         const a = lets.find(r => name.startsWith(r[0])); used.add(a);
         if (!a || c > a[1]) bad.push(`${q.key}: ${name} takes ${c} of ${q.id}'s ${q.px.length} pixels${a ? `, more than ${a[1]}` : ''}`);
       }
-      for (const r of lets) if (!used.has(r)) bad.push(`${q.key}: ${r[0]} no longer passes it, so its exception goes`);
+      // Midwinter's item set each exception, so it goes when nothing passes that item any more
+      if (q.of.includes('midwinter')) for (const r of lets) if (!used.has(r)) bad.push(`${q.key}: ${r[0]} no longer passes it, so its exception goes`);
     }
     assert.deepEqual(bad, []);
   });
