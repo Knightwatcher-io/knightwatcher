@@ -2,7 +2,7 @@
 // Midwinter's set and The ten occasions' sets): that a layout fills each with an item that fits it, or
 // leaves it empty on purpose (EMPTY), that each item hangs on, or stands on, the part of the scene named
 // here with nothing behind it that shows but what is named, and that nothing the page draws in its scene lies over it but the passings named in PASSES: the
-// knight on its patrol and at its work, what moves in the scene, the goblin, the crate, the cat and its
+// knight on its patrol, at its work and at the swat of its flies, what moves in the scene, the goblin, the crate, the cat and its
 // part in the stages, the devices up and gone with their question marks and poles, the television,
 // the gear at rest, the decoration and trophy places, the tally, the lectern and the words. The
 // creatures of the stages are held clear of every decor place's whole box, a lent one's among them, by
@@ -10,7 +10,9 @@
 //
 // The lighter sweep of the Midwinter mock-up's: the knight is drawn by the engine through every act
 // of every scene with the greatsword on the Classic build, and with every other weapon and build only
-// where it stands still on its patrol, between the walks (STEP). The mock-up's full sweep, every weapon
+// where it stands still on its patrol, between the walks (STEP); the swat, which passes over some items
+// for a moment, on every weapon and build from the stops, the television's place and every SWAT_EVERY
+// pixels of the patrol between. The mock-up's full sweep, every weapon
 // and build through every act, was run once when Midwinter's set landed and once when the ten occasions' did. What is drawn is kept as filled pixels:
 // each shape of a scene's still layers drawn alone, with only what shows of it kept, each item drawn
 // alone in its place, and what is compared is what the page paints, as in decor-places.test.js. The
@@ -65,10 +67,16 @@ const BESIDE = { 'cellar.season1 season.bunting': ['0.19 strip'] };
 /* What may pass in front of an item, or stand before it, on purpose: [what, the most pixels of the item
    it may take, why]. Anything not named may take none. */
 const MARK = 'a question mark shows only while that device is gone, and is there to be seen first', LEAP = 'the cat leaps past for a moment after a fly';
+/* The swat's figures are of every weapon and build, from every place on the patrol it may begin, the
+   most over any one item, all its frames together, rounded up to the next 50: its cut and its return cross an item for a quarter
+   of a second at most, outdoors, and at most once in 30 seconds. */
+const SWAT = 'the knight swings at its flies for a moment, outdoors';
 const PASSES = {
-  'battlement.season1': [['the pet\'s catch', 820, LEAP]],
-  'battlement.season2': [['question mark g3', 1020, MARK]],
-  'camp.season1': [['question mark g2', 545, MARK], ['what moves in the scene', 2500, 'the fireflies drift past, a few pixels each at a time']],
+  'battlement.season1': [['the pet\'s catch', 820, LEAP], ['the knight\'s swat', 2750, SWAT]],
+  'battlement.season2': [['question mark g3', 1020, MARK], ['the knight\'s swat', 1450, SWAT]],
+  'camp.season1': [['question mark g2', 545, MARK], ['what moves in the scene', 2500, 'the fireflies drift past, a few pixels each at a time'], ['the knight\'s swat', 1000, SWAT]],
+  'camp.season2': [['the knight\'s swat', 1200, SWAT]],
+  'yard.season1': [['the knight\'s swat', 3450, SWAT]],
   'house.season1': [['the pet\'s catch', 2800, LEAP], ['what moves in the scene', 45, 'the hearth\'s flames burn on the log']],
   'smithy.season1': [['the pet\'s catch', 900, LEAP], ['what moves in the scene', 170, 'embers fly up the chimney while the CPU runs hot']]
 };
@@ -110,9 +118,12 @@ function layPose(g, cv, [ax, ay], X, Y, flip, shows) {
 const LOOKS = Object.keys(L.ITEMS).flatMap(a => Object.keys(L.BUILDS).map(b => [a, b]));
 /* The engine's frames the sweep draws, in ms: the greatsword on the Classic build every STEP.patrol of
    the patrol, every STEP.act of an act and STEP.long of the disk filling or a stream, which run longer,
-   and every STEP.event of the goblin, the crate, the feast and a swat; every other weapon and build every
-   STEP.stands, where it stands still. The mock-up's full sweep drew them every 100, 120, 240 and 60. */
-const STEP = { patrol: 200, act: 200, long: 600, event: 120, stands: 2000 };
+   and every STEP.event of the goblin, the crate and the feast; every other weapon and build every
+   STEP.stands, where it stands still; and the swat on every weapon and build every STEP.swat, since
+   its cut is over in a few frames. The mock-up's full sweep drew them every 100, 120, 240 and 60. */
+const STEP = { patrol: 200, act: 200, long: 600, event: 120, stands: 2000, swat: 30 };
+/* How far apart, in pixels, the places on the patrol the swat is drawn from. */
+const SWAT_EVERY = 100;
 const compiled = v => KW.world.compile(Object.assign({}, R, { data: Object.assign({}, R.data, { scenes: { x: v } }) }), 'x');
 
 /* The lent places, each once for every item a season lays there, with the seasons that do (of) and the
@@ -159,13 +170,14 @@ function zones(scene) {
 
   /* The knight and what moves in the scene, from the engine's own frames: the pose it draws the knight
      in, and the state it draws the scene's moving layers with. stands keeps only the poses in which the
-     knight stands still, for the other weapons and builds. */
-  const knight = new Uint8Array(W * H), moving = new Uint8Array(W * H), devices = KW.devices.draw, draw = K.draw;
+     knight stands still, for the other weapons and builds. The swat is kept apart, in swat, from kx,
+     where the knight stands when it begins, to the frame it is over. */
+  const knight = new Uint8Array(W * H), swat = new Uint8Array(W * H), moving = new Uint8Array(W * H), devices = KW.devices.draw, draw = K.draw;
   let clock = 0;
-  const run = (id, end, step, { more, mem, moves, stands } = {}) => {
+  const run = (id, end, step, { more, mem, moves, stands, kx, into = knight } = {}) => {
     const poses = new Map(); let state1 = null;
     K.draw = o => { if (!stands || !o.walk) { const p = Object.assign({}, o), k = JSON.stringify(p); if (!poses.has(k)) poses.set(k, p); } }; KW.devices.draw = (t, s) => { state1 = s; };
-    KW.hooks = { frozen: true, t: 0 };
+    KW.hooks = kx === undefined ? { frozen: true, t: 0 } : { frozen: true, t: 0, kx: kx / U };
     E.init(quiet); E.reset();
     E.input = { w: Object.assign({}, state(id), mem ? { mem: true } : {}), is: quietScene ? scene : 'auto', turnMs: 600000, devices: [], tv: id === 'streaming', helmet: 'auto', scenes: { [id]: scene } };
     // a scene's acts remember their last blow, so the time runs on from one run to the next; an event
@@ -173,11 +185,18 @@ function zones(scene) {
     const t0 = clock += 200000, at = t => { time.t = KW.hooks.t = t; };
     at(t0); E.draw(t0); assert.equal(E.scene(), scene, `${id} plays in ${E.scene()}`);
     if (more) { KW.hooks.frozen = false; more(t0); }
-    for (let t = t0; t < t0 + end; t += step) { at(t); E.draw(t); if (state1 && moves) or(moving, paint(() => sc.draw(t, state1))); KW.draw.setCtx(quiet); }
+    for (let t = t0; t < t0 + end; t += step) { at(t); E.draw(t); if (state1 && moves) or(moving, paint(() => sc.draw(t, state1))); KW.draw.setCtx(quiet); if (into === swat && !E.shots.swat()) break; }
     K.draw = draw; KW.devices.draw = devices;
-    or(knight, paint(() => { for (const o of poses.values()) K.draw(o); }));
+    or(into, paint(() => { for (const o of poses.values()) K.draw(o); }));
   };
   const cycle = (v.rounds || []).reduce((n, r) => n + r.dur * 1000 + 6000, 0);
+  // where the knight stands or walks on its patrol, the television's place among them while something streams
+  const xs = (v.rounds || []).map(r => r.x * U).concat([v.spot * U, ...(v.tv && v.tv.watch ? [v.tv.watch * U] : [])]), lo = Math.min(...xs), hi = Math.max(...xs);
+  /* The swat: the knight swats its flies outdoors alone (the engine's funOK), and a scene is outdoors
+     when it hosts the flies (world.js); the flies are no event, so E.hosts never names them. It may
+     begin wherever the knight is on its patrol, so on every weapon and build it is drawn from each
+     stop, the television's place and every SWAT_EVERY pixels between, eight flies four a side. */
+  const swats = sc.outdoors && quietScene ? [...new Set([...xs, ...Array.from({ length: Math.floor((hi - lo) / SWAT_EVERY) + 1 }, (_, i) => lo + i * SWAT_EVERY)])] : [];
   try {
     for (const [arm, build] of LOOKS) {
       K.start([BASE_TEXT, L.MEDIEVAL], true, { look: Object.assign({ build: 'kw.base/build.' + build }, L.ITEMS[arm] ? { items: L.ITEMS[arm] } : {}) });
@@ -186,14 +205,13 @@ function zones(scene) {
         for (const id of acts) run(id, id === 'disk_full' || id === 'streaming' ? cycle + 40000 : 6000, id === 'disk_full' || id === 'streaming' ? STEP.long : STEP.act, { moves: true });
         if (acts.includes('cpu_hot')) run('cpu_hot', 6000, STEP.act, { mem: true, moves: true });
         for (const e of ['goblin', 'crate', 'feast']) if (E.hosts(scene, e)) run('idle', E.EVENTS[e].dur, STEP.event, { more: () => E.fireEvent(e), moves: true });
-        if (E.hosts(scene, 'flies') && quietScene) run('idle', 6000, STEP.event, { more: t => { for (let i = 0; i < 8; i++) E.addFly(t - 5000 + i); E.startSwat(t); }, moves: true });
       } else if (quietScene) run('idle', cycle, STEP.stands, { stands: true });
       else for (const id of acts) run(id, 6000, STEP.stands, { stands: true });
+      for (const x of swats) run('idle', 6000, STEP.swat, { more: t => { for (let i = 0; i < 8; i++) E.addFly(t - 5000 + i); E.startSwat(t); }, kx: x, into: swat, moves: arm === 'great' && build === 'a' && x === v.spot * U });
     }
-  } finally { K.start([BASE_TEXT, L.MEDIEVAL], true, { look: {} }); }
-  add('the knight', knight); add('what moves in the scene', moving);
+  } finally { K.start([BASE_TEXT, L.MEDIEVAL], true, { look: {} }); KW.hooks = { frozen: true, t: 0 }; }
+  add('the knight', knight); add('the knight\'s swat', swat); add('what moves in the scene', moving);
 
-  const xs = (v.rounds || []).map(r => r.x * U).concat([v.spot * U, ...(v.tv && v.tv.watch ? [v.tv.watch * U] : [])]), lo = Math.min(...xs), hi = Math.max(...xs);
   if (E.hosts(scene, 'goblin')) {
     const g = new Uint8Array(W * H), m = { F: E.foe };
     for (let x = lo; x <= hi; x += 10) {

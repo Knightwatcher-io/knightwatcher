@@ -1292,12 +1292,17 @@ with the most pixels it may take: the cat on its leap after a fly, over the batt
 of its 2 451 pixels), the house's log (all of it) and the smithy's wreath (900); the question mark of
 a device gone at `g3` over the battlement's candles (1 020 of 1 263) and at `g2` over the camp's arch
 (545 of 2 491); the camp's fireflies over the arch (2 500, a few pixels at a time); the hearth's
-flames over the log (45 of 2 739); and the embers up the smithy's chimney while the CPU runs hot (170).
+flames over the log (45 of 2 739); the embers up the smithy's chimney while the CPU runs hot (170);
+and the knight's swat at its flies outdoors, whose cut and return cross an item for a quarter of a
+second at most, over the battlement's wreath (2 750, all of it) and candles (1 450, all of them), the
+camp's arch (1 000 of 2 491) and sprig (1 200, all of it) and the yard's bough (3 450, all of it).
 `tests/web/decor-places.test.js` holds the lent places to their walls with the decoration places,
 and `tests/web/season-places.test.js` holds each item clear of the knight on its patrol and at its
 work, the goblin, the crate, the cat, the devices, the television, the gear at rest, the tally, the
 lectern, the trophies, the decoration places and the words, with the knight drawn through every act
-on the greatsword and the Classic build and at the stops of its patrol on every other weapon and build.
+on the greatsword and the Classic build and at the stops of its patrol on every other weapon and build,
+and its swat on every weapon and build from the stops, the television's place and every 100 pixels of
+the patrol between, every 30 ms.
 
 ### The ten occasions' sets
 
@@ -1380,7 +1385,10 @@ Midwinter. Where a lent place is empty (-), it is on purpose:
   place.
 
 Nothing passes in front of an item in a lent place but what passes in front of Midwinter's there, and over
-no more pixels. Behind the bunting on the cellar's pillar a thread of the cobweb shows at one end.
+no more pixels than the most named for it above. The knight's swat's figures were set from every
+season's items, from all its frames together: the Pride banner on the battlement comes nearest, 2 728
+of its 2 813 pixels, and the yard's bough 3 419 of its 3 420. Behind the bunting on the cellar's
+pillar a thread of the cobweb shows at one end.
 `tests/web/season-places.test.js` holds every item in every lent place a season lays it in as it holds
 Midwinter's, names the places each set leaves empty, and holds each item to 830 pixels painted and 38
 the long way, just under the smallest, the Catherine wheel at 838 and the cloth ghost at 39. Midwinter's
