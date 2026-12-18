@@ -51,7 +51,7 @@ test('the build writes the pages, the assets and the demo, and nothing of web/ad
   const { out } = once();
   const files = rel(out, walk(out));
   for (const f of [...PAGES, '_headers', 'css/site.css', 'js/site.js', 'logo.svg',
-    'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'fonts/VT323-Regular.ttf', 'fonts/OFL.txt', 'img/settings.png', 'img/ev-crate.png', 'img/decorate.png', 'img/decor-yard.png', 'img/readings.png',
+    'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'fonts/VT323-Regular.ttf', 'fonts/OFL.txt', 'img/settings.png', 'img/ev-crate.png', 'img/decorate.png', 'img/decor-yard.png', 'img/midwinter-house.png', 'img/readings.png',
     'img/realm-camp.png', 'img/realm-shop.png', 'img/realm-economy.png',
     'demo/index.html', 'demo/version.json', 'demo/js/main.js', 'demo/packs/base.pack.js', 'demo/packs/medieval.pack.json', 'demo/fonts/VT323-Regular.ttf']) {
     assert.ok(files.includes(f), f);
