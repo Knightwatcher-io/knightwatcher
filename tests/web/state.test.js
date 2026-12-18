@@ -960,6 +960,10 @@ test('the seasons: as the example gives them, none from a collector of before, a
   assert.deepEqual(ST.seasonsOf([{ id: 'christmas', from: '2026-12-24', to: '2026-12-26' }, { id: 'halloween', from: '2026-10-31', to: '2026-10-30' }, { id: 'household', from: '2026-12-20T00:00', to: '2026-12-21' },
     { id: 'anniversary', from: '2026-12-20', to: 20261221 }, null, Object.assign({ name: 'later' }, mid), mid, { id: 'anniversary', from: '2026-12-20', to: '2026-12-20' }]),
   [mid, { id: 'anniversary', from: '2026-12-20', to: '2026-12-20' }]);
+  // a date of the household's own keeps its name, and stands without one the page cannot read
+  const day = { id: 'household', from: '2026-12-20', to: '2026-12-20' }, named = name => ST.seasonsOf([Object.assign({ name }, day), mid]);
+  for (const name of ["Ada's birthday", '誕生日', '\u{1f382}'.repeat(24)]) assert.deepEqual(named(name), [Object.assign({ name }, day), mid], name);
+  for (const name of ['', ' Ada', 'A'.repeat(25), 'Ada\nB', '\ud83d', 7, null, undefined]) assert.deepEqual(named(name), [day, mid], JSON.stringify(name));
 });
 
 test('the seasons are the collector\'s, in its order, and the page\'s own rule for the demo agrees with the collector\'s on the shared table of dates', () => {
@@ -971,10 +975,22 @@ test('the seasons are the collector\'s, in its order, and the page\'s own rule f
     const [y, m, d] = day.split('-').map(Number);
     for (const [h, mi] of [[0, 0], [12, 0], [23, 59]]) assert.deepEqual(ST.seasonsOn(new Date(y, m - 1, d, h, mi).getTime()), seasons, day + ' ' + h + ':' + mi);
   }
+  // the ends of the calendar, as the collector has them
+  const at = (y, m, d) => { const c = new Date(2000, m - 1, d); c.setFullYear(y); return c.getTime(); };
+  assert.deepEqual([ST.seasonsOn(at(9999, 12, 1)), ST.seasonsOn(at(1, 1, 1))], [[], []]);
   // sn='s dates: the Midwinter about the page's date, this year's from July and the last one before;
-  // none kept for the others; and nothing for a season the page does not know
+  // for the rest of the year's, those of the date's year; none for the two with no dates of their
+  // own; and nothing for a season the page does not know
   const mid = y => ({ id: 'midwinter', from: y + '-12-01', to: (y + 1) + '-01-01' });
   assert.deepEqual([ST.seasonAbout('midwinter', new Date(2026, 11, 3, 22).getTime()), ST.seasonAbout('midwinter', new Date(2027, 0, 1).getTime()), ST.seasonAbout('midwinter', new Date(2027, 5, 30).getTime()),
     ST.seasonAbout('midwinter', new Date(2027, 6, 1).getTime())], [mid(2026), mid(2026), mid(2026), mid(2027)]);
-  assert.deepEqual([ST.seasonAbout('halloween', 0), ST.seasonAbout('christmas', 0)], [{ id: 'halloween', from: null, to: null }, null]);
+  const dec = new Date(2026, 11, 3, 22).getTime();
+  assert.deepEqual(['halloween', 'valentine', 'blossom'].map(id => ST.seasonAbout(id, dec)),
+    [{ id: 'halloween', from: '2026-10-24', to: '2026-10-31' }, { id: 'valentine', from: '2026-02-10', to: '2026-02-14' }, { id: 'blossom', from: '2026-04-01', to: '2026-04-30' }]);
+  for (const id of PK.SEASONS) {
+    const s = ST.seasonAbout(id, dec);
+    assert.deepEqual(s.from === null, id === 'anniversary' || id === 'household', id);
+    if (s.from !== null) assert.ok(ST.seasonsOn(new Date(s.from + 'T12:00').getTime()).some(e => e.id === id && e.to === s.to), id);
+  }
+  assert.deepEqual([ST.seasonAbout('household', dec), ST.seasonAbout('christmas', dec)], [{ id: 'household', from: null, to: null }, null]);
 });

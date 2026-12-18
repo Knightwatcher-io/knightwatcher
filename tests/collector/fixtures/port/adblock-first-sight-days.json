@@ -61,7 +61,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"adblock\": {\"blocked\": 43200, \"day\": \"2026-01-15\", \"today\": 120}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"adblock\": {\"blocked\": 43200, \"day\": \"2026-01-15\", \"today\": 120}}}"
  },
  {
   "at": 30,
@@ -125,6 +125,6 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"adblock\": {\"blocked\": 43207, \"carry\": 7.0, \"day\": \"2026-01-15\", \"today\": 127}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"adblock\": {\"blocked\": 43207, \"carry\": 7.0, \"day\": \"2026-01-15\", \"today\": 127}}}"
  }
 ]

@@ -1,6 +1,10 @@
 """One poll: read the sources that are due in parallel, judge the conditions, take the realm's
 step, write state.json with the seasons on today (collector/seasons.py).
 
+The seasons go by the date in the collector's timezone, the hemisphere of the weather's latitude,
+the household's dates in the bundled server's settings.json, which the realm's keeper reads whether
+the realm is on or off, and the first day on watch, from the same settings or the memory file.
+
 Each source is read at its own pace (`every_s`). Between reads its last reading stands: it is
 shown and judged again, but it is not observed again, so it raises no events, and its entry in
 `sources` keeps the time of the real read. Rain on the way is worked out afresh at every poll from
@@ -442,6 +446,20 @@ class Runner:
                         break
         return text.join_fitting(words, text.QUIET_LINE_MAX)
 
+    def seasons_on(self, now: dt.datetime) -> list[dict]:
+        """The seasons on today, by the date in the collector's timezone. The household's dates
+        need the realm's keeper, which knows the bundled server's folder: with none, or no such
+        folder, there are none, and the anniversary follows the collector's own record."""
+        tz = self.config.tz
+        today = now.astimezone(tz).date()
+        shared = self.realm.shared.read() if self.realm is not None else None
+        dates = seasons.household_dates(shared)
+        # Kept from the first poll, whatever the household says.
+        kept = self.memory.first_day(today, tz)
+        latitude = self.config.latitude
+        south = latitude is not None and latitude < 0
+        return seasons.on(today, south=south, own=dates.own, first_day=dates.since or kept)
+
     def cycle(self) -> dict:
         now = self.clock()
         readings, status, fresh = self.read_sources(now)
@@ -478,8 +496,7 @@ class Runner:
             "quiet_parts": quiet_parts,
             "events": list(self.memory.data["events"]),
             "facts": facts,
-            # The seasons on today, by the date in the collector's timezone.
-            "seasons": seasons.on(now.astimezone(self.config.tz).date()),
+            "seasons": self.seasons_on(now),
             "sources": {s.name: status[s.name] for s in self.sources},
             # The settings screen's household defaults, as the settings in use set them.
             "defaults": copy.deepcopy(self.config.defaults),

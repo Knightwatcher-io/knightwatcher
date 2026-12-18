@@ -543,35 +543,57 @@
      docs/worlds.md). Which is on is the collector's (collector/seasons.py), and live mode shows what
      state.json's seasons lists: seasonsOf reads it as the entries the page can read, in order, each
      { id, from, to }, id one of the pack library's SEASONS and from and to the first and last day as
-     YYYY-MM-DD, each id once; an empty list for none, or for a key it cannot read, which a collector
-     from before the seasons writes none of. The demo and a page from disk have no collector, so they
-     lay the season from the sky's clock by the collector's own rule, seasonsOn: Midwinter from 1
-     December to 1 January, both included, on the local date. tests/web/fixtures/seasons.json holds
-     the two rules to one table. seasonAbout gives the address's sn= its dates: the Midwinter about
-     a date, this year's from July and the last one before, and none for a season the page keeps no
-     dates for. */
+     YYYY-MM-DD, each id once, with name beside them on a date of the household's own whose name the
+     page can read; an empty list for none, or for a key it cannot read, which a collector from before
+     the seasons writes none of. The demo and a page from disk have no collector, so they lay the
+     season from the sky's clock by the collector's own rule, seasonsOn: the year's nine on the local
+     date, as a household north of the equator has them, with no date of the household's own and no
+     anniversary. tests/web/fixtures/seasons.json holds the two rules to one table. seasonAbout gives
+     the address's sn= its dates: the season's in the year of a date, but for Midwinter, which runs
+     over the turn of the year, this year's from July and the last one before; and none for the two
+     that have no dates of their own. */
   const DAY = /^\d{4}-\d\d-\d\d$/;
+  /* A household date's name, as the collector takes it: 1 to 24 characters, none a control character
+     or half of a surrogate pair. */
+  const DATE_NAME = /^[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]{1,24}$/u;
+  const dateName = v => typeof v === 'string' && DATE_NAME.test(v) && v.trim() === v;
+  /* The year's nine, each with its first and last day, [month, day], both included: NORTH of
+     collector/seasons.py. */
+  const YEAR = {
+    midwinter: [[12, 1], [1, 1]], halloween: [[10, 24], [10, 31]], valentine: [[2, 10], [2, 14]], stpatrick: [[3, 13], [3, 17]],
+    blossom: [[4, 1], [4, 30]], pride: [[6, 1], [6, 30]], solstice: [[6, 18], [6, 24]], harvest: [[9, 20], [10, 19]], bonfire: [[11, 1], [11, 5]]
+  };
   const seasonIds = () => (KW.pack || (typeof require === 'function' ? require('./pack.js') : {})).SEASONS || [];
   const ymd = (y, m, d) => String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-  const midwinter = y => ({ id: 'midwinter', from: ymd(y, 12, 1), to: ymd(y + 1, 1, 1) });
+  /* Whether the season id ends in the year after it begins, and its turn that begins in the year y. */
+  const overYear = id => YEAR[id][1][0] < YEAR[id][0][0];
+  const turnOf = (id, y) => ({ id, from: ymd(y, ...YEAR[id][0]), to: ymd(overYear(id) ? y + 1 : y, ...YEAR[id][1]) });
   function seasonsOf(v) {
     const known = seasonIds();
-    return once((Array.isArray(v) ? v : []).filter(e => isObj(e) && known.includes(e.id) && DAY.test(e.from) && DAY.test(e.to) && e.from <= e.to).map(e => ({ id: e.id, from: e.from, to: e.to })));
+    return once((Array.isArray(v) ? v : []).filter(e => isObj(e) && known.includes(e.id) && DAY.test(e.from) && DAY.test(e.to) && e.from <= e.to)
+      .map(e => Object.assign({ id: e.id, from: e.from, to: e.to }, e.id === 'household' && dateName(e.name) ? { name: e.name } : null)));
   }
-  /* The seasons on at ms, on its local date, as collector/seasons.py's on() gives them for a day. */
+  /* The seasons on at ms, on its local date, as collector/seasons.py's on() gives them for a day in
+     the north: the one that began latest first. */
   function seasonsOn(ms) {
-    const c = new Date(ms), y = c.getFullYear(), m = c.getMonth() + 1, d = c.getDate();
-    if (m === 12 && y < 9999) return [midwinter(y)];
-    if (m === 1 && d === 1 && y > 1) return [midwinter(y - 1)];
-    return [];
+    const c = new Date(ms), y = c.getFullYear(), today = ymd(y, c.getMonth() + 1, c.getDate()), out = [];
+    for (const id of Object.keys(YEAR)) {
+      for (const from of overYear(id) ? [y - 1, y] : [y]) {
+        // the calendar starts at 1 and ends at 9999
+        const s = turnOf(id, from);
+        if (from >= 1 && s.to.length === 10 && s.from <= today && today <= s.to) out.push(s);
+      }
+    }
+    const ids = seasonIds();
+    return out.sort((a, b) => (a.from === b.from ? ids.indexOf(a.id) - ids.indexOf(b.id) : a.from < b.from ? 1 : -1));
   }
   /* The season id about ms, { id, from, to }, from and to null where the page keeps no dates for it;
      null for an id that is not a season. */
   function seasonAbout(id, ms) {
     if (!seasonIds().includes(id)) return null;
-    if (id !== 'midwinter') return { id, from: null, to: null };
-    const c = new Date(ms);
-    return midwinter(c.getMonth() >= 6 ? c.getFullYear() : c.getFullYear() - 1);
+    if (!has(YEAR, id)) return { id, from: null, to: null };
+    const c = new Date(ms), y = c.getFullYear();
+    return turnOf(id, overYear(id) && c.getMonth() < 6 ? y - 1 : y);
   }
 
   function map(file, nowMs) {

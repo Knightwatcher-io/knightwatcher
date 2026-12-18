@@ -541,9 +541,9 @@ class Admin:
     @staticmethod
     def shared_sections() -> tuple[str, ...]:
         # The shared sections the reset clears: config.toml's tables, the realm's rates (economy)
-        # among them. The keep, the household's decorations in each world, and the wish list are
-        # no settings of config.toml but the household's own arrangement, so the reset leaves
-        # them, and the export has no table for them.
+        # among them. The keep, the household's decorations in each world, the wish list and the
+        # household's dates are no settings of config.toml but the household's own arrangement, so
+        # the reset leaves them, and the export has no table for them.
         return config_mod.DEFAULT_TABLES
 
     def _write(self, given: dict[str, Any]) -> None:

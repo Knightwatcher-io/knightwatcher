@@ -264,6 +264,9 @@ class Config:
     # Old settings read in today's terms (translate()), one line each, for the log and
     # --check-config. They never stop the collector.
     warnings: list[str] = field(default_factory=list)
+    # The latitude of [sources.weather], whether the source is on or off, for the seasons'
+    # hemisphere alone (collector/seasons.py): None when none is given or it is out of range.
+    latitude: float | None = field(default=None, repr=False)
 
     def secret_values(self) -> list[str]:
         """Every secret string, so that error text can be scrubbed of them."""
@@ -1661,6 +1664,7 @@ def build(
     sources: dict[str, dict] = {}
     places: dict[str, str] = {}
     clean: set[str] = set()
+    latitude: float | None = None
     given_sources = raw.get("sources", {})
     if not isinstance(given_sources, dict):
         problems.append("sources: expected a table")
@@ -1694,6 +1698,11 @@ def build(
         if "secret" in merged and "secret" not in given:
             # A secret left out is the provider's id.
             merged["secret"] = provider_of(name, merged)
+        if name == "weather" and not _check_ranges(
+            "sources.weather", {"latitude": merged["latitude"]}, "sources.weather", []
+        ):
+            # A table that is off is not refused for its range, so its latitude is judged here.
+            latitude = merged["latitude"]
         if merged["enabled"]:
             sources[name] = merged
             if len(problems) == read:
@@ -1744,6 +1753,7 @@ def build(
         registry,
         places,
         warnings,
+        latitude,
     )
 
 

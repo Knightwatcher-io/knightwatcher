@@ -762,11 +762,12 @@ class SettingsTest(AdminCase):
                 "economy": {},
                 "keep": {},
                 "wishes": {},
+                "dates": {},
             },
         )
 
-    def test_reset_clears_the_rates_and_with_the_export_leaves_the_keep_and_the_wish_list(self):
-        # The keep and the wish list are the household's arrangement, no setting of config.toml:
+    def test_reset_clears_the_rates_and_with_the_export_leaves_what_is_the_households_own(self):
+        # The keep, the wish list and the dates are the household's own, no setting of config.toml:
         # the reset puts the settings back to config.toml and leaves them, and the export, a
         # config.toml, has no table for them. The realm's rates are [economy], so they go.
         keep = {
@@ -776,11 +777,15 @@ class SettingsTest(AdminCase):
             }
         }
         wishes = {"order": ["kw.medieval/hourglass"], "off": ["kw.medieval/birdcage"]}
+        dates = {"list": [{"name": "Ada's birthday", "day": "05-14"}], "since": "2026-09-14"}
         given = {"v": 1, "look": {"tabard": "teal"}, "economy": {"preset": "fast", "wage": 14}}
-        self.assertEqual(self.s.put({**given, "keep": keep, "wishes": wishes})[0], 200)
+        own = {"keep": keep, "wishes": wishes, "dates": dates}
+        self.assertEqual(self.s.put({**given, **own})[0], 200)
         text = self.s.json_call("GET", "/api/admin/export", cookie=self.cookie)[2].decode("utf-8")
         self.assertNotIn("[keep", text)
         self.assertNotIn("[wishes", text)
+        self.assertNotIn("[dates", text)
+        self.assertNotIn("Ada", text)
         self.assertNotIn("kw.medieval/hanging", text)
         self.assertNotIn("kw.medieval/hourglass", text)
         self.assertIn('preset = "fast"', text)
@@ -788,8 +793,7 @@ class SettingsTest(AdminCase):
         self.assertEqual(status, 200)
         status, _, shared = self.s.json_call("GET", "/api/settings")
         self.assertEqual((shared["look"], shared["economy"]), ({}, {}))
-        self.assertEqual(shared["keep"], keep)
-        self.assertEqual(shared["wishes"], wishes)
+        self.assertEqual({section: shared[section] for section in own}, own)
 
     def test_reset_is_refused_while_config_toml_alone_would_be(self):
         self.patch({"set": {"collector.interval_s": 15}})

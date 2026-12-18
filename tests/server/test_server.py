@@ -245,13 +245,16 @@ class StaticTest(ServerCase):
         self.assertEqual(self.s.request("BREW", "/")[0], 501)
 
 
+NAME_ONE = "name one or more of look, display, quiet, scenes, economy, keep, wishes or dates"
+
+
 class SettingsApiTest(ServerCase):
     def get(self):
         status, r, body = self.s.request("GET", "/api/settings")
         self.assertEqual(status, 200)
         return r, json.loads(body)
 
-    def test_an_empty_store_gives_seven_empty_sections(self):
+    def test_an_empty_store_gives_eight_empty_sections(self):
         r, body = self.get()
         self.assertEqual(
             body,
@@ -264,6 +267,7 @@ class SettingsApiTest(ServerCase):
                 "economy": {},
                 "keep": {},
                 "wishes": {},
+                "dates": {},
             },
         )
         self.assertEqual(r.getheader("Content-Type"), "application/json; charset=utf-8")
@@ -286,6 +290,7 @@ class SettingsApiTest(ServerCase):
             "economy": {},
             "keep": {},
             "wishes": {},
+            "dates": {},
         }
         self.assertEqual(body, want)
         self.assertEqual(self.get()[1], want)
@@ -381,10 +386,10 @@ class SettingsApiTest(ServerCase):
 
     def test_a_write_that_names_no_section_or_an_unknown_one_is_refused(self):
         cases = [
-            ({}, ["name one or more of look, display, quiet, scenes, economy, keep or wishes"]),
+            ({}, [NAME_ONE]),
             (
                 {"v": 1},
-                ["name one or more of look, display, quiet, scenes, economy, keep or wishes"],
+                [NAME_ONE],
             ),
             ({"v": 2, "look": {}}, ["v: must be 1"]),
             ({"v": True, "look": {}}, ["v: must be 1"]),
@@ -531,6 +536,41 @@ class SettingsApiTest(ServerCase):
                 self.assertEqual((status, got["problems"]), (400, want))
         self.assertEqual(self.get()[1]["wishes"], wishes, "nothing refused was saved")
         self.assertEqual(self.s.put({"wishes": {}})[2]["wishes"], {})
+
+    def test_the_households_dates_are_saved_and_kept_and_no_name_of_one_is_logged(self):
+        # Their every form is tests/collector/test_seasons.py's.
+        dates = {
+            "list": [
+                {"name": "Ada's birthday", "day": "05-14"},
+                {"name": "Moving-in day", "day": "09-02", "on": False},
+            ],
+            "since": "2026-09-14",
+        }
+        with self.assertLogs("server", "INFO") as said:
+            status, _, body = self.s.put({"v": 1, "dates": dates})
+            self.assertEqual((status, body["dates"]), (200, dates))
+            self.s.stop()
+            self.s.start()
+            self.assertEqual(self.get()[1]["dates"], dates)
+            self.assertEqual(self.s.put({"look": {"tabard": "teal"}})[2]["dates"], dates)
+            bad = {"list": [{"name": "Ada's birthday, the tenth", "day": "Ada"}], "since": "Ada"}
+            status, _, got = self.s.put({"v": 1, "dates": bad, "look": {"tabard": "wine"}})
+        self.assertEqual(status, 400)
+        self.assertEqual(
+            got["problems"],
+            [
+                "dates: date 1: name: must be 1 to 24 characters, with no control character and "
+                "no space at either end",
+                "dates: date 1: day: must be a day of the year, MM-DD",
+                "dates: since: must be a date from 2000-01-01 on, YYYY-MM-DD",
+            ],
+        )
+        self.assertIn("settings saved: dates", said.output[0])
+        self.assertIn("settings not saved (400): dates: date 1", said.output[-1])
+        self.assertNotIn("Ada", "\n".join(said.output))
+        shared = self.get()[1]
+        self.assertEqual((shared["dates"], shared["look"]), (dates, {"tabard": "teal"}))
+        self.assertEqual(self.s.put({"dates": {}})[2]["dates"], {})
 
     def test_a_body_that_is_not_json_is_refused(self):
         for raw in (b"{", b"look=teal", b'{"look": {"x": NaN}}', b"\xff\xfe"):
@@ -847,6 +887,7 @@ class StartTest(unittest.TestCase):
                 "economy": {},
                 "keep": {},
                 "wishes": {},
+                "dates": {},
             },
         )
         self.assertTrue(any('look.skin: unknown value "pale"' in line for line in logs.output))
@@ -876,6 +917,28 @@ class StartTest(unittest.TestCase):
             [
                 'settings: keep: medieval: left out: away: "kw.medieval/horn" is listed twice',
                 'settings: keep: "World X": left out: not a world: medieval or "<pack>/<world>"',
+            ],
+        )
+
+    def test_a_date_the_checks_refuse_is_left_out_with_a_line_that_does_not_name_it(self):
+        base = tempfile.mkdtemp(prefix="kw-server-")
+        self.addCleanup(shutil.rmtree, base, True)
+        good = [{"name": f"Day {i}", "day": "05-14"} for i in range(17)]
+        listed = [good[0], {"name": "Ada ", "day": "05-14"}, *good[1:]]
+        with open(os.path.join(base, FILE), "w") as fh:
+            json.dump({"v": 1, "dates": {"list": listed, "since": "Ada", "Ada": 1}}, fh)
+        with self.assertLogs("server", "WARNING") as logs:
+            s = app.Store(base)
+        self.assertEqual(json.loads(s.get()[0])["dates"], {"list": good[:16]})
+        self.assertEqual(
+            [line.split(":", 2)[2] for line in logs.output],
+            [
+                "settings: dates: date 2: name: must be 1 to 24 characters, with no control "
+                "character and no space at either end, so it is left out",
+                "settings: dates: date 18: left out: at most 16 dates are kept",
+                "settings: dates: since: must be a date from 2000-01-01 on, YYYY-MM-DD, so it is "
+                "left out",
+                "settings: dates: names an unknown key; use list and since, so it is left out",
             ],
         )
 

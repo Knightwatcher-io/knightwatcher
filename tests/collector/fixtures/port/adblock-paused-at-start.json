@@ -52,7 +52,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"seq\": 3, \"events\": [], \"sources\": {\"adblock\": {\"blocked\": 4700, \"day\": \"2026-01-15\", \"today\": 90}}, \"backoff\": {\"adblock\": {\"until\": \"2026-01-15T21:10:00Z\", \"at\": \"2026-01-15T20:50:00Z\", \"error\": \"HTTP 401: credentials refused\"}}}"
+  "memory": "{\"backoff\": {\"adblock\": {\"at\": \"2026-01-15T20:50:00Z\", \"error\": \"HTTP 401: credentials refused\", \"until\": \"2026-01-15T21:10:00Z\"}}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 3, \"sources\": {\"adblock\": {\"blocked\": 4700, \"day\": \"2026-01-15\", \"today\": 90}}}"
  },
  {
   "at": 30,
@@ -107,7 +107,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"seq\": 3, \"events\": [], \"sources\": {\"adblock\": {\"blocked\": 4700, \"day\": \"2026-01-15\", \"today\": 90}}, \"backoff\": {\"adblock\": {\"until\": \"2026-01-15T21:10:00Z\", \"at\": \"2026-01-15T20:50:00Z\", \"error\": \"HTTP 401: credentials refused\"}}}"
+  "memory": "{\"backoff\": {\"adblock\": {\"at\": \"2026-01-15T20:50:00Z\", \"error\": \"HTTP 401: credentials refused\", \"until\": \"2026-01-15T21:10:00Z\"}}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 3, \"sources\": {\"adblock\": {\"blocked\": 4700, \"day\": \"2026-01-15\", \"today\": 90}}}"
  },
  {
   "at": 600,
@@ -179,7 +179,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T21:10:00Z\", \"count\": 4, \"seq\": 4, \"text\": \"\", \"type\": \"ad_blocked\"}], \"seq\": 4, \"sources\": {\"adblock\": {\"blocked\": 4800, \"carry\": 15.789, \"day\": \"2026-01-15\", \"today\": 190}}}"
+  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T21:10:00Z\", \"count\": 4, \"seq\": 4, \"text\": \"\", \"type\": \"ad_blocked\"}], \"first_day\": \"2026-01-15\", \"seq\": 4, \"sources\": {\"adblock\": {\"blocked\": 4800, \"carry\": 15.789, \"day\": \"2026-01-15\", \"today\": 190}}}"
  },
  {
   "at": 630,
@@ -251,6 +251,6 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T21:10:00Z\", \"count\": 4, \"seq\": 4, \"text\": \"\", \"type\": \"ad_blocked\"}], \"seq\": 4, \"sources\": {\"adblock\": {\"blocked\": 4800, \"carry\": 15.789, \"day\": \"2026-01-15\", \"today\": 190}}}"
+  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T21:10:00Z\", \"count\": 4, \"seq\": 4, \"text\": \"\", \"type\": \"ad_blocked\"}], \"first_day\": \"2026-01-15\", \"seq\": 4, \"sources\": {\"adblock\": {\"blocked\": 4800, \"carry\": 15.789, \"day\": \"2026-01-15\", \"today\": 190}}}"
  }
 ]

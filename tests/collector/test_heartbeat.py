@@ -395,6 +395,17 @@ class PayloadTest(Case):
         for word in ("wage", "crowns", "purse", "wishes", "kw.base/x"):
             self.assertNotIn(word, sent)
 
+    def test_nothing_of_the_households_dates_or_the_first_day_is_sent(self):
+        # with the collector in the south too: its latitude decides the seasons and goes nowhere
+        config = make_config({"sources": {"weather": {"enabled": False, "latitude": -33.46}}})
+        plain = heartbeat.encode(self.beat().build(make_config({})))
+        self.settings(
+            dates={"list": [{"name": "Ada's birthday", "day": "05-14"}], "since": "2026-09-14"}
+        )
+        with open(os.path.join(self.var, "memory.json"), "w", encoding="utf-8") as fh:
+            json.dump({"first_day": "2026-09-14"}, fh)
+        self.assertEqual(heartbeat.encode(self.beat().build(config)), plain)
+
     def test_the_payload_is_the_same_with_creatures_met_and_trophies_earned(self):
         before = heartbeat.encode(self.beat().build(make_config({})))
         book, _, earned = bestiary.step(

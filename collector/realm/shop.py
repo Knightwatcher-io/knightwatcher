@@ -330,6 +330,31 @@ def _signature(path: str | None) -> tuple | None:
     return (st.st_ino, st.st_size, st.st_mtime_ns)
 
 
+class Shared:
+    """The shared settings as the bundled server keeps them, settings.json in its folder, parsed and
+    read again only when the file changes. The realm's rates and wish list come from it, and the
+    household's dates (collector/seasons.py), whether the realm is on or off."""
+
+    def __init__(self, server_dir: str | None):
+        self.path = os.path.join(server_dir, SETTINGS_FILE) if server_dir else None
+        self._seen: tuple | None = ("never",)
+        self._raw: Any = None
+
+    def read(self) -> Any:
+        """What the file holds, the same object until it changes, or None when there is no file or
+        it cannot be read."""
+        seen = _signature(self.path)
+        if seen != self._seen:
+            self._seen = seen
+            self._raw = None
+            if self.path and seen is not None:
+                try:
+                    self._raw = json.loads(read_small(self.path, SETTINGS_MAX))
+                except (OSError, ValueError, RecursionError) as exc:
+                    log.warning("shared settings: %s not read: %s", SETTINGS_FILE, exc)
+        return self._raw
+
+
 class Keeper:
     """The realm across the polls of one run: its file, the household's settings and the orders.
 
@@ -363,8 +388,9 @@ class Keeper:
         self._started = True
         self._saved_at: dt.datetime | None = None
         self._dirty = False
+        self.shared = Shared(server_dir)
         self._household = Household()
-        self._settings_seen: tuple | None = ("never",)
+        self._household_raw: Any = None
         self._orders: list[dict[str, Any]] = []
         self._orders_seen: tuple | None = ("never",)
         # The orders answered `off`, newest first, while the realm is off; in memory alone. Their
@@ -393,16 +419,9 @@ class Keeper:
         return os.path.join(self.server_dir, name) if self.server_dir else None
 
     def _read_household(self) -> Household:
-        path = self._server(SETTINGS_FILE)
-        seen = _signature(path)
-        if seen != self._settings_seen:
-            self._settings_seen = seen
-            raw = None
-            if path and seen is not None:
-                try:
-                    raw = json.loads(read_small(path, SETTINGS_MAX))
-                except (OSError, ValueError, RecursionError) as exc:
-                    log.warning("realm: %s not read: %s", SETTINGS_FILE, exc)
+        raw = self.shared.read()
+        if raw is not self._household_raw:
+            self._household_raw = raw
             self._household = household(raw)
         return self._household
 

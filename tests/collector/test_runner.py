@@ -7,10 +7,11 @@ import tempfile
 import threading
 import time
 import unittest
+import zoneinfo
 from typing import ClassVar
 from unittest import mock
 
-from collector import contract, net, text
+from collector import contract, heartbeat, net, text
 from collector.net import AuthError, SourceError
 from collector.realm import catalogue, shop
 from collector.runner import Runner, scrub_forms
@@ -723,6 +724,113 @@ class RunnerTest(unittest.TestCase):
                     self.clock.advance(10)
                 self.assertEqual(seen, want)
 
+    def household(self, **dates) -> None:
+        """Writes the bundled server's settings.json with these dates, a new file each time."""
+        self.server = os.path.join(self.tmp.name, "server")
+        os.makedirs(self.server, exist_ok=True)
+        path = os.path.join(self.server, shop.SETTINGS_FILE)
+        with open(path + ".new", "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, "dates": dates}, fh)
+        os.replace(path + ".new", path)
+
+    def kept(self, server: str | None, config=None, memory=None) -> Runner:
+        r = self.runner([], memory, config)
+        r.realm = shop.Keeper(self.var, self.out, server, catalogue=CAT)
+        return r
+
+    def test_a_change_to_the_households_dates_shows_at_the_next_poll_with_the_realm_off(self):
+        # The clock's day is 15 January 2026. No name is in the log or in any other day's file.
+        ada = {
+            "id": "household",
+            "from": "2026-01-15",
+            "to": "2026-01-15",
+            "name": "Ada's birthday",
+        }
+        listed = [{"name": "Moving-in day", "day": "01-16"}, {"name": ada["name"], "day": "01-15"}]
+        off = make_config(
+            {
+                "collector": {"output_dir": self.out, "state_dir": self.var},
+                "realm": {"enabled": False},
+            }
+        )
+        self.household()
+        r = self.kept(self.server, off)
+        with self.assertLogs("collector", "DEBUG") as said:
+            seen = [r.cycle()["seasons"]]
+            for dates in (listed, [{**listed[1], "on": False}], [*listed, {"name": "Bad"}], []):
+                self.household(list=dates)
+                self.clock.advance(10)
+                state = r.cycle()
+                self.assertEqual(contract.validate(state), [])
+                self.assertEqual(self.read_state()["seasons"], state["seasons"])
+                self.assertNotIn("Moving-in", json.dumps(state))
+                seen.append(state["seasons"])
+            # a file that cannot be read gives no dates, and one line
+            with open(os.path.join(self.server, shop.SETTINGS_FILE), "w") as fh:
+                fh.write('{"v": 1, "dates": {"list": [{"name": "Ada\'s birthday"')
+            for _ in range(2):
+                self.clock.advance(10)
+                seen.append(r.cycle()["seasons"])
+        self.assertEqual(seen, [[], [ada], [], [ada], [], [], []])
+        self.assertNotIn("Ada", "\n".join(said.output))
+        self.assertEqual(len([line for line in said.output if "settings.json not read" in line]), 1)
+        # the next local day has the other date alone
+        self.household(list=listed)
+        self.clock.advance(86400)
+        self.assertEqual([s["name"] for s in r.cycle()["seasons"]], ["Moving-in day"])
+
+    def test_the_anniversary_follows_the_memory_file_or_the_households_own_day(self):
+        with open(os.path.join(self.var, "memory.json"), "w", encoding="utf-8") as fh:
+            json.dump({"seq": 4, "first_day": "2024-01-15"}, fh)
+
+        def on(server):
+            memory = Memory(self.var)
+            memory.load()
+            return [s["id"] for s in self.kept(server, memory=memory).cycle()["seasons"]]
+
+        # with no server folder, or an empty one, the collector's own record
+        self.assertEqual(on(None), ["anniversary"])
+        self.assertEqual(on(os.path.join(self.tmp.name, "none")), ["anniversary"])
+        for since, want in (
+            ("2023-01-15", ["anniversary"]),
+            ("2023-01-16", []),
+            ("2026-01-15", []),  # today, the first day itself
+            ("2027-01-15", []),  # still to come
+            ("not a day", ["anniversary"]),
+        ):
+            with self.subTest(since=since):
+                self.household(since=since)
+                self.assertEqual(on(self.server), want)
+        with open(os.path.join(self.var, "memory.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["first_day"], "2024-01-15", "never changed")
+
+    def test_the_hemisphere_is_the_weathers_latitude_with_the_source_on_or_off(self):
+        self.clock.now = dt.datetime(2026, 4, 10, 12, 0, tzinfo=dt.UTC)
+        north, south = ["blossom"], ["harvest"]
+        for weather, want in (
+            (None, north),
+            ({"enabled": False}, north),
+            ({"latitude": 0, "longitude": 0}, north),
+            ({"latitude": -0.01, "longitude": 0}, south),
+            ({"enabled": False, "latitude": -33.46}, south),
+            ({"enabled": False, "latitude": -133.46}, north),
+        ):
+            with self.subTest(weather=weather):
+                sources = {"weather": weather} if weather is not None else {}
+                config = make_config(
+                    {
+                        "collector": {"output_dir": self.out, "state_dir": self.var},
+                        "sources": sources,
+                    }
+                )
+                with self.assertNoLogs("collector", "DEBUG"):
+                    state = self.runner([], config=config).cycle()
+                self.assertEqual([s["id"] for s in state["seasons"]], want)
+                # the calendar alone has the latitude
+                with open(os.path.join(self.out, "state.json"), encoding="utf-8") as fh:
+                    self.assertNotRegex(fh.read(), r"latitude|33\.4|0\.01")
+                self.assertNotIn("33.46", repr(config))
+
     def test_quiet_parts_leave_out_the_readings_that_are_missing(self):
         self.assertEqual(self.quiet({}), ([{"k": "quiet"}], "ALL QUIET"))
         self.assertEqual(
@@ -1305,6 +1413,52 @@ class MemoryTest(unittest.TestCase):
             n = Memory(d)
             n.load()
             self.assertEqual(n.data["seq"], 3)
+
+    def first_day(self, folder: str, today: str, tz=dt.UTC) -> str:
+        m = Memory(folder)
+        m.load()
+        day = m.first_day(dt.date.fromisoformat(today), tz)
+        m.save()
+        return day.isoformat()
+
+    def test_the_first_day_is_kept_once_and_through_a_restart(self):
+        with tempfile.TemporaryDirectory() as d:
+            # a memory file from before the record gains it, and keeps the rest
+            with open(os.path.join(d, "memory.json"), "w", encoding="utf-8") as fh:
+                json.dump({"seq": 7}, fh)
+            # a clock not set yet keeps nothing
+            self.assertEqual(self.first_day(d, "1970-01-01"), "1970-01-01")
+            self.assertEqual(self.first_day(d, "2026-12-18"), "2026-12-18")
+            self.assertEqual(self.first_day(d, "2027-12-18"), "2026-12-18")
+            # an install id made later, or a clock gone back, changes nothing
+            heartbeat.install(d, dt.datetime(2026, 1, 2, tzinfo=dt.UTC))
+            self.assertEqual(self.first_day(d, "2026-02-01"), "2026-12-18")
+            with open(os.path.join(d, "memory.json"), encoding="utf-8") as fh:
+                held = json.load(fh)
+            self.assertEqual((held["seq"], held["first_day"]), (7, "2026-12-18"))
+
+    def test_the_first_day_is_the_install_ids_when_that_is_earlier(self):
+        tokyo = zoneinfo.ZoneInfo("Asia/Tokyo")
+        made = dt.datetime(2026, 9, 13, 20, 0, tzinfo=dt.UTC)
+        for now, tz, want in (
+            ("2026-12-18", dt.UTC, "2026-09-13"),
+            ("2026-12-18", tokyo, "2026-09-14"),  # the local day it was made
+            ("2026-09-01", dt.UTC, "2026-09-01"),  # made later than today, by a clock gone back
+        ):
+            with self.subTest(now=now, tz=tz), tempfile.TemporaryDirectory() as d:
+                heartbeat.install(d, made)
+                self.assertEqual(self.first_day(d, now, tz), want)
+        for broken in (
+            "",
+            "[]",
+            '{"created": 3}',
+            '{"created": "soon"}',
+            '{"created": "1970-01-01"}',
+        ):
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, heartbeat.INSTALL_FILE), "w") as fh:
+                    fh.write(broken)
+                self.assertEqual(self.first_day(d, "2026-12-18"), "2026-12-18")
 
 
 if __name__ == "__main__":

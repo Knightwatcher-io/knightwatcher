@@ -80,7 +80,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 30,
@@ -199,7 +199,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 60,
@@ -406,7 +406,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 90,
@@ -471,7 +471,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 120,
@@ -554,7 +554,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 150,
@@ -637,7 +637,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 180,
@@ -702,7 +702,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 210,
@@ -785,7 +785,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 240,
@@ -850,7 +850,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 270,
@@ -910,7 +910,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 300,
@@ -985,7 +985,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 330,
@@ -1050,7 +1050,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 360,
@@ -1107,7 +1107,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 390,
@@ -1164,7 +1164,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 420,
@@ -1221,7 +1221,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 450,
@@ -1278,7 +1278,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 480,
@@ -1335,7 +1335,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 510,
@@ -1414,7 +1414,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 540,
@@ -1479,7 +1479,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {\"streams\": {\"at\": \"2026-01-15T21:09:00Z\", \"error\": \"API key refused\", \"until\": \"2026-01-15T21:29:00Z\"}}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {\"streams\": {\"at\": \"2026-01-15T21:09:00Z\", \"error\": \"API key refused\", \"until\": \"2026-01-15T21:29:00Z\"}}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 570,
@@ -1534,7 +1534,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {\"streams\": {\"at\": \"2026-01-15T21:09:00Z\", \"error\": \"API key refused\", \"until\": \"2026-01-15T21:29:00Z\"}}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {\"streams\": {\"at\": \"2026-01-15T21:09:00Z\", \"error\": \"API key refused\", \"until\": \"2026-01-15T21:29:00Z\"}}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 1740,
@@ -1617,7 +1617,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 1770,
@@ -1682,7 +1682,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {\"streams\": {\"at\": \"2026-01-15T21:29:30Z\", \"error\": \"HTTP 401: credentials refused\", \"until\": \"2026-01-15T21:49:30Z\"}}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {\"streams\": {\"at\": \"2026-01-15T21:29:30Z\", \"error\": \"HTTP 401: credentials refused\", \"until\": \"2026-01-15T21:49:30Z\"}}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 3000,
@@ -1739,7 +1739,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {\"streams\": {\"at\": \"2026-01-15T21:50:00Z\", \"error\": \"HTTP 403: credentials refused\", \"until\": \"2026-01-15T22:10:00Z\"}}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {\"streams\": {\"at\": \"2026-01-15T21:50:00Z\", \"error\": \"HTTP 403: credentials refused\", \"until\": \"2026-01-15T22:10:00Z\"}}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 4230,
@@ -1822,7 +1822,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 4260,
@@ -1887,7 +1887,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  },
  {
   "at": 4290,
@@ -1970,6 +1970,6 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"streams\": {}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"streams\": {}}}"
  }
 ]

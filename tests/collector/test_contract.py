@@ -367,6 +367,14 @@ class DefaultsContractTest(unittest.TestCase):
 MIDWINTER = {"id": "midwinter", "from": "2026-12-01", "to": "2027-01-01"}
 
 
+HOUSEHOLD = {
+    "id": "household",
+    "from": "2026-12-20",
+    "to": "2026-12-20",
+    "name": "Ada's birthday",
+}
+
+
 def seasons(given) -> list[str]:
     return broken(lambda s: s.update(seasons=copy.deepcopy(given)))
 
@@ -375,14 +383,15 @@ class SeasonsContractTest(unittest.TestCase):
     def test_none_on_midwinter_on_and_the_key_left_out(self):
         self.assertEqual(seasons([]), [])
         self.assertEqual(seasons([MIDWINTER]), [])
-        # a later occasion beside it, and a season of one day
+        # another beside it, a season of one day, and a date of the household's own with its name
         halloween = {"id": "halloween", "from": "2026-10-31", "to": "2026-10-31"}
         self.assertEqual(seasons([halloween, MIDWINTER]), [])
+        self.assertEqual(seasons([HOUSEHOLD, MIDWINTER]), [])
         self.assertEqual(broken(lambda s: s.pop("seasons", None)), [])
 
     def test_each_reason(self):
         # the eleven, each once, the most a day's list may hold
-        every = [{**MIDWINTER, "id": sid} for sid in SEASONS]
+        every = [HOUSEHOLD if sid == "household" else {**MIDWINTER, "id": sid} for sid in SEASONS]
         self.assertEqual(len(every), 11)
         shape = "seasons[0] is not an object of id, from and to"
         for given, problem in (
@@ -391,8 +400,17 @@ class SeasonsContractTest(unittest.TestCase):
             ([*every, MIDWINTER], "seasons is not a list of at most 11"),
             (["midwinter"], shape),
             ([{"id": "midwinter", "from": "2026-12-01"}], shape),
-            # `name` is for the household's own dates, which are not built yet
-            ([{**MIDWINTER, "name": "Yule"}], shape),
+            ([{**MIDWINTER, "title": "Yule"}], shape),
+            # `name` is for the household's own dates alone, and each has one
+            (
+                [{**MIDWINTER, "name": "Yule"}],
+                "seasons[0].name is given on a season other than household",
+            ),
+            ([{**MIDWINTER, "id": "household"}], "seasons[0] is a household date with no name"),
+            ([{**HOUSEHOLD, "name": ""}], "seasons[0].name is not 1 to 24 characters"),
+            ([{**HOUSEHOLD, "name": "A" * 25}], "seasons[0].name is not 1 to 24 characters"),
+            ([{**HOUSEHOLD, "name": "Ada "}], "seasons[0].name is not 1 to 24 characters"),
+            ([{**HOUSEHOLD, "name": None}], "seasons[0].name is not 1 to 24 characters"),
             ([{**MIDWINTER, "id": "christmas"}], "seasons[0].id is not a season"),
             ([{**MIDWINTER, "id": None}], "seasons[0].id is not a season"),
             ([{**MIDWINTER, "from": "2026-12-32"}], "seasons[0].from is not a date"),
