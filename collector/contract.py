@@ -214,8 +214,11 @@ WEATHER_STATES = (
     "rain", "heavy_rain", "sleet", "snow", "thunder",
 )  # fmt: skip
 WINDS = ("calm", "breezy", "strong")
-WEATHER_KEYS = {"at", "now", "wind", "code", "wind_kmh", "sun", "temp_c", "rain"}
+WEATHER_KEYS = {"at", "now", "wind", "code", "wind_kmh", "sun", "temp_c", "rain", "spells"}
 SUN_DAYS_MAX = 9
+# The spells: at most four, and an end given only within 24 hours of the file.
+SPELLS_MAX = 4
+UNTIL_MAX_S = 24 * 3600
 WIND_KMH_MAX = 500
 # The temperature in °C, to one decimal place, either side of zero.
 TEMP_C_MAX = 100
@@ -252,6 +255,48 @@ def _rain_problems(rain: Any, w: str) -> list[str]:
     return p
 
 
+def _spells_problems(spells: Any, w: str) -> list[str]:
+    """Check facts.weather.spells: the spells of rain, snow or sleet, in order."""
+    if not isinstance(spells, list) or len(spells) > SPELLS_MAX:
+        return [f"{w}.spells is not a list of at most {SPELLS_MAX} spells"]
+    p = []
+    before = None
+    for i, spell in enumerate(spells):
+        at = f"{w}.spells[{i}]"
+        if not isinstance(spell, dict) or set(spell) != {"what", "from", "until"}:
+            p.append(f"{at} is not an object of what, from and until")
+            continue
+        start, until = spell["from"], spell["until"]
+        if spell["what"] not in RAIN_KINDS:
+            p.append(f"{at}.what is not rain, snow or sleet")
+        if not (_ts(start) and _MINUTE.match(start)):
+            p.append(f"{at}.from is not a UTC timestamp to the minute")
+            continue
+        if until is not None and not (_ts(until) and _MINUTE.match(until)):
+            p.append(f"{at}.until is not null or a UTC timestamp to the minute")
+            continue
+        # The timestamps are of one fixed form, so text order is time order.
+        if until is not None and until <= start:
+            p.append(f"{at}.until is not later than its from")
+        if i and (before is None or start < before):
+            p.append(f"{at} does not start after the spell before it has ended")
+        before = until
+    return p
+
+
+def _spells_agree(rain: Any, spells: list) -> bool:
+    """Whether rain on the way and the spells agree: both none, or the first spell of rain's kind
+    with rain's hour inside it."""
+    if rain is None or not spells:
+        return rain is None and not spells
+    first = spells[0]
+    return (
+        first["what"] == rain["what"]
+        and first["from"] <= rain["at"]
+        and (first["until"] is None or rain["at"] < first["until"])
+    )
+
+
 def weather_problems(weather: Any) -> list[str]:
     """Every way facts.weather breaks the contract (docs/state.md); none for null."""
     p: list[str] = []
@@ -260,7 +305,8 @@ def weather_problems(weather: Any) -> list[str]:
         return p
     if not isinstance(weather, dict) or set(weather) != WEATHER_KEYS:
         return [
-            f"{w} is not null or an object of at, now, wind, code, wind_kmh, sun, temp_c and rain"
+            f"{w} is not null or an object of at, now, wind, code, wind_kmh, sun, temp_c, rain "
+            "and spells"
         ]
     at, now, wind = weather["at"], weather["now"], weather["wind"]
     code, kmh = weather["code"], weather["wind_kmh"]
@@ -288,6 +334,12 @@ def weather_problems(weather: Any) -> list[str]:
     p += rain
     if not rain and at is None and weather["rain"] is not None:
         p.append(f"{w}.rain is set while at is null")
+    spells = _spells_problems(weather["spells"], w)
+    p += spells
+    if not spells and at is None and weather["spells"]:
+        p.append(f"{w}.spells is set while at is null")
+    elif not rain and not spells and not _spells_agree(weather["rain"], weather["spells"]):
+        p.append(f"{w}.spells disagrees with {w}.rain")
     sun = weather["sun"]
     if not isinstance(sun, list) or not 1 <= len(sun) <= SUN_DAYS_MAX:
         p.append(f"{w}.sun is not a list of 1 to {SUN_DAYS_MAX} days")
@@ -307,6 +359,25 @@ def weather_problems(weather: Any) -> list[str]:
                 if times and value <= times[-1]:
                     p.append(f"{at_day}.{key} is not later than the time before it")
                 times.append(value)
+    return p
+
+
+def _spells_in_reach(weather: Any, generated_at: Any) -> list[str]:
+    """Check that no spell's end is more than UNTIL_MAX_S after generated_at, once the section
+    and the time are each sound."""
+    if not isinstance(weather, dict) or weather_problems(weather) or not _ts(generated_at):
+        return []
+    p = []
+    try:
+        reach = text.parse_iso(generated_at) + dt.timedelta(seconds=UNTIL_MAX_S)
+        for i, spell in enumerate(weather["spells"]):
+            until = spell["until"]
+            if until is not None and text.parse_iso(until) > reach:
+                p.append(
+                    f"facts.weather.spells[{i}].until is more than 24 hours after generated_at"
+                )
+    except ValueError:
+        return []
     return p
 
 
@@ -736,6 +807,7 @@ def validate(state: Any) -> list[str]:
             listed = _devices(facts["devices"], p)
         _streams(facts.get("streams"), p)
         p += weather_problems(facts.get("weather"))
+        p += _spells_in_reach(facts.get("weather"), state.get("generated_at"))
         if "quiet_parts" in state and "weather" in facts:
             p += _rain_agrees(state["quiet_parts"], facts["weather"])
     for i, c in enumerate(conditions):

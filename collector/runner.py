@@ -38,7 +38,7 @@ from collector.config import Config
 from collector.kinds import kind_of
 from collector.net import AuthError, SourceError
 from collector.sources import Reading, Source, build_sources
-from collector.sources.weather import rain_on_the_way, rain_part
+from collector.sources.weather import rain_on_the_way, rain_part, spells_of
 from collector.store import Memory, atomic_write
 
 log = logging.getLogger("collector")
@@ -469,9 +469,9 @@ class Runner:
         self._hold(readings, now)
         weather = readings.get("weather")
         if weather is not None and weather.facts is not None:
-            weather.facts["rain"] = rain_on_the_way(
-                weather.facts.get("at"), weather.data.get("wet", []), now, self.config.tz
-            )
+            at, wet = weather.facts.get("at"), weather.data.get("wet", [])
+            weather.facts["rain"] = rain_on_the_way(at, wet, now, self.config.tz)
+            weather.facts["spells"] = spells_of(at, wet, now, self.config.tz)
         conditions = self.conditions.evaluate(readings, now, fresh, status)
 
         security = readings.get("security")
