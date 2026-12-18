@@ -29,8 +29,10 @@ from collector.sources.weather import (
     rain_part,
     reading_of,
     rounded,
+    spells_of,
 )
 from collector.store import Memory
+from collector.text import iso
 from kw_helpers import T0, Clock, FakeHttp, at, closed_port, listener, make_config
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "weather")
@@ -196,6 +198,7 @@ class MappingTest(unittest.TestCase):
                 "sun": want,
                 "temp_c": 7.4,
                 "rain": None,
+                "spells": [],
             },
         )
         self.assertEqual(r.note, "")
@@ -480,6 +483,133 @@ class RainOnTheWayTest(unittest.TestCase):
         self.assertIsNone(rain_part(None, LONDON))
 
 
+class SpellsTest(unittest.TestCase):
+    """The spells, worked out from the wet hours at a moment, in the collector's zone."""
+
+    WET = RainOnTheWayTest.WET
+
+    def spells(self, now, read=None, wet=None, tz=LONDON):
+        at = read or now
+        got = spells_of(f"{at}:00Z", self.WET if wet is None else wet, utc(now), tz)
+        return [(s["what"], s["from"][11:16], s["until"] and s["until"][11:16]) for s in got]
+
+    def test_the_examples(self):
+        rain, sleet = ("rain", "13:00", "15:00"), ("sleet", "17:00", "18:00")
+        for now, read, want in (
+            ("2026-12-03T11:40", "2026-12-03T11:30", [rain, sleet]),
+            # The hour in progress: the spell keeps its start.
+            ("2026-12-03T13:20", None, [rain, sleet]),
+            ("2026-12-03T14:59", "2026-12-03T14:00", [rain, sleet]),
+            ("2026-12-03T15:00", "2026-12-03T14:00", [sleet]),
+            ("2026-12-03T18:00", "2026-12-03T17:00", []),
+            # After midnight the snow from 01:00 is today's.
+            ("2026-12-04T00:10", "2026-12-03T23:55", [("snow", "01:00", "02:00")]),
+            ("2026-12-03T16:30", "2026-12-03T14:15", []),
+        ):
+            with self.subTest(now=now):
+                self.assertEqual(self.spells(now, read), want)
+
+    def test_a_run_a_gap_and_a_change_of_kind(self):
+        def hours(*given):
+            return [[unix(f"2026-12-03T{h}"), kind] for h, kind in given]
+
+        now = "2026-12-03T12:10"
+        run = hours(("13:00", "rain"), ("14:00", "rain"), ("15:00", "rain"))
+        self.assertEqual(self.spells(now, wet=run), [("rain", "13:00", "16:00")])
+        gap = hours(("13:00", "rain"), ("15:00", "rain"), ("16:00", "rain"))
+        self.assertEqual(
+            self.spells(now, wet=gap), [("rain", "13:00", "14:00"), ("rain", "15:00", "17:00")]
+        )
+        change = hours(("13:00", "rain"), ("14:00", "rain"), ("15:00", "snow"))
+        self.assertEqual(
+            self.spells(now, wet=change), [("rain", "13:00", "15:00"), ("snow", "15:00", "16:00")]
+        )
+        # At most four.
+        many = hours(*((f"{h}:00", "rain") for h in range(13, 24, 2)))
+        self.assertEqual(len(self.spells(now, wet=many)), 4)
+        self.assertEqual(self.spells(now, wet=many)[-1], ("rain", "19:00", "20:00"))
+
+    def test_the_rest_of_the_day_ends_at_the_collectors_midnight(self):
+        # A spell that starts before midnight keeps its end after it; one from midnight is tomorrow.
+        late = [[unix("2026-12-03T23:00"), "rain"], [unix("2026-12-04T00:00"), "rain"]]
+        self.assertEqual(self.spells("2026-12-03T22:00", wet=late), [("rain", "23:00", "01:00")])
+        self.assertEqual(self.spells("2026-12-03T22:00", wet=late[1:]), [])
+        tokyo = zoneinfo.ZoneInfo("Asia/Tokyo")
+        self.assertEqual(self.spells("2026-12-03T14:30", wet=late, tz=tokyo), [])
+        self.assertEqual(
+            self.spells("2026-12-03T15:00", wet=late, tz=tokyo), [("rain", "23:00", "01:00")]
+        )
+
+    def test_an_end_more_than_a_day_off_is_not_given(self):
+        def wet_for(hours):
+            start = unix("2026-12-03T14:00")
+            return [[start + i * HOUR, "rain"] for i in range(hours)]
+
+        now = "2026-12-03T14:00"
+        self.assertEqual(self.spells(now, wet=wet_for(24)), [("rain", "14:00", "14:00")])
+        got = spells_of(f"{now}:00Z", wet_for(24), utc(now), LONDON)
+        self.assertEqual(got[0]["until"], "2026-12-04T14:00:00Z")
+        self.assertEqual(self.spells(now, wet=wet_for(25)), [("rain", "14:00", None)])
+        # An hour later the 25th hour's end is a day off, and given.
+        self.assertEqual(
+            self.spells("2026-12-03T14:59", now, wet=wet_for(25)), [("rain", "14:00", None)]
+        )
+        self.assertEqual(
+            self.spells("2026-12-03T15:00", now, wet=wet_for(25)), [("rain", "14:00", "15:00")]
+        )
+
+    def test_the_days_the_clocks_change(self):
+        # 25 October 2026 in London has 25 hours, so the hour from 23:00 UTC is still that day.
+        self.assertEqual(
+            self.spells("2026-10-25T21:30", wet=[[unix("2026-10-25T23:00"), "rain"]]),
+            [("rain", "23:00", "00:00")],
+        )
+        self.assertEqual(
+            self.spells("2026-10-25T21:30", wet=[[unix("2026-10-26T00:00"), "rain"]]), []
+        )
+        # 29 March 2026 has 23: the hour from 22:00 UTC counts, the hour from 23:00 UTC does not.
+        self.assertEqual(
+            self.spells("2026-03-29T21:00", wet=[[unix("2026-03-29T22:00"), "snow"]]),
+            [("snow", "22:00", "23:00")],
+        )
+        self.assertEqual(
+            self.spells("2026-03-29T21:00", wet=[[unix("2026-03-29T23:00"), "snow"]]), []
+        )
+
+    def test_stale_either_way_with_no_reading_and_on_the_half_hour(self):
+        self.assertNotEqual(self.spells("2026-12-03T13:00", "2026-12-03T11:00"), [])
+        self.assertEqual(self.spells("2026-12-03T13:00", "2026-12-03T10:59"), [])
+        self.assertNotEqual(self.spells("2026-12-03T13:00", "2026-12-03T15:00"), [])
+        self.assertEqual(self.spells("2026-12-03T13:00", "2026-12-03T15:01"), [])
+        self.assertEqual(spells_of(None, self.WET, utc("2026-12-03T13:00"), LONDON), [])
+        self.assertEqual(self.spells("2026-12-03T13:00", wet=[]), [])
+        # A place in India seen from London: its hours start on the half hour in UTC.
+        wet = [[unix("2026-12-03T13:30"), "rain"], [unix("2026-12-03T14:30"), "rain"]]
+        self.assertEqual(self.spells("2026-12-03T12:40", wet=wet), [("rain", "13:30", "15:30")])
+
+    def test_rain_on_the_way_always_falls_in_the_first_spell(self):
+        # Every ten minutes through two days, against the London hours and a busier forecast.
+        busy = [
+            [unix("2026-12-03T09:00") + i * HOUR, kind]
+            for i, kind in enumerate(
+                ("rain", "rain", "snow", "snow", "", "rain", "", "", "sleet", "rain", "rain")
+            )
+            if kind
+        ]
+        for wet in (self.WET, busy):
+            start = utc("2026-12-03T00:00")
+            for step in range(0, 48 * 6):
+                now = start + dt.timedelta(minutes=10 * step)
+                read = iso(now - dt.timedelta(minutes=5))
+                facts = {
+                    **reading_of(reply("london")).facts,
+                    "at": read,
+                    "rain": rain_on_the_way(read, wet, now, LONDON),
+                    "spells": spells_of(read, wet, now, LONDON),
+                }
+                self.assertEqual(contract.weather_problems(facts), [], now)
+
+
 class _Collector(unittest.TestCase):
     """A whole collector reading the weather from a local server."""
 
@@ -693,10 +823,17 @@ class CacheTest(_Collector):
         # Kept before the temperature and rain on the way: taken with neither, so a restart
         # after the upgrade still draws the sky from the first file.
         old = copy.deepcopy(memory)
-        del old["facts"]["temp_c"], old["facts"]["rain"], old["wet"]
+        del old["facts"]["temp_c"], old["facts"]["rain"], old["facts"]["spells"], old["wet"]
         held = s.held(old, T0)
-        self.assertEqual(held.facts, {**r.facts, "temp_c": None, "rain": None})
+        self.assertEqual(held.facts, {**r.facts, "temp_c": None, "rain": None, "spells": []})
         self.assertEqual(held.data, {"wet": []})
+        # Kept before the spells: taken with none, and rain on the way left to the runner.
+        before = copy.deepcopy(memory)
+        before["facts"]["rain"] = {"what": "rain", "at": "2026-12-03T14:00:00Z"}
+        del before["facts"]["spells"]
+        held = s.held(before, T0)
+        self.assertEqual(held.facts, {**r.facts, "rain": None, "spells": []})
+        self.assertEqual(held.data, {"wet": r.data["wet"]})
         # Wet hours that are not as written are none, and the reading still stands.
         for wet in (
             "rain", [[1, "rain"], [1, "snow"]], [[2, "rain"], [1, "snow"]], [[1, "hail"]],
@@ -711,12 +848,25 @@ class CacheTest(_Collector):
         # The London reading is of 14:00 on 3 December; the file is written five minutes later.
         self.clock.now = utc("2026-12-03T14:05")
         self.runner().cycle()
-        got, _ = self.state()
+        got, body = self.state()
         self.assertEqual(
             got["facts"]["weather"]["rain"], {"what": "rain", "at": "2026-12-03T14:00:00Z"}
         )
         self.assertEqual(got["quiet_parts"][1], {"k": "rain", "at": "14:00"})
         self.assertEqual(got["quiet_line"], "ALL QUIET · RAIN 14:00")
+        self.assertEqual(
+            got["facts"]["weather"]["spells"],
+            [
+                {"what": "rain", "from": "2026-12-03T13:00:00Z", "until": "2026-12-03T15:00:00Z"},
+                {"what": "sleet", "from": "2026-12-03T17:00:00Z", "until": "2026-12-03T18:00:00Z"},
+            ],
+        )
+        # The quiet line and its parts are written byte for byte as before the spells.
+        self.assertIn(
+            '"quiet_line": "ALL QUIET · RAIN 14:00",\n "quiet_parts": [\n  {\n   "k": "quiet"\n'
+            '  },\n  {\n   "k": "rain",\n   "at": "14:00"\n  }\n ],',
+            body,
+        )
         self.assertEqual(contract.validate(got), [])
         # A restart with the service failing: the held reading's wet hours still move on.
         self.server.routes["/v1/forecast"] = (500, {})
@@ -729,6 +879,10 @@ class CacheTest(_Collector):
         self.assertEqual(
             got["facts"]["weather"]["rain"], {"what": "sleet", "at": "2026-12-03T17:00:00Z"}
         )
+        self.assertEqual(
+            got["facts"]["weather"]["spells"],
+            [{"what": "sleet", "from": "2026-12-03T17:00:00Z", "until": "2026-12-03T18:00:00Z"}],
+        )
         self.assertEqual(got["quiet_line"], "ALL QUIET · SLEET 17:00")
         # Two hours after the reading it is stale, and there is no rain on the way.
         self.clock.now = utc("2026-12-03T16:01")
@@ -737,6 +891,7 @@ class CacheTest(_Collector):
         self.runner(memory=memory).cycle()
         got, _ = self.state()
         self.assertIsNone(got["facts"]["weather"]["rain"])
+        self.assertEqual(got["facts"]["weather"]["spells"], [])
         self.assertEqual(got["quiet_parts"], [{"k": "quiet"}])
         self.assertEqual(contract.validate(got), [])
 

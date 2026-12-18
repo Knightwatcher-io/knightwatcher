@@ -269,8 +269,9 @@ for twelve minutes. The entry lists the machine in `machines`. Only the sections
 ```
 
 A house with the weather turned on, on a wet afternoon: the weather, the wind and the temperature
-of the reading the collector last had, the sunrise and sunset of yesterday and the coming week, and
-rain on the way, here the rain falling in the hour from 14:00. A check of `[[sources.json]]`,
+of the reading the collector last had, the sunrise and sunset of yesterday and the coming week,
+rain on the way, here the rain falling in the hour from 14:00, and the spells left in the day: the
+rain from 13:00 to 15:00 and the sleet from 17:00 to 18:00. A check of `[[sources.json]]`,
 `json:solar`, shows its reading in the quiet line, after the rain; the line has no room left for
 the blocked count, which `quiet_parts` still lists. The display's defaults turn the lightning flash
 off and give the temperature in Fahrenheit. Only the sections of `facts` and `sources` the weather and the reading come from are shown:
@@ -309,7 +310,11 @@ off and give the temperature in Fahrenheit. Only the sections of `facts` and `so
         { "rise": "2026-12-09T07:54:00Z", "set": "2026-12-09T15:51:00Z" }
       ],
       "temp_c": 7.4,
-      "rain": { "what": "rain", "at": "2026-12-03T14:00:00Z" }
+      "rain": { "what": "rain", "at": "2026-12-03T14:00:00Z" },
+      "spells": [
+        { "what": "rain", "from": "2026-12-03T13:00:00Z", "until": "2026-12-03T15:00:00Z" },
+        { "what": "sleet", "from": "2026-12-03T17:00:00Z", "until": "2026-12-03T18:00:00Z" }
+      ]
     }
   },
   "sources": {
@@ -354,7 +359,7 @@ section of `facts` and `sources` the quiet line comes from is shown:
 - **`schema`** is `1`. A page that meets a number it does not know shows NO SIGNAL at once, saying
   that the report is of another version; see [display.md](./display.md#modes). Fields added later without changing it, such as
   `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
-  `facts.weather.temp_c` and `facts.weather.rain`, the parts `rain`, `snow`, `sleet` and `reading`
+  `facts.weather.temp_c`, `facts.weather.rain` and `facts.weather.spells`, the parts `rain`, `snow`, `sleet` and `reading`
   of `quiet_parts`, `defaults.display.lightning`, `defaults.display.temperature`,
   `defaults.display.seasons`, `defaults.economy`, `analytics`, `realm`, `seasons` and a season's `name`, `machines` on `cpu_hot` and `fifths` on
   `disk_full`, are optional: a page from before them ignores them, and a file from a collector
@@ -550,7 +555,7 @@ section of `facts` and `sources` the quiet line comes from is shown:
 - **`facts.weather`** is the weather at the household's location and the sun times there, from
   `[sources.weather]` ([collector.md](./collector.md#the-weather)). It is `null` while that source
   is off, and while it has never had a reading for the location set; otherwise an object with
-  exactly these eight keys:
+  exactly these nine keys:
 
   | Key | Is |
   |---|---|
@@ -562,9 +567,11 @@ section of `facts` and `sources` the quiet line comes from is shown:
   | `sun` | 1 to 9 days, yesterday first, each `{ "rise", "set" }`: that day's sunrise and sunset at the location as UTC timestamps to the minute (the seconds always `00`), or `null` for a day the sun does not rise or does not set |
   | `temp_c` | the air temperature at 2 metres, in °C: Open-Meteo's `current.temperature_2m`, rounded to one decimal place half away from zero, from -100 to 100. `null` with `at`, and also while `at` is set when Open-Meteo gave none or the reading was kept by a collector from before the temperature |
   | `rain` | rain on the way before midnight in the collector's time zone: `{ "what", "at" }`, `what` one of `rain`, `snow` and `sleet`, and `at` the start of the first wet hour not yet over, as a UTC timestamp to the minute. `null` when there is none, with `at`, and while the reading is more than two hours from `generated_at` either way. Worked out afresh for every file from the forecast's wet hours ([collector.md](./collector.md#rain-on-the-way)), so it moves on with the clock without a new read |
+| `spells` | the spells of rain, snow or sleet not yet over that start before midnight in the collector's time zone, in order, at most four: each `{ "what", "from", "until" }`, `what` one of `rain`, `snow` and `sleet`, `from` the start of its first wet hour (which may have passed) and `until` the end of its last, as UTC timestamps to the minute. A spell is a run of wet hours with no gap and one kind, so a change of kind ends one and starts the next. `until` is later than `from`, or `null` when the end is more than 24 hours from `generated_at`, and a spell with no end is the last. `[]` when there are none, with `at`, and while the reading is more than two hours from `generated_at` either way. Worked out with `rain` ([collector.md](./collector.md#the-spells)) |
 
-  `at`, `wind`, `code` and `wind_kmh` are all `null` or all set, and `now`, `temp_c` and `rain` are
-  `null` whenever `at` is. Every time in `sun` is later than the time given before it in the list,
+  `at`, `wind`, `code` and `wind_kmh` are all `null` or all set, `now`, `temp_c` and `rain` are
+  `null` whenever `at` is, and `spells` is then `[]`. `rain` and `spells` agree: both empty or
+  neither, and when set the first spell is of `rain`'s kind with `rain.at` inside it. Every time in `sun` is later than the time given before it in the list,
   so a day's `rise` comes before its `set`. The collector keeps its last good reading in its memory
   file and writes it while the source has no fresh one: while the first read runs after a start,
   after a failed or timed-out read, and while the source is paused after a refused key. Its entry in

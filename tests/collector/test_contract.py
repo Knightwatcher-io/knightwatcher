@@ -517,7 +517,17 @@ class PartsContractTest(unittest.TestCase):
             def change(s):
                 s["quiet_parts"] = parts
                 if section:
-                    s["facts"]["weather"] = {**copy.deepcopy(WEATHER), "rain": rain}
+                    # The spells agree with rain on the way, a spell from its hour.
+                    spells = WEATHER["spells"]
+                    if not isinstance(rain, dict):
+                        spells = [] if rain is None else spells
+                    else:
+                        spells = [{"what": rain["what"], "from": rain["at"], "until": None}]
+                    s["facts"]["weather"] = {
+                        **copy.deepcopy(WEATHER),
+                        "rain": rain,
+                        "spells": copy.deepcopy(spells),
+                    }
 
             return broken(change)
 
@@ -650,14 +660,21 @@ WEATHER = {
     ],
     "temp_c": 7.4,
     "rain": {"what": "rain", "at": "2026-12-03T14:00:00Z"},
+    "spells": [
+        {"what": "rain", "from": "2026-12-03T13:00:00Z", "until": "2026-12-03T15:00:00Z"},
+        {"what": "sleet", "from": "2026-12-03T17:00:00Z", "until": "2026-12-03T18:00:00Z"},
+    ],
 }
 
 
-def weather(change=None) -> list[str]:
+def weather(change=None, generated_at="2026-12-03T14:05:10Z") -> list[str]:
+    """The problems of a file written five minutes after the reading, its weather changed."""
     section = copy.deepcopy(WEATHER)
     if change is not None:
         change(section)
-    return broken(lambda s: s["facts"].update(weather=section))
+    return broken(
+        lambda s: s["facts"].update(weather=section) or s.update(generated_at=generated_at)
+    )
 
 
 class WeatherContractTest(unittest.TestCase):
@@ -667,13 +684,20 @@ class WeatherContractTest(unittest.TestCase):
         self.assertEqual(broken(lambda s: s["facts"].update(weather=None)), [])
         # No current reading yet: the sun times alone.
         none = {"at": None, "now": None, "wind": None, "code": None, "wind_kmh": None}
-        self.assertEqual(weather(lambda w: w.update(none, temp_c=None, rain=None)), [])
-        # No temperature from Open-Meteo, or none kept from before the readings; no rain on the way.
-        self.assertEqual(weather(lambda w: w.update(temp_c=None, rain=None)), [])
+        self.assertEqual(weather(lambda w: w.update(none, temp_c=None, rain=None, spells=[])), [])
+        # No temperature from Open-Meteo, or none kept from before the readings; no rain on the way
+        # and so no spells.
+        self.assertEqual(weather(lambda w: w.update(temp_c=None, rain=None, spells=[])), [])
         for temp in (-100, 100, 0, -0.1, 12, 7.5, -37.2):
             self.assertEqual(weather(lambda w, t=temp: w.update(temp_c=t)), [], temp)
         for what in ("rain", "snow", "sleet"):
-            self.assertEqual(weather(lambda w, k=what: w["rain"].update(what=k)), [], what)
+            self.assertEqual(
+                weather(
+                    lambda w, k=what: w["rain"].update(what=k) or w["spells"][0].update(what=k)
+                ),
+                [],
+                what,
+            )
         # An unknown code: no state, the rest set.
         self.assertEqual(weather(lambda w: w.update(now=None, code=42)), [])
         # A polar night, and a list from 1 to 9 days.
@@ -689,17 +713,23 @@ class WeatherContractTest(unittest.TestCase):
     def test_each_rule(self):
         w = "facts.weather"
         shape = (
-            f"{w} is not null or an object of at, now, wind, code, wind_kmh, sun, temp_c and rain"
+            f"{w} is not null or an object of at, now, wind, code, wind_kmh, sun, temp_c, rain "
+            "and spells"
         )
         temp = f"{w}.temp_c is not null or a number from -100 to 100 to one decimal place"
         rain = f"{w}.rain is not null or an object of what and at"
-        unset = [f"{w}.temp_c is set while at is null", f"{w}.rain is set while at is null"]
+        unset = [
+            f"{w}.temp_c is set while at is null",
+            f"{w}.rain is set while at is null",
+            f"{w}.spells is set while at is null",
+        ]
         together = f"{w}: at, wind, code and wind_kmh are not all null or all set"
         for change, problems in (
             (lambda x: x.update(extra=1), [shape]),
             (lambda x: x.pop("code"), [shape]),
             (lambda x: x.pop("temp_c"), [shape]),
             (lambda x: x.pop("rain"), [shape]),
+            (lambda x: x.pop("spells"), [shape]),
             (lambda x: x.update(at="2026-12-03 14:00"), [f"{w}.at is not null or a UTC timestamp"]),
             (lambda x: x.update(now="hail"), [f"{w}.now is not null or a weather state"]),
             (lambda x: x.update(wind="gale"), [f"{w}.wind is not null, calm, breezy or strong"]),
@@ -780,6 +810,81 @@ class WeatherContractTest(unittest.TestCase):
         self.assertIn(
             "facts.weather is neither an object nor null",
             broken(lambda s: s["facts"].update(weather=[])),
+        )
+
+    def test_the_spells_and_their_agreement_with_rain_on_the_way(self):
+        w = "facts.weather"
+        disagrees = f"{w}.spells disagrees with {w}.rain"
+        snow = {"what": "snow", "from": "2026-12-03T19:00:00Z", "until": None}
+        for change in (
+            # Raining in the hour from 14:00, inside a spell from 13:00; the end given or not.
+            lambda x: x["spells"][0].update(until=None) or x["spells"].pop(),
+            lambda x: x["spells"].append(snow),
+            lambda x: x["spells"].extend([snow]) or x["spells"][2].update(until=None),
+            # A change of kind ends a spell: the next starts at its end.
+            lambda x: x["spells"][1].update(**{"from": "2026-12-03T15:00:00Z"}),
+            # Rain on the way at the first hour of its spell.
+            lambda x: x["rain"].update(at="2026-12-03T13:00:00Z"),
+        ):
+            self.assertEqual(weather(change), [])
+        spell = f"{w}.spells[1]"
+        for change, problems in (
+            (lambda x: x.update(spells=None), [f"{w}.spells is not a list of at most 4 spells"]),
+            (
+                lambda x: x["spells"].extend([snow] * 3),
+                [f"{w}.spells is not a list of at most 4 spells"],
+            ),
+            (
+                lambda x: x["spells"].__setitem__(1, "sleet"),
+                [f"{spell} is not an object of what, from and until"],
+            ),
+            (
+                lambda x: x["spells"][1].pop("until"),
+                [f"{spell} is not an object of what, from and until"],
+            ),
+            (
+                lambda x: x["spells"][1].update(what="hail"),
+                [f"{spell}.what is not rain, snow or sleet"],
+            ),
+            (
+                lambda x: x["spells"][1].update(**{"from": "2026-12-03T17:00:30Z"}),
+                [f"{spell}.from is not a UTC timestamp to the minute"],
+            ),
+            (
+                lambda x: x["spells"][1].update(until="18:00"),
+                [f"{spell}.until is not null or a UTC timestamp to the minute"],
+            ),
+            (
+                lambda x: x["spells"][1].update(until="2026-12-03T17:00:00Z"),
+                [f"{spell}.until is not later than its from"],
+            ),
+            (
+                lambda x: x["spells"][1].update(**{"from": "2026-12-03T14:00:00Z"}),
+                [f"{spell} does not start after the spell before it has ended"],
+            ),
+            (
+                lambda x: x["spells"][0].update(until=None),
+                [f"{spell} does not start after the spell before it has ended"],
+            ),
+            # Rain on the way with no spells, spells with none, and either of another kind or hour.
+            (lambda x: x.update(spells=[]), [disagrees]),
+            (lambda x: x.update(rain=None), [disagrees]),
+            (lambda x: x["rain"].update(what="snow"), [disagrees]),
+            (lambda x: x["spells"].pop(0), [disagrees]),
+            (lambda x: x["rain"].update(at="2026-12-03T15:00:00Z"), [disagrees]),
+            (lambda x: x["rain"].update(at="2026-12-03T12:00:00Z"), [disagrees]),
+        ):
+            with self.subTest(problems=problems):
+                self.assertEqual(weather(change), problems)
+        # An end is given only within 24 hours of the file.
+        late = f"{w}.spells[1].until is more than 24 hours after generated_at"
+        self.assertEqual(weather(generated_at="2026-12-02T17:59:59Z"), [late])
+        self.assertEqual(weather(generated_at="2026-12-02T18:00:00Z"), [])
+        self.assertEqual(
+            weather(
+                lambda x: x["spells"][1].update(until=None), generated_at="2026-11-30T00:00:00Z"
+            ),
+            [f"{w}.spells[0].until is more than 24 hours after generated_at"],
         )
 
 

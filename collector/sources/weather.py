@@ -7,8 +7,9 @@ code, the wind and the temperature now, the weather code and the chance of preci
 of the next 48 hours, and the sunrise, sunset and daylight of yesterday and the coming week; the
 code is mapped onto ten states and the wind onto three strengths, the temperature is kept to a
 tenth of a degree, and the sun times to the minute. Of the hours, those likely to be wet are kept
-(the wet hours), with what falls in each, and rain on the way is worked out from them afresh at
-every poll by the runner (rain_on_the_way), so it moves on with the clock between reads. The last
+(the wet hours), with what falls in each, and rain on the way and the spells are worked out from
+them afresh at every poll by the runner (rain_on_the_way, spells_of), so they move on with the
+clock between reads. The last
 good reading and its wet hours are kept in memory.json for this location, and held (Source.held)
 whenever there is no fresh one, so a restart or an outage still gives the page the sun times.
 """
@@ -76,6 +77,9 @@ WET = {code: _FALLS[state] for code, state in STATES.items() if state in _FALLS}
 # A reading further than this from the clock, either way, is stale and has no rain on the way, as
 # the page draws it clear and calm (web/js/state.js, WEATHER_STALE_MS).
 STALE_S = 2 * HOUR_S
+# The spells written at most, and the furthest end given: a time alone further off would mislead.
+SPELLS_MAX = contract.SPELLS_MAX
+UNTIL_MAX_S = contract.UNTIL_MAX_S
 
 
 def rounded(degrees: float) -> str:
@@ -232,6 +236,52 @@ def rain_on_the_way(
     return None
 
 
+def spells_of(at: str | None, wet: list[list], now: dt.datetime, tz: dt.tzinfo) -> list[dict]:
+    """The spells: runs of wet hours with no gap and one kind, that have not ended and start
+    before the next midnight in tz, in order, at most SPELLS_MAX, each {"what", "from", "until"}
+    as UTC timestamps to the minute. `from` is the start of the run's first hour, which may have
+    passed; `until` is the end of its last, or None when that is more than UNTIL_MAX_S from now,
+    and a spell with no end is the last. [] under the same terms as rain_on_the_way gives None,
+    whose wet hour is always inside the first spell."""
+    if at is None or not wet:
+        return []
+    try:
+        read = text.parse_iso(at)
+    except ValueError:
+        return []
+    if abs((now - read).total_seconds()) > STALE_S:
+        return []
+    today = now.astimezone(tz).date()
+    midnight = dt.datetime.combine(today + dt.timedelta(days=1), dt.time(0), tzinfo=tz)
+    now_s, end_s = now.timestamp(), midnight.timestamp()
+    runs: list[list] = []
+    for start, falls in wet:
+        if runs and runs[-1][2] == falls and runs[-1][1] == start:
+            runs[-1][1] = start + HOUR_S
+        else:
+            runs.append([start, start + HOUR_S, falls])
+    spells = []
+    for start, end, falls in runs:
+        if end <= now_s:
+            continue
+        if start >= end_s or len(spells) == SPELLS_MAX:
+            break
+        open_ended = end - now_s > UNTIL_MAX_S
+        try:
+            spells.append(
+                {
+                    "what": falls,
+                    "from": _minute(start),
+                    "until": None if open_ended else _minute(end),
+                }
+            )
+        except ValueError:
+            return []
+        if open_ended:
+            break
+    return spells
+
+
 def rain_part(rain: dict | None, tz: dt.tzinfo) -> dict | None:
     """The quiet line's part for rain on the way: its kind, and the start of its hour in tz."""
     if rain is None:
@@ -284,7 +334,8 @@ def _sun(reply: dict) -> list[dict]:
 def reading_of(reply: Any) -> Reading:
     """The reading a reply gives: the weather, the wind, the temperature and the sun times, with a
     note for a code the table does not know, and the wet hours in its data. Rain on the way is
-    None here; the runner works it out at every poll (rain_on_the_way)."""
+    None here and the spells are none; the runner works both out at every poll (rain_on_the_way,
+    spells_of)."""
     if not isinstance(reply, dict):
         raise SourceError(NOT_OPEN_METEO)
     at, code, kmh = _current(reply)
@@ -297,6 +348,7 @@ def reading_of(reply: Any) -> Reading:
         "sun": _sun(reply),
         "temp_c": _temperature(reply),
         "rain": None,
+        "spells": [],
     }
     note = "" if code in STATES else f"weather code {code} not known"
     return Reading(facts, data={"wet": _wet_hours(reply)}, note=note)
@@ -333,14 +385,17 @@ class WeatherSource(Source):
 
     def held(self, memory: dict, now: dt.datetime) -> Reading | None:
         """The reading kept for this location, while it keeps the contract; None otherwise. One
-        kept before the temperature and rain on the way is taken with neither, and wet hours that
-        are missing or broken as none."""
+        kept before the temperature and rain on the way is taken with neither, one kept before the
+        spells with none, and wet hours that are missing or broken as none."""
         facts = memory.get("facts")
         if memory.get("for") != location(self.settings) or not isinstance(facts, dict):
             return None
         facts = copy.deepcopy(facts)
-        if set(facts) == contract.WEATHER_KEYS - {"temp_c", "rain"}:
+        if set(facts) == contract.WEATHER_KEYS - {"temp_c", "rain", "spells"}:
             facts.update(temp_c=None, rain=None)
+        if set(facts) == contract.WEATHER_KEYS - {"spells"}:
+            # Rain on the way is worked out again at every poll, with the spells it must agree with.
+            facts.update(rain=None, spells=[])
         if contract.weather_problems(facts):
             return None
         return Reading(facts, data={"wet": _kept_wet(memory.get("wet"))})

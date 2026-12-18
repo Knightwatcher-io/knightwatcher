@@ -534,8 +534,8 @@ matching its command line against the configured patterns.
 ### The weather
 
 `[sources.weather]` gives the page the weather and the sun times it draws the sky from, the
-temperature now, and rain on the way for the quiet line ([state.md](./state.md#fields),
-`facts.weather`). It is off until the table is written, and every
+temperature now, rain on the way for the quiet line, and the spells of rain, snow or sleet left in
+the day ([state.md](./state.md#fields), `facts.weather`). It is off until the table is written, and every
 key of it is set in `config.toml` alone: the admin page shows them and cannot change them, and the
 collector refuses each of them in `admin.json`, since together they decide where the location goes
 ([configuration.md](./configuration.md#the-weather)). It reads Open-Meteo, whose free API needs no
@@ -611,8 +611,9 @@ and still keeps the contract, and nothing otherwise. `sources.weather` meanwhile
 no fresh one. A changed location drops the kept reading rather than show another place's sky. So a
 restart draws the right sky from the first file, an outage keeps the sun times for a week, and the
 page alone judges how old the weather is. A reading kept by a collector from before the
-temperature has six keys; it is taken with `temp_c` and `rain` `null`, so the first file after an
-upgrade still has the sky. Wet hours that are missing or not as written are taken as none, and
+temperature has six keys; it is taken with `temp_c` and `rain` `null` and no spells, so the first
+file after an upgrade still has the sky. One kept from before the spells is taken with none, and
+the runner works out rain on the way and the spells again at the next poll. Wet hours that are missing or not as written are taken as none, and
 the reading still stands.
 
 | What happens | `sources.weather` | `facts.weather` |
@@ -676,6 +677,33 @@ an outage of more than two hours takes it off the wall when the page stops drawi
 | 18:00, the last wet hour of the day over | `null` | none |
 | 00:10 the next day, the last read at 23:55 | snow at 01:00 | `SNOW 01:00` |
 | 16:30, no good read since 14:15 | `null` | none |
+
+#### The spells
+
+`facts.weather.spells` gives the page, which words the weather itself, when each wet spell of the
+rest of the day starts and ends. It is worked out from the same wet hours as rain on the way, at
+the same moment and under the same terms (`spells_of` in `collector/sources/weather.py`), and asks
+Open-Meteo for nothing more.
+
+A spell is a run of wet hours with no gap and one kind: rain from 13:00 and 14:00 is one spell,
+from 13:00 until 15:00, and rain from 13:00 followed by snow from 14:00 is two, the rain ending as
+the snow starts. A spell is written while it has not ended and it starts before the next midnight
+in the collector's time zone, as rain on the way is, at most four, in order. `from` is the start of
+its first hour, which has passed once the spell is under way, and `until` the end of its last,
+which may fall after midnight. An end more than 24 hours from now is not given (`until` `null`),
+since a time of day alone would mislead, and no spell is written after one with no end. So the
+hour rain on the way names is always inside the first spell, and the contract checks that the two
+agree. The list is `[]` whenever `rain` is `null`.
+
+| Now (the London reading of 14:00) | `spells` |
+|---|---|
+| 13:20 | rain 13:00 until 15:00, sleet 17:00 until 18:00 |
+| 15:00, the hours to 17:00 dry | sleet 17:00 until 18:00 |
+| 18:00, the last wet hour of the day over | `[]` |
+| 00:10 the next day, the last read at 23:55 | snow 01:00 until 02:00 |
+
+The forecast covers 48 hours, so a spell that runs to its end always ends more than a day away and
+is written with no end. `quiet_line` and `quiet_parts` do not use the spells and are as they were.
 
 ## Kinds and providers
 
