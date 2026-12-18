@@ -10,7 +10,9 @@ the same polls, byte for byte: state.json and memory.json after each poll, and t
 with each credential replaced by its variable's name. They were recorded once from those readers,
 and a difference here is a change in what the wall shows. One change was wanted since: a Tautulli
 reply with no stream_count, which the readers read as the sessions it listed (none when Tautulli
-cannot reach Plex), now fails the read, and the polls that send one were recorded again.
+cannot reach Plex), now fails the read, and the polls that send one were recorded again. The
+records also take each new key of the two files, such as memory.json's `first_day`, in the commit
+that adds it.
 """
 
 from __future__ import annotations

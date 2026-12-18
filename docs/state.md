@@ -356,7 +356,7 @@ section of `facts` and `sources` the quiet line comes from is shown:
   `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
   `facts.weather.temp_c` and `facts.weather.rain`, the parts `rain`, `snow`, `sleet` and `reading`
   of `quiet_parts`, `defaults.display.lightning`, `defaults.display.temperature`,
-  `defaults.display.seasons`, `defaults.economy`, `analytics`, `realm`, `seasons`, `machines` on `cpu_hot` and `fifths` on
+  `defaults.display.seasons`, `defaults.economy`, `analytics`, `realm`, `seasons` and a season's `name`, `machines` on `cpu_hot` and `fifths` on
   `disk_full`, are optional: a page from before them ignores them, and a file from a collector
   before them lacks them. So are the conditions `check:<name>`, which a page from before them skips
   as ids it does not know.
@@ -807,23 +807,32 @@ section of `facts` and `sources` the quiet line comes from is shown:
   of 0.7.1 writes none of them, so the wall shows no lectern, no trophies and one rat, and keeps the realm file's section as it finds it.
 
 - **`seasons`** lists the seasons on today, at most eleven, each once, the first the one to show
-  ([collector.md](./collector.md#seasons)). Each is an object of three fields alone:
+  ([collector.md](./collector.md#seasons)). Each is an object of three fields, and a date of the
+  household's own has a fourth:
   - `id`: one of `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`,
     `blossom`, `pride`, `solstice`, `harvest` and `bonfire`, the seasons the page lays a world's
-    decorations for (`SEASONS` in `collector/seasons.py`). Only `midwinter` is written yet, from 1
-    December to 1 January.
+    decorations for (`SEASONS` in `collector/seasons.py`).
   - `from` and `to`: the season's first and last day, both included, as `YYYY-MM-DD`, in the
     collector's timezone (`collector.timezone`). Today, in that timezone, lies between them, and
-    `from` is never after `to`.
+    `from` is never after `to`. For `household` and `anniversary` both are today.
+  - `name`: on a `household` entry alone, and always there: what the household calls the date, such
+    as "Ada's birthday", 1 to 24 characters with no control character and no space at either end.
+    On a birthday in December the list is
+    `[{ "id": "household", "from": "2026-12-20", "to": "2026-12-20", "name": "Ada's birthday" },
+    { "id": "midwinter", "from": "2026-12-01", "to": "2027-01-01" }]`.
 
   The collector writes it in every file, an empty list when no season is on, and it changes at the
   first poll after local midnight. It is written whether the realm is on or off, since nothing in a
-  season is owned or bought. When more than one is on, the household's own dates come first, then
-  the install's anniversary, then Halloween and Midwinter by their place in the year. A page shows
-  what the list says and compares no dates of its own in live mode; `from` and `to` are for its
-  words. Room is left for the household's own dates: an entry may later carry `name`, which a page
-  that does not know it ignores. A page from before the seasons ignores the key, and a file from a
-  collector before them has none, which reads as no season on.
+  season is owned or bought. When more than one is on, the household's own date comes first, then
+  the anniversary of the knight's first day on watch, then the year's, the one that began latest
+  first. A page shows what the list says and compares no dates of its own in live mode; `from` and
+  `to` are for its words. Of the household's dates, the file holds today's name alone, and only for
+  that day: the list of them stays in the bundled server's settings
+  ([server.md](./server.md#get-apisettings)). `name`, and every season but Midwinter, came after
+  0.10.0 without a change of schema: a page of 0.10.0 ignores `name` and lays the first entry its
+  world lays out, so it still shows Midwinter with another season before it. A page from before the
+  seasons ignores the key, and a file from a collector before them has none, which reads as no
+  season on.
 
 ## Under strain across versions
 

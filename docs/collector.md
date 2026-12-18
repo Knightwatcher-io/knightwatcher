@@ -422,8 +422,8 @@ in a world's terms without formatting anything itself; see [state.md](./state.md
 
 Events come only from fresh reads, so a source's pace sets how often it can raise them. When a
 source has no markers yet, it records what is already there and raises nothing. The markers, the event sequence number `seq` and the last 20 events are kept in `memory.json` in
-the state folder, so `seq` keeps rising across restarts and anything that happened while the
-collector was down is raised when it comes back. `at` is the time the collector noticed the
+the state folder, beside the knight's [first day on watch](#seasons), so `seq` keeps rising across
+restarts and anything that happened while the collector was down is raised when it comes back. `at` is the time the collector noticed the
 event.
 
 AdGuard Home's blocked count covers a rolling window, so the count can fall when an old hour
@@ -993,16 +993,60 @@ first and last day, both included ([state.md](./state.md#fields)). The dates are
 alone, so a pack cannot disagree with them.
 
 The day is the collector's local date, in `collector.timezone` (UTC unless it is set), so the list
-changes at the first poll after local midnight. Midwinter is on from 1 December to 1 January, the
-same dates in both hemispheres: from 1 to 31 December 2026 the file says
+changes at the first poll after local midnight. Nine seasons come round with the year, each from its
+first day to its last, both included:
+
+| Season | Id | North | South |
+|---|---|---|---|
+| Valentine's Day | `valentine` | 10 to 14 February | the same |
+| St Patrick's Day | `stpatrick` | 13 to 17 March | the same |
+| the blossom | `blossom` | 1 to 30 April | 1 to 31 October |
+| Pride Month | `pride` | 1 to 30 June | the same |
+| midsummer | `solstice` | 18 to 24 June | 18 to 24 December |
+| the harvest | `harvest` | 20 September to 19 October | 20 March to 19 April |
+| Halloween | `halloween` | 24 to 31 October | the same |
+| Bonfire Night | `bonfire` | 1 to 5 November | the same |
+| Midwinter | `midwinter` | 1 December to 1 January | the same |
+
+So from 1 to 31 December 2026 the file says
 `{ "id": "midwinter", "from": "2026-12-01", "to": "2027-01-01" }`, on 1 January 2027 the same, and
-on 2 January an empty list. Ten more are in the list of seasons (`SEASONS`), so the page and the
-collector agree on every id, and none of them is on yet: Halloween (`halloween`), the install's
-anniversary (`anniversary`), the household's own dates (`household`), Valentine's Day (`valentine`),
-St Patrick's Day (`stpatrick`), the blossom (`blossom`), Pride Month (`pride`), midsummer
-(`solstice`), the harvest (`harvest`) and Bonfire Night (`bonfire`). When more than one is on, the
-household's own dates come first, then the anniversary, then Halloween and Midwinter by their place
-in the year.
+on 2 January an empty list. No day is worked out from the sun or the moon: midsummer and the harvest
+are fixed spans that hold the solstice and the equinox of every year.
+
+**The hemisphere** is the latitude of `[sources.weather]`: below 0 is the south, and 0, above it or
+none at all is the north. It counts with the source off as well (`enabled = false`), so a household
+can give its latitude without sending it anywhere, and a latitude out of range in a table that is
+off is none. It is used for this alone: it is in no line of the log, not in `state.json` and not in
+the usage counts.
+
+**The household's own dates** (`household`) are the shared settings' `dates`
+([server.md](./server.md#put-apisettings)), which the bundled server keeps in `settings.json` in its
+folder. Each is a name and a day of the year, on for that day alone, with its name beside it in
+`seasons`; a date switched off is kept and never on, and of two on one day the first that is on
+shows. The collector reads the file again only when it changes, so a date added shows at the next
+poll, with the realm on or off. An entry the checks refuse is dropped and the rest kept. With no
+bundled server there are none.
+
+**The anniversary** (`anniversary`) is the day the knight first went on watch, each year after the
+first and never on the first day itself. The collector keeps that day as `first_day` in
+`memory.json`, written at the first poll that finds none and never changed: the local date, or the
+day the usage counts' install id was made (`created` in `install.json`) when that is earlier, so an
+install from before the record keeps its true first day. `--once` writes it as the loop does, since
+it saves the memory file too. An emptied memory folder starts it again. `dates.since` in the shared
+settings, when it is set, is the day used in its place; one later than today gives no anniversary.
+
+A date of the household's own, or a first day, of 29 February falls on 28 February in a year
+without one.
+
+**Which shows first.** `seasons` lists every season on today, the first the one to show: the
+household's own date, then the anniversary, then the year's, the one that began latest first. Any
+two of the year's either never meet or one lies wholly inside the other, in both hemispheres
+(midsummer inside Pride Month in the north; Halloween inside the blossom and midsummer inside
+Midwinter in the south), so the shorter shows while it lasts and the longer comes back after it.
+
+The page keeps the north's dates of the nine for its demo, which has no collector
+(`KW.state.seasonsOn`), held to these by one table of dates
+(`tests/web/fixtures/seasons.json`).
 
 `seasons` is written whether the realm is on or off, by the loop and by `--once` alike: nothing in
 a season is owned, bought or earned. The knight's shopping keeps off a decor place lent to the
@@ -1057,6 +1101,8 @@ that breaks it is not sent, and the collector says why. Its parts:
   settings' `economy` over `[economy]` over the page's default, so a wall's or the admin page's
   choice counts. The preset is `null` when the realm is off. Nothing about the purse or what was
   bought is sent.
+
+Nothing of the household's dates, the first day on watch or the latitude is in it.
 
 **Sending.** The loop calls the heartbeat between polls; it never waits on the network. The first
 send is due at once, after the notice; each attempt makes the next due six hours later, or one

@@ -79,10 +79,12 @@ ETag: "4f1c2a9e0b7d3c6a5e81"
 {"v":1,"look":{"tabard":"teal","plume":"gold"},"display":{"clock":12},"quiet":{},"scenes":{"cpu_hot":"camp"},
  "economy":{"preset":"fast"},
  "keep":{"medieval":{"placed":{"cellar":{"decor2":"kw.medieval/candle"}},"away":["kw.medieval/horn"]}},
- "wishes":{"order":["kw.medieval/hourglass"],"off":["kw.medieval/birdcage"]}}
+ "wishes":{"order":["kw.medieval/hourglass"],"off":["kw.medieval/birdcage"]},
+ "dates":{"list":[{"name":"Ada's birthday","day":"05-14"},{"name":"Moving-in day","day":"09-02","on":false}],
+          "since":"2026-09-14"}}
 ```
 
-The seven sections are always there, holding only the keys that have been saved. In the first five,
+The eight sections are always there, holding only the keys that have been saved. In the first five,
 keys and values are the contract's, those of the `[look]`, `[display]`, `[quiet]`, `[scenes]` and `[economy]` tables of
 `config.toml` ([configuration.md](./configuration.md#the-settings-screens-defaults)): the world and
 the part keys among them, the `items` and `devices` tables as objects inside `look`, and a long name,
@@ -94,9 +96,13 @@ world's default items the owner has put in the stores
 ([display.md](./display.md#the-settings-screen)). The seventh, `wishes`, is the realm's wish list,
 which `config.toml` has no table for either: `order`, the items the owner has moved up, which the
 knight buys first and in that order, and `off`, those he never buys, which the owner can still buy
-from a wall ([collector.md](./collector.md)). The collector reads `economy` and `wishes` from the
-server's folder, so the rates and the wish list saved here are the ones it earns and shops by. A
-store with nothing saved gives seven empty sections. A display that chooses a world sends `look`, `quiet` and
+from a wall ([collector.md](./collector.md)). The eighth, `dates`, is the household's own days for
+the seasons ([collector.md](./collector.md#seasons)), which `config.toml` has no table for either:
+`list`, each a name and a day of the year, with `on` false for one that is kept and never shown, and
+`since`, the day the knight first went on watch, in place of the collector's own record. The
+collector reads `economy`, `wishes` and `dates` from the server's folder, so the rates and the wish
+list saved here are the ones it earns and shops by, and a date shows at its next poll. A
+store with nothing saved gives eight empty sections. A display that chooses a world sends `look`, `quiet` and
 `scenes` in one write, the world alone in `look` and the parts it cleared left out
 ([display.md](./display.md#worlds)).
 
@@ -157,6 +163,23 @@ sells is kept, and the collector skips it. Each problem starts `wishes:`:
 
 A `PUT` replaces the whole list, and the last write wins, as for the keep. A server from before the
 realm refuses a write that names it, `wishes: unknown table`.
+
+The dates are checked by the collector's own check of them (`check_dates` in
+`collector/seasons.py`). Each problem starts `dates:` and gives a date by its place in the list,
+counted from 1, never by its name, since the server logs a write it refuses:
+
+| Rule | Problem |
+|---|---|
+| a table of `list` and `since`, both optional | `dates: must be a table of list and since`, `dates: names an unknown key; use list and since` |
+| `list` a list of at most 16 dates, in the order shown | `dates: list: must be a list of at most 16 dates` |
+| each date a table of `name`, `day` and `on` | `dates: date 2: must be a table of name, day and on`, `dates: date 2: names an unknown key; use name, day and on` |
+| `name`, required: 1 to 24 characters (code points) | `dates: date 2: name: must be 1 to 24 characters, with no control character and no space at either end` |
+| `day`, required: a day of a leap year, `02-29` among them | `dates: date 2: day: must be a day of the year, MM-DD` |
+| `on`, optional, `true` when left out | `dates: date 2: on: must be true or false` |
+| `since`, optional: a real date from 2000-01-01 on | `dates: since: must be a date from 2000-01-01 on, YYYY-MM-DD` |
+
+A `PUT` replaces the whole section, and the last write wins. A server from before the dates refuses
+a write that names them, `dates: unknown table`.
 
 The other refusals:
 
@@ -331,7 +354,7 @@ answers `401 {"error": "sign in first"}` without one. While the page is off, eve
 | `POST /api/admin/sign-out` | ends this browser's session | `204`, with the cookie cleared |
 | `GET /api/admin/settings` | everything the page shows | below |
 | `PATCH /api/admin/settings` | `{"v": 1, "set": {"collector.interval_s": 15}, "reset": ["conditions.cpu_hot.pct"]}` | `200` with what `GET` then gives; `400 {"error": first, "problems": [...]}`, keeping nothing |
-| `POST /api/admin/reset` | puts everything back to `config.toml`: clears what is set on the page and the shared settings, the realm's rates (`economy`) among them, all but the keep and the wish list, which are the household's own arrangement and not settings of `config.toml`; the realm file is not touched | `200` with what `GET` then gives; `400` while `config.toml` alone would be refused |
+| `POST /api/admin/reset` | puts everything back to `config.toml`: clears what is set on the page and the shared settings, the realm's rates (`economy`) among them, all but the keep, the wish list and the dates, which are the household's own and not settings of `config.toml`; the realm file is not touched | `200` with what `GET` then gives; `400` while `config.toml` alone would be refused |
 | `GET /api/admin/export` | the complete `config.toml` the collector now uses | `text/plain; charset=utf-8`, with `Content-Disposition: attachment; filename="config.toml"` |
 | `GET /api/admin/schema` | `collector/settings-schema.json`, from which the page takes every label, help line, default and range | the schema |
 | `GET /api/admin/realm` | the realm file (the purse, the items, the bestiary and the trophies), the collector's copy in its output folder | `application/json`, with `Content-Disposition: attachment; filename="knightwatcher-realm-2026-12-23.json"` (the server's date); `404 {"error": "No realm file yet"}` before the collector has written one |
@@ -412,7 +435,7 @@ At its next poll the collector sees an id it has not applied, copies its file as
 answers in the state file's `realm.admin`, `{"id": ..., "ok": true}`, or `ok: false` with the reason
 ([state.md](./state.md#fields)). A second action sent before the collector applied the first
 replaces it. A reset clears the purse, every crown earned, renown, the items owned, the knight's
-placements, the trophies and the bestiary; the keep and the wish list are shared settings and stay.
+placements, the trophies and the bestiary; the keep, the wish list and the dates are shared settings and stay.
 A restore of a file from before the bestiary clears the last two as well. To undo a restore or a
 reset, restore `realm.previous.json`, copied out of the collector's state folder.
 `collector/realm/file.py` holds both files' forms, and the server and the collector read and write
@@ -527,7 +550,8 @@ indented:
   "scenes": {},
   "economy": {},
   "keep": {},
-  "wishes": {}
+  "wishes": {},
+  "dates": {}
 }
 ```
 
@@ -537,7 +561,8 @@ a file, and the file is mode 640. At start, a key whose value the checks refuse 
 or older version does not know) is left out with a line in the log; the keep is read world by
 world, and a world the checks refuse is left out whole, with the line `settings: keep: medieval:
 left out: placed: camp: decor1: must be a long name, "<pack>/<decoration>"`, the other worlds kept,
-and the wish list list by list in the same way.
+and the wish list list by list and the dates date by date in the same way, a date by its place in
+the list: `settings: dates: date 2: day: must be a day of the year, MM-DD, so it is left out`.
 A file that is not JSON or not version 1 counts as nothing saved; the file itself is left as it is until the next write. The
 store is never `config.toml`: the file seeds the defaults, and the store holds what the displays
 chose on top of them.
@@ -611,7 +636,9 @@ unless given, and the providers folder beside it; without the password the admin
 `KW_SERVER_ADDRESS` names, which compose requires, and anyone who can reach that address and port
 can see the display, read `state.json` and change the shared settings. The admin page is behind its own password; everything else is not. `state.json` describes the network it watches: its containers, its machines, what is being
 watched. That is the operator's call for a home network, and it is the default because a wall
-display has no keyboard to log in with. Choose it knowingly:
+display has no keyboard to log in with. The shared settings hold the household's own dates, so
+anyone who can open the display can read every name and day among them, birthdays included. Choose
+it knowingly:
 
 - **Never publish the server to the internet without a login in front of it.** Put it behind your
   own reverse proxy with authentication, as below, or a VPN.
@@ -645,7 +672,8 @@ environment.
 **What a write can do.** A `PUT` to `/api/settings`, open to anyone who reaches the server,
 changes how the knight looks, the words' size and clock, the quiet scenes and where some conditions
 play, for every display, and also the realm's rates and its wish list: what the knight earns and
-what he buys. A `POST` to `/api/realm/buy`, open in the same way, spends the realm's crowns on an
+what he buys, and the household's dates, which say only when the season's decorations for them go
+up and what they are called. A `POST` to `/api/realm/buy`, open in the same way, spends the realm's crowns on an
 item, if the collector finds the purse covers it. Neither needs a password, as the look needs none:
 the realm holds no real money, and its two switches, on and everything open, are set in
 `config.toml` or behind the admin password, never from a wall. Neither can change a source, a
@@ -723,7 +751,8 @@ collector's memory, the settings file itself), every refusal of a write above, t
 value gets the same words `config.toml` gets, the world, its parts and long names taken, the
 keep's every form refused with each of its problems, a keep saved, read back and kept through a
 restart, a world of the keep the checks refuse left out at start with its line, the wish list
-saved, kept through a restart and its every form refused, the atomic write and the store read
+saved, kept through a restart and its every form refused, the dates saved, kept through a restart,
+refused and left out at start with no name in the log, the atomic write and the store read
 again at start; and `/api/realm/buy`: an order written for the collector and answered `202`, the
 same order kept once, every other form refused with nothing kept or logged, the size, type and
 origin checks, `503` while 16 wait, `POST` alone and the orders never served.
@@ -739,9 +768,9 @@ across a restart, ended by a new password, never stored as a usable token, the s
 address needs,
 cross-origin writes refused, a change kept and written, a refused one with the collector's words
 and nothing kept, a credential refused by its variable's name, the devices replaced whole,
-the reset, which clears the realm's rates and leaves the keep and the wish list, the export read
+the reset, which clears the realm's rates and leaves the keep, the wish list and the dates, the export read
 back and built by the collector (the world and the `items` and `devices` tables among it, written
-as inline tables, and no table for the keep or the wish list), the realm file's download (`404`
+as inline tables, and no table for the keep, the wish list or the dates), the realm file's download (`404`
 before there is one), a restore refused with every problem the collector's check finds and one
 taken into `realm-admin.json`, a reset sent only as `{"really": true}`, the state file's `realm`
 passed to the page, `credentials.json` never served, the

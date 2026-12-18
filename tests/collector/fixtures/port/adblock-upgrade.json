@@ -76,7 +76,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T20:59:30Z\", \"count\": 2, \"seq\": 41, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:00Z\", \"count\": 4, \"seq\": 42, \"text\": \"\", \"type\": \"ad_blocked\"}], \"seq\": 42, \"sources\": {\"adblock\": {\"blocked\": 4800, \"carry\": 15.789, \"day\": \"2026-01-15\", \"today\": 461}}}"
+  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T20:59:30Z\", \"count\": 2, \"seq\": 41, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:00Z\", \"count\": 4, \"seq\": 42, \"text\": \"\", \"type\": \"ad_blocked\"}], \"first_day\": \"2026-01-15\", \"seq\": 42, \"sources\": {\"adblock\": {\"blocked\": 4800, \"carry\": 15.789, \"day\": \"2026-01-15\", \"today\": 461}}}"
  },
  {
   "at": 30,
@@ -162,7 +162,7 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T20:59:30Z\", \"count\": 2, \"seq\": 41, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:00Z\", \"count\": 4, \"seq\": 42, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:30Z\", \"count\": 4, \"seq\": 43, \"text\": \"\", \"type\": \"ad_blocked\"}], \"seq\": 43, \"sources\": {\"adblock\": {\"blocked\": 4875, \"carry\": 5.263, \"day\": \"2026-01-15\", \"today\": 536}}}"
+  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T20:59:30Z\", \"count\": 2, \"seq\": 41, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:00Z\", \"count\": 4, \"seq\": 42, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:30Z\", \"count\": 4, \"seq\": 43, \"text\": \"\", \"type\": \"ad_blocked\"}], \"first_day\": \"2026-01-15\", \"seq\": 43, \"sources\": {\"adblock\": {\"blocked\": 4875, \"carry\": 5.263, \"day\": \"2026-01-15\", \"today\": 536}}}"
  },
  {
   "at": 60,
@@ -255,6 +255,6 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T20:59:30Z\", \"count\": 2, \"seq\": 41, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:00Z\", \"count\": 4, \"seq\": 42, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:30Z\", \"count\": 4, \"seq\": 43, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:01:00Z\", \"count\": 1, \"seq\": 44, \"text\": \"\", \"type\": \"ad_blocked\"}], \"seq\": 44, \"sources\": {\"adblock\": {\"blocked\": 4900, \"carry\": 8.772, \"day\": \"2026-01-15\", \"today\": 561}}}"
+  "memory": "{\"backoff\": {}, \"events\": [{\"at\": \"2026-01-15T20:59:30Z\", \"count\": 2, \"seq\": 41, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:00Z\", \"count\": 4, \"seq\": 42, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:00:30Z\", \"count\": 4, \"seq\": 43, \"text\": \"\", \"type\": \"ad_blocked\"}, {\"at\": \"2026-01-15T21:01:00Z\", \"count\": 1, \"seq\": 44, \"text\": \"\", \"type\": \"ad_blocked\"}], \"first_day\": \"2026-01-15\", \"seq\": 44, \"sources\": {\"adblock\": {\"blocked\": 4900, \"carry\": 8.772, \"day\": \"2026-01-15\", \"today\": 561}}}"
  }
 ]

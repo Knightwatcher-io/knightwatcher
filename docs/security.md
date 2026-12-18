@@ -39,8 +39,8 @@ tools/check-private.sh --history
 
 The collector reads and never writes, except for its output folder (`state.json`,
 `credentials.json` and `realm.json`, a copy of the realm file for the admin page's download) and
-its memory folder (`memory.json`, its lock, `install.json`, the usage counts' install id, made only
-when they are on, and the realm file, `realm.json`, with `realm.yesterday.json`, the day's copy,
+its memory folder (`memory.json`, which holds the knight's first day on watch among the rest, its
+lock, `install.json`, the usage counts' install id, made only when they are on, and the realm file, `realm.json`, with `realm.yesterday.json`, the day's copy,
 `realm.previous.json`, the file as it stood before the admin page's last restore or reset, and a
 damaged file set aside as `realm.damaged-<time>.json`). The realm file holds crowns, counts, item
 names and when each was bought, which creatures were met, when first and how often, and the
@@ -255,10 +255,16 @@ port, so it gets less than the collector:
   The collector sends the count alone, never an id.
 - A write to the shared settings is JSON of at most 16 KiB, checked by the collector's own rules,
   the decorations' layout and the realm's wish list, which config.toml has no table for, by the
-  server's own; and it is refused when a browser says it comes from a page at another address. It
+  server's own, and the household's dates by the collector's; and it is refused when a browser says it comes from a page at another address. It
   can change how the displays look, and also the realm's rates and its wish list, which set what
-  the knight earns and what he buys. It cannot change a source, a threshold, a device or a
+  the knight earns and what he buys, and the dates. It cannot change a source, a threshold, a device or a
   credential.
+- The household's dates are names and days, birthdays among them, set on the wall's settings screen.
+  `GET /api/settings` gives every one of them to anyone who can reach the server, since the walls
+  have no login. `state.json` carries the name of the one that falls today, for that day alone. No
+  name is in a line of the server's log or the collector's, a refused write's among them: a problem
+  gives a date's place in the list. The usage counts send nothing of them, nor of the first day on
+  watch.
 - Spending the realm's crowns from a wall needs no password, as changing the look needs none: an
   order to `api/realm/buy` is an id of 32 hex characters and an item's long name, in a body of at
   most 256 bytes, under the same origin check, and anyone who reaches the server can send one, as
@@ -302,7 +308,7 @@ port, so it gets less than the collector:
 
 The page fetches `state.json`, `version.json`, the packs in `data/packs/` and, served,
 `api/settings` from its own origin and nothing else, loads no third-party script, and sends nothing
-anywhere but the settings chosen on its screen (the realm's rates and wish list among them), its
+anywhere but the settings chosen on its screen (the realm's rates and wish list and the household's dates among them), its
 random display id, and an order the owner places on the Shop tab, an id it draws and an item's long
 name posted to `api/realm/buy`, all to its own server. It never sends the purse or a price: the
 collector checks both. Forced
@@ -314,7 +320,9 @@ Open-Meteo is a link, opened only when someone taps it.
 
 With the weather on, `state.json` holds the sunrise and sunset of yesterday and the coming week at
 the household's location, from which anyone who can read it could work out where the house is to
-within some tens of kilometres.
+within some tens of kilometres. The latitude of `[sources.weather]` also says which hemisphere the
+seasons go by, with the weather on or off ([collector.md](./collector.md#seasons)): a season that is
+on can show that the house is in the south, and nothing finer.
 
 `state.json` is not public information. The bundled server is open to anyone who can reach its
 port, with no login, by default; put authentication in front of it, or bind it to the loopback

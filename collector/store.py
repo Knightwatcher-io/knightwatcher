@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import errno
 import fcntl
 import json
@@ -11,7 +12,12 @@ import stat
 import tempfile
 from typing import Any
 
+from collector import seasons, text
+
 MEMORY_FILE = "memory.json"
+# The usage counts' file in the same folder (collector/heartbeat.py), read for when it was made.
+INSTALL_FILE = "install.json"
+INSTALL_MAX = 4096
 LOCK_FILE = "collector.lock"
 
 
@@ -59,13 +65,20 @@ def atomic_write(path: str, data: bytes, mode: int = 0o644) -> None:
 
 
 class Memory:
-    """What must survive a restart: the event sequence, recent events, the sources' markers
-    and any auth back-off still running. Kept as one JSON file in the state folder."""
+    """What must survive a restart: the event sequence, recent events, the sources' markers, any
+    auth back-off still running and the day the knight first went on watch. Kept as one JSON file
+    in the state folder."""
 
     def __init__(self, folder: str):
         self.folder = folder
         self.path = os.path.join(folder, MEMORY_FILE)
-        self.data: dict[str, Any] = {"seq": 0, "events": [], "sources": {}, "backoff": {}}
+        self.data: dict[str, Any] = {
+            "seq": 0,
+            "events": [],
+            "sources": {},
+            "backoff": {},
+            "first_day": "",
+        }
         self._saved = ""
         self._lock_fd: int | None = None
 
@@ -95,6 +108,29 @@ class Memory:
 
     def source(self, name: str) -> dict:
         return self.data["sources"].setdefault(name, {})
+
+    def first_day(self, today: dt.date, tz: dt.tzinfo) -> dt.date:
+        """The day the knight first went on watch, YYYY-MM-DD in the memory file. The first poll
+        that finds none keeps it, and it never changes after: today, or the day the usage counts'
+        install.json was made when that is earlier, so that an install from before this record
+        keeps its true first day. While the clock is plainly not set, nothing is kept."""
+        held = seasons.first_day(self.data["first_day"])
+        if held is not None:
+            return held
+        if today < seasons.FIRST_DAY_MIN:
+            return today
+        made = self._installed(tz)
+        first = made if made is not None and seasons.FIRST_DAY_MIN <= made < today else today
+        self.data["first_day"] = first.isoformat()
+        return first
+
+    def _installed(self, tz: dt.tzinfo) -> dt.date | None:
+        """The local day the usage counts' install id was made, or None when there is none."""
+        try:
+            held = json.loads(read_small(os.path.join(self.folder, INSTALL_FILE), INSTALL_MAX))
+            return text.parse_iso(held["created"]).astimezone(tz).date()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            return None
 
     def _dump(self) -> str:
         return json.dumps(self.data, sort_keys=True, ensure_ascii=False)

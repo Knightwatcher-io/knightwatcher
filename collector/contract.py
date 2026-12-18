@@ -606,7 +606,7 @@ def _date(value: Any) -> bool:
 
 def _seasons(given: Any) -> list[str]:
     """Check `seasons`, the seasons on today (collector/seasons.py): each once, with its first and
-    last day."""
+    last day, and a date of the household's own with its name."""
     most = len(seasons.SEASONS)
     if not isinstance(given, list) or len(given) > most:
         return [f"seasons is not a list of at most {most}"]
@@ -614,7 +614,7 @@ def _seasons(given: Any) -> list[str]:
     ids: list[str] = []
     for i, s in enumerate(given):
         w = f"seasons[{i}]"
-        if not isinstance(s, dict) or set(s) != {"id", "from", "to"}:
+        if not isinstance(s, dict) or set(s) - {"name"} != {"id", "from", "to"}:
             p.append(f"{w} is not an object of id, from and to")
             continue
         if s["id"] not in seasons.SEASONS:
@@ -623,6 +623,13 @@ def _seasons(given: Any) -> list[str]:
             p.append(f"seasons lists {s['id']} twice")
         else:
             ids.append(s["id"])
+        if s["id"] != "household":
+            if "name" in s:
+                p.append(f"{w}.name is given on a season other than household")
+        elif "name" not in s:
+            p.append(f"{w} is a household date with no name")
+        elif not seasons.is_name(s["name"]):
+            p.append(f"{w}.name is not 1 to {seasons.NAME_MAX} characters")
         dated = True
         for key in ("from", "to"):
             if not _date(s[key]):

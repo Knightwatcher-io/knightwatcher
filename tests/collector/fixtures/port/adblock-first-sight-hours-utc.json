@@ -61,6 +61,6 @@
    " }",
    "}"
   ],
-  "memory": "{\"backoff\": {}, \"events\": [], \"seq\": 0, \"sources\": {\"adblock\": {\"blocked\": 4800, \"day\": \"2026-01-15\", \"today\": 361}}}"
+  "memory": "{\"backoff\": {}, \"events\": [], \"first_day\": \"2026-01-15\", \"seq\": 0, \"sources\": {\"adblock\": {\"blocked\": 4800, \"day\": \"2026-01-15\", \"today\": 361}}}"
  }
 ]

@@ -1,15 +1,18 @@
 """The shared settings: what the settings screen saves for the whole deployment.
 
-One file, settings.json, in the server's data folder, holding the seven sections the displays
+One file, settings.json, in the server's data folder, holding the eight sections the displays
 choose, {"v": 1, "look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}, "keep": {},
-"wishes": {}}, with only the keys that have been saved. Every value of the first five is checked by
-the collector's own checks for the [look], [display], [quiet], [scenes] and [economy] tables of
-config.toml, so a value config.toml would refuse is refused here, in the same words. The sixth, the
-keep, is the household's decorations in each world, and the seventh, the wish list, the items the
-knight buys first and those he never buys; config.toml has no table for either, so their forms are
-checked here (check_keep, check_wishes), and the packs that give the items are the page's and the
-collector's to know. A write replaces whole sections and goes to a temporary file first, then is
-renamed into place. docs/server.md describes the store and the API.
+"wishes": {}, "dates": {}}, with only the keys that have been saved. Every value of the first five
+is checked by the collector's own checks for the [look], [display], [quiet], [scenes] and [economy]
+tables of config.toml, so a value config.toml would refuse is refused here, in the same words. The
+sixth, the keep, is the household's decorations in each world, and the seventh, the wish list, the
+items the knight buys first and those he never buys; the packs that give the items are the page's
+and the collector's to know. The eighth, the dates, is the household's own days for the collector's
+seasons and the day the knight first went on watch. config.toml has no table for these three, so
+their forms are checked by check_keep, check_wishes and the collector's check_dates
+(collector/seasons.py). No line of the log says what a date is called. A write replaces whole
+sections and goes to a temporary file first, then is renamed into place. docs/server.md describes
+the store and the API.
 """
 
 from __future__ import annotations
@@ -23,18 +26,18 @@ import re
 import threading
 from typing import Any
 
-from collector import config
+from collector import config, seasons
 from collector.realm import file as realm_file
 from collector.realm import shop
 from collector.store import atomic_write
 
 FILE = "settings.json"
 VERSION = 1
+# The sections config.toml has no table for, each checked for its form alone (CHECKS).
+OWN_SECTIONS = ("keep", "wishes", "dates")
 # The sections, in the order the file and the API give them: those of config.toml's defaults, the
-# keep and the wish list.
-SECTIONS: tuple[str, ...] = (*config.DEFAULT_TABLES, "keep", "wishes")
-# The sections config.toml has no table for, each checked for its form here.
-OWN_SECTIONS = ("keep", "wishes")
+# keep, the wish list and the dates.
+SECTIONS: tuple[str, ...] = (*config.DEFAULT_TABLES, *OWN_SECTIONS)
 # The keep's limits, which web/js/settings.js holds as KEEP. The 16 KiB cap on a body bounds the
 # rest.
 KEEP_WORLDS = 16
@@ -175,9 +178,12 @@ def check_wishes(section: Any) -> list[str]:
     return problems
 
 
+CHECKS = {"keep": check_keep, "wishes": check_wishes, "dates": seasons.check_dates}
+
+
 def check(body: Any) -> dict[str, dict[str, Any]]:
-    """The sections a write names, each checked as config.toml's table of that name is, the keep by
-    check_keep and the wish list by check_wishes.
+    """The sections a write names, each checked as config.toml's table of that name is, and one of
+    OWN_SECTIONS by its own check in CHECKS.
 
     body is the parsed JSON of a PUT: an object naming one or more sections, and optionally
     "v": 1. A section given as {} clears it. Raises Refused with every problem, in the words a bad
@@ -196,10 +202,9 @@ def check(body: Any) -> dict[str, dict[str, Any]]:
     if not given and not problems:
         problems.append(f"name one or more of {_say_or(SECTIONS)}")
     problems += config.check_defaults({k: v for k, v in given.items() if k not in OWN_SECTIONS})
-    if "keep" in given:
-        problems += check_keep(given["keep"])
-    if "wishes" in given:
-        problems += check_wishes(given["wishes"])
+    for section in OWN_SECTIONS:
+        if section in given:
+            problems += CHECKS[section](given[section])
     if problems:
         raise Refused(problems)
     return copy.deepcopy(given)
@@ -242,6 +247,38 @@ def _load_wishes(given: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _load_dates(given: dict[str, Any]) -> dict[str, Any]:
+    """The household's dates as the file holds them, date by date: one the checks refuse, or one
+    past the first DATES_MAX, is left out with a line in the log that gives its place in the list
+    and never its name, and so are a first day they refuse and a key they do not know."""
+    out: dict[str, Any] = {}
+    for key, value in given.items():
+        if key != "list" or not isinstance(value, list):
+            problems = seasons.check_dates({key: value})
+            if problems:
+                log.warning("settings: %s, so it is left out", problems[0])
+            else:
+                out[key] = value
+            continue
+        out["list"] = []
+        for i, entry in enumerate(value, 1):
+            problems = seasons.check_date(entry, f"dates: date {i}")
+            if problems:
+                log.warning("settings: %s, so it is left out", problems[0])
+            elif len(out["list"]) < seasons.DATES_MAX:
+                out["list"].append(dict(entry))
+            else:
+                log.warning(
+                    "settings: dates: date %d: left out: at most %d dates are kept",
+                    i,
+                    seasons.DATES_MAX,
+                )
+    return out
+
+
+LOADERS = {"keep": _load_keep, "wishes": _load_wishes, "dates": _load_dates}
+
+
 class Store:
     """The shared settings in a folder: read once at start, kept in memory, written on each change.
 
@@ -259,8 +296,8 @@ class Store:
         """The settings in the file, each key checked; a key the checks refuse is left out with a
         line in the log, and a file that cannot be read at all counts as none saved. The keep is
         read world by world, a world check_keep refuses left out with a line and the rest kept,
-        and the wish list list by list in the same way. The file is left as it is until the next
-        write."""
+        and the wish list list by list and the dates date by date in the same way. The file is left
+        as it is until the next write."""
         out = _empty()
         try:
             with open(self.path, encoding="utf-8") as fh:
@@ -282,11 +319,8 @@ class Store:
             if not isinstance(given, dict):
                 log.warning("settings: %s: %s is not an object, so it is left out", FILE, section)
                 continue
-            if section == "keep":
-                out["keep"] = _load_keep(given)
-                continue
-            if section == "wishes":
-                out["wishes"] = _load_wishes(given)
+            if section in OWN_SECTIONS:
+                out[section] = LOADERS[section](given)
                 continue
             for key, value in given.items():
                 problems = config.check_defaults({section: {key: value}})

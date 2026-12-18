@@ -337,6 +337,25 @@ class BuildTest(unittest.TestCase):
         with self.assertRaises(ConfigError):
             build({"sources": {"host": {"disks": [{"mount": "/data"}]}}})
 
+    def test_the_latitude_is_held_for_the_seasons_with_the_weather_on_or_off(self):
+        for weather, want in (
+            (None, None),
+            ({"enabled": False}, None),
+            ({"latitude": 0, "longitude": 0}, 0),
+            ({"latitude": -0.01, "longitude": 0}, -0.01),
+            ({"enabled": False, "latitude": -33.46}, -33.46),
+            # a table that is off is not refused for its range, and this is no latitude
+            ({"enabled": False, "latitude": -90.01}, None),
+            ({"enabled": False, "latitude": float("nan")}, None),
+        ):
+            with self.subTest(weather=weather):
+                config = build({"sources": {"weather": weather}} if weather is not None else {})
+                self.assertEqual(config.latitude, want)
+        # a latitude that is no number is refused with the table on or off, as before
+        with self.assertRaises(ConfigError) as cm:
+            build({"sources": {"weather": {"enabled": False, "latitude": "south"}}})
+        self.assertEqual(cm.exception.problems, ["sources.weather.latitude: expected a number"])
+
 
 def vault(**over):
     return {"name": "NAS", "kind": "machine", "host": "192.0.2.40", "port": 445, **over}
@@ -1356,6 +1375,11 @@ class LoadTest(unittest.TestCase):
                     "helmet_indoors": False,
                     "lightning": True,
                     "seasons": True,
+                    **{
+                        s["key"]: s["page_default"]
+                        for s in schema.settings("display")
+                        if s["key"].startswith("season_")
+                    },
                 },
                 "quiet": {
                     "scenes": ["battlement", "camp", "house", "yard", "smithy"],
