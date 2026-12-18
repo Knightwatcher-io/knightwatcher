@@ -866,6 +866,8 @@
     c.appendChild(row(D + 'headline', pick(D + 'headline', ['Small', 'Medium', 'Large'])));
     c.appendChild(row(D + 'clock', pick(D + 'clock', ['24 hour', '12 hour'])));
     c.appendChild(row(D + 'temperature', pick(D + 'temperature', ['Celsius', 'Fahrenheit'])));
+    const sd = val(D + 'server_details');
+    c.appendChild(row(D + 'server_details', sw(sd, () => apply({ [D + 'server_details']: !sd }, { ctx: D + 'server_details', say: 'Server details: ' + (sd ? 'off' : 'on') }), 'Server details')));
     const h = val(D + 'helmet_indoors');
     c.appendChild(row(D + 'helmet_indoors', sw(h, () => apply({ [D + 'helmet_indoors']: !h }, { ctx: D + 'helmet_indoors', say: 'Helmet indoors: ' + (h ? 'off' : 'on') }), 'Helmet indoors')));
     const lt = val(D + 'lightning');

@@ -67,7 +67,7 @@ anniversary, and takes up the next within a second of midnight
 **Waiting.** Served without `?demo`, the page shows the plain idle scene, with no devices and no
 words, until the first answer for the state file. While there is no `data/state.json`, or the
 fetch fails, the headline is an amber `WAITING`, never the green of all quiet, with
-`for the collector's first report` under it: no quiet line, no readings and no review bar. It
+`for the collector's first report` under it: no calm lines, no date, no readings and no review bar. It
 keeps asking for the state file every five seconds, and for the shared settings, and checks in, as
 in live mode below, and the first valid file puts it live at once, with no reload. A file that is
 stale, has a `schema` other than 1 or cannot be read shows NO SIGNAL instead, from the first answer
@@ -125,25 +125,35 @@ of the ten states and Wind one of the three. A weather or a wind chosen while th
 in the night. A press stops the demo loop, and the row writes its choice into the address as
 `tod=`, `wx=` and `wn=` while it is set. The demo loop has four steps of its own with a sky: the
 battlement by day in clear weather, the camp at dusk in rain with a breeze, the yard by day in
-snow, and the battlement at night in a storm with a strong wind. Its other steps show no weather,
-the night every shot is compared against.
+snow, and the battlement at night in a storm with a strong wind. Its other steps draw no weather,
+the night every shot is compared against, and their calm lines say `CLEAR`: the loop is a
+household with the weather throughout (The demo's readings, below).
 
 **The demo's readings.** The demo starts with no readings either, as a wall with no weather source
-and no `show`: no temperature under the clock, and a quiet line of all quiet, the backup, the
-containers up and the blocked count. The Sky row's fourth group, **Readings**, turns them on: a
-temperature and rain on the way by the weather the row has chosen, and two of the household's own
-readings, `212W` and `68% tank`, invented. A press stops the demo loop and writes `rg=1` into the
-address while it is on. The demo loop's four steps with a sky show them as Readings On would, and
-its other steps none. The address's `tc=`, `rn=` and `rd=` turn the readings on and set what they
-name ([The address](#the-address)).
+and no `show`: no temperature under the clock, and the calm screen's date alone. With a sky it
+shows that weather's word: each state has one code (`clear` 0, `cloud` 2, `overcast` 3, `fog` 45,
+`drizzle` 53, `rain` 61, `heavy_rain` 65, `sleet` 66, `snow` 73, `thunder` 95), which `wc=<code>`
+in the address replaces, and a strong wind is `WINDY`. The Sky row's fourth group, **Readings**,
+turns the readings on: a temperature and an invented spell of rain, snow or sleet by the weather
+the row has chosen, and two of the household's own readings, `212W` and `68% tank`, invented. With
+the time Off, the word is `CLEAR`, the night the sky draws. A press stops the demo loop and writes
+`rg=1` into the address while it is on. The demo loop shows them throughout, as Readings On would.
+The address's `tc=`, `rn=` and `rd=` turn the readings on and set what they name
+([The address](#the-address)).
 
-| Sky weather | Temperature | Rain on the way |
+The invented spell comes on the hour two hours after the sky's clock, at 23:00 at the latest, an
+hour long, and none once 23:00 has passed: at noon `RAIN 14:00`. Under a sky with something
+falling it is under way instead, from the hour now until two hours after it: in rain at noon
+`LIGHT RAIN UNTIL 14:00`. The quiet line's part for rain on the way, which the readout under a
+headline shows, follows it.
+
+| Sky weather | Temperature | What falls |
 |---|---|---|
-| none (Off) | 7° | `RAIN 18:00` |
-| clear, cloud, overcast, fog | 9°, 8°, 7°, 4° | `RAIN 18:00` |
-| drizzle, rain, heavy rain, thunder | 8°, 7°, 6°, 12° | `RAIN 18:00` |
-| sleet | 1° | `SLEET 16:00` |
-| snow | -2° | `SNOW 16:00` |
+| none (Off) | 7° | rain |
+| clear, cloud, overcast, fog | 9°, 8°, 7°, 4° | rain |
+| drizzle, rain, heavy rain, thunder | 8°, 7°, 6°, 12° | rain |
+| sleet | 1° | sleet |
+| snow | -2° | snow |
 
 **Wait.** Served over HTTP, the page draws the quiet scene with no words and no bar until the
 first answer for the state file arrives.
@@ -187,20 +197,24 @@ hides the review bar and drives the display:
   measure. When the condition clears, the words change at once and the scene holds until the
   creature has gone, at most three seconds.
 - With no known condition the quiet scenes the settings choose take turns, ten minutes each
-  unless the settings set another length (`LIVE_TURN_MS` in `main.js` is the ten), and the small
-  line is the quiet line, built from `quiet_parts` in the world's words or `quiet_line` as it is
-  (see [The words over the scene](./page.md#the-words-over-the-scene)). It holds rain on the way
-  and the household's readings of `[[sources.json]]` when the collector has them, after all quiet
-  and before the backup: `ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up`. Built from the
-  parts, it is fitted to its box, dropping whole parts from the end (the blocked count first,
-  then the containers, the backup, the second reading, the first and rain on the way) rather than
-  cutting one, so a narrower screen or the 12-hour clock shows fewer parts. The collector's own
-  line, shown when the world has no words, is cut by the box as before.
-  What the collector cannot read is named right after all quiet, with what is wrong: `ALL QUIET ·
-  Sonarr: key refused · backup 03:12`. It shows once it has failed for five minutes, by the times in
-  the state file, and several take turns of eight seconds, those only the owner can mend (a key or a
-  setting) first. The Status tab lists them all with their errors. Only the quiet line says so: a
-  headline does not.
+  unless the settings set another length (`LIVE_TURN_MS` in `main.js` is the ten), and the calm
+  screen shows: the clock and the temperature on the right, and two small lines on the left,
+  each with one job ([The calm screen](#the-calm-screen), below):
+
+  ```
+  LIGHT RAIN UNTIL 16:00 · RAIN 21:00 · WINDY                 14:20
+  FRI 18 DEC · SUNSET 15:53 · 212W · 68% tank                    7°
+  ```
+
+  ALL QUIET, the backup, the containers and the blocked adverts are not on the wall unless Server
+  details is on ([Settings](#settings)); the Status tab lists them. A third line comes only for
+  something worth saying: a source the collector cannot read, `Sonarr: key refused`, or
+  `NOTHING IS WATCHED`.
+  What the collector cannot read is named on the third line with what is wrong. It shows once it
+  has failed for five minutes, by the times in the state file, and several take turns of eight
+  seconds, those only the owner can mend (a key or a setting) first. It is never given up for
+  room: alone and too long for the line, it is cut with an ellipsis. The Status tab lists them all
+  with their errors. Only the calm screen says so: a headline does not.
 
   | On the wall | What it means |
   |---|---|
@@ -212,9 +226,10 @@ hides the review bar and drives the display:
   | `unexpected reply` | it answered, but not with what was asked for, such as HTTP 404 |
   | `check failed` | the check of a device, the internet or the DNS could not finish, so nothing is known of what it checks |
 - Under the clock, the readout gives the temperature and rain on the way, in the detail's size
-  and colour. While all is quiet it is the temperature alone, `7°`, since rain on the way is in
-  the quiet line. Under a condition at work, at a quiet level (streaming) or asleep it is the
-  temperature and rain on the way, `7° · RAIN 18:00`, or either alone. Under a warning, a
+  and colour. While the calm screen shows, the night's included, it is the temperature alone,
+  `7°`, since the weather is in its first line. Under a headline at work, at a quiet level
+  (streaming) or asleep it is the temperature and rain on the way, `7° · RAIN 18:00`, or either
+  alone. Under a warning, a
   critical condition or NO SIGNAL there is none.
   The temperature is the reading's, shown while the reading is no more than two hours from the
   display's clock either way, as a whole number of degrees in the display's unit
@@ -236,6 +251,14 @@ hides the review bar and drives the display:
   scene the set the engine stands there ([The television](./page.md#the-television)). Streaming
   plays in the quiet scene of the moment. With `night` also up, `map` marks streaming with `night`
   and the knight sleeps in the house with the set playing, while the headline shows the stream.
+- The night, the condition `night` first by the file's own id, has no headline of its own: the
+  calm screen shows in the night's dim green, with the clock and the temperature, the knight asleep
+  in bed and the scene the night's (`KW.state.calmNight`). The level stays `sleep`, so the colours
+  and the scene do not change, and the collector still writes the condition, `NIGHT` and `quiet
+  hours until 07:00`, which the Status tab lists. The headline stays when the badge is up, which
+  happens only where a household has put `night` above a warning in its priorities, since hiding
+  `+1 MORE` would hide the warning; and a check that borrows `night` keeps its own headline, the
+  household's news. A source that fails overnight is named on the third line, as by day.
 - The sky comes from `facts.weather` ([state.md](./state.md#fields)): the phase and the sun's and
   the moon's places from the sun times and the display's own clock, and the weather and the wind
   while the reading is no more than two hours old. With no weather in the file the scenes are drawn
@@ -296,7 +319,8 @@ The next valid file restores live mode.
 display toggles full screen, and a press and hold of two seconds opens the settings screen (see
 [Settings](#settings)); only a press lifted within half a second counts as a tap. On a display
 where the settings screen has never been opened, a tap also shows `HOLD ANYWHERE FOR SETTINGS` for
-a minute, in the quiet line, or in place of the waiting screen's second line; never in place of a
+a minute, in the calm screen's first line with the others away for its minute, or in place of the
+waiting screen's second line; never in place of a
 condition's headline or detail, or NO SIGNAL's. In the demo it shows the same way. Once the screen
 has been opened on that display, the hint never shows again: the page keeps that in the browser's
 `localStorage` under `kw-settings-opened`, as it keeps its id under `kw-display` (in memory for the
@@ -337,6 +361,113 @@ knight's NO SIGNAL state, with the reason under it. `versionOf(file)` reads the 
 `reloadDue(own, fetched, last, nowMs)` decides whether to reload, given the page's own version, the
 fetched one, the record of the last reload and the time. `state.js` loads under Node for the tests.
 
+### The calm screen
+
+While nothing is wrong, and through the night, the wall shows up to three small lines at the top
+left, each with one job, beside the clock and the temperature. An absent line leaves no gap: with
+no weather the date stands at the top.
+
+| Line | Holds, in order | Absent when |
+|---|---|---|
+| Weather (`#weather`) | the weather now, with `UNTIL` a time; the next rain, snow or sleet; the wind | the weather is off, stale or not yet read |
+| Day (`#day`) | the day and the date; the next sunrise or sunset; up to two readings of `[[sources.json]]` | never, while a live report stands |
+| Third (`#quiet`) | a failed source, or `NOTHING IS WATCHED`; with Server details on, the server's parts | nothing failed, something is watched and Server details is off |
+
+Each has the size and colour the single quiet line had (5.6 `cqh`, 6.4 `cqw` in an upright window,
+`--fg2`, the world's font), 0.6 `cqh` apart, in capitals but for what is somebody's own words: a source's
+name and what is wrong with it, a reading, and the server's parts. Each keeps the collector's
+limit of 52 characters for its line on every wall, so a wide wall shows the same lines with more scene beside
+them, and is fitted to its box by dropping whole parts, never half of one:
+
+- **Weather:** the wind first, then the next rain, then `RAIN LIKELY`, then `UNTIL 16:00`. The
+  word itself always stays. `FREEZING DRIZZLE UNTIL 10:30 PM · SLEET 11:30 PM · WINDY` is 56 characters on the
+  12-hour clock, so `WINDY` goes.
+- **Day:** the second reading, then the sun, then the first reading; the date always stays. The
+  sun goes before the first reading because the sky draws it and nothing else on the wall gives
+  the reading, so the order shown differs from the order given up.
+- **Third:** from the end, the adverts, the containers and the backup. A failed source comes
+  first and is never dropped; alone and too long, it is cut with an ellipsis.
+
+At 960 by 600 a line holds about 52 characters (50 on the 12-hour clock), on a 4:3 window 41, and
+in an upright window 35, where the lines stand at the top left over the clock and its
+temperature: `LIGHT RAIN UNTIL 16:00 · RAIN 21:00` and `FRI 18 DEC · SUNSET 15:53 · 212W`. The
+page measures each box and does not count.
+
+**The weather now** is worded from `facts.weather.code`, the code Open-Meteo gave, which is finer
+than the ten states the sky is drawn from:
+
+| Code | Word | Code | Word |
+|---|---|---|---|
+| 0, 1 | `SUNNY` by day, `CLEAR` otherwise | 71, 77 | `LIGHT SNOW` |
+| 2 | `PARTLY CLOUDY` | 73 | `SNOW` |
+| 3 | `CLOUDY` | 75, 86 | `HEAVY SNOW` |
+| 45 | `FOG` | 85 | `SNOW SHOWERS` |
+| 48 | `FREEZING FOG` | 56, 57 | `FREEZING DRIZZLE` |
+| 51, 53, 55 | `DRIZZLE` | 66, 67 | `FREEZING RAIN` |
+| 61 | `LIGHT RAIN` | 80, 81 | `SHOWERS` |
+| 63 | `RAIN` | 82 | `HEAVY SHOWERS` |
+| 65 | `HEAVY RAIN` | 95 | `THUNDERSTORM` |
+| | | 96, 99 | `THUNDER AND HAIL` |
+
+By day is between a sunrise and the next sunset; with no sun times the word is `CLEAR`. A code the
+table lacks gives no word, and the line holds the rest. The line shows while the reading is within
+two hours of the display's clock, as the temperature does. Freezing rain on the way still reads
+`SLEET 18:00`, the collector's kind for those codes.
+
+**Until, and the next rain,** come from `facts.weather.spells` ([state.md](./state.md#fields)),
+read by the display's own clock:
+
+| Now | The forecast | The line |
+|---|---|---|
+| something falling | a spell of the same kind covers now | `LIGHT RAIN UNTIL 16:00` |
+| something falling | none does, or the spell has no end given | `LIGHT RAIN` |
+| nothing falling | a spell covers now | `CLOUDY · RAIN LIKELY` |
+| either | a later spell starts before the display's midnight | `· RAIN 21:00` after it, the first such spell |
+
+A change of kind ends a spell: `LIGHT RAIN UNTIL 16:00 · SNOW 16:00`. `UNTIL` is when the forecast
+stops being wet; the strength may change before that, and the word follows the next reading. The
+end may fall after midnight (`UNTIL 02:00`). From a collector from before the spells, a later rain
+comes from `facts.weather.rain`, with no `UNTIL` and no `RAIN LIKELY`. The wind is named only when
+it would change a plan: `WINDY` from 39 km/h, where the sky's strong begins, and `GALE` from 62
+(Beaufort 8), from `wind_kmh`.
+
+**The day** is the display's own, as the clock beside it: `FRI 18 DEC`, three letters, the day
+with no leading zero, three letters, the one form on either side of the Atlantic. A wall in another
+time zone from the collector may change date at a different moment from the season, as its clock
+does. The sun is the first sunrise or sunset after now in `facts.weather.sun`, if it is within 24
+hours: `SUNSET 15:53`, or `SUNSET 3:53 PM` on the 12-hour clock; a polar day or night shows none. A
+reading holds a week of sun times, so they outlast its weather. The readings are the `reading`
+parts of `quiet_parts`. Every time on the calm screen is written in the display's own zone and its
+12 or 24-hour clock, as the Status tab writes them. The date and the sun read the page's date
+(`pageDay()` in `main.js`): the wall clock on a wall, and the sky's clock in the demo and the
+screenshots, so a frozen shot reads `THU 3 DEC`. The lines are worked out again every second and
+written only when their words change, so midnight, a sunset and the end of a spell each show
+within a second.
+
+**Calm or broken.** The date shows only while the collector's reports arrive: the page never writes
+it from its clock alone. Green, with a date, two lines: all is well. A third line nobody asked for:
+something cannot be read. Before the first answer there are no words, then amber `WAITING`; a
+stale or unreadable report is NO SIGNAL; a condition has its headline. `NOTHING IS WATCHED` shows
+when the state file's `sources` holds no entry but `weather`, with Server details on or off; with a
+failed source as well, the failed source has the line.
+
+**Server details**, off by default ([Settings](#settings)), keeps the third line up with the old
+line less the rain and the readings, which are above it, in the world's words: `ALL QUIET ·
+backup 03:12 · 29 up · 4,812 ads slain`. With a source failed, the fault stands where ALL QUIET was:
+`Sonarr: key refused · backup 03:12 · 29 up`. From a collector with no `quiet_parts`, or with a world
+that has no words, the line is the collector's `quiet_line` whole, the fault in place of its first
+part.
+
+**The hint**, `HOLD ANYWHERE FOR SETTINGS`, takes the first line, with the others away for its
+minute. **Under a headline** nothing changes: streaming, work and the rest keep the detail line and
+the corner's `7° · RAIN 18:00`, written in the collector's 24-hour time as before.
+
+The words are the page's own, in `world.js` beside `PAGE_QUIET` (`PAGE_CALM`), the same in every
+world: a word set may word only `quiet`, `up`, `backup` and `ads`. `KW.state.calmParts(q, nowMs,
+twelve)` works out each line's parts, and `KW.world.weatherLine`, `dayLine` and `serverLine` word
+and fit them through `join()`, so a later pack format can put a world's words first with no change
+to the lines.
+
 ## Settings
 
 A display's look, its display preferences, its quiet scenes and the scene each offered condition
@@ -344,7 +475,7 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
 
 1. **The address's hooks**: `wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
    `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`,
-   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=`, `tu=`, `lt=`, `se=`, `oc=` and `sc=` (see [The address](#the-address)).
+   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=`, `tu=`, `sd=`, `lt=`, `se=`, `oc=` and `sc=` (see [The address](#the-address)).
    They keep screenshots the same whatever is saved.
 2. **The saved settings**, made on the settings screen. Served by the bundled server they are the
    deployment's, kept by the server and the same on every display (see
@@ -1113,14 +1244,16 @@ world's scenes. The page ends with its reset, whose words name the pet and its c
 address still opens it with `set=pet`.
 
 **Display.** The headline size (small, medium, large), the clock (24 hour, 12 hour), the
-temperature (Celsius, `7°C`, or Fahrenheit, `45°F`), the helmet indoors (off in the house and the
+temperature (Celsius, `7°C`, or Fahrenheit, `45°F`), Server details (Off, "The time and the weather
+alone"; On, "Also the last backup, the containers and the blocked adverts", the calm screen's third
+line, [The calm screen](#the-calm-screen)), the helmet indoors (off in the house and the
 smithy, or kept on everywhere) and the lightning flash (On, the sky flashes in a storm; Off, the
 storm without the flash) and the seasons (On, seasonal decorations in their season; Off, no
 seasonal decorations), the same switch that heads the Seasons page. The flash lights the sky alone, never the knight or the words, so the
 status colours stay true. The temperature converts the weather's reading alone: the household's
-readings in the quiet line are shown as their sources give them. The reset button names the
-defaults: "a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on and
-the temperature in Celsius".
+readings on the calm screen are shown as their sources give them. The reset button names the
+defaults: "a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on,
+the temperature in Celsius and the server details off".
 
 **Seasons.** At the head the switch over them all, the Display page's own. While it is off a line
 says "The seasons are off. Each choice here waits for them.", and the rows under it are dimmed and can
@@ -1189,13 +1322,21 @@ fork that changes them points it at its own), how long ago the state file was wr
 often the collector writes it, in amber with what is wrong when the last answer was not a valid
 file ("It is stale.", or "Read, but stale: last written 21:30." when the page has had no valid
 file), the sources in it (all working, or each failing one with its error and the time of its
-last read; `at the last report`, when the file is not current), the weather (below), whether the collector's usage counts are on (On., or Off., with
+last read; `at the last report`, when the file is not current), the server's figures (below), the weather (below), whether the collector's usage counts are on (On., or Off., with
 a line saying that `KW_ANALYTICS` in `.env` changes it; "Not known" before a state file, or from
 a collector that does not say; [configuration.md](./configuration.md#usage-counts)), then three
 entries for the world, the season while one is laid, the decorations left out when there are any,
 and the packs refused, each with its step and reason. Its last line says where to look when
 something is off, as plain text, since a wall's browser should open nothing: `When something is off:
 knightwatcher.io/docs/install/#when-something-is-off`.
+
+The **Server** entry gives what the wall shows only with Server details on, from the last valid
+state file, a line each while the collector has the reading: "Last backup 03:12.", in the display's
+clock with its date when that is not today's ("Last backup 2 Dec, 3:12 AM."), from
+`facts.backup.last_ok`; "29 containers running.", from `facts.containers.running`; and "4,812
+adverts blocked today.", from `facts.adblock.blocked_today`. With none it says "Nothing to show
+yet.", before a state file "Not known yet." and in the demo "Not known. The display is showing the
+demo.".
 
 The **Weather** entry says what the sky is drawn from, from the last valid state file:
 
@@ -1327,8 +1468,8 @@ the page looks exactly as before there were settings.
 The hash holds the demo's settings and a set of test hooks. `h=`, `hs=`, `t=`, `kx=`, `pt=`, `pl=`,
 the creatures' and the trophies' (`cp=`, `rl=`, `bm=`, `bt=` and `tn=`), `set=`, the Decorate page's (`ds=`, `dp=` and `dg=`), `dc=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
 `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`, `pc=`,
-`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `se=`, `oc=`, `sc=`), the season's `sn=` and the sky's (`tod=`, `wx=`, `wn=` and
-`wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `fl=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=` and `rg=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
+`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `sd=`, `lt=`, `se=`, `oc=`, `sc=`), the season's `sn=` and the sky's (`tod=`, `wx=`, `wn=` and
+`wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `fl=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=`, `rg=` and `wc=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
 settings hooks, `h=` and `hs=` are the highest of the settings' levels (see [Settings](#settings)):
 each outranks this display's saved choices and the state file's defaults while the address holds
 it, and a value it does not know is ignored, with a line in the console, so that the next level
@@ -1362,15 +1503,17 @@ down is used.
 | `sc=` | the scene a condition plays in: `<condition>:<scene>`, by the contract's ids, separated by commas, such as `sc=cpu_hot:camp,pi_silent:battlement`. A pair the page cannot act is ignored, with a line in the console |
 | `ck=` | the clock: `24`, or `12` for 9:42 with a small PM |
 | `tu=` | the temperature's unit: `c` Celsius or `f` Fahrenheit, at the address's level of `display.temperature`. Another value goes to the settings as it is, which ignore it with a line in the console, as for `ck=` |
+| `sd=` | Server details: `on` or `off`, at the address's level of `display.server_details` |
 | `lt=` | the lightning flash: `on` or `off` |
 | `se=` | the seasons: `on` or `off`, at the address's level of `display.seasons`. Off, no season is laid, whatever `sn=` says |
 | `oc=` | each season's own switch, at the address's level of `display.season_<id>`: `<season>:<on or off>`, separated by commas, such as `oc=pride:on,halloween:off`. An item that names no season, or neither `on` nor `off`, is ignored, with the line `knightwatcher: oc=pride is ignored: it is not <season>:<on or off>` |
 | `sn=` | the season on, in place of the state file's in live mode and of the page's date in the demo: a season, `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`, `blossom`, `pride`, `solstice`, `harvest` or `bonfire`, with the dates of the one about the page's date, such as `sn=midwinter`, the anniversary and a date of the household's being the page's date alone; or `none` for no season. It answers to the season's own switch, so Pride Month is `sn=pride&oc=pride:on`. The world in use lays it out where its pack gives that season a layout ([world-loading.md](./world-loading.md#the-season)). Without it the demo lays the season on at the sky's clock's date, so with `t=` and no `tod=`, on 3 December 2026, Midwinter. Another value is ignored, with the line `knightwatcher: sn=christmas is ignored: it is not a season or none` |
 | `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
-| `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00` |
+| `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00`, or a spell with its end, `rn=rain:21:00-23:00`, up to four separated by commas: `rn=rain:13:00-16:00,rain:21:00-23:00`. The first is the quiet line's part as given, which the readout under a headline shows. For the calm screen each is on the sky's clock's date, a day later where it has ended by then, so a time without an end means the next such hour after the sky's clock, an hour long |
+| `wc=` | the demo's weather code for the calm screen's word, a WMO code from 0 to 99, in place of the one the sky's weather stands for: `wc=56` for `FREEZING DRIZZLE` |
 | `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
-| `fl=` | the demo's failed sources for the quiet line, `<source>/<what is wrong>` separated by commas: `fl=sonarr/badkey,backup/file`. What is wrong is `nokey`, `badkey`, `config`, `service`, `file`, `reply` or `check` |
-| `rg=` | the review bar's Readings group: `1` on, `0` off. A value of `tc=`, `rn=`, `rd=` or `rg=` the page cannot read is ignored with a line in the console, `knightwatcher: readings: tc= "61" in the address is ignored: not a temperature from -60 to 60`, as the sky's are |
+| `fl=` | the demo's failed sources for the calm screen's third line, `<source>/<what is wrong>` separated by commas: `fl=sonarr/badkey,backup/file`. What is wrong is `nokey`, `badkey`, `config`, `service`, `file`, `reply` or `check` |
+| `rg=` | the review bar's Readings group: `1` on, `0` off. A value of `tc=`, `rn=`, `rd=`, `rg=` or `wc=` the page cannot read is ignored with a line in the console, `knightwatcher: readings: tc= "61" in the address is ignored: not a temperature from -60 to 60`, as the sky's are |
 | `tod=` | the sky's clock, in the display's local time: `HH:MM`, `HH:MM:SS` or `YYYY-MM-DDTHH:MM[:SS]`, such as `tod=2026-12-03T15:53`. With `t=` it stays there, and without it runs on from there. A time with no date is on the display's date, or on 3 December 2026 with `t=`. The sun times are the state file's when it has them, and otherwise the demo's sun day (sunrise 07:47, sunset 15:53). With `t=` and no `tod=` the sky's clock stands at 22:00 on 3 December 2026, so a shot's moon is the same whatever day it is taken |
 | `wx=` | the weather now: `off`, no weather at all, or one of `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` and `thunder`. With `tod=` or `wx=` a sky is drawn where the state file has no weather, clear and calm unless the hooks say otherwise |
 | `wn=` | the wind: `calm`, `breezy` or `strong`; calm when `wx=` comes without it |
@@ -1415,7 +1558,7 @@ force, `tod=`, `wx=` and `wn=` while the Sky row sets them, and `rg=1` while its
 on. A sky hook's value the page does
 not know is ignored with a line in the console, `knightwatcher: sky: wx= "hail" in the address is
 ignored: not off or a weather the page knows`. `t=` alone freezes the knight's time and leaves the
-weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `cp=`, `rl=`, `bm=`, `bt=`, `dv=`, `pl=`, `set=`, `ds=`, `dp=`, `dg=`, `dc=`, `sn=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=`, `sm=`, and the readings' `tc=`, `rn=` and `rd=`)
+weather as it is. The test hooks (`t=`, `kx=`, `pt=`, `cp=`, `rl=`, `bm=`, `bt=`, `dv=`, `pl=`, `set=`, `ds=`, `dp=`, `dg=`, `dc=`, `sn=`, the settings hooks, the sky's, `f=`, `fa=`, `e=`, `sw=`, `st=`, `sm=`, and the readings' `tc=`, `rn=`, `rd=` and `wc=`)
 are read once when the page loads, and the rewritten hash leaves them out, so they last until the
 page is opened again. `set=` and `bar=` are also read on a change of the hash, as the table says. The
 demo rewrites the hash with `history.replaceState`, which is no such change.
@@ -1499,7 +1642,7 @@ collector" until the state file's `realm.admin` answers it, then the answer
 ([server.md](./server.md#the-realm-file)).
 
 The Household display section holds the rows of a wall's Display page, from the headline size to
-the seasons, the temperature's unit (Celsius or Fahrenheit) among them, and then the switch of each
+the seasons, the temperature's unit (Celsius or Fahrenheit) and the Server details switch among them, and then the switch of each
 season and holiday from its Seasons page. The household's dates are set on a wall alone. The entries of
 `[[sources.json]]` are listed as `config.toml` has them, read only, each by what it is: a check
 says the condition it acts as and its words; a reading says what its `show` puts in the quiet

@@ -107,7 +107,8 @@
      pet's coat (calico or ginger); fo= the foe (goblin), cr= the critter (fly), and pr= the prop
      set, wo= the words and ov= the overlay (medieval), or a loaded world's by its long name; hs= the
      headline size (s, m, l), h= the helmet (on, or auto and off for the helmet off indoors; off
-     also takes it off outdoors), ck= the clock (12 or 24), tu= the temperature's unit (c or f) and
+     also takes it off outdoors), ck= the clock (12 or 24), tu= the temperature's unit (c or f),
+     sd= the server details (on or off) and
      lt= the lightning flash (on or off), se= the seasons (on or off)
      and oc=<season>:<on or off>, separated by commas, the switch of each season named;
      and sc=<condition>:<scene>,
@@ -128,6 +129,7 @@
     const d = Object.assign({}, ocIs);
     if (hv('ck') !== undefined) d.clock = { 12: 12, 24: 24 }[hv('ck')] || hv('ck');
     if (hv('tu') !== undefined) d.temperature = { c: 'celsius', f: 'fahrenheit' }[hv('tu')] || hv('tu');
+    if (hv('sd') !== undefined) d.server_details = hv('sd') === 'on' ? true : hv('sd') === 'off' ? false : hv('sd');
     if (hv('lt') !== undefined) d.lightning = hv('lt') === 'on' ? true : hv('lt') === 'off' ? false : hv('lt');
     if (hv('se') !== undefined) d.seasons = hv('se') === 'on' ? true : hv('se') === 'off' ? false : hv('se');
     if (fixed.has('hs')) d.headline = { s: 'small', m: 'medium', l: 'large' }[S.hs];
@@ -297,7 +299,7 @@
   const forceDemo = new URLSearchParams(location.search).has('demo');
   const talks = !fromDisk && !forceDemo;
   const store = KW.settings.create({ hooks: HOOK, storage: () => window.localStorage, pack: () => KW.knight.basePack(), cache: talks });
-  let lookKey = '{}', kindsKey = '', wordsKey = '', ovReady = false, twelve = false, flash = true, unit = 'celsius';
+  let lookKey = '{}', kindsKey = '', wordsKey = '', ovReady = false, twelve = false, flash = true, unit = 'celsius', serverOn = false;
   let mode = 'wait', lastGood = null, lastSeq = null, shown = '', wakeLock = null, asking = false;
   /* Puts what the settings say into the knight, the options and the clock. Returns whether the
      knight's look changed. */
@@ -329,6 +331,7 @@
     if (!fixed.has('hs')) S.hs = { small: 's', medium: 'm', large: 'l' }[d.headline];
     twelve = d.clock === 12;
     unit = d.temperature === 'fahrenheit' ? 'fahrenheit' : 'celsius';
+    serverOn = d.server_details === true;
     flash = d.lightning !== false;
     if (key === lookKey) return false;
     lookKey = key; KW.knight.look(look);
@@ -338,7 +341,7 @@
   /* ---- The words over the scene ------------------------------------------------------------- */
   const $ = id => document.getElementById(id);
   const cv = $('cv'), surface = $('surface'), hl = $('hl'), sub = $('sub'), more = $('more'), streamsEl = $('streams'), quiet = $('quiet'), cap = $('cap'), ov = $('ov'), clock = $('clock'),
-    corner = $('corner'), read = $('read');
+    corner = $('corner'), read = $('read'), weatherEl = $('weather'), dayEl = $('day');
   E.init(cv.getContext('2d'));
   /* The overlay's colours and font, as CSS custom properties that display.css reads, each a value
      KW.world has checked. With no overlay none is set, and display.css's own values stand. Set
@@ -351,19 +354,32 @@
     for (const k of Object.keys(ovProps)) surface.style.setProperty(k, ovProps[k]);
   }
   overlay(); ovReady = true;
-  /* The quiet line and an event's caption: built from the collector's parts in the world's words,
-     or the collector's own text (KW.world.quietLine and caption). The quiet line is given as
-     { parts, own, failed }, the parts, the collector's own line and the sources that have failed
-     (KW.state.failedSources), of which the one whose turn it is, failedAt, is named; and it is
-     fitted to its box (fitQuiet, below). A text is shown as it is. */
+  /* The calm screen, while nothing is wrong, and an event's caption. The calm screen is three
+     lines, each in a box of its own: the weather (#weather) and the day (#day), from the parts
+     KW.state.calmParts gives at the page's clock (pageDay(), the sky's clock), and the third line
+     (#quiet), with a source that has failed, NOTHING IS WATCHED, or with Server details on the
+     server's parts (KW.world.weatherLine, dayLine and serverLine). Its source is given as
+     { parts, own, failed, weather, nothing }: the collector's parts and its own line, the sources
+     that have failed (KW.state.failedSources), of which the one whose turn it is, failedAt, is
+     named, the reading of the weather (KW.state.weatherOf's, or a function of the page's clock
+     that gives one, as the demo's), and whether the wall watches nothing. Each line is fitted to its
+     box (fitQuiet, below); an absent line is empty and takes no room. A text is shown as it is, as
+     the third line. The caption is built from the collector's parts in the world's words, or is
+     the collector's own text (KW.world.caption). */
   let failedAt = 0;
   const failedNow = () => ST.failedTurn((quietSrc && quietSrc.failed || []).length, streamClock());
-  const quietOf = v => ({ parts: v.quietParts, own: v.quietLine, failed: failed.list });
-  const quietAt = (q, limit) => {
-    if (typeof q === 'string' || !q) return q || '';
-    const w = ST.withFailed(q, (q.failed || [])[failedAt]);
-    return KW.world ? KW.world.quietLine(w.parts, w.own, limit) : w.own || '';
-  };
+  const quietOf = v => ({ parts: v.quietParts, own: v.quietLine, failed: failed.list, weather: v.weather, nothing: ST.nothingWatched(v) });
+  /* The calm lines of q at the page's clock, each as it is written within limit characters: a
+     function of the line (0 the weather, 1 the day, 2 the third) and the limit. */
+  function calmOf(q) {
+    if (typeof q === 'string' || !q) return (i, limit) => (i === 2 ? q || '' : '');
+    const now = pageDay(), wx = typeof q.weather === 'function' ? q.weather(now) : q.weather;
+    const parts = ST.calmParts({ weather: wx, parts: q.parts }, now, twelve), x = (q.failed || [])[failedAt];
+    const third = { parts: q.parts, own: q.own, failed: x ? ST.failedWords(x) : '', nothing: !!q.nothing };
+    // with no world to word them, the third line alone: the collector's own line, or the failed source
+    if (!KW.world) return i => (i !== 2 ? '' : serverOn ? ST.withFailed({ parts: null, own: q.own }, x).own || '' : third.failed);
+    return (i, limit) => (i === 0 ? KW.world.weatherLine(parts.weather, limit) : i === 1 ? KW.world.dayLine(parts.day, limit) : KW.world.serverLine(third, serverOn, limit));
+  }
   const captionOf = e => (KW.world ? KW.world.caption(e.type, e.parts, e.text) : e.text);
   /* The streams' words (KW.state.streamWords): the detail line while streaming is shown, each
      stream in turn by the clock, the frozen time of t= for screenshots and the wall clock
@@ -378,45 +394,56 @@
   let hintUntil = -1, hintShown = false;
   const hintOn = () => performance.now() < hintUntil && !KW.settings.wasOpened(() => window.localStorage);
   const subOf = t => (t.wait && hintOn() ? HINT : t.id === 'streaming' && t.streams ? ST.streamWords(t.streams, streamClock()).line || t.sub : t.sub);
-  let capTimer = 0, lastShow = null, quietSrc = ''; if (freeze) cap.style.transition = 'none';
-  /* The quiet line fitted to its box: built at the most characters that fit its width, so that
-     the world's words drop whole parts from the end rather than the box cutting one. */
+  let capTimer = 0, lastShow = null, quietSrc = '', calmKey = ''; if (freeze) cap.style.transition = 'none';
+  const lineEls = [weatherEl, dayEl, quiet];
+  /* What the calm lines say in full now, which streamTick() compares each second. */
+  const calmNow = () => { failedAt = failedNow(); const at = calmOf(quietSrc); return JSON.stringify([hintOn(), at(0), at(1), at(2)]); };
+  /* The calm lines fitted to their boxes: each built at the most characters that fit its width, so
+     that the words drop whole parts rather than the box cutting one. The hint takes the first box,
+     with the others empty while it shows. */
   function fitQuiet() {
     hintShown = hintOn();
-    if (hintShown) { quiet.textContent = HINT; return; }
     failedAt = failedNow();
-    let shownText = quietAt(quietSrc);
-    quiet.textContent = shownText;
-    if (!surface.classList.contains('quiet') || !quiet.clientWidth) return;
-    for (let n = KW.world ? KW.world.QUIET_MAX - 1 : 0; n > 0 && quiet.scrollWidth > quiet.clientWidth; n--) {
-      const text = quietAt(quietSrc, n);
-      if (text !== shownText) { shownText = text; quiet.textContent = text; }
-    }
+    const at = calmOf(quietSrc), full = [at(0), at(1), at(2)];
+    calmKey = JSON.stringify([hintShown, ...full]);
+    if (hintShown) { lineEls.forEach((el, i) => { el.textContent = i ? '' : HINT; }); return; }
+    lineEls.forEach((el, i) => {
+      let shownText = full[i];
+      el.textContent = shownText;
+      if (!surface.classList.contains('quiet') || !el.clientWidth) return;
+      for (let n = KW.world ? KW.world.QUIET_MAX - 1 : 0; n > 0 && el.scrollWidth > el.clientWidth; n--) {
+        const text = at(i, n);
+        if (text !== shownText) { shownText = text; el.textContent = text; }
+      }
+    });
   }
   KW.ui = {
     /* t: { st, hl, sub, quiet, more: { n, crit } }, and with a condition shown its id, the file's
        own (check:<name> for a check acted as streaming, whose detail is its own), the streams the
        file reports (KW.state.map's streams) and behind, whether streaming is up behind it.
-       With no headline the screen is quiet and shows the quiet line instead of the detail: quiet
-       is { parts, own, failed } (quietOf) or a text. temp, the temperature now in degrees Celsius, and
-       rain, rain on the way in the quiet line's words, make the readout under the clock
+       With no headline the screen is quiet and shows the calm lines instead of the detail: quiet
+       is { parts, own, failed, weather, nothing } (quietOf) or a text. temp, the temperature now in
+       degrees Celsius, and rain, rain on the way in the quiet line's words, make the readout under the clock
        (KW.state.readout), which has none at a warning or a critical level. */
     show(t) {
       lastShow = t;
       surface.className = 'st-' + t.st + ' hs-' + S.hs + (t.hl ? '' : ' quiet');
-      // the readout first: it widens the clock's corner, and with it narrows the quiet line's box
+      // the readout first: it widens the clock's corner, and with it narrows the calm lines' boxes
       read.textContent = ST.readout({ st: t.st, headline: !!t.hl, temp: t.temp, rain: t.rain }, unit);
       read.className = read.textContent ? 'on' : '';
-      hl.textContent = t.hl; if (!t.hl) { quietSrc = t.quiet; fitQuiet(); } else sub.textContent = subOf(t);
+      // a headline takes the calm lines away, the date with them: it shows only while all is calm
+      hl.textContent = t.hl; if (!t.hl) { quietSrc = t.quiet; fitQuiet(); } else { sub.textContent = subOf(t); quietSrc = ''; lineEls.forEach(el => { el.textContent = ''; }); }
       more.style.display = t.more.n ? 'inline-block' : 'none'; more.textContent = '+' + t.more.n + ' MORE'; more.className = t.more.crit ? 'crit' : '';
       streamsEl.style.display = t.behind ? 'inline-block' : 'none'; streamsEl.textContent = ST.streamWords(t.streams || null, 0).badge; streamsEl.className = t.more.n ? 'after' : '';
       requestAnimationFrame(fit);
     },
-    /* Moves the detail line on to the stream of the moment and the quiet line to the failed source
-       of the moment, and puts the hint up or takes it down in the quiet line; called every second. */
+    /* Moves the detail line on to the stream of the moment, and the calm lines on to the failed
+       source, the date, the sun and the weather of the moment, and puts the hint up or takes it
+       down; called every second. A line is written again only when its words change, so midnight,
+       a sunset and the end of a spell each show within a second. */
     streamTick() {
       if (lastShow && lastShow.hl) { const t = subOf(lastShow); if (sub.textContent !== t) sub.textContent = t; }
-      else if (hintOn() !== hintShown || (!hintShown && failedNow() !== failedAt)) fitQuiet();
+      else if (calmNow() !== calmKey) fitQuiet();
     },
     /* A tap on the display: the hint, on a display that has never opened the settings. */
     hint() {
@@ -429,6 +456,8 @@
        while nothing sets one (KW.settings.engineInput). */
     extras: ownMs => KW.settings.engineInput(store.now(), KW.knight.basePack(), ownMs),
     quietText(q) { quietSrc = q; fitQuiet(); },
+    /* The page's date and time as the calm lines read them, the sky's clock (pageDay). */
+    pageDay: () => pageDay(),
     caption(text, ms) { cap.textContent = text; cap.classList.add('on'); clearTimeout(capTimer); if (!freeze) capTimer = setTimeout(() => cap.classList.remove('on'), ms); }
   };
 
@@ -493,12 +522,14 @@
   function showOnce(t) { const key = JSON.stringify(t); if (key !== shown) { shown = key; KW.ui.show(t); } }
   /* The engine's input while waiting: the plain idle scene, with no devices, since none is known. */
   const waitInput = () => Object.assign({ w: ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: [], tv: false, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
-  /* Shows a valid view's state; its events are played separately. */
+  /* Shows a valid view's state; its events are played separately. The night, first by the file's
+     own id, has no headline of its own: the calm lines show in its dim colours, the knight asleep
+     (KW.state.calmNight); a check that borrows it, or a badge over it, keeps the headline. */
   function showLive(v) {
     E.input = Object.assign({ w: v.w || ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: v.devices, tv: v.tv, acting: v.acting, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
     const temp = ST.tempNow(v, Date.now()), rain = KW.world ? KW.world.rainWords(v.quietParts) : '';
-    showOnce(v.w ? { st: v.w.st, hl: v.w.hl, sub: v.w.sub, quiet: '', more: v.more, id: v.w.file, streams: v.streams, behind: v.streamsBehind, temp, rain }
-      : { st: 'ok', hl: '', sub: '', quiet: quietOf(v), more: { n: 0, crit: false }, temp, rain });
+    showOnce(v.w && !ST.calmNight(v.w, v.more) ? { st: v.w.st, hl: v.w.hl, sub: v.w.sub, quiet: '', more: v.more, id: v.w.file, streams: v.streams, behind: v.streamsBehind, temp, rain }
+      : { st: v.w ? v.w.st : 'ok', hl: '', sub: '', quiet: quietOf(v), more: { n: 0, crit: false }, temp, rain });
   }
   /* The last answer for the state file, for the status page: { kind, problem, at }, judge's kind,
      the view's problem ('' for none) and when that file was written in ms, or null where it does

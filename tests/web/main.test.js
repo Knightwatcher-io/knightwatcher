@@ -262,29 +262,41 @@ test('a forced demo with the sky\'s hooks still asks the display\'s server nothi
   assert.deepEqual([rec.KW.opts.tod, rec.KW.opts.wx, rec.KW.opts.wn], ['12:00', 'rain', 'breezy']);
 });
 
-// ---- The readout under the clock, the quiet line's fit and the readings' hooks ------------------------
+// ---- The readout under the clock, the calm lines' fit and the readings' hooks -------------------------
 
-/* The page's elements the readout and the quiet line are written to: the surface, whose classes say
-   whether the quiet line shows; #read; and #quiet, which holds `room` characters before it overflows,
-   one character a pixel. */
+/* The page's elements the readout and the calm lines are written to: the surface, whose classes say
+   whether the calm lines show; #read; and #weather, #day and #quiet, each of which holds `room`
+   characters before it overflows, one character a pixel. */
 function readEls(room = 100) {
   const surface = { className: '' }, read = { textContent: '', className: '' };
   surface.classList = { contains: c => surface.className.split(' ').includes(c) };
-  const quiet = { textContent: '', clientWidth: room, get scrollWidth() { return [...this.textContent].length; } };
-  return { surface, read, quiet };
+  const box = () => ({ textContent: '', clientWidth: room, get scrollWidth() { return [...this.textContent].length; } });
+  return { surface, read, weather: box(), day: box(), quiet: box() };
 }
-/* A stand-in for KW.world's quiet line: the parts' texts joined, the last dropped while the line is
-   longer than limit, as join() drops them; and rain on the way, the first rain part's words. */
+/* A stand-in for KW.world's calm lines: each part's words (its text, or its kind in capitals with its
+   values), joined and the last dropped while the line is longer than limit, as join() drops them,
+   each call's line and limit kept in calls; the third line's first part is the failed source or
+   NOTHING IS WATCHED, alone with Server details off; and rain on the way, the first rain part's
+   words. */
+const wordOf = p => p.text || (p.k === 'date' ? [p.day, p.date, p.month].join(' ') : p.k.toUpperCase() + (p.at ? ' ' + p.at : '') + (p.until ? ' UNTIL ' + p.until : ''));
+const fitted = (t, limit) => { while (t.length > 1 && t.join(' · ').length > (limit || 52)) t.pop(); return t.join(' · '); };
 const WORLD = calls => ({
   QUIET_MAX: 52,
-  quietLine(parts, own, limit) {
-    calls.push(limit);
-    const t = (parts || []).map(p => p.text || p.k.toUpperCase());
-    while (t.length > 1 && t.join(' · ').length > (limit || 52)) t.pop();
-    return t.join(' · ');
+  weatherLine(parts, limit) { calls.push(['weather', limit]); return fitted(parts.map(wordOf), limit); },
+  dayLine(parts, limit) { calls.push(['day', limit]); return fitted(parts.map(wordOf), limit); },
+  serverLine(o, on, limit) {
+    calls.push(['server', limit]);
+    const first = o.failed || (o.nothing ? 'NOTHING IS WATCHED' : '');
+    if (!on) return first;
+    return fitted([first || 'QUIET'].concat((o.parts || []).filter(p => !['quiet', 'rain', 'snow', 'sleet', 'reading'].includes(p.k)).map(wordOf)), limit);
   },
   rainWords: parts => { const p = (parts || []).find(q => q.k === 'rain'); return p ? 'RAIN ' + p.at : ''; }
 });
+/* What the calm lines say, [weather, day, third]. */
+const lines = els => [els.weather.textContent, els.day.textContent, els.quiet.textContent];
+/* A time of the display's clock, and its date as the day line writes it, in the zone the tests run in. */
+const hm = iso => ST.clockAt(Date.parse(iso), false);
+const dateOf = ms => { const p = ST.calmParts(null, ms, false).day[0]; return [p.day, p.date, p.month].join(' '); };
 /* The docs' first example as a live file at wall, with the weather fixture's reading and the given
    conditions and quiet parts. */
 function liveState(wall, conditions, parts) {
@@ -316,7 +328,8 @@ test('a live state file\'s temperature reaches the readout: alone while all is q
   assert.deepEqual(await shown([], { display: { clock: 24, temperature: 'fahrenheit' } }), ['45°', 'on', true]);
   assert.deepEqual(await shown(cond('streaming', 'quiet')), ['7° · RAIN 18:00', 'on', false]);
   assert.deepEqual(await shown(cond('ssh_session', 'work')), ['7° · RAIN 18:00', 'on', false]);
-  assert.deepEqual(await shown(cond('night', 'sleep')), ['7° · RAIN 18:00', 'on', false]);
+  // the night alone is calm: no headline, the temperature alone
+  assert.deepEqual(await shown(cond('night', 'sleep')), ['7°', 'on', true]);
   for (const c of [cond('disk_full', 'warning'), cond('wan_down', 'critical')]) assert.deepEqual(await shown(c), ['', '', false], c[0].id);
   // a reading more than two hours from the display's clock, in a fresh file: rain on the way alone
   assert.deepEqual(await shown(cond('ssh_session', 'work'), { at: '2026-12-03T12:00:00Z' }), ['RAIN 18:00', 'on', false]);
@@ -335,12 +348,13 @@ test('a live wall names what it cannot read while all is quiet, each in turn, an
     return els.quiet.textContent;
   };
   const key = 'HTTP 401: credentials refused';
-  assert.equal(await shown({}), 'QUIET · BACKUP');
-  assert.equal(await shown({ adblock: [2, key] }), 'QUIET · BACKUP', 'two minutes is too soon');
-  assert.equal(await shown({ adblock: [9, key] }), 'QUIET · Ad blocker: key refused · BACKUP');
+  // the third line is there only for a failed source, which stands alone with Server details off
+  assert.equal(await shown({}), '');
+  assert.equal(await shown({ adblock: [2, key] }), '', 'two minutes is too soon');
+  assert.equal(await shown({ adblock: [9, key] }), 'Ad blocker: key refused');
   const two = { containers: [30, 'timed out'], adblock: [9, key] }, seen = [];
   for (const s of [0, 8, 16]) seen.push(await shown(two, [], wall + s * 1000));
-  assert.deepEqual(new Set(seen), new Set(['QUIET · Ad blocker: key refused · BACKUP', 'QUIET · Docker: service down · BACKUP']));
+  assert.deepEqual(new Set(seen), new Set(['Ad blocker: key refused', 'Docker: service down']));
   assert.notEqual(seen[0], seen[1]); assert.equal(seen[0], seen[2]);
   // and on an open page, with no new report, by the tick of every second
   const els = readEls(), state = liveState(wall, [], [{ k: 'quiet' }]);
@@ -348,7 +362,7 @@ test('a live wall names what it cannot read while all is quiet, each in turn, an
   const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, state, els, world: WORLD([]), display: { clock: 24 } }), tick = rec.intervals.find(([, ms]) => ms === 1000)[0];
   await settled();
   const first = els.quiet.textContent; rec.wall += 8000; tick(); const second = els.quiet.textContent; rec.wall += 8000; tick();
-  assert.deepEqual([first, second].sort(), ['QUIET · Ad blocker: key refused', 'QUIET · Docker: key refused']);
+  assert.deepEqual([first, second].sort(), ['Ad blocker: key refused', 'Docker: key refused']);
   assert.equal(els.quiet.textContent, first);
   // a source read again at each report, and failing each time, counts from the first
   const els2 = readEls(), live = liveState(wall, [], [{ k: 'quiet' }]), iso = ms => new Date(ms).toISOString().slice(0, 19) + 'Z';
@@ -360,35 +374,35 @@ test('a live wall names what it cannot read while all is quiet, each in turn, an
     if (min) { page.wall = wall + min * 60000; report(page.wall); const polls = page.timers.filter(([, ms]) => ms === 5000); polls[polls.length - 1][0](); await settled(); }
     said.push(els2.quiet.textContent);
   }
-  assert.deepEqual(said, ['QUIET', 'QUIET', 'QUIET · Ad blocker: key refused']);
+  assert.deepEqual(said, ['', '', 'Ad blocker: key refused']);
   assert.equal(await shown({ adblock: [9, key] }, [{ id: 'disk_full', level: 'warning', since: '2026-12-03T13:00:00Z', headline: 'DISK', detail: 'd' }]), '');
 });
 
-test('the quiet line is fitted to its box when shown, again on a resize, and again when a font finishes loading', async () => {
+test('the calm lines are fitted each to its box when shown, again on a resize, and again when a font finishes loading', async () => {
   const wall = Date.UTC(2026, 11, 3, 14, 5), els = readEls(100), calls = [], fonts = { ready: [], loading: [] };
   const docFonts = { ready: { then: f => fonts.ready.push(f) }, addEventListener: (type, f) => { if (type === 'loadingdone') fonts.loading.push(f); } };
   const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, state: liveState(wall, [], PARTS), els, world: WORLD(calls), fonts: docFonts, display: { clock: 24 } });
   await settled();
-  const line = 'QUIET · RAIN · 212W · 68% tank · BACKUP';
-  assert.equal(els.quiet.textContent, line);
+  // the fixture's reading of 14:00: light rain until 15:00, then sleet at 17:00; the sunset at 15:53
+  const full = ['NOW_LIGHT_RAIN UNTIL ' + hm('2026-12-03T15:00:00Z') + ' · SLEET ' + hm('2026-12-03T17:00:00Z'),
+    dateOf(wall) + ' · SUNSET ' + hm('2026-12-03T15:53:00Z') + ' · 212W · 68% tank', ''];
+  assert.deepEqual(lines(els), full);
   // the fit is set for a resize, for the fonts' first load and for every load after it
   assert.equal((rec.listeners.resize || []).length, 1);
   assert.deepEqual([fonts.ready.length, fonts.loading.length], [1, 1]);
   assert.ok(rec.listeners.resize[0] === fonts.ready[0] && fonts.ready[0] === fonts.loading[0], 'the same fit');
-  // a narrower box, as a resize or a wider font leaves it: whole parts dropped from the end
-  els.quiet.clientWidth = 25; calls.length = 0;
+  // narrower boxes, as a resize or a wider font leaves them: whole parts dropped from the end, each line to its own box
+  for (const k of ['weather', 'day', 'quiet']) els[k].clientWidth = 30;
+  calls.length = 0;
   rec.listeners.resize[0]();
-  assert.equal(els.quiet.textContent, 'QUIET · RAIN · 212W');
-  assert.equal(calls[0], undefined, 'the whole line first');
-  assert.deepEqual(calls.slice(1, 3), [51, 50]);
-  // the box wider again, when the font comes: the whole line back
-  els.quiet.clientWidth = 100;
+  assert.deepEqual(lines(els), [full[0].split(' · ')[0], full[1].split(' · ').slice(0, 2).join(' · '), '']);
+  const day = calls.filter(c => c[0] === 'day').map(c => c[1]);
+  assert.deepEqual(day.slice(0, 3), [undefined, 51, 50], 'the whole line first, then a character fewer each time');
+  // the boxes wider again, when the font comes: the whole lines back
+  for (const k of ['weather', 'day', 'quiet']) els[k].clientWidth = 100;
   fonts.loading[0]();
-  assert.equal(els.quiet.textContent, line);
-  els.quiet.clientWidth = 12;
-  fonts.ready[0]();
-  assert.equal(els.quiet.textContent, 'QUIET · RAIN');
-  // the source fits the line on each show, and the headline against the whole corner
+  assert.deepEqual(lines(els), full);
+  // the source fits the lines on each show, and the headline against the whole corner
   assert.match(MAIN, /hl\.textContent = t\.hl; if \(!t\.hl\) \{ quietSrc = t\.quiet; fitQuiet\(\); \}/);
   assert.match(MAIN, /row\.clientWidth - corner\.offsetWidth - row\.clientWidth \* \.04;/);
 });
@@ -407,6 +421,95 @@ test('the headline is fitted beside the clock, and in an upright window, where t
   assert.ok(at > 0);
   assert.match(css.slice(at), /\.hrow \{ display: contents; \}/);
   assert.doesNotMatch(css.slice(0, at), /\.hrow \{[^}]*display: contents/);
+});
+
+test('the night shows the calm lines in its dim colours with no headline, but for a badge, a check that borrows it and a stream over it', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5);
+  const cond = (id, level, extra) => Object.assign({ id, level, since: '2026-12-03T13:00:00Z', headline: id === 'night' ? 'NIGHT' : id.toUpperCase(), detail: 'quiet hours until 07:00' }, extra);
+  const shown = async (conditions, bad) => {
+    const { els } = wallEls(), state = liveState(wall, conditions, PARTS);
+    if (bad) state.sources.containers = { ok: false, at: '2026-12-03T13:00:00Z', error: 'timed out' };
+    const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, state, els, world: WORLD([]), display: { clock: 24 } });
+    await settled();
+    return { words: words(els), lines: lines(els), read: els.read.textContent, w: rec.KW.engine.input.w };
+  };
+  // the night alone: the calm lines, dim, the knight asleep in its scene, the temperature alone
+  const calm = await shown([cond('night', 'sleep')]);
+  assert.deepEqual(calm.words.slice(2), ['st-sleep', true]);
+  assert.equal(calm.words[0], '');
+  assert.ok(calm.lines[1].startsWith(dateOf(wall)), calm.lines.join(' | '));
+  assert.deepEqual([calm.read, calm.w.id, calm.w.st], ['7°', 'night', 'sleep']);
+  // a source that fails overnight is named
+  assert.equal((await shown([cond('night', 'sleep')], true)).lines[2], 'Docker: service down');
+  // the night put above a warning: its headline, since the badge would otherwise be hidden
+  const over = await shown([cond('night', 'sleep'), cond('disk_full', 'warning')]);
+  assert.deepEqual([over.words, over.lines], [['NIGHT', 'quiet hours until 07:00', 'st-sleep', false], ['', '', '']]);
+  // a check that borrows the night keeps its own headline
+  const lamp = await shown([cond('check:lamp', 'sleep', { as: 'night', headline: 'LAMP ON', detail: 'hall lamp at 3%' })]);
+  assert.deepEqual([lamp.words, lamp.read], [['LAMP ON', 'hall lamp at 3%', 'st-sleep', false], '7° · RAIN 18:00']);
+  // a stream at night: the stream's headline, the knight asleep with the set playing
+  const stream = await shown([cond('streaming', 'quiet'), cond('night', 'sleep')]);
+  assert.deepEqual([stream.words[0], stream.words[3], stream.w.night], ['STREAMING', false, true]);
+});
+
+test('the calm lines need a live report: no date under NO SIGNAL, and NOTHING IS WATCHED with no source or the weather alone', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5);
+  const live = async (edit, o = {}) => {
+    const { els } = wallEls(), state = liveState(wall, [], PARTS);
+    edit(state);
+    const rec = run('http://192.0.2.5:8080/' + (o.hash || ''), 'dev', { now: o.now || wall, els, respond: () => ({ ok: true, json: async () => state }), world: WORLD([]), display: Object.assign({ clock: 24 }, o.display) });
+    await settled();
+    return { els, rec, state };
+  };
+  // a stale report at load: NO SIGNAL, and no date
+  const stale = await live(() => {}, { now: wall + 600 * 1000 });
+  assert.deepEqual([words(stale.els)[0], lines(stale.els)], ['NO SIGNAL', ['', '', '']]);
+  // live, then stale: the lines go with the calm
+  const was = await live(() => {});
+  assert.notEqual(lines(was.els)[1], '');
+  was.rec.wall += 600 * 1000; was.rec.poll(); await settled();
+  assert.deepEqual([words(was.els)[0], lines(was.els)], ['NO SIGNAL', ['', '', '']]);
+  // nothing watched: no source at all, or the weather alone; one more and it goes
+  const NOTHING = 'NOTHING IS WATCHED';
+  assert.equal(lines((await live(st => { st.sources = {}; })).els)[2], NOTHING);
+  assert.equal(lines((await live(st => { st.sources = { weather: { ok: true, at: '2026-12-03T14:02:31Z', error: '' } }; })).els)[2], NOTHING);
+  assert.equal(lines((await live(st => { st.sources = { weather: { ok: true, at: '2026-12-03T14:02:31Z', error: '' }, backup: { ok: true, at: '2026-12-03T14:05:00Z', error: '' } }; })).els)[2], '');
+  assert.equal(lines((await live(st => { st.sources = {}; st.quiet_parts = [{ k: 'quiet' }]; }, { display: { server_details: true } })).els)[2], NOTHING);
+});
+
+test('Server details brings the server\'s line back under the calm two, sd= at the address\'s level', async () => {
+  const wall = Date.UTC(2026, 11, 3, 14, 5);
+  assert.deepEqual([run('http://192.0.2.5:8080/#sd=on').hooks.display.server_details, run('http://192.0.2.5:8080/#sd=off').hooks.display.server_details,
+    run('http://192.0.2.5:8080/').hooks.display.server_details, run('http://192.0.2.5:8080/#sd=1').hooks.display.server_details], [true, false, undefined, '1']);
+  const third = async (display, bad) => {
+    const els = readEls(), state = liveState(wall, [], PARTS.concat([{ k: 'up', n: '29' }]));
+    if (bad) state.sources.containers = { ok: false, at: '2026-12-03T13:00:00Z', error: 'HTTP 401: credentials refused' };
+    run('http://192.0.2.5:8080/', 'dev', { now: wall, state, els, world: WORLD([]), display });
+    await settled();
+    return lines(els)[2];
+  };
+  assert.equal(await third({ clock: 24 }), '');
+  assert.equal(await third({ clock: 24, server_details: false }), '');
+  assert.equal(await third({ clock: 24, server_details: true }), 'QUIET · BACKUP 03:12 · UP');
+  assert.equal(await third({ clock: 24, server_details: true }, true), 'Docker: key refused · BACKUP 03:12 · UP');
+  assert.equal(await third({ clock: 24 }, true), 'Docker: key refused');
+});
+
+test('the calm lines are written again within a second of a change in their words: midnight, the sun and the end of a spell', async () => {
+  const wall = new Date(2026, 11, 3, 23, 59, 58).getTime(), els = readEls(), state = liveState(wall, [], PARTS);
+  state.facts.weather.at = new Date(2026, 11, 3, 23, 45).toISOString().slice(0, 19) + 'Z';
+  state.facts.weather.rain = null; state.facts.weather.spells = [];
+  const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, state, els, world: WORLD([]), display: { clock: 24 } });
+  await settled();
+  assert.ok(lines(els)[1].startsWith(dateOf(wall)));
+  const written = [];
+  const day = els.day;
+  let text = day.textContent;
+  Object.defineProperty(day, 'textContent', { get: () => text, set: v => { written.push(v); text = v; } });
+  rec.wall += 1000; rec.second();
+  assert.deepEqual(written, [], 'the same words are not written again');
+  rec.wall += 2000; rec.second();
+  assert.ok(text.startsWith(dateOf(rec.wall)) && dateOf(rec.wall) !== dateOf(wall), text);
 });
 
 test('on the website\'s copy the review bar is hidden, and a tap does not bring it, unless the address has bar=1', () => {
@@ -452,10 +555,12 @@ test('served with no state file the page waits in amber over the idle scene, nev
   }
   assert.equal(demo.started, 0, 'the demo never starts');
   // the first good file: live at once, with no reload
+  // no date and no calm line while it waits
+  assert.deepEqual(lines(els), ['', '', '']);
   answer = { ok: true, json: async () => liveState(wall, [], PARTS) };
   rec.poll(); await settled();
   assert.deepEqual(words(els), ['', 'for the collector\'s first report', 'st-ok', true]);
-  assert.equal(els.quiet.textContent, 'QUIET · RAIN · 212W · 68% tank · BACKUP');
+  assert.deepEqual(lines(els).map(t => t.split(' · ')[0]), ['NOW_LIGHT_RAIN UNTIL ' + hm('2026-12-03T15:00:00Z'), dateOf(wall), '']);
   assert.deepEqual([rec.mounted.info().mode, rec.reloads, demo.started], ['live', 0, 0]);
 });
 
@@ -514,20 +619,21 @@ test('a fetched file the page cannot use is NO SIGNAL with its reason, and the s
   assert.deepEqual([words(els)[0], rec.mounted.info().last.problem, rec.mounted.info().view.generatedAt], ['NO SIGNAL', 'stale', wall]);
 });
 
-test('a tap shows how to reach the settings for a minute, in the quiet line or the waiting screen\'s, never over a condition, and never once opened', async () => {
+test('a tap shows how to reach the settings for a minute, over the calm lines or in the waiting screen\'s, never over a condition, and never once opened', async () => {
   const wall = Date.UTC(2026, 11, 3, 14, 5), HINT = 'HOLD ANYWHERE FOR SETTINGS';
   let opened = false, answer = { ok: true, json: async () => liveState(wall, [], PARTS) };
   const { els, tap } = wallEls();
   const rec = run('http://192.0.2.5:8080/', 'dev', { now: wall, els, respond: () => answer, world: WORLD([]), display: { clock: 24 }, opened: () => opened });
   await settled();
-  const line = 'QUIET · RAIN · 212W · 68% tank · BACKUP';
-  assert.equal(els.quiet.textContent, line);
+  const calm = lines(els);
+  assert.ok(calm[0] && calm[1].startsWith(dateOf(wall)), calm.join(' | '));
+  // the hint takes the first line, the others away for its minute
   tap();
-  assert.equal(els.quiet.textContent, HINT);
+  assert.deepEqual(lines(els), [HINT, '', '']);
   rec.perf = 59000; rec.second();
-  assert.equal(els.quiet.textContent, HINT);
+  assert.deepEqual(lines(els), [HINT, '', '']);
   rec.perf = 60001; rec.second();
-  assert.equal(els.quiet.textContent, line, 'gone after a minute');
+  assert.deepEqual(lines(els), calm, 'gone after a minute');
   // a condition's headline and detail stay as they are
   answer = { ok: true, json: async () => liveState(wall, [{ id: 'disk_full', level: 'warning', since: '2026-12-03T13:00:00Z', headline: 'VAULT FULL', detail: '/data 97%' }], PARTS) };
   rec.poll(); await settled();
@@ -537,7 +643,7 @@ test('a tap shows how to reach the settings for a minute, in the quiet line or t
   answer = { ok: true, json: async () => liveState(wall, [], PARTS) };
   rec.poll(); await settled();
   opened = true; rec.perf = 100000; tap(); rec.second();
-  assert.equal(els.quiet.textContent, line);
+  assert.deepEqual(lines(els), calm);
   // the waiting screen takes it in its second line, and gives it back after the minute
   const w = wallEls();
   const waiting = run('http://192.0.2.5:8080/', 'dev', { now: wall, els: w.els, respond: () => NOT_FOUND, world: WORLD([]), display: { clock: 24 }, opened: () => false });
@@ -554,8 +660,8 @@ test('tu= sets the temperature\'s unit, and the demo\'s tc=, rn=, rd= and rg= ar
   assert.equal(run('http://192.0.2.5:8080/').hooks.display.temperature, undefined);
   // a value it does not know goes to the settings as it is, which refuse it with a line
   assert.equal(run('http://192.0.2.5:8080/#tu=k').hooks.display.temperature, 'k');
-  const rec = run('https://knightwatcher.io/demo/?demo#demo=1&bar=0&tc=-3.6&rn=sleet:23:00&rd=212W,68%25%20tank&rg=1&tu=f');
-  assert.deepEqual(JSON.parse(JSON.stringify(rec.KW.hooks.readings)), { temp: -3.6, rain: { k: 'sleet', at: '23:00' }, texts: ['212W', '68% tank'], rg: true });
+  const rec = run('https://knightwatcher.io/demo/?demo#demo=1&bar=0&tc=-3.6&rn=sleet:23:00&rd=212W,68%25%20tank&rg=1&tu=f&wc=56');
+  assert.deepEqual(JSON.parse(JSON.stringify(rec.KW.hooks.readings)), { temp: -3.6, rain: { k: 'sleet', at: '23:00' }, spells: [{ k: 'sleet', from: '23:00', until: null }], texts: ['212W', '68% tank'], rg: true, code: 56 });
   assert.equal(rec.KW.opts.rg, '1');
   assert.equal(rec.hooks.display.temperature, 'fahrenheit');
   assert.deepEqual(rec.warned, []);
@@ -564,10 +670,10 @@ test('tu= sets the temperature\'s unit, and the demo\'s tc=, rn=, rd= and rg= ar
   assert.equal(rec.connected, 0);
   // none given: none read, and the Readings group off
   const none = run('https://knightwatcher.io/demo/?demo#demo=1');
-  assert.deepEqual(JSON.parse(JSON.stringify(none.KW.hooks.readings)), { temp: null, rain: null, texts: null, rg: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(none.KW.hooks.readings)), { temp: null, rain: null, spells: null, texts: null, rg: null, code: null });
   assert.equal(none.KW.opts.rg, '');
   const bad = run('https://knightwatcher.io/demo/?demo#tc=hot&rn=hail:18:00&rd=a,b,c&rg=yes');
-  assert.deepEqual(JSON.parse(JSON.stringify(bad.KW.hooks.readings)), { temp: null, rain: null, texts: null, rg: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(bad.KW.hooks.readings)), { temp: null, rain: null, spells: null, texts: null, rg: null, code: null });
   assert.equal(bad.warned.length, 4, bad.warned.join('\n'));
   assert.ok(['tc= "hot"', 'rn= "hail:18:00"', 'rd= "a,b,c"', 'rg= "yes"'].every((w, i) => bad.warned[i].includes(w)), bad.warned.join('\n'));
 });

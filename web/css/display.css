@@ -92,8 +92,11 @@ body.nobar { cursor: none; }
 #hl { display: inline-block; font-size: calc(var(--hs) * 1cqh); line-height: 0.82; }
 #surface.quiet #hl { display: none; }
 #sub { font-size: 6.4cqh; line-height: 1; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.6cqh; }
-#quiet { display: none; font-size: 5.6cqh; line-height: 1; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#surface.quiet #quiet { display: block; }
+/* The calm screen's lines while nothing is wrong: the weather, the day and the third line
+   (#quiet), each its own box, with an empty one taking no room. */
+.calm { display: none; font-size: 5.6cqh; line-height: 1; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#surface.quiet .calm:not(:empty) { display: block; }
+#surface.quiet .calm:not(:empty) ~ .calm:not(:empty) { margin-top: 0.6cqh; }
 #surface.quiet #sub { display: none; }
 #more { font-size: 7cqh; line-height: 0.82; color: #000; background: var(--kw-warn, #ffb000); padding: 0.5cqh 1cqw 0; display: none; text-shadow: none; margin-top: 1.2cqh; }
 #more.crit { background: var(--kw-crit, #ff4a3d); }
@@ -112,7 +115,7 @@ body.nobar { cursor: none; }
 #cap { position: absolute; left: 2.6cqw; bottom: 2.6cqh; font-size: 7cqh; line-height: 1; color: var(--fg); background: var(--kw-caption, rgba(0,0,0,.66)); padding: 0.8cqh 1.4cqw 0.4cqh; opacity: 0; transition: opacity .5s; white-space: nowrap; }
 #cap.on { opacity: 1; }
 /* An upright window, where the headline and the clock do not fit side by side: the headline or the
-   quiet line, the detail, the badges and then the clock with its readout, one below the other from
+   calm lines, the detail, the badges and then the clock with its readout, one below the other from
    the left, sized by the width. main.js's fit() gives the headline the whole width there. */
 @container (orientation: portrait) {
   .ov { display: flex; flex-direction: column; align-items: flex-start; gap: 1.6cqw; padding: 4cqw; --ol: 0.5cqw; }
@@ -120,7 +123,8 @@ body.nobar { cursor: none; }
   .htxt { flex: none; width: 100%; }
   #hl { font-size: calc(var(--hs) * 1cqw); }
   #sub { order: 1; width: 100%; margin: 0; font-size: 6.4cqw; white-space: normal; }
-  #quiet { font-size: 6.4cqw; }
+  .calm { font-size: 6.4cqw; }
+  #surface.quiet .calm:not(:empty) ~ .calm:not(:empty) { margin-top: 0.6cqw; }
   #more { order: 1; margin: 0; font-size: 7cqw; padding: 0.6cqw 1.6cqw 0; }
   #streams { order: 1; margin: 0; font-size: calc(var(--hs) * 0.4cqw); padding: 0.6cqw 1.4cqw 0; border-width: 0.4cqw; }
   #streams.after { margin-left: 0; }

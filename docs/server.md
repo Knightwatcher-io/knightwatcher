@@ -325,7 +325,7 @@ set in `config.toml` alone, and every change made on the page is still checked w
 checks of `[[sources.json]]` ([configuration.md](./configuration.md#generic-checks)) are listed
 the same way: each with its name and source (`json:<name>`), its path, test and address, whether
 it is reading or failing, the condition it acts as, its words and its pace, and its header's
-variable when it has a header. An entry with `show` also says what it shows in the quiet line; a
+variable when it has a header. An entry with `show` also says what it shows on the wall's day line; a
 reading alone gives its path and address and what it shows, with no test, condition or words; a
 priority set on the page that leaves out a condition a check borrows is refused, as `config.toml`
 would be.

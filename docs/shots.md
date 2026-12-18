@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 525 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 542 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -98,28 +98,29 @@ the court with monarch C in the brown skin (`ms=brown`). Against a reference fro
 settings these eleven are missing and the rest compare as usual.
 
 The twenty-one `read-` shots, between `clock-12` and `mon-skin`, show the readings: the temperature
-under the clock and rain on the way, from the demo's hooks (`tc=` the temperature in degrees
-Celsius, `rn=` rain on the way, `rd=` the household's readings, `tu=` the unit, `fl=` the
-sources that have failed). They are taken at
-640 by 400 unless they name a size.
+under the clock, the calm screen's lines and rain on the way beside a headline, from the demo's
+hooks (`tc=` the temperature in degrees Celsius, `rn=` rain on the way, `rd=` the household's
+readings, `tu=` the unit, `fl=` the sources that have failed). They are taken at 640 by 400 unless
+they name a size. With no sky the demo's readings are a clear night on 3 December, and an `rn=`
+with no end is the next such hour, after midnight, so the weather line says `CLEAR` alone.
 
 | Shot | Shows |
 |---|---|
-| `read-quiet` | the camp, all quiet: `ALL QUIET · RAIN 18:00 · 212W · 68% tank` and `7°` under the clock |
-| `read-quiet-f` | the battlement in Fahrenheit (`tu=f`, `tc=-3.6`): `26°`, no rain and no readings |
-| `read-quiet-12` | the 12-hour clock, with one reading, so the backup and the containers follow it: `ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up` |
-| `read-failed` | the battlement at 960 by 600, a key refused: `ALL QUIET · Sonarr: key refused · backup 03:12` |
-| `read-failed-turn` | the camp, the second of two failed sources, whose turn it is at 10.3 seconds, beside rain on the way: `ALL QUIET · Stream server: service down`, with the parts that fit after it |
-| `read-snow-day` | the yard at noon in snow: `-2°`, `SNOW 16:00` in the line |
-| `read-sleet-night` | the battlement at night in sleet: `1°`, `SLEET 23:00` in the line |
+| `read-quiet` | the camp, all quiet: `CLEAR`, `THU 3 DEC · 212W · 68% tank` and `7°` under the clock |
+| `read-quiet-f` | the battlement in Fahrenheit (`tu=f`, `tc=-3.6`): `26°`, `CLEAR` and the date |
+| `read-quiet-12` | the 12-hour clock, with one reading: `CLEAR` and `THU 3 DEC · 212W` |
+| `read-failed` | the battlement at 960 by 600, a key refused: `Sonarr: key refused` on the third line |
+| `read-failed-turn` | the camp, the second of two failed sources, whose turn it is at 10.3 seconds: `Stream server: service down` on the third line |
+| `read-snow-day` | the yard at noon in snow: `-2°`, `SNOW · SNOW 16:00` and `THU 3 DEC · SUNSET 15:53 · 212W` |
+| `read-sleet-night` | the battlement at night in sleet: `1°`, `FREEZING RAIN · SLEET 23:00` and the next sunrise with the reading |
 | `read-work-s`, `read-work-m`, `read-work-l-12` | at work under each size of headline, the large one with the 12-hour clock: `7° · RAIN 18:00` |
 | `read-stream`, `read-day-stream` | streaming, a quiet-level condition, by night (`8° · SNOW 16:00`) and by day (`9° · RAIN 18:00`) |
-| `read-sleep` | asleep, dimmed: `-2° · SLEET 23:00` |
+| `read-sleep` | the night, dimmed, with no headline: `CLEAR · SLEET 23:00`, the date and `-2°` alone under the clock |
 | `read-rain-alone` | no temperature: `RAIN 18:00` alone |
 | `read-warn`, `read-crit` | a warning and a critical condition: no readout |
-| `read-long-tablet`, `read-long-small`, `read-long-43` | a line too long for its box, with a second reading of `21.53°C loft`, at the tablet's 1480 by 924, at 640 by 400 and at 640 by 480, where the box holds fewest and the second reading is dropped |
+| `read-long-tablet`, `read-long-small`, `read-long-43` | a day line with a second reading of `21.53°C loft`, at the tablet's 1480 by 924, at 640 by 400 and at 640 by 480, where the box holds fewest |
 | `read-tablet` | the corner at work at the tablet's size |
-| `read-bar` | the review bar's Readings group on (`rg=1`), at 960 by 600, in the yard at noon in snow |
+| `read-bar` | the review bar's Readings group on (`rg=1`), at 960 by 600, in the yard at noon in snow: the invented spell under way, `SNOW UNTIL 14:00` |
 
 `tools/shots.sh take DIR 'read-*'` takes these alone. Against a reference from before the
 readings they are missing, and every shot whose quiet line shows differs in it, the backup now
@@ -127,6 +128,36 @@ before the containers (`backup 03:12 · 29 up`), the settings shots too, where t
 faintly behind the screen. At 4:3 (`ref-43-` and `orbit-deck-43`) the line, now fitted to its box,
 drops the adverts' part where the box cut it with an ellipsis. `settings-display` also differs in
 the Display page's Temperature row, and the rest compare as usual.
+
+The seventeen `calm-` shots, after `read-bar`, show the calm screen
+([display.md](./display.md#the-calm-screen)), each case of its examples at 960 by 600 on 3 December
+at the sky's clock of `tod=`, the lines and the readings from the demo's hooks (`rn=` with ends,
+`wc=` a weather code, `sd=` Server details):
+
+| Shot | Shows |
+|---|---|
+| `calm-full` | rain now and later, a wind and two readings: `LIGHT RAIN UNTIL 16:00 · RAIN 21:00 · WINDY` and `THU 3 DEC · SUNSET 15:53 · 212W · 68% tank` |
+| `calm-full-1400`, `calm-full-43`, `calm-full-upright`, `calm-full-phone` | the same at 1400 by 600, at 1024 by 768, where `WINDY` gives way, upright at 800 by 1280, and on a phone at 390 by 844, the lines over the clock, the day line without its second reading |
+| `calm-full-12` | the same on the 12-hour clock: `LIGHT RAIN UNTIL 4:00 PM · RAIN 9:00 PM · WINDY` |
+| `calm-dry-rain` | dry with rain on the way: `CLOUDY · RAIN 18:00` |
+| `calm-sunny` | dry all day: `SUNNY` |
+| `calm-no-weather` | no weather: `THU 3 DEC` alone |
+| `calm-failing` | the weather service failing: the last reading's lines, `Weather: service down` third |
+| `calm-failed-long` | failed for more than two hours: the date and the sunset, `Weather: service down`, no word and no temperature (a code with no word, `wc=42`, stands in for the stale reading) |
+| `calm-key` | a key refused: `Sonarr: key refused` third |
+| `calm-server` | Server details on: `ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain` third |
+| `calm-longest`, `calm-longest-12` | the longest weather line, `FREEZING DRIZZLE UNTIL 16:00 · SLEET 21:00 · WINDY`, and on the 12-hour clock without `WINDY`, which gives way |
+| `calm-readings-long` | a reading of 20 characters, `12345.6 kWh exported`, beside which the second gives way |
+| `calm-night` | the night at 02:10, dimmed, with no headline: `CLEAR` and `THU 3 DEC · SUNRISE 07:47`, the knight asleep |
+
+`tools/shots.sh take DIR 'calm-*'` takes these alone. Against a reference from before the calm
+screen they are missing, and every shot whose quiet line showed differs in its lines, the settings
+shots too, where the lines show faintly behind the screen. Taken from copies of both pages whose
+`display.css` hides `#weather`, `#day` and `#quiet`, 513 of the 525 match byte for byte: the nine
+of the night alone differ, which lost its headline (`on-night`, `bd-b-on-night`, `bd-c-on-night`,
+`free-night-long`, `cat-ginger-night`, `cat-night-pounce`, `sky-asleep-dawn`,
+`sky-asleep-night-rain` and `read-sleep`), and so do `settings-display`, with its Server details
+row, and `settings-status` and `settings-status-world`, with the Status page's Server entry.
 
 The eleven shots after them show the monarch's colours and the scenes chosen per condition.
 `settings-monarch-colours` is the monarch's page at the tablet's size, where the Hair colour and
@@ -618,32 +649,32 @@ of the house in `settings`, which draws it whatever the devices.
 
 | Picture | Shows | Address | Devices |
 |---|---|---|---|
-| `ev-fly` | the knight swatting the flies of a blocked advert on the battlement | `t=470&is=battlement&f=6&sw=1` | the demo's own: NAS, Cam |
-| `ev-goblin` | the goblin, the pot-thief, bonked on the battlement at the greatsword's hit | `t=1657&is=battlement&e=goblin` | two cameras and a VM |
-| `ev-crate` | the crate on its parachute at the camp, with the demo's invented title in the caption | `t=1700&is=camp&e=crate` | a camera, a NAS and a VM |
-| `ev-pie` | `PI SILENT`: the knight puzzled over the empty pie dish in the house, with the lectern by the hearth and six trophies round the sword | `t=2300&on=pi` | the demo's own, with the Pi in the pie's place |
-| `ev-strain` | `NAS UNDER STRAIN`: the knight training hard in the yard, red and sweating | `t=2470&on=cpumem` | two NAS and a camera |
-| `ev-sick` | a container unhealthy: the knight in bed with a thermometer, and the ghost drifting over the stool | `t=2300&on=sick` | a camera and a VM |
-| `ev-disk` | a full disk: the heavy crate carried in the cellar, with two rats among the stores | `t=2300&on=disk` | a NAS, a router and a camera |
-| `ev-ssh` | a shell open: the knight at court with the monarch | `t=3450&on=ssh` | three cameras and a VM |
-| `ev-update` | updates running: the hammer on the blade in the smithy, with the sparks | `t=2804&on=update` | a NAS, a VM and a router |
-| `ev-device` | `NAS DOWN`: the crystal toppled at the camp, the question mark over it | `t=2300&is=camp&on=device` | a camera, the NAS down, a VM and a router |
-| `ev-stream` | streaming: the television at the camp, the knight beside it on its patrol, the line naming the second of the demo's invented streams | `t=10300&is=camp&on=plex&pt=3000` | a camera, a VM and a router |
-| `ev-wan` | `WAN DOWN`: the bell rope cut on the battlement, the knight puzzled and the crow tugging at the rope | `t=2300&on=wan` | two NAS, a VM and a camera |
+| `ev-fly` | the knight swatting the flies of a blocked advert on the battlement | `t=470&is=battlement&f=6&sw=1&rg=1` | the demo's own: NAS, Cam |
+| `ev-goblin` | the goblin, the pot-thief, bonked on the battlement at the greatsword's hit | `t=1657&is=battlement&e=goblin&rg=1` | two cameras and a VM |
+| `ev-crate` | the crate on its parachute at the camp, with the demo's invented title in the caption | `t=1700&is=camp&e=crate&rg=1` | a camera, a NAS and a VM |
+| `ev-pie` | `PI SILENT`: the knight puzzled over the empty pie dish in the house, with the lectern by the hearth and six trophies round the sword | `t=2300&on=pi&rg=1` | the demo's own, with the Pi in the pie's place |
+| `ev-strain` | `NAS UNDER STRAIN`: the knight training hard in the yard, red and sweating | `t=2470&on=cpumem&rg=1` | two NAS and a camera |
+| `ev-sick` | a container unhealthy: the knight in bed with a thermometer, and the ghost drifting over the stool | `t=2300&on=sick&rg=1` | a camera and a VM |
+| `ev-disk` | a full disk: the heavy crate carried in the cellar, with two rats among the stores | `t=2300&on=disk&rg=1` | a NAS, a router and a camera |
+| `ev-ssh` | a shell open: the knight at court with the monarch | `t=3450&on=ssh&rg=1` | three cameras and a VM |
+| `ev-update` | updates running: the hammer on the blade in the smithy, with the sparks | `t=2804&on=update&rg=1` | a NAS, a VM and a router |
+| `ev-device` | `NAS DOWN`: the crystal toppled at the camp, the question mark over it | `t=2300&is=camp&on=device&rg=1` | a camera, the NAS down, a VM and a router |
+| `ev-stream` | streaming: the television at the camp, the knight beside it on its patrol, the line naming the second of the demo's invented streams | `t=10300&is=camp&on=plex&pt=3000&rg=1` | a camera, a VM and a router |
+| `ev-wan` | `WAN DOWN`: the bell rope cut on the battlement, the knight puzzled and the crow tugging at the rope | `t=2300&on=wan&rg=1` | two NAS, a VM and a camera |
 | `wx-camp-dusk` | the camp at dusk in clear weather with a breeze, the fire lit | `t=2300&is=camp&tod=2026-12-03T15:53&wx=clear&wn=breezy` | a camera and a VM |
 | `wx-battlement-rain` | rain at noon on the battlement, with a breeze and puddles on the stones | `t=2300&is=battlement&tod=2026-12-03T12:00&wx=rain&wn=breezy` | a NAS and a camera |
 | `wx-yard-snow` | snow falling at noon in the yard, settled on the wall, the bales and the ground | `t=2300&is=yard&tod=2026-12-03T12:00&wx=snow&wn=calm` | a NAS and a router |
 | `wx-battlement-storm` | a thunderstorm at night on the battlement in a strong wind, at the first flicker of the first strike with the flash on | `t=1620&is=battlement&tod=2026-12-03T22:00&wx=thunder&wn=strong&lt=on` | a VM and a camera |
-| `look-a` | Classic, helmet off: deep skin, black curls, a sable tabard and a gold plume on the battlement | `t=2300&is=battlement&h=off&sk=deep&hc=black&hy=curls&tb=sable&pm=gold` | a camera and a NAS |
-| `look-b` | Broad with the mace and the round shield in the yard, helmet off: tan skin, a dark buzzcut and a wine tabard | `t=2300&is=yard&h=off&bd=b&arm=mace_and_shield&sh=round&sk=tan&hc=dark&hy=buzz&tb=wine` | a camera and a router |
-| `look-c` | Slim with the crossbow at the camp: the kettle hat with a gold feather, a cloak and a forest tabard | `t=2300&is=camp&bd=c&arm=crossbow&hm=kettle&ps=feather&bk=cloak&tb=forest&pm=gold` | a VM and a camera |
-| `look-mon` | the knight at court before the queen | `t=3450&on=ssh&mon=b` | a NAS and a camera |
+| `look-a` | Classic, helmet off: deep skin, black curls, a sable tabard and a gold plume on the battlement | `t=2300&is=battlement&h=off&sk=deep&hc=black&hy=curls&tb=sable&pm=gold&rg=1` | a camera and a NAS |
+| `look-b` | Broad with the mace and the round shield in the yard, helmet off: tan skin, a dark buzzcut and a wine tabard | `t=2300&is=yard&h=off&bd=b&arm=mace_and_shield&sh=round&sk=tan&hc=dark&hy=buzz&tb=wine&rg=1` | a camera and a router |
+| `look-c` | Slim with the crossbow at the camp: the kettle hat with a gold feather, a cloak and a forest tabard | `t=2300&is=camp&bd=c&arm=crossbow&hm=kettle&ps=feather&bk=cloak&tb=forest&pm=gold&rg=1` | a VM and a camera |
+| `look-mon` | the knight at court before the queen | `t=3450&on=ssh&mon=b&rg=1` | a NAS and a camera |
 | `settings` | the settings screen open on the knight's page over the battlement, at 1280 by 800, with the house at rest in its preview | `t=2300&is=battlement&set=knight` | the demo's own |
 | `decorate` | the Decorate page open on the camp, at 1280 by 800: the horn hung on the left-hand tree, the other place marked empty, and five items in the stores, the horseshoe and the pewter tankard first, under the Realm entry's four tabs | `t=2300&is=camp&set=decorate&ds=camp` | the demo's own |
-| `decor-yard` | the yard with two decorations of the starter set placed by the address: the banner over the weapon rack and the wall hanging right of the dummy | `t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging` | a camera and a router |
-| `midwinter-house` | the house at night with Midwinter's set: the garland on the mantel, the Yule log in the hearth and the candles on the sill | `t=2300&is=house&sn=midwinter` | a camera and a router |
-| `halloween-house` | the house at night with Halloween's set: the string of bats on the mantel and the carved pumpkin on the sill | `t=2300&is=house&sn=halloween` | a NAS and a VM |
-| `readings` | the camp at night with the temperature, `7°`, under the clock and `RAIN 18:00` in the quiet line | `t=2300&is=camp&tc=7&rn=rain:18:00` | a camera and a VM |
+| `decor-yard` | the yard with two decorations of the starter set placed by the address: the banner over the weapon rack and the wall hanging right of the dummy | `t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging&rg=1` | a camera and a router |
+| `midwinter-house` | the house at night with Midwinter's set: the garland on the mantel, the Yule log in the hearth and the candles on the sill | `t=2300&is=house&sn=midwinter&rg=1` | a camera and a router |
+| `halloween-house` | the house at night with Halloween's set: the string of bats on the mantel and the carved pumpkin on the sill | `t=2300&is=house&sn=halloween&rg=1` | a NAS and a VM |
+| `readings` | the camp at noon in the rain with a breeze: `7°` under the clock, `LIGHT RAIN UNTIL 14:00 · RAIN 18:00` and `THU 3 DEC · SUNSET 15:53 · 212W · 68% tank` | `t=2300&is=camp&tod=2026-12-03T12:00&wx=rain&wn=breezy&tc=7&rn=rain:11:00-14:00,rain:18:00-20:00&rd=212W,68%25%20tank` | a camera and a VM |
 | `realm-camp` | the camp at noon in clear weather, the tally on the right-hand tree with the demo's purse, 412 crowns and `+14/h` | `t=2300&is=camp&tod=2026-12-03T12:00&wx=clear&wn=calm` | a camera, a NAS and a VM |
 | `realm-shop` | the Realm entry's Shop tab over the camp, at 1280 by 800: the purse, 412 crowns, renown 31, and the wish list headed by the pennant, which the knight is saving for | `t=2300&is=camp&set=shop` | the demo's own |
 | `realm-economy` | the Realm entry's Economy tab, at 1280 by 800: today's crowns, the speed, the switch for the knight's shopping and the advanced rates folded | `t=2300&is=camp&set=economy` | the demo's own |
@@ -652,8 +683,11 @@ Every address also has `bar=0`, and the devices are given by `dv=` (`camera`, `m
 `vm`, `box` for a router; [The address](./display.md#the-address)). `ev-stream` shows the second
 of the demo's streams, which the line takes by the frozen time (`t=10300`), and no picture shows
 the first. The four `wx-` pictures set the sky with `tod=`, `wx=` and `wn=` on 3 December 2026,
-the demo's sun day, as the `sky-` shots do; the rest name no sky, so they show the night of a wall
-without the weather. So the clock agrees with the sky: 15:53 in `wx-camp-dusk`, 12:00 in the
+the demo's sun day, as the `sky-` shots do, and so does `readings`; the rest name no sky, so they
+show the night of a wall without the weather, and those but the settings pictures have the Readings
+group on (`rg=1`), so their calm lines sell the weather and not a bare date: `CLEAR · RAIN 23:00`,
+the invented rain, and the date with two readings, and beside a headline at work the temperature
+and the rain. So the clock agrees with the sky: 15:53 in `wx-camp-dusk`, 12:00 in the
 noon ones, 22:00 in `wx-battlement-storm` and 22:46 in every picture with no `tod=`.
 
 ## Against an older reference

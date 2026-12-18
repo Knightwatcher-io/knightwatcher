@@ -55,6 +55,7 @@
       headline: { values: ['small', 'medium', 'large'], page: 'medium' },
       clock: { values: [24, 12], page: 24 },
       temperature: { values: ['celsius', 'fahrenheit'], page: 'celsius' },
+      server_details: { values: [true, false], page: false },
       helmet_indoors: { values: [true, false], page: false },
       lightning: { values: [true, false], page: true },
       seasons: { values: [true, false], page: true },
@@ -831,6 +832,20 @@
     return [['quiet', 'Not known: the state file does not say.']];
   }
 
+  /* The status page's entry for the server's figures, which the wall shows only with Server
+     details on, from the last valid state file as KW.state.map reads it (view, or null before one),
+     the page's mode, the display's clock (24 or 12) and the time nowMs: lines of [class, text], the
+     last backup in the display's local time, with its date when that is not today's, the
+     containers running and the adverts blocked today, each while the collector has the reading. */
+  function serverLines(view, mode, hours, nowMs) {
+    if (!view) return [['quiet', mode === 'demo' ? 'Not known. The display is showing the demo.' : 'Not known yet.']];
+    const s = isObj(view.server) ? view.server : {}, out = [], n = v => v.toLocaleString('en-GB');
+    if (typeof s.backup === 'number') out.push(['', 'Last backup ' + whenWords(s.backup, hours, nowMs) + '.']);
+    if (typeof s.running === 'number') out.push(['', n(s.running) + (s.running === 1 ? ' container' : ' containers') + ' running.']);
+    if (typeof s.blocked === 'number') out.push(['', n(s.blocked) + (s.blocked === 1 ? ' advert' : ' adverts') + ' blocked today.']);
+    return out.length ? out : [['quiet', 'Nothing to show yet.']];
+  }
+
   /* The last line of the status page: where the docs say what to do when something is off. */
   const HELP_LINE = 'When something is off: knightwatcher.io/docs/install/#when-something-is-off';
 
@@ -1366,10 +1381,12 @@
   }
 
   /* The Display page's defaults in words, for its reset button: a medium headline, a 24-hour
-     clock, the helmet off indoors, the lightning flash on, the seasons on and the temperature in Celsius. */
+     clock, the helmet off indoors, the lightning flash on, the seasons on, the temperature in
+     Celsius and the server details off. */
   function displayWords(d) {
     return (d.headline === 'medium' ? 'a medium' : 'a ' + d.headline) + ' headline, a ' + d.clock + '-hour clock, the helmet ' + (d.helmet_indoors ? 'on' : 'off')
-      + ' indoors, the lightning flash ' + (d.lightning ? 'on' : 'off') + ', the seasons ' + (d.seasons ? 'on' : 'off') + ' and the temperature in ' + (d.temperature === 'fahrenheit' ? 'Fahrenheit' : 'Celsius');
+      + ' indoors, the lightning flash ' + (d.lightning ? 'on' : 'off') + ', the seasons ' + (d.seasons ? 'on' : 'off') + ', the temperature in ' + (d.temperature === 'fahrenheit' ? 'Fahrenheit' : 'Celsius')
+      + ' and the server details ' + (d.server_details ? 'on' : 'off');
   }
 
   /* What the page has loaded (see worldOf): each loaded scene's can and hosts, and each condition's own scene
@@ -1385,7 +1402,7 @@
   }
 
   const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, LOOK_PAGES, DISPLAY_PAGES, SEASON_IDS, SECTIONS, LEVEL_SECTIONS, KEEP, WISHES, DATES, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
-    isLong, isPart, itemId, itemChoices, itemsOf, buildsOf, buildName, buildChoices, lookOf, builtIn, worldOf, worldParts, offered, clean, resolve, knightLook, greyed, engineInput, clock, usageLines, activeLines, fileLines, HELP_LINE, OPENED_KEY, wasOpened, markOpened,
+    isLong, isPart, itemId, itemChoices, itemsOf, buildsOf, buildName, buildChoices, lookOf, builtIn, worldOf, worldParts, offered, clean, resolve, knightLook, greyed, engineInput, clock, usageLines, serverLines, activeLines, fileLines, HELP_LINE, OPENED_KEY, wasOpened, markOpened,
     WEATHER_WORDS, WIND_WORDS, RAIN_WORDS, WEATHER_CREDIT, weatherOn, creditOn, weatherLines, displayWords,
     load, save, sharedOf, create, connect, pageWorld };
   KW.settings = api;
@@ -1470,7 +1487,7 @@
   function partLabel(sec, k, labels) {
     if (sec === 'quiet') return k === 'scenes' ? 'Quiet scenes' : 'Each shows for';
     if (sec === 'scenes') return CONDITION_NAMES[k] || k;
-    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', temperature: 'Temperature', helmet_indoors: 'Helmet indoors', lightning: 'Lightning flash', seasons: 'Seasons' }[k] || (k.indexOf('season_') === 0 ? seasonLabel(k.slice(7)) : k);
+    if (sec === 'display') return { headline: 'Headline size', clock: 'Clock', temperature: 'Temperature', server_details: 'Server details', helmet_indoors: 'Helmet indoors', lightning: 'Lightning flash', seasons: 'Seasons' }[k] || (k.indexOf('season_') === 0 ? seasonLabel(k.slice(7)) : k);
     const sub = k.indexOf('.') > 0 ? k.split('.') : null;
     if (sub) return partLabel(sec, sub[0], labels) + ', ' + (sub[0] === 'devices' ? (DEVICE_KINDS.find(d => d[0] === sub[1]) || [0, sub[1]])[1] : sub[1]);
     const patron = labelOf(labels, 'patron', 'The monarch').replace(/^The (.)/, (m, c) => c.toUpperCase());
@@ -3905,6 +3922,9 @@
           v.clock, choose('display', 'clock'), hookNote(r, 'display', 'clock')));
         list.appendChild(row('temperature', 'Temperature', [{ id: 'celsius', chip: '7\u00b0C', name: 'Celsius', kind: 'text' }, { id: 'fahrenheit', chip: '45\u00b0F', name: 'Fahrenheit', kind: 'text' }],
           v.temperature, choose('display', 'temperature'), hookNote(r, 'display', 'temperature')));
+        list.appendChild(row('server_details', 'Server details', [{ id: false, chip: 'Off', name: 'The time and the weather alone', kind: 'text' },
+          { id: true, chip: 'On', name: 'Also the last backup, the containers and the blocked adverts', kind: 'text' }],
+          v.server_details, choose('display', 'server_details'), hookNote(r, 'display', 'server_details')));
         list.appendChild(row('helmet_indoors', 'Helmet indoors', [{ id: false, chip: 'Off', name: 'In the house and smithy', kind: 'text' }, { id: true, chip: 'On', name: 'Kept on everywhere', kind: 'text' }],
           v.helmet_indoors, choose('display', 'helmet_indoors'), hookNote(r, 'display', 'helmet_indoors')));
         list.appendChild(row('lightning', 'Lightning flash', [{ id: true, chip: 'On', name: 'The sky flashes in a storm', kind: 'text' }, { id: false, chip: 'Off', name: 'The storm without the flash', kind: 'text' }],
@@ -3994,6 +4014,7 @@
             ul.appendChild(li);
           }
         });
+        stat('Server', dd => { for (const [cls, text] of serverLines(view, info.mode, store.now().values.display.clock, Date.now())) line(dd, cls, text); });
         stat('Weather', dd => {
           const now = Date.now(), sky = view && KW.state ? KW.state.skyOf(view, now) : null;
           const shown = store.now().values.display;

@@ -30,7 +30,7 @@
     <summary>Notes for the reviewer</summary>
     <div class="notes">
       <p><b>Everything shown here is invented.</b> This is the demo, which runs when the page is opened from disk or with ?demo in its address. No figure, name or log line comes from a real machine.</p>
-      <p><b>The scene is the whole screen.</b> The log and the bars are gone. A headline and one line of reason lie over the top only while something needs saying. When all is quiet the screen keeps the clock, the temperature under it and one small line.</p>
+      <p><b>The scene is the whole screen.</b> The log and the bars are gone. A headline and one line of reason lie over the top only while something needs saying. When all is quiet the screen keeps the clock, the temperature under it, and two small lines: the weather, and the day with the next sunrise or sunset. A third comes only for a source the wall cannot read.</p>
       <p><b>Active now takes several at once.</b> The highest wins the scene, the knight's state and the headline, and a badge counts the warnings it outranks. The order: under attack, WAN down, unhealthy container, disk, backup, Pi silent, a device down, CPU, swap, then an SSH session, an update, a Plex stream, night, and last the quiet scenes.</p>
       <p><b>Scenes.</b> Quiet: the battlement, the camp in the woods, the house and the training yard take turns, and in each the knight strolls between a few spots and stands a while at each. Pinned: the royal court for an SSH session, the smithy for an update, the cellar for a full disk, the yard for a hot CPU, the battlement for an attack or a lost WAN, and home for the rest. A device down keeps the scene of the moment, and the knight looks towards its place. The raspberry pie is the Raspberry Pi. Other devices are drawn as the devices they are, cameras high and the rest on the ground, each with a lamp that fades green while its machine is up and blinks red when it is down.</p>
       <p><b>Movement is kept small.</b> Fires flicker, the pie steams and the knight moves on every 12 to 22 seconds. The whole picture and the words also drift a few pixels over minutes, against burn-in.</p>
@@ -46,7 +46,7 @@
   <canvas id="cv"></canvas>
   <div class="scrim"></div>
   <div class="ov" id="ov">
-    <div class="hrow"><div class="htxt"><span id="hl"></span><div id="quiet"></div></div><div id="corner"><span id="clock">21:42</span><div id="read"></div></div></div>
+    <div class="hrow"><div class="htxt"><span id="hl"></span><div class="calm" id="weather"></div><div class="calm" id="day"></div><div class="calm" id="quiet"></div></div><div id="corner"><span id="clock">21:42</span><div id="read"></div></div></div>
     <div id="sub"></div><span id="more"></span><span id="streams"></span>
     <div id="cap"></div>
   </div>

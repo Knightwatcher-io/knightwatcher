@@ -435,7 +435,10 @@ section of `facts` and `sources` the quiet line comes from is shown:
     `Robin · The Gull Ledger S02E04 · 1 of 3`, with no `1 of 1` when one stream plays; without
     sessions it is the count, `3 streams`. A page from before the sessions shows it as it is, and
     a newer page takes each stream in turn from the sessions ([display.md](./display.md#modes)).
-- **`quiet_line`** is shown when `conditions` is empty. At most 52 characters. Its parts come in
+- **`quiet_line`** is the line a page from before the calm screen shows when `conditions` is
+  empty; today's page shows it whole only for a file with no `quiet_parts`, as the calm screen's
+  third line with Server details on ([display.md](./display.md#the-calm-screen)), and somebody's own
+  dashboard may read it. At most 52 characters. Its parts come in
   the order of `quiet_parts` below, which is also the order they are kept in when room runs out:
   the last part is the first dropped, and `ALL QUIET` is never dropped. The collector shortens the
   blocked count to fit (`11.3k ads blocked`, then `11.3k blocked`) before it drops it. Rain on the
@@ -465,8 +468,10 @@ section of `facts` and `sources` the quiet line comes from is shown:
   `quiet_line` had room for it, so fitting the line is the page's job. Every value is a string,
   formatted by the collector exactly as `quiet_line` has it: the page chooses the words and joins
   them, and does not format a number or a time. The collector writes the list in every file,
-  whether or not `conditions` is empty. A page with no words for a part, or a file with no
-  `quiet_parts`, shows `quiet_line`.
+  whether or not `conditions` is empty. Today's page takes the readings for the calm screen's day
+  line from it, and the backup, the containers and the adverts for its third line with Server
+  details on. A page with no words for a part, or a file with no `quiet_parts`, shows
+  `quiet_line`.
 - **`events`** are things that happened, for the page to act out once. `seq` only ever rises, and
   the page remembers the highest it has played. The collector keeps the last 20. `type` is one of
   `ad_blocked`, `ip_banned`, `import`, `backup_done`. `text` is a caption of at most 44
@@ -562,7 +567,7 @@ section of `facts` and `sources` the quiet line comes from is shown:
   | `at` | the time the reading describes, as a UTC timestamp: Open-Meteo's `current.time`, the start of its 15-minute interval. This collector always gives it; the contract also allows `null`, for a section with no reading of the weather, and the page treats that as a stale reading |
   | `now` | the weather now: `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` or `thunder`, mapped from `code`. `null` with `at`, and for a code the collector does not know |
   | `wind` | the wind's strength: `calm` (0 to 11 km/h), `breezy` (12 to 38) or `strong` (39 and above), mapped from `wind_kmh`. `null` with `at` |
-  | `code` | the WMO weather code Open-Meteo gave, a whole number from 0 to 99, for the status page; the page never draws from it. `null` with `at` |
+  | `code` | the WMO weather code Open-Meteo gave, a whole number from 0 to 99, for the status page and the calm screen's word for the weather now, which is finer than `now` (`LIGHT RAIN`, `FREEZING RAIN`); the sky never draws from it. `null` with `at` |
   | `wind_kmh` | the wind at 10 metres, rounded to a whole km/h from 0 to 500, for the status page. `null` with `at` |
   | `sun` | 1 to 9 days, yesterday first, each `{ "rise", "set" }`: that day's sunrise and sunset at the location as UTC timestamps to the minute (the seconds always `00`), or `null` for a day the sun does not rise or does not set |
   | `temp_c` | the air temperature at 2 metres, in °C: Open-Meteo's `current.temperature_2m`, rounded to one decimal place half away from zero, from -100 to 100. `null` with `at`, and also while `at` is set when Open-Meteo gave none or the reading was kept by a collector from before the temperature |
@@ -599,8 +604,13 @@ section of `facts` and `sources` the quiet line comes from is shown:
   - **The temperature and rain on the way.** The page shows the temperature under the clock only
     while the reading is fresh, in the unit `defaults.display.temperature` or a display's own choice
     gives, and takes rain on the way for that corner from `quiet_parts` ([display.md](./display.md#modes)).
-    A `temp_c` or a `rain` that breaks its rule is set aside alone, as if it were `null`: the sky
-    is still drawn from the rest of the reading.
+    A `temp_c`, a `rain` or a `spells` that breaks its rule is set aside alone, as if it were absent:
+    the sky is still drawn from the rest of the reading.
+  - **The calm screen.** While the reading is fresh the page words its weather line from `code`,
+    `wind_kmh` and `spells`, read by the display's own clock: the weather now and until when, rain
+    likely, the next spell of the day and the wind; and its day line's next sunrise or sunset from
+    `sun`, fresh or not ([display.md](./display.md#the-calm-screen)). From a file with no `spells` it
+    takes a later rain from `rain`, with no end and no rain likely.
   - **With no weather**, the section `null` or absent (the source off, or a collector from before
     it), the page draws night, clear and calm, with the moon in each scene's own place.
 
@@ -864,6 +874,22 @@ change of schema:
 | with the readings | from before them | the sky as before, `temp_c` and `rain` ignored; a quiet line holding a part the page has no words for (`rain`, `snow`, `sleet` or `reading`) shown as the collector's `quiet_line`, readings included; otherwise the parts in their new order, `backup` before `up` |
 | from before them | any | no temperature, no rain on the way and no readings; `quiet_parts` in the old order, `up` before `backup`, joined as given |
 
+## The calm screen across versions
+
+`spells` and the display setting `server_details` were added without a change of schema, and
+`quiet_line` and `quiet_parts` are as they were:
+
+| Collector | Page | What the wall shows |
+|---|---|---|
+| with `spells` | from before the calm screen | as before: `spells` is a key it ignores, and `server_details` a setting it ignores |
+| from before `spells` | with the calm screen | the calm lines; a later rain from `rain`, no `UNTIL` and no `RAIN LIKELY` |
+| from before the readings | with the calm screen | the date, the weather's word and the sun; no temperature and no rain on the way |
+| from before `quiet_parts` | with the calm screen | the date and the weather; with Server details on, `quiet_line` whole |
+
+A server from before the setting leaves the saved key out, with a line in its log
+([server.md](./server.md#the-settings-store)), so going back a version is safe. The page goes out first, as
+[display.md](./display.md#deploying) says.
+
 ## Who decides what
 
 The collector decides whether a condition is true, including how long something must last before
@@ -872,11 +898,14 @@ condition maps to, and nothing else; `defaults.scenes` only asks it for another 
 grants that where the scene can act the condition. Thresholds and durations are the collector's
 configuration.
 
-The quiet line, the captions and the clock's corner are the places the page may choose words of its
-own, from `quiet_parts`, an event's `parts` and `facts.weather`. Even then the collector formats
+The calm screen, the captions and the clock's corner are the places the page may choose words of
+its own, from `quiet_parts`, an event's `parts` and `facts.weather`. Even then the collector formats
 every number and time, in its own time zone, and the page only picks the words around them and
-joins them. The one exception is the temperature under the clock, which the page rounds and
-converts, since its unit is each display's choice. A reading of
+joins them. There are two exceptions. The temperature under the clock, which the page rounds and
+converts, since its unit is each display's choice. And the calm screen's weather and day lines,
+whose times and date the page writes in the display's own zone and 12 or 24-hour clock, from the
+UTC timestamps of `facts.weather`, since they stand beside that clock; the corner under a headline
+keeps the collector's `RAIN 18:00`. A reading of
 `[[sources.json]]` is the household's own text, its value written as the source gives it, and the
 collector decides what counts as rain on the way and writes its hour. The detail line of
 `streaming` is built on the page from `facts.streams.sessions`, so that it can take each stream in

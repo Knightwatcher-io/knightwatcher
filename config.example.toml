@@ -329,6 +329,7 @@ ignore_sources = []
 # headline = "medium"         # small, medium or large
 # clock = 24                  # 24 or 12
 # temperature = "celsius"     # celsius or fahrenheit; converts the weather's temperature alone
+# server_details = false      # true: a third line, the last backup, the containers and the adverts
 # helmet_indoors = false      # true keeps the helmet on in the house and the smithy
 # lightning = true            # false: a storm is dark rain and cloud with no flash
 # seasons = true              # false: no seasonal decorations at all

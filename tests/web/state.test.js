@@ -622,9 +622,10 @@ const AT = Date.parse(WEATHER.at), HOUR = 3600 * 1000;
 const wx = over => Object.assign(JSON.parse(JSON.stringify(WEATHER)), over);
 const ms = s => Date.parse(s);
 const SUN = WEATHER.sun.map(d => [ms(d.rise), ms(d.set)]);
-// The reading's temperature and rain on the way, as the page reads them.
+// The reading's temperature, rain on the way and spells, as the page reads them.
 const RAIN = { what: 'rain', at: ms('2026-12-03T14:00:00Z') };
-const READ = { tempC: 7.4, rain: RAIN, rainKnown: true };
+const SPELLS = [{ what: 'rain', from: ms('2026-12-03T13:00:00Z'), until: ms('2026-12-03T15:00:00Z') }, { what: 'sleet', from: ms('2026-12-03T17:00:00Z'), until: ms('2026-12-03T18:00:00Z') }];
+const READ = { tempC: 7.4, rain: RAIN, rainKnown: true, spells: SPELLS, spellsKnown: true };
 
 test('facts.weather is read into the view, a key the page does not know ignored, and no section is null', () => {
   const v = ST.map(file({ facts: Object.assign({}, EXAMPLE.facts, { weather: Object.assign(wx(), { pressure_hpa: 1012 }) }) }), at(5));
@@ -647,7 +648,7 @@ test('a facts.weather that breaks section 2.1 reads as none, and a value the pag
     wx({ at: null }), wx({ code: null }), wx({ wind: null }), wx({ wind_kmh: null }), wx(Object.assign({}, none, { now: 'rain' }))];
   for (const sec of refused) assert.equal(ST.weatherOf(sec), null, JSON.stringify(sec).slice(0, 90));
   // no reading yet, an unknown code (now null) and values the page does not know are read
-  assert.deepEqual(ST.weatherOf(wx(none)), { at: null, now: null, wind: null, code: null, kmh: null, sun: SUN, tempC: null, rain: null, rainKnown: true });
+  assert.deepEqual(ST.weatherOf(wx(Object.assign(none, { rain: null, spells: [] }))), { at: null, now: null, wind: null, code: null, kmh: null, sun: SUN, tempC: null, rain: null, rainKnown: true, spells: null, spellsKnown: true });
   assert.equal(ST.weatherOf(wx({ now: null, code: 42 })).now, null);
   assert.deepEqual([ST.weatherOf(wx({ now: 'hail', wind: 'gale' })).now, ST.weatherOf(wx({ now: 'hail', wind: 'gale' })).wind], [null, null]);
   // a sun list that breaks its rules is no sun times, the reading kept
@@ -663,11 +664,25 @@ test('a facts.weather that breaks section 2.1 reads as none, and a value the pag
   assert.equal(ST.weatherOf(wx({ sun: WEATHER.sun.concat([day('2026-12-10T07:55:00Z', '2026-12-10T15:51:00Z')]) })).sun.length, 9);
 });
 
-test('facts.weather\'s temperature and rain on the way: eight keys, the six of an older collector, and each broken alone', () => {
-  const six = wx(); delete six.temp_c; delete six.rain;
+test('facts.weather\'s temperature, rain on the way and spells: nine keys, the six and the eight of older collectors, and each broken alone', () => {
+  const six = wx(); delete six.temp_c; delete six.rain; delete six.spells;
   const sky = w => [w.at, w.now, w.wind, w.code, w.kmh, w.sun];
-  // a collector from before them: neither, and no rain to speak of
-  assert.deepEqual(ST.weatherOf(six), { at: AT, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: SUN, tempC: null, rain: null, rainKnown: false });
+  // a collector from before them: none, and no rain to speak of
+  assert.deepEqual(ST.weatherOf(six), { at: AT, now: 'rain', wind: 'breezy', code: 61, kmh: 22, sun: SUN, tempC: null, rain: null, rainKnown: false, spells: null, spellsKnown: false });
+  // one from before the spells: rain on the way alone
+  const eight = wx(); delete eight.spells;
+  assert.deepEqual([ST.weatherOf(eight).rain, ST.weatherOf(eight).spells, ST.weatherOf(eight).spellsKnown], [RAIN, null, false]);
+  // spells: none, an end not given, four, and each that breaks its rules set aside alone
+  const spell = (what, from, until) => ({ what, from: '2026-12-03T' + from + ':00Z', until: until && '2026-12-03T' + until + ':00Z' });
+  assert.deepEqual(ST.weatherOf(wx({ rain: null, spells: [] })).spells, []);
+  assert.deepEqual(ST.weatherOf(wx({ spells: [spell('rain', '13:00', null)] })).spells, [{ what: 'rain', from: ms('2026-12-03T13:00:00Z'), until: null }]);
+  assert.equal(ST.weatherOf(wx({ spells: [spell('rain', '13:00', '14:00'), spell('snow', '14:00', '15:00'), spell('sleet', '16:00', '17:00'), spell('rain', '18:00', null)] })).spells.length, 4);
+  for (const spells of [null, 'rain', [5], [spell('hail', '13:00', '14:00')], [spell('rain', '13:00', '13:00')], [spell('rain', '14:00', '13:00')], [{ what: 'rain', from: '2026-12-03T13:00:00Z' }],
+    [spell('rain', '13:00:30', '14:00')], [spell('rain', '13:00', '15:00'), spell('snow', '14:00', '16:00')], [spell('rain', '13:00', null), spell('snow', '14:00', '15:00')],
+    [spell('rain', '13:00', '14:00'), spell('rain', '15:00', '16:00'), spell('rain', '17:00', '18:00'), spell('rain', '19:00', '20:00'), spell('rain', '21:00', '22:00')]]) {
+    const w = ST.weatherOf(wx({ spells }));
+    assert.deepEqual([w.spells, w.spellsKnown, w.rain, ...sky(w)], [null, true, RAIN, AT, 'rain', 'breezy', 61, 22, SUN], JSON.stringify(spells));
+  }
   // each kind of rain, a dry day and no temperature
   for (const what of ST.RAIN_KINDS) assert.deepEqual(ST.weatherOf(wx({ rain: { what, at: '2026-12-03T16:00:00Z' } })).rain, { what, at: ms('2026-12-03T16:00:00Z') });
   assert.deepEqual([ST.weatherOf(wx({ rain: null })).rain, ST.weatherOf(wx({ rain: null })).rainKnown], [null, true]);
@@ -731,19 +746,28 @@ test('the readout under the clock: the temperature alone while all is quiet, wit
   for (const o of [null, undefined, 'ok']) assert.equal(ST.readout(o, 'celsius'), '');
 });
 
-test('the readings\' hooks: tc=, rn=, rd= and rg=, and a value the page cannot read ignored with a line', () => {
+test('the readings\' hooks: tc=, rn=, rd=, rg= and wc=, and a value the page cannot read ignored with a line', () => {
   const lines = [], hooks = h => ST.readingsHooks(k => h[k], l => lines.push(l));
-  assert.deepEqual(hooks({}), { temp: null, rain: null, texts: null, rg: null });
-  assert.deepEqual(hooks({ tc: '7', rn: 'rain:18:00', rd: '212W,68% tank', rg: '1' }), { temp: 7, rain: { k: 'rain', at: '18:00' }, texts: ['212W', '68% tank'], rg: true });
-  assert.deepEqual(hooks({ tc: '-3.6', rn: 'sleet:23:00', rd: ' 212W ', rg: '0' }), { temp: -3.6, rain: { k: 'sleet', at: '23:00' }, texts: ['212W'], rg: false });
+  const NONE = { temp: null, rain: null, spells: null, texts: null, rg: null, code: null };
+  assert.deepEqual(hooks({}), NONE);
+  assert.deepEqual(hooks({ tc: '7', rn: 'rain:18:00', rd: '212W,68% tank', rg: '1' }),
+    { temp: 7, rain: { k: 'rain', at: '18:00' }, spells: [{ k: 'rain', from: '18:00', until: null }], texts: ['212W', '68% tank'], rg: true, code: null });
+  assert.deepEqual(hooks({ tc: '-3.6', rn: 'sleet:23:00', rd: ' 212W ', rg: '0', wc: '56' }),
+    { temp: -3.6, rain: { k: 'sleet', at: '23:00' }, spells: [{ k: 'sleet', from: '23:00', until: null }], texts: ['212W'], rg: false, code: 56 });
+  // rn= takes an end, and up to four spells; the quiet line's part is the first's
+  assert.deepEqual(hooks({ rn: 'rain:13:00-16:00,snow:21:00-02:00' }).spells, [{ k: 'rain', from: '13:00', until: '16:00' }, { k: 'snow', from: '21:00', until: '02:00' }]);
+  assert.deepEqual(hooks({ rn: 'rain:13:00-16:00,snow:21:00' }).rain, { k: 'rain', at: '13:00' });
+  assert.equal(hooks({ rn: 'rain:01:00,rain:03:00,rain:05:00,rain:07:00' }).spells.length, 4);
+  for (const wc of ['0', '99', '7']) assert.equal(hooks({ wc }).code, Number(wc));
   for (const tc of ['60', '-60', '0', '12.25']) assert.equal(hooks({ tc }).temp, Number(tc));
   assert.equal(hooks({ rn: 'snow:00:00' }).rain.k, 'snow');
   assert.deepEqual(hooks({ rd: '21.53°C loft,  a   b ' }).texts, ['21.53°C loft', 'a b']);
   assert.deepEqual(hooks({ rd: 'x'.repeat(20) }).texts, ['x'.repeat(20)]);
   assert.deepEqual(lines, []);
   const bad = [{ tc: '61' }, { tc: '-60.5' }, { tc: '' }, { tc: 'warm' }, { rn: 'hail:18:00' }, { rn: 'rain:24:00' }, { rn: 'rain:18:0' }, { rn: 'rain' },
-    { rd: 'a,b,c' }, { rd: '' }, { rd: 'a,,b' }, { rd: 'x'.repeat(21) }, { rg: '2' }, { rg: 'on' }];
-  for (const h of bad) assert.deepEqual(hooks(h), { temp: null, rain: null, texts: null, rg: null }, JSON.stringify(h));
+    { rn: 'rain:18:00-' }, { rn: 'rain:18:00-25:00' }, { rn: 'rain:18:00,' }, { rn: 'rain:01:00,rain:03:00,rain:05:00,rain:07:00,rain:09:00' },
+    { rd: 'a,b,c' }, { rd: '' }, { rd: 'a,,b' }, { rd: 'x'.repeat(21) }, { rg: '2' }, { rg: 'on' }, { wc: '100' }, { wc: '-1' }, { wc: 'rain' }, { wc: '' }];
+  for (const h of bad) assert.deepEqual(hooks(h), NONE, JSON.stringify(h));
   assert.equal(lines.length, bad.length);
   assert.ok(lines.every(l => l.startsWith('knightwatcher: readings: ') && l.includes('in the address is ignored')), lines.join('\n'));
   assert.ok(lines[0].includes('tc= "61"'));
@@ -928,8 +952,10 @@ test('failed sources are named as the owner knows them, what only they can mend 
   const T = Date.parse('2026-12-16T12:00:00Z'), bad = (name, error) => ({ name, ok: false, at: T - 3600e3, error });
   const { list } = ST.failedSources({ generatedAt: T, sources: [bad('streams', 'timed out'), bad('device:NAS', 'timed out'), bad('sonarr', 'HTTP 401: credentials refused'), bad('json:tank', 'HTTP 404'), bad('lidarr', 'KW_LIDARR_API_KEY missing')] }, {});
   const q = { parts: [{ k: 'quiet' }, { k: 'up', n: '29' }], own: 'ALL QUIET · 29 up' };
-  assert.deepEqual(list.map(x => ST.withFailed(q, x).own), ['Sonarr: key refused', 'Lidarr: key missing', 'Stream server: service down', 'NAS: check failed', 'tank: unexpected reply'].map(t => 'ALL QUIET · ' + t + ' · 29 up'));
-  assert.deepEqual(ST.withFailed(q, list[0]).parts, [{ k: 'quiet' }, { k: 'failed', text: 'Sonarr: key refused' }, { k: 'up', n: '29' }]);
+  // the fault stands where ALL QUIET was, in the parts and the collector's own line alike
+  assert.deepEqual(list.map(x => ST.withFailed(q, x).own), ['Sonarr: key refused', 'Lidarr: key missing', 'Stream server: service down', 'NAS: check failed', 'tank: unexpected reply'].map(t => t + ' · 29 up'));
+  assert.deepEqual(list.map(ST.failedWords), ['Sonarr: key refused', 'Lidarr: key missing', 'Stream server: service down', 'NAS: check failed', 'tank: unexpected reply']);
+  assert.deepEqual(ST.withFailed(q, list[0]).parts, [{ k: 'failed', text: 'Sonarr: key refused' }, { k: 'up', n: '29' }]);
   assert.deepEqual([0, 7999, 8000, 39999, 40000].map(t => ST.failedTurn(5, t)), [0, 0, 1, 4, 0]);
   assert.deepEqual([ST.failedTurn(0, 9000), ST.failedTurn(1, 9000)], [0, 0]);
   // none failed, a file with no parts, and one with no line either
@@ -993,4 +1019,61 @@ test('the seasons are the collector\'s, in its order, and the page\'s own rule f
     if (s.from !== null) assert.ok(ST.seasonsOn(new Date(s.from + 'T12:00').getTime()).some(e => e.id === id && e.to === s.to), id);
   }
   assert.deepEqual([ST.seasonAbout('household', dec), ST.seasonAbout('christmas', dec)], [{ id: 'household', from: null, to: null }, null]);
+});
+
+// ---- The calm screen ------------------------------------------------------------------------------
+
+test('the calm screen\'s day: the date by the display\'s clock, turning at its midnight, and the next sunrise or sunset within a day, on either clock', () => {
+  const local = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime(), sun = ST.sunDay(local(18, 12));
+  const day = (now, o = {}) => ST.calmParts({ weather: o.weather === undefined ? { at: now, code: 3, kmh: 0, sun, spells: [], rain: null } : o.weather, parts: o.parts || null }, now, !!o.twelve).day;
+  const words = ps => ps.map(p => (p.k === 'date' ? [p.day, p.date, p.month].join(' ') : p.k + (p.at ? ' ' + p.at : p.text ? ' ' + p.text : '')));
+  assert.deepEqual(words(day(local(18, 14, 20))), ['FRI 18 DEC', 'sunset 15:53']);
+  assert.deepEqual(words(day(local(18, 23, 59))), ['FRI 18 DEC', 'sunrise 07:47']);
+  assert.deepEqual(words(day(local(19, 0, 0))), ['SAT 19 DEC', 'sunrise 07:47']);
+  assert.deepEqual(words(day(local(19, 7, 47))), ['SAT 19 DEC', 'sunset 15:53']);
+  assert.deepEqual(words(day(local(18, 14, 20), { twelve: true })), ['FRI 18 DEC', 'sunset 3:53 PM']);
+  assert.deepEqual(words(day(local(18, 2), { twelve: true })), ['FRI 18 DEC', 'sunrise 7:47 AM']);
+  assert.deepEqual(words(day(new Date(2027, 0, 1, 0, 5).getTime(), { weather: null })), ['FRI 1 JAN']);
+  // a stale reading's sun times still count, as a reading holds a week of them; a polar night, or no weather, gives none
+  assert.deepEqual(words(day(local(18, 14, 20), { weather: { at: local(15, 9), code: 3, kmh: 0, sun, spells: [], rain: null } })), ['FRI 18 DEC', 'sunset 15:53']);
+  assert.deepEqual(words(day(local(18, 14, 20), { weather: { at: local(18, 14), code: 3, kmh: 0, sun: [[null, null], [null, null], [null, null]], spells: [], rain: null } })), ['FRI 18 DEC']);
+  assert.deepEqual(words(day(local(18, 14, 20), { weather: null })), ['FRI 18 DEC']);
+  // a sun time more than a day off is none, however far the list runs
+  assert.deepEqual(words(day(local(18, 14, 20), { weather: { at: local(18, 14), code: 3, kmh: 0, sun: [[local(17, 7), local(17, 16)], [local(19, 16), null]], spells: [], rain: null } })), ['FRI 18 DEC']);
+  // the readings, from the collector's parts, after the sun
+  const parts = [{ k: 'quiet' }, { k: 'rain', at: '14:00' }, { k: 'reading', text: '212W' }, { k: 'reading', text: '68% tank' }, { k: 'backup', at: '03:12' }];
+  assert.deepEqual(words(day(local(18, 14, 20), { parts })), ['FRI 18 DEC', 'sunset 15:53', 'reading 212W', 'reading 68% tank']);
+  // the clock's words for any moment, as the clock writes them
+  assert.deepEqual([[0, 5], [9, 7], [12, 0], [23, 59]].map(([h, m]) => [ST.clockAt(local(18, h, m), false), ST.clockAt(local(18, h, m), true)]),
+    [['00:05', '12:05 AM'], ['09:07', '9:07 AM'], ['12:00', '12:00 PM'], ['23:59', '11:59 PM']]);
+});
+
+test('the calm screen stays up through the night, by the file\'s own id and with no badge, and nothing is watched with the weather alone', () => {
+  const night = { id: 'night', file: 'night' }, more = n => ({ n, crit: false });
+  assert.equal(ST.calmNight(night, more(0)), true);
+  assert.equal(ST.calmNight({ id: 'night' }, more(0)), true, 'the demo\'s, which has no file id');
+  assert.equal(ST.calmNight(night, more(1)), false, 'the badge is up');
+  assert.equal(ST.calmNight({ id: 'night', file: 'check:lamp' }, more(0)), false, 'a check that borrows the night');
+  for (const w of [{ id: 'streaming', file: 'streaming', night: true }, { id: 'ssh_session', file: 'ssh_session' }, null]) assert.equal(ST.calmNight(w, more(0)), false);
+  // as map() reads the file: the night alone, the night over a warning, a check that borrows it
+  const cond = (id, level, extra) => Object.assign({ id, level, since: '2026-01-15T21:00:00Z', headline: id.toUpperCase(), detail: '' }, extra);
+  const view = conditions => ST.map(file({ conditions }), at(5));
+  assert.equal(ST.calmNight(view([cond('night', 'sleep')]).w, view([cond('night', 'sleep')]).more), true);
+  const over = view([cond('night', 'sleep'), cond('disk_full', 'warning')]);
+  assert.deepEqual([over.w.id, over.more.n, ST.calmNight(over.w, over.more)], ['night', 1, false]);
+  const borrowed = view([cond('check:lamp', 'sleep', { as: 'night' })]);
+  assert.deepEqual([borrowed.w.id, ST.calmNight(borrowed.w, borrowed.more)], ['night', false]);
+  // nothing is watched while the sources hold no entry but the weather
+  const sources = list => ({ sources: list.map(name => ({ name, ok: true, at: 0, error: '' })) });
+  assert.deepEqual([[], ['weather'], ['weather', 'backup'], ['host']].map(l => ST.nothingWatched(sources(l))), [true, true, false, false]);
+  assert.equal(ST.nothingWatched(ST.map(file({ sources: {} }), at(5))), true);
+  assert.equal(ST.nothingWatched(ST.map(file({}), at(5))), false);
+});
+
+test('the server\'s figures for the status page: the last backup, the containers running and the queries blocked, each where the file gives it', () => {
+  const v = facts => ST.map(file({ facts }), at(5)).server;
+  assert.deepEqual((v({ backup: { last_ok: '2026-01-15T03:12:00Z', age_h: 18.5 }, containers: { running: 29 }, adblock: { blocked_today: 4812 } })),
+    { backup: Date.parse('2026-01-15T03:12:00Z'), running: 29, blocked: 4812 });
+  assert.deepEqual((v({ backup: { last_ok: null, age_h: null }, containers: null })), { backup: null, running: null, blocked: null });
+  assert.deepEqual((v({ backup: { last_ok: 'yesterday' }, containers: { running: -1 }, adblock: { blocked_today: 1.5 } })), { backup: null, running: null, blocked: null });
 });

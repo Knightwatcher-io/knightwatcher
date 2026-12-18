@@ -31,8 +31,9 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `useKinds(choice)` | puts each kind of device's drawing from its chosen prop set in `KW.kinds`, and in `KW.tv` the television of the set most of the kinds are chosen from, or the base world's; `devices` holds what it did |
 | `tvOf(name)` | one prop set's television, or the reason it cannot give one, without touching `KW.tv` |
 | `drawingOf(name, kind)` | one prop set's drawing of one kind, or the reason it cannot, without touching `KW.kinds` |
-| `quietLine(parts, text, limit)`, `caption(type, parts, text)` | the quiet line and an event's caption the page shows: built from the parts in the words in use, or `text` as it is; the quiet line within `limit` characters, at most `QUIET_MAX`, whole parts dropped from the end to fit ([worlds.md](./worlds.md#the-words-and-the-overlay-on-the-page)) |
-| `PAGE_QUIET`, `rainWords(parts)` | the page's own templates for the quiet line's parts no word set words (rain, snow, sleet, a reading and a failed source), and rain on the way in those words for the readout under the clock, or `''` |
+| `quietLine(parts, text, limit)`, `caption(type, parts, text)` | the quiet line and an event's caption: built from the parts in the words in use, or `text` as it is; the quiet line within `limit` characters, at most `QUIET_MAX`, whole parts dropped from the end to fit ([worlds.md](./worlds.md#the-words-and-the-overlay-on-the-page)) |
+| `weatherLine(parts, limit)`, `dayLine(parts, limit)`, `serverLine(o, on, limit)` | the calm screen's three lines ([display.md](./display.md#the-calm-screen)): the weather and the day from `KW.state.calmParts`, in the page's own words, and the third line, the failed source or `NOTHING IS WATCHED` first and with Server details on (`on`) the server's parts through `quietLine`; each within `limit` characters, whole parts given up to fit |
+| `PAGE_QUIET`, `PAGE_CALM`, `NOW_WORDS`, `rainWords(parts)` | the page's own templates for the parts no word set words (rain, snow, sleet, a reading and a failed source; the weather now by its kind, rain likely, the wind, the date, the sun and nothing watched), the words of the weather now, and rain on the way in those words for the readout under the clock, or `''` |
 | `words`, `overlay` | the word set and the overlay in use: what the last `start` found, or the one `useWords` or `useOverlay` put in use since, or `null` before it |
 | `useWords(name)`, `useOverlay(name)` | put in use the word set or the overlay the settings choose: `'medieval'` for the base world's, or another pack's by its long name ([Other worlds](./worlds.md#other-worlds)) |
 | `useSky(name)`, `sky` | put in use the sky set of the world the settings choose, `'medieval'` or a preset's long name, and say which: `{ source, set }`, `pack` with the set's long name, or `code` with `null` ([The sky set](#the-sky-set)) |
@@ -48,7 +49,7 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `withoutDecor(fn)` | runs `fn` with nothing placed in any scene, and returns what it returns, for a picture of a scene as its own pack draws it |
 | `others` | what the last `start` found of the other world packs, `{ packs, parts, faults }`, or `null` before it |
 | `MEDIEVAL`, `PROPS`, `WORDS`, `OVERLAY` | `'kw.medieval'`, `'props.medieval'`, `'words.medieval'`, `'overlay.phosphor'` |
-| `QUIET_MAX`, `CAPTION_MAX` | 52 and 44, the longest quiet line and caption, as the collector's |
+| `QUIET_MAX`, `CAPTION_MAX` | 52 and 44, the longest quiet line, each of the calm screen's lines, and caption, as the collector's |
 
 It also defines `KW.kinds`, the drawing of each kind of device the engine draws, `KW.tv`, the
 television the engine stands in a scene while something streams, and `KW.cast`, the engine's
@@ -143,7 +144,8 @@ The words and the overlay are read in the same call, the base world's by their n
 `words.medieval` and the overlay `overlay.phosphor`, and another pack's put in use when the settings
 choose it ([The words and the overlay](./worlds.md#the-words-and-the-overlay-on-the-page), [Other
 worlds](./worlds.md#other-worlds)). With the pack refused, missing or giving neither, the page
-shows the collector's own quiet line and captions and keeps the colours and the font `display.css`
+shows the collector's own captions and server line, the calm screen's other lines in the page's own
+words, and keeps the colours and the font `display.css`
 writes out, which are the overlay's own; that adds no line of its own. One that fails to compile is
 left out the same way, with a line, `knightwatcher: the words are the collector's: the word set
 words.medieval could not be compiled: <reason>` or `knightwatcher: the overlay is drawn from code:
@@ -622,7 +624,10 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
   code points and white space, a missing value or kind, no parts and no words), each caption and the
   quiet line from the medieval words, that `main.js` writes them with `textContent`, where the words
   and the overlay come from on a `dev` and a deployed page, one of them failing to compile, what
-  `compileOverlay` refuses, and the demo's parts, texts and lines.
+  `compileOverlay` refuses, the demo's parts, texts and lines, and the calm screen's words: every
+  code by day and by night, the wind, the end of a spell, rain likely and the next spell, each from
+  a collector with no spells too, and what each line gives up at 52, 50, 41 and 35 characters, the
+  failed source kept.
 - `tests/web/world-loading.test.js` holds loading and failure, as `tests/web/loading.test.js` does
   for the base pack: a page without `kw.medieval` drawing every scene, device and member of the cast
   from code without a throw; the pack refused unsigned on a deployed page and with a signature that

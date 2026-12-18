@@ -166,6 +166,29 @@ SHOTS=(
   "read-long-43|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,21.53%C2%B0C%20loft|640,480"
   "read-tablet|bar=0&t=2300&on=ssh&tc=7&rn=rain:18:00|1480,924"
   "read-bar|t=2300&is=yard&rg=1&wx=snow&tod=12:00|960,600"
+  # the calm screen (docs/display.md, The calm screen), each case of the draft's examples at 960 by
+  # 600, with the full house also at 1400 by 600, at 4:3, upright on a tablet and a phone, and on the
+  # 12-hour clock: rain now and later with a wind and two readings; dry with rain on the way; sunny;
+  # no weather, the date alone; the weather service failing, then failed for more than two hours (no
+  # word, no temperature); a key refused; Server details on; the longest line on each clock; a
+  # reading of 20 characters that the second gives way to; and the night, dimmed, with no headline
+  "calm-full|bar=0&t=2300&is=camp&tod=14:20&wx=rain&wn=strong&tc=7&rn=rain:13:00-16:00,rain:21:00-23:00&rd=212W,68%25%20tank"
+  "calm-full-1400|bar=0&t=2300&is=camp&tod=14:20&wx=rain&wn=strong&tc=7&rn=rain:13:00-16:00,rain:21:00-23:00&rd=212W,68%25%20tank|1400,600"
+  "calm-full-43|bar=0&t=2300&is=camp&tod=14:20&wx=rain&wn=strong&tc=7&rn=rain:13:00-16:00,rain:21:00-23:00&rd=212W,68%25%20tank|1024,768"
+  "calm-full-upright|bar=0&t=2300&is=camp&tod=14:20&wx=rain&wn=strong&tc=7&rn=rain:13:00-16:00,rain:21:00-23:00&rd=212W,68%25%20tank|800,1280"
+  "calm-full-phone|bar=0&t=2300&is=camp&tod=14:20&wx=rain&wn=strong&tc=7&rn=rain:13:00-16:00,rain:21:00-23:00&rd=212W,68%25%20tank|390,844"
+  "calm-full-12|bar=0&t=2300&is=camp&ck=12&tod=14:20&wx=rain&wn=strong&tc=7&rn=rain:13:00-16:00,rain:21:00-23:00&rd=212W,68%25%20tank"
+  "calm-dry-rain|bar=0&t=2300&is=battlement&tod=14:20&wx=overcast&tc=8&rn=rain:18:00"
+  "calm-sunny|bar=0&t=2300&is=yard&tod=12:00&wx=clear&tc=9"
+  "calm-no-weather|bar=0&t=2300&is=battlement"
+  "calm-failing|bar=0&t=2300&is=battlement&tod=14:20&wx=overcast&tc=8&rn=rain:18:00&fl=weather/service"
+  "calm-failed-long|bar=0&t=2300&is=battlement&tod=14:20&wx=clear&wc=42&fl=weather/service"
+  "calm-key|bar=0&t=2300&is=battlement&tod=14:20&wx=overcast&tc=8&rn=rain:18:00&fl=sonarr/badkey"
+  "calm-server|bar=0&t=2300&is=battlement&tod=14:20&wx=overcast&tc=8&rn=rain:18:00&sd=on"
+  "calm-longest|bar=0&t=2300&is=yard&tod=15:10&wx=sleet&wn=strong&wc=56&tc=1&rn=sleet:15:00-16:00,sleet:21:00-22:00"
+  "calm-longest-12|bar=0&t=2300&is=yard&ck=12&tod=21:10&wx=sleet&wn=strong&wc=56&tc=1&rn=sleet:21:00-22:30,sleet:23:30-00:30"
+  "calm-readings-long|bar=0&t=2300&is=camp&tod=14:20&wx=overcast&tc=8&rd=12345.6%20kWh%20exported,Tank%2068%25%20of%205000%20L"
+  "calm-night|bar=0&t=2300&on=night&tod=02:10&wx=clear&tc=-2&$PI"
   "mon-skin|bar=0&t=3450&on=ssh&mon=c&ms=brown"
   # the monarch's hair and robe (mh= and mr=): the monarch's page at the tablet's size, where both
   # rows show, and each monarch at court in two combinations, one of them on another skin
@@ -844,35 +867,37 @@ FIRE_SHOTS=(
 # shows them. Each is 640 by 400 but the settings screen and the Decorate page, 1280 by 800, and
 # each has a set of devices of its own, so that the pictures show more than one setup: the Pi stands in ev-pie alone, and the
 # pie is drawn besides only in the settings screen's picture of the house. The stream shows the
-# second of the demo's invented streams (t=10300), and the crate the demo's invented title.
+# second of the demo's invented streams (t=10300), and the crate the demo's invented title. Those
+# that name no sky, but for the settings screen's, have the Readings group on (rg=1), so that the
+# calm lines show the weather and not a bare date; readings is taken in rain by day.
 # docs/shots.md says what each shows.
 SITE_SHOTS=(
-  "ev-fly|bar=0&t=470&is=battlement&f=6&sw=1"
-  "ev-goblin|bar=0&t=1657&is=battlement&e=goblin&dv=camera,camera,vm"
-  "ev-crate|bar=0&t=1700&is=camp&e=crate&dv=camera,machine,vm"
-  "ev-pie|bar=0&t=2300&on=pi"
-  "ev-strain|bar=0&t=2470&on=cpumem&dv=machine,machine,camera"
-  "ev-sick|bar=0&t=2300&on=sick&dv=camera,vm"
-  "ev-disk|bar=0&t=2300&on=disk&dv=machine,box,camera"
-  "ev-ssh|bar=0&t=3450&on=ssh&dv=camera,camera,camera,vm"
-  "ev-update|bar=0&t=2804&on=update&dv=machine,vm,box"
-  "ev-device|bar=0&t=2300&is=camp&on=device&dv=camera,machine!,vm,box"
-  "ev-stream|bar=0&t=10300&is=camp&on=plex&pt=3000&dv=camera,vm,box"
-  "ev-wan|bar=0&t=2300&on=wan&dv=machine,machine,vm,camera"
+  "ev-fly|bar=0&t=470&is=battlement&f=6&sw=1&rg=1"
+  "ev-goblin|bar=0&t=1657&is=battlement&e=goblin&dv=camera,camera,vm&rg=1"
+  "ev-crate|bar=0&t=1700&is=camp&e=crate&dv=camera,machine,vm&rg=1"
+  "ev-pie|bar=0&t=2300&on=pi&rg=1"
+  "ev-strain|bar=0&t=2470&on=cpumem&dv=machine,machine,camera&rg=1"
+  "ev-sick|bar=0&t=2300&on=sick&dv=camera,vm&rg=1"
+  "ev-disk|bar=0&t=2300&on=disk&dv=machine,box,camera&rg=1"
+  "ev-ssh|bar=0&t=3450&on=ssh&dv=camera,camera,camera,vm&rg=1"
+  "ev-update|bar=0&t=2804&on=update&dv=machine,vm,box&rg=1"
+  "ev-device|bar=0&t=2300&is=camp&on=device&dv=camera,machine!,vm,box&rg=1"
+  "ev-stream|bar=0&t=10300&is=camp&on=plex&pt=3000&dv=camera,vm,box&rg=1"
+  "ev-wan|bar=0&t=2300&on=wan&dv=machine,machine,vm,camera&rg=1"
   "wx-camp-dusk|bar=0&t=2300&is=camp&tod=2026-12-03T15:53&wx=clear&wn=breezy&dv=camera,vm"
   "wx-battlement-rain|bar=0&t=2300&is=battlement&tod=2026-12-03T12:00&wx=rain&wn=breezy&dv=machine,camera"
   "wx-yard-snow|bar=0&t=2300&is=yard&tod=2026-12-03T12:00&wx=snow&wn=calm&dv=machine,box"
   "wx-battlement-storm|bar=0&t=1620&is=battlement&tod=2026-12-03T22:00&wx=thunder&wn=strong&lt=on&dv=vm,camera"
-  "look-a|bar=0&t=2300&is=battlement&h=off&sk=deep&hc=black&hy=curls&tb=sable&pm=gold&dv=camera,machine"
-  "look-b|bar=0&t=2300&is=yard&h=off&bd=b&arm=mace_and_shield&sh=round&sk=tan&hc=dark&hy=buzz&tb=wine&dv=camera,box"
-  "look-c|bar=0&t=2300&is=camp&bd=c&arm=crossbow&hm=kettle&ps=feather&bk=cloak&tb=forest&pm=gold&dv=vm,camera"
-  "look-mon|bar=0&t=3450&on=ssh&mon=b&dv=machine,camera"
+  "look-a|bar=0&t=2300&is=battlement&h=off&sk=deep&hc=black&hy=curls&tb=sable&pm=gold&dv=camera,machine&rg=1"
+  "look-b|bar=0&t=2300&is=yard&h=off&bd=b&arm=mace_and_shield&sh=round&sk=tan&hc=dark&hy=buzz&tb=wine&dv=camera,box&rg=1"
+  "look-c|bar=0&t=2300&is=camp&bd=c&arm=crossbow&hm=kettle&ps=feather&bk=cloak&tb=forest&pm=gold&dv=vm,camera&rg=1"
+  "look-mon|bar=0&t=3450&on=ssh&mon=b&dv=machine,camera&rg=1"
   "settings|bar=0&t=2300&is=battlement&set=knight|1280,800"
   "decorate|bar=0&t=2300&is=camp&set=decorate&ds=camp|1280,800"
-  "decor-yard|bar=0&t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging&dv=camera,box"
-  "midwinter-house|bar=0&t=2300&is=house&sn=midwinter&dv=camera,box"
-  "halloween-house|bar=0&t=2300&is=house&sn=halloween&dv=machine,vm"
-  "readings|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&dv=camera,vm"
+  "decor-yard|bar=0&t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging&dv=camera,box&rg=1"
+  "midwinter-house|bar=0&t=2300&is=house&sn=midwinter&dv=camera,box&rg=1"
+  "halloween-house|bar=0&t=2300&is=house&sn=halloween&dv=machine,vm&rg=1"
+  "readings|bar=0&t=2300&is=camp&tod=2026-12-03T12:00&wx=rain&wn=breezy&tc=7&rn=rain:11:00-14:00,rain:18:00-20:00&rd=212W,68%25%20tank&dv=camera,vm"
   "realm-camp|bar=0&t=2300&is=camp&tod=2026-12-03T12:00&wx=clear&wn=calm&dv=camera,machine,vm"
   "realm-shop|bar=0&t=2300&is=camp&set=shop|1280,800"
   "realm-economy|bar=0&t=2300&is=camp&set=economy|1280,800"

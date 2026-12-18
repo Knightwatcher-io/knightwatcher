@@ -184,16 +184,37 @@
     const at = utcMs(v.at, true);
     return Number.isNaN(at) ? null : { what: v.what, at };
   }
+  /* The spells of rain, snow or sleet as the page reads them, [{ what, from, until }] with the
+     times in ms and until null for an end not given, or null when the list breaks its rules: at
+     most SPELLS_MAX, each of a kind the page knows, its until later than its from, and each
+     starting once the one before has ended. */
+  const SPELLS_MAX = 4;
+  function spellsOf(v) {
+    if (!Array.isArray(v) || v.length > SPELLS_MAX) return null;
+    const out = [];
+    for (const s of v) {
+      if (!isObj(s) || !RAIN_KINDS.includes(s.what) || !has(s, 'until')) return null;
+      const from = utcMs(s.from, true), until = s.until === null ? null : utcMs(s.until, true);
+      if (Number.isNaN(from) || Number.isNaN(until) || (until !== null && !(until > from))) return null;
+      const last = out[out.length - 1];
+      if (last && (last.until === null || from < last.until)) return null;
+      out.push({ what: s.what, from, until });
+    }
+    return out;
+  }
   /* facts.weather as the page reads it, or null when there is none or it breaks the contract:
-     { at, now, wind, code, kmh, sun, tempC, rain }, at the reading's time in ms or null, now and
+     { at, now, wind, code, kmh, sun, tempC, rain, rainKnown, spells, spellsKnown }, at the
+     reading's time in ms or null, now and
      wind a value the page knows or null (a value it does not know reads as null, and is drawn clear
      or calm), code and kmh the provider's figures for the status page, sun the sun times (sunOf),
      null when the list breaks its rules: the reading still stands, and the sky is night. tempC is
      the temperature (tempOf) and rain rain on the way (rainOf), each null when the reading has none
      or breaks its rule, and both null for a reading of a collector from before them, which has the
      six keys alone: neither ever refuses the section. rainKnown says whether the section has a rain
-     at all, so that the status page says nothing of rain for such a collector. A key the page does
-     not know is ignored, as in every section. */
+     at all, so that the status page says nothing of rain for such a collector. spells are the
+     spells (spellsOf), null for a collector from before them, which spellsKnown says, and for a
+     list that breaks its rules, which is set aside alone as rain is. A key the page does not know
+     is ignored, as in every section. */
   function weatherOf(sec) {
     if (!isObj(sec) || !['at', 'now', 'wind', 'code', 'wind_kmh', 'sun'].every(k => has(sec, k))) return null;
     const at = sec.at === null ? null : utcMs(sec.at, false);
@@ -204,7 +225,8 @@
     if ((set !== 0 && set !== 4) || (at === null && sec.now !== null)) return null;
     return { at, now: SKY_STATES.includes(sec.now) ? sec.now : null, wind: SKY_WINDS.includes(sec.wind) ? sec.wind : null,
       code: sec.code, kmh: sec.wind_kmh, sun: sunOf(sec.sun),
-      tempC: at === null ? null : tempOf(sec.temp_c), rain: at === null ? null : rainOf(sec.rain), rainKnown: has(sec, 'rain') };
+      tempC: at === null ? null : tempOf(sec.temp_c), rain: at === null ? null : rainOf(sec.rain), rainKnown: has(sec, 'rain'),
+      spells: at === null ? null : spellsOf(sec.spells), spellsKnown: has(sec, 'spells') };
   }
   /* The temperature now of a view (map's, or null) at the page's clock nowMs: the reading's tempC
      while it is fresh, within WEATHER_STALE_MS of nowMs either way, and null otherwise. */
@@ -247,6 +269,93 @@
     return { off: false, sun: wx.sun, now: fresh && wx.now ? wx.now : 'clear', wind: fresh && wx.wind ? wx.wind : 'calm', at: wx.at, stale, fresh: fresh && !!wx.now };
   }
 
+  /* ---- The calm screen ----------------------------------------------------------------------
+     While nothing is wrong the wall shows two lines beside the clock: the weather (what falls or
+     shines now, until when, the next rain, snow or sleet of the day and a strong wind) and the day
+     (the date, the next sunrise or sunset, and the household's readings). calmParts() works out
+     what each line holds as parts, { k, ...values }, every time and date written here in the
+     display's own zone and clock; KW.world words the parts and fits each line (docs/display.md).
+     Nothing here is a word of a world's.
+
+     NOW_OF names the weather now for each WMO code Open-Meteo gives, as the line words it: a code
+     it lacks has no name, and 0 and 1 are sunny by day and clear otherwise. WET_OF is what falls
+     for each code that is wet, as the collector's spells name it (collector/sources/weather.py), so
+     that the end of a spell of the same kind can be given; DRY lists the codes with nothing
+     falling, under which a spell over now is rain likely. */
+  const NOW_OF = { 2: 'partly_cloudy', 3: 'cloudy', 45: 'fog', 48: 'freezing_fog', 51: 'drizzle', 53: 'drizzle', 55: 'drizzle',
+    56: 'freezing_drizzle', 57: 'freezing_drizzle', 61: 'light_rain', 63: 'rain', 65: 'heavy_rain', 66: 'freezing_rain', 67: 'freezing_rain',
+    71: 'light_snow', 73: 'snow', 75: 'heavy_snow', 77: 'light_snow', 80: 'showers', 81: 'showers', 82: 'heavy_showers', 85: 'snow_showers',
+    86: 'heavy_snow', 95: 'thunderstorm', 96: 'thunder_hail', 99: 'thunder_hail' };
+  const WET_OF = {};
+  for (const c of [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99]) WET_OF[c] = 'rain';
+  for (const c of [56, 57, 66, 67]) WET_OF[c] = 'sleet';
+  for (const c of [71, 73, 75, 77, 85, 86]) WET_OF[c] = 'snow';
+  const DRY = [0, 1, 2, 3, 45, 48];
+  /* The wind worth a word, in whole km/h: windy from where the sky's strong begins, a gale from
+     Beaufort 8. */
+  const WINDY_KMH = 39, GALE_KMH = 62;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const DAYS3 = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MONTHS3 = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  /* A moment as the display's clock writes it, in its own zone: 16:00, or 4:00 PM with twelve. */
+  function clockAt(ms, twelve) {
+    const d = new Date(ms), h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+    return twelve ? (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM') : String(h).padStart(2, '0') + ':' + m;
+  }
+  /* The next local midnight after ms. */
+  function midnightAfter(ms) { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); }
+  /* The sun times, [[rise, set], ...] or null, as one list of { at, rise } in order. */
+  const sunEvents = sun => (Array.isArray(sun) ? sun : []).flatMap(p => [[p[0], true], [p[1], false]]).filter(e => e[0] !== null).map(([at, rise]) => ({ at, rise }));
+  /* Whether nowMs is by day: after a sunrise and before the sunset that follows it. With no sun
+     times, or under a polar night or day, it is not. */
+  function byDay(sun, nowMs) {
+    const before = sunEvents(sun).filter(e => e.at <= nowMs).pop();
+    return !!before && before.rise;
+  }
+  /* The name of the weather now for a code, or null: NOW_OF's, with 0 and 1 sunny by day. */
+  const nowOf = (code, day) => (code === 0 || code === 1 ? (day ? 'sunny' : 'clear') : has(NOW_OF, String(code)) ? NOW_OF[code] : null);
+  /* What the calm lines hold for q at the page's clock nowMs, with twelve the 12-hour clock:
+     { weather, day }, each a list of parts in the order shown. q is the quiet line's source as
+     main.js keeps it: weather, the reading as weatherOf gives it or null, and parts, the
+     collector's quiet_parts or null, from which the readings come.
+     The weather line is there while the reading is fresh, within WEATHER_STALE_MS of nowMs either
+     way: the weather now, { k: 'now_<name>' }, with until, the end of the spell of its own kind
+     over now when one is given within a day; or, with nothing falling and a spell over now,
+     { k: '<kind>_likely' } after it; then the first spell that starts after nowMs and before the
+     page's midnight, { k: <kind>, at } (from rain on the way where the collector gives no spells);
+     then { k: 'windy' } or { k: 'gale' }. A code the page has no name for gives no first part.
+     The day line is always there: the date, { k: 'date', day, date, month }; the first sunrise or
+     sunset after nowMs and within a day, { k: 'sunrise' or 'sunset', at }, from the sun times of
+     any reading, fresh or not; and the readings, { k: 'reading', text }. */
+  function calmParts(q, nowMs, twelve) {
+    const wx = isObj(q) && isObj(q.weather) ? q.weather : null, at = ms => clockAt(ms, twelve), weather = [];
+    if (wx && wx.at !== null && Math.abs(nowMs - wx.at) <= WEATHER_STALE_MS) {
+      const name = nowOf(wx.code, byDay(wx.sun, nowMs)), wet = has(WET_OF, String(wx.code)) ? WET_OF[wx.code] : null, spells = Array.isArray(wx.spells) ? wx.spells : null;
+      const over = spells ? spells.find(s => s.from <= nowMs && (s.until === null || nowMs < s.until)) : null;
+      if (name) {
+        const p = { k: 'now_' + name };
+        if (wet && over && over.what === wet && over.until !== null && over.until - nowMs <= DAY_MS) p.until = at(over.until);
+        weather.push(p);
+        if (DRY.includes(wx.code) && over) weather.push({ k: over.what + '_likely' });
+      }
+      const end = midnightAfter(nowMs), later = x => x && x.from > nowMs && x.from < end;
+      const next = spells ? spells.find(later) : wx.rain && later({ from: wx.rain.at }) ? { what: wx.rain.what, from: wx.rain.at } : null;
+      if (next) weather.push({ k: next.what, at: at(next.from) });
+      if (wx.kmh >= GALE_KMH) weather.push({ k: 'gale' }); else if (wx.kmh >= WINDY_KMH) weather.push({ k: 'windy' });
+    }
+    const d = new Date(nowMs), day = [{ k: 'date', day: DAYS3[d.getDay()], date: String(d.getDate()), month: MONTHS3[d.getMonth()] }];
+    const sun = wx ? sunEvents(wx.sun).find(e => e.at > nowMs && e.at - nowMs <= DAY_MS) : null;
+    if (sun) day.push({ k: sun.rise ? 'sunrise' : 'sunset', at: at(sun.at) });
+    for (const p of isObj(q) && Array.isArray(q.parts) ? q.parts : []) if (isObj(p) && p.k === 'reading' && typeof p.text === 'string') day.push({ k: 'reading', text: p.text });
+    return { weather, day };
+  }
+  /* Whether the condition shown, w (map's, or the demo's), with the badge more ({ n }) leaves the
+     calm screen up: the night, by the file's own id, with no badge. A check that borrows the night
+     keeps its headline, as its news is the household's, and so does a night put above a warning,
+     whose badge would otherwise hide it. */
+  const calmNight = (w, more) => isObj(w) && (w.file || w.id) === 'night' && !(isObj(more) && more.n);
+  /* Whether the view v watches nothing: its sources hold no entry but the weather. */
+  const nothingWatched = v => isObj(v) && Array.isArray(v.sources) && v.sources.every(s => s.name === 'weather');
+
   /* The sky's hooks in the address (docs/display.md): tod= the sky's clock, wx= the weather now,
      wn= the wind and wxa= the weather before it, <state>:<minutes>. get(key) gives a hook's value,
      decoded, or undefined without it. Returns { tod, wx, wn, ago }: tod the text, checked by todOf;
@@ -270,21 +379,32 @@
   }
   /* The readings' hooks in the address, for the demo (docs/display.md): tc= the temperature now in
      degrees Celsius, a number from -60 to 60, decimals allowed; rn= rain on the way,
-     <rain|snow|sleet>:<HH:MM>; rd= up to two readings as the collector writes them, separated by
-     commas, each 1 to 20 characters; and rg= the review bar's Readings group, 1 on or 0 off. get
-     and say as skyHooks's. Returns { temp, rain, texts, rg }: temp a number, rain { k, at } as the
-     quiet line's part, texts a list of one or two, rg true or false, each null without the hook or
-     with a value the page cannot read, which say(line) reports. */
-  const RN = /^(rain|snow|sleet):([01]\d|2[0-3]):([0-5]\d)$/, TC_MAX = 60, READ_MAX = 20, READINGS_MAX = 2;
+     <rain|snow|sleet>:<HH:MM> or <rain|snow|sleet>:<HH:MM>-<HH:MM>, a spell with its end, up to
+     four separated by commas; rd= up to two readings as the collector writes them, separated by
+     commas, each 1 to 20 characters; rg= the review bar's Readings group, 1 on or 0 off; and wc=
+     the weather's WMO code, 0 to 99, for the calm screen's word. get and say as skyHooks's. Returns
+     { temp, rain, spells, texts, rg, code }: temp a number, rain { k, at } as the quiet line's
+     part, of rn='s first spell, spells rn='s spells, each { k, from, until } with the times as
+     given and until null without an end, texts a list of one or two, rg true or false, code a
+     whole number, each null without the hook or with a value the page cannot read, which say(line)
+     reports. */
+  const RN = /^(rain|snow|sleet):([01]\d|2[0-3]):([0-5]\d)(?:-([01]\d|2[0-3]):([0-5]\d))?$/, TC_MAX = 60, READ_MAX = 20, READINGS_MAX = 2;
   function readingsHooks(get, say) {
-    const out = { temp: null, rain: null, texts: null, rg: null };
+    const out = { temp: null, rain: null, spells: null, texts: null, rg: null, code: null };
     const no = (k, v, why) => say('knightwatcher: readings: ' + k + '= "' + String(v).slice(0, 40) + '" in the address is ignored: ' + why);
-    const tc = get('tc'), rn = get('rn'), rd = get('rd'), rg = get('rg');
+    const tc = get('tc'), rn = get('rn'), rd = get('rd'), rg = get('rg'), wc = get('wc');
     if (tc !== undefined) {
       const n = String(tc).trim() === '' ? NaN : Number(tc);
       if (Number.isFinite(n) && Math.abs(n) <= TC_MAX) out.temp = n; else no('tc', tc, 'not a temperature from -60 to 60');
     }
-    if (rn !== undefined) { const m = RN.exec(String(rn)); if (m) out.rain = { k: m[1], at: m[2] + ':' + m[3] }; else no('rn', rn, 'not <rain|snow|sleet>:<HH:MM>'); }
+    if (rn !== undefined) {
+      const ms = String(rn).split(',').map(t => RN.exec(t));
+      if (ms.length <= SPELLS_MAX && ms.every(Boolean)) {
+        out.spells = ms.map(m => ({ k: m[1], from: m[2] + ':' + m[3], until: m[4] === undefined ? null : m[4] + ':' + m[5] }));
+        out.rain = { k: out.spells[0].k, at: out.spells[0].from };
+      } else no('rn', rn, 'not up to four of <rain|snow|sleet>:<HH:MM>, each with -<HH:MM> or without');
+    }
+    if (wc !== undefined) { if (/^\d{1,2}$/.test(String(wc))) out.code = Number(wc); else no('wc', wc, 'not a weather code from 0 to 99'); }
     if (rd !== undefined) {
       const list = String(rd).split(',').map(t => t.trim().split(/\s+/).join(' '));
       if (list.length <= READINGS_MAX && list.every(t => t && chars(t).length <= READ_MAX)) out.texts = list;
@@ -596,6 +716,15 @@
     return turnOf(id, overYear(id) && c.getMonth() < 6 ? y - 1 : y);
   }
 
+  /* The server's figures the status page lists, which the wall shows only with Server details on:
+     { backup, running, blocked }, when the last backup finished in ms, how many containers run and
+     how many queries were blocked today, each null where the file's facts do not give it. */
+  function serverOf(facts) {
+    const count = v => (Number.isInteger(v) && v >= 0 ? v : null), backup = isObj(facts.backup) ? utcMs(facts.backup.last_ok, false) : NaN;
+    return { backup: Number.isNaN(backup) ? null : backup, running: isObj(facts.containers) ? count(facts.containers.running) : null,
+      blocked: isObj(facts.adblock) ? count(facts.adblock.blocked_today) : null };
+  }
+
   function map(file, nowMs) {
     if (!isObj(file)) return { ok: false, problem: 'malformed', generatedAt: null };
     const gen = typeof file.generated_at === 'string' ? Date.parse(file.generated_at) : NaN;
@@ -650,6 +779,7 @@
       realm: realmOf(file.realm),
       seasons: seasonsOf(file.seasons),
       weather: weatherOf(facts.weather),
+      server: serverOf(facts),
       // a weather section given but refused for a breach of the contract: the status page says so,
       // rather than that the collector reads no weather
       weatherRefused: has(facts, 'weather') && facts.weather !== null && weatherOf(facts.weather) === null
@@ -657,9 +787,9 @@
   }
 
   /* ---- What the wall cannot read ---------------------------------------------------------------
-     The wall owns up to what it cannot see: while all is quiet, the quiet line names a source that
-     has failed and says what is wrong, right after its first part, and several take turns,
-     FAILED_TURN_MS each. The settings screen's status page lists them all with their errors. A source
+     The wall owns up to what it cannot see: while all is quiet, the calm screen's third line names
+     a source that has failed and says what is wrong, and is never given up for room; several take
+     turns, FAILED_TURN_MS each. The settings screen's status page lists them all with their errors. A source
      counts once it has failed for FAILED_MS, so that one read that went wrong says nothing; one
      whose first read is still running has not failed.
      What is wrong is told from the collector's own text for the error, the first of FAULTS that
@@ -701,15 +831,17 @@
   }
   /* Which of n failed sources has its turn at t ms. */
   const failedTurn = (n, t) => (n > 1 ? Math.floor(t / FAILED_TURN_MS) % n : 0);
-  /* The quiet line q, { parts, own }, with the failed source x after its first part, in the parts
-     and in the collector's own line alike; q itself without one. */
   const FAULT_WORDS = { nokey: 'key missing', badkey: 'key refused', config: 'config error', service: 'service down', file: 'file unreadable', reply: 'unexpected reply', check: 'check failed' };
+  /* A failed source x, { name, fault }, in the wall's words: Sonarr: key refused. */
+  const failedWords = x => x.name + ': ' + FAULT_WORDS[x.fault];
+  /* The quiet line q, { parts, own }, with the failed source x where its first part, ALL QUIET,
+     was, in the parts and in the collector's own line alike; q itself without one. */
   function withFailed(q, x) {
     if (!x) return q;
     const own = String(q.own || '').split(SEP);
-    const text = x.name + ': ' + FAULT_WORDS[x.fault];
-    own.splice(1, 0, text);
-    return { parts: q.parts ? [q.parts[0], { k: 'failed', text }, ...q.parts.slice(1)] : q.parts, own: own.filter(t => t).join(SEP) };
+    const text = failedWords(x);
+    own.splice(0, 1, text);
+    return { parts: q.parts ? [{ k: 'failed', text }, ...q.parts.slice(1)] : q.parts, own: own.filter(t => t).join(SEP) };
   }
   /* The address's fl=, the demo's failed sources: <id>/<fault> separated by commas, as
      sonarr/badkey,backup/file. One it cannot read is left out. */
@@ -864,7 +996,7 @@
 
   const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, CREATURES, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, WAITING, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
     SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput,
-    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, realmOf, tallyCount, ledgerRate, seasonsOf, seasonsOn, seasonAbout, FAILED_MS, FAILED_TURN_MS, FAULT_WORDS, faultOf, sourceName, failedSources, failedTurn, withFailed, failedFromHook };
+    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, NOW_OF, WET_OF, WINDY_KMH, GALE_KMH, clockAt, byDay, calmParts, calmNight, nothingWatched, failedWords, realmOf, tallyCount, ledgerRate, seasonsOf, seasonsOn, seasonAbout, FAILED_MS, FAILED_TURN_MS, FAULT_WORDS, faultOf, sourceName, failedSources, failedTurn, withFailed, failedFromHook };
   KW.state = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? (window.KW = window.KW || {}) : {});

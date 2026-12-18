@@ -28,7 +28,7 @@
     { id: 'ssh_session',         alias: 'ssh',    name: 'SSH session', hl: 'AT COURT',       sub: 'admin signed in from 192.0.2.10 · session open 14 min' },
     { id: 'updating',            alias: 'update', name: 'Updating',    hl: 'UPDATING',       sub: 'Komodo is redeploying 3 stacks · sonarr, radarr, bazarr' },
     { id: 'streaming',           alias: 'plex',   name: 'Plex stream', hl: 'STREAMING',      sub: '' },
-    { id: 'night',               alias: 'night',  name: 'Night',       hl: 'NIGHT WATCH',    sub: 'nothing to report since 23:40' }
+    { id: 'night',               alias: 'night',  name: 'Night',       hl: 'NIGHT',          sub: 'quiet hours until 07:00' }
   ].map(c => { const k = ST.CONDITIONS[c.id]; return Object.assign(c, { key: c.key || c.id, mem: !!c.mem, lv: k.lv, level: k.level, st: ST.LEVELS[k.level], scene: k.scene }); });
   /* The address's names for the entries: each alias, and swap and memory_tight, the older names of
      memory under strain. */
@@ -65,14 +65,32 @@
   const COLLECTOR_QUIET = { quiet: ['ALL QUIET'], rain: ['RAIN {at}'], snow: ['SNOW {at}'], sleet: ['SLEET {at}'], reading: ['{text}'],
     up: ['{n} up'], backup: ['backup {at}'], ads: ['{n} ads blocked', '{short} ads blocked', '{short} blocked'] };
   /* The invented readings the review bar's Readings group shows, by the sky's weather: the
-     temperature in degrees Celsius and rain on the way ([temperature, kind, at]), with two of the
-     household's own readings beside them. Off, no weather, is a mild night with rain later. */
-  const READ_BY_WEATHER = { off: [7, 'rain', '18:00'], clear: [9, 'rain', '18:00'], cloud: [8, 'rain', '18:00'], overcast: [7, 'rain', '18:00'], fog: [4, 'rain', '18:00'],
-    drizzle: [8, 'rain', '18:00'], rain: [7, 'rain', '18:00'], heavy_rain: [6, 'rain', '18:00'], sleet: [1, 'sleet', '16:00'], snow: [-2, 'snow', '16:00'], thunder: [12, 'rain', '18:00'] };
+     temperature in degrees Celsius and what falls ([temperature, kind]), with two of the
+     household's own readings beside them. Off, no weather, is a mild night with rain later. Under a
+     sky with something falling, the invented spell is under way and ends two hours after the
+     sky's clock; otherwise it starts on the hour two hours after it, at 23:00 at the latest, and
+     there is none once that has passed (inventedSpell). */
+  const READ_BY_WEATHER = { off: [7, 'rain'], clear: [9, 'rain'], cloud: [8, 'rain'], overcast: [7, 'rain'], fog: [4, 'rain'],
+    drizzle: [8, 'rain'], rain: [7, 'rain'], heavy_rain: [6, 'rain'], sleet: [1, 'sleet'], snow: [-2, 'snow'], thunder: [12, 'rain'] };
   const READ_TEXTS = ['212W', '68% tank'];
-  /* The demo loop's steps. A step with sky shows that time, weather and wind, as the Sky row would
-     set them ([time, weather, wind], the wind calm when left out); the rest show no weather, the
-     night of a wall without the source. */
+  /* The weather the calm screen words, by the sky's state: the one WMO code each stands for, which
+     the address's wc= replaces, what falls under the wet ones, and the wind in km/h, windy when
+     strong. */
+  const CODE_BY_WEATHER = { clear: 0, cloud: 2, overcast: 3, fog: 45, drizzle: 53, rain: 61, heavy_rain: 65, sleet: 66, snow: 73, thunder: 95 };
+  const FALLS = { drizzle: 'rain', rain: 'rain', heavy_rain: 'rain', thunder: 'rain', sleet: 'sleet', snow: 'snow' };
+  const KMH_BY_WIND = { calm: 4, breezy: 22, strong: 45 };
+  const HOUR_MS = 60 * 60 * 1000, DAY_MS = 24 * HOUR_MS;
+  const hourOf = ms => { const d = new Date(ms); d.setMinutes(0, 0, 0); return d.getTime(); };
+  /* A time of day, HH:MM, on the local date of ms, and ms as HH:MM. */
+  const onDate = (ms, hm) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), +hm.slice(0, 2), +hm.slice(3, 5)).getTime(); };
+  const hhmm = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  /* The sky's clock, which main.js keeps (KW.ui.pageDay): the date and the times the demo's
+     readings are invented for. */
+  const clockNow = () => (KW.ui && typeof KW.ui.pageDay === 'function' ? KW.ui.pageDay() : Date.now());
+  /* The demo loop's steps, a household with the weather throughout: the Readings group is on
+     while the loop runs. A step with sky shows that time, weather and wind, as the Sky row would
+     set them ([time, weather, wind], the wind calm when left out); the rest draw the sky of a wall
+     without the source, a clear, calm night, and the calm lines say so. */
   const DEMO = [
     { on: '', is: 'battlement', dur: 9000, flies: 4, swat: 3200 }, { on: '', is: 'battlement', dur: 6000, ev: 'goblin' },
     { on: '', is: 'battlement', dur: 8000, sky: ['day', 'clear'] },
@@ -265,21 +283,63 @@
   const count = n => n.toLocaleString('en-GB');
   const tenths = (x, unit) => { const f = x.toFixed(1); return Number(f) < 100 ? f + unit : Math.max(Math.floor(x), 100) + unit; };
   const shortCount = n => (n < 1e4 ? count(n) : n < 1e6 ? tenths(n / 1e3, 'k') : tenths(n / 1e6, 'M'));
-  /* The readings the demo shows, or null for none, as a wall with no weather source and no show:
-     { temp, rain, texts }, temp the temperature in degrees Celsius or null, rain rain on the way as
-     the quiet line's part ({ k, at }) or null, and texts the household's readings. The address's
-     tc=, rn= and rd= (KW.hooks.readings) turn them on and set what they name; the rest are the
-     Readings group's invented ones while it is on (rg=1), or while a step of the demo loop shows a
-     sky, and absent otherwise. */
-  function readingsNow() {
-    const h = (KW.hooks && KW.hooks.readings) || {}, given = h.temp != null || h.rain != null || h.texts != null;
-    const group = S && (S.demo === '1' ? !!stepSky : S.rg === '1');
-    if (!given && !group) return null;
+  /* The readings' hooks, and whether the Readings group is on: while it is pressed (rg=1), and
+     throughout the demo loop, a household with the weather. */
+  const readHooks = () => (KW.hooks && KW.hooks.readings) || {};
+  const groupOn = () => !!S && (S.demo === '1' || S.rg === '1');
+  const readingsOn = () => { const h = readHooks(); return groupOn() || h.temp != null || h.rain != null || h.texts != null; };
+  /* The Readings group's invented spell at the sky's clock, of kind, under the sky's weather wx: see
+     READ_BY_WEATHER. */
+  function inventedSpell(clock, wx, kind) {
+    if (FALLS[wx]) return [{ what: FALLS[wx], from: hourOf(clock), until: hourOf(clock + 2 * HOUR_MS) }];
+    const from = Math.min(hourOf(clock + 2 * HOUR_MS), onDate(clock, '23:00'));
+    return from > clock ? [{ what: kind, from, until: from + HOUR_MS }] : [];
+  }
+  /* The spells of rn=, at the sky's clock: each on the clock's date, an hour long without an end,
+     and a day later where it has ended by then, so that a time without an end is the next such
+     hour; in order, one that starts before the last has ended left out. */
+  function hookedSpells(clock, list) {
+    const at = x => {
+      let from = onDate(clock, x.from), until = x.until ? onDate(clock, x.until) : from + HOUR_MS;
+      if (until <= from) until += DAY_MS;
+      return until <= clock ? { what: x.k, from: from + DAY_MS, until: until + DAY_MS } : { what: x.k, from, until };
+    };
+    const out = [];
+    for (const s of list.map(at).sort((a, b) => a.from - b.from)) if (!out.length || s.from >= out[out.length - 1].until) out.push(s);
+    return out;
+  }
+  /* The readings the demo shows at the sky's clock, or null for none, as a wall with no weather
+     source and no show: { temp, rain, texts, spells }, temp the temperature in degrees Celsius or
+     null, rain rain on the way as the quiet line's part ({ k, at }) or null, texts the household's
+     readings and spells the spells as KW.state.weatherOf reads them. The address's tc=, rn= and
+     rd= (KW.hooks.readings) turn them on and set what they name, rn= its part as given; the rest
+     are the Readings group's invented ones while it is on, and absent otherwise. */
+  function readingsNow(clock) {
+    const h = readHooks(), group = groupOn();
+    if (!readingsOn()) return null;
     const sky = skyAsked(), wx = skyOff(sky) ? 'off' : sky.wx || 'clear', inv = READ_BY_WEATHER[wx] || READ_BY_WEATHER.off;
+    const spells = h.spells ? hookedSpells(clock, h.spells) : group ? inventedSpell(clock, wx, inv[1]) : [];
+    const first = spells.find(x => x.until > clock);
     return {
       temp: h.temp != null ? h.temp : group ? inv[0] : null,
-      rain: h.rain || (group ? { k: inv[1], at: inv[2] } : null),
-      texts: h.texts || (group ? READ_TEXTS.slice() : [])
+      rain: h.rain || (group && first ? { k: first.what, at: hhmm(Math.max(first.from, hourOf(clock))) } : null),
+      texts: h.texts || (group ? READ_TEXTS.slice() : []),
+      spells
+    };
+  }
+  /* The weather the calm screen words, or null for none: with the sky off and no readings, a wall
+     with no weather. Otherwise a function of the sky's clock that gives a reading as
+     KW.state.weatherOf gives one, read that moment: the sky's weather and wind, or with the sky off
+     and the readings on a clear, calm night, as the sky draws it; the demo's sun day under a sky;
+     and the readings' temperature and spells. */
+  function weatherFor() {
+    const sky = skyAsked(), off = skyOff(sky);
+    if (off && !readingsOn()) return null;
+    const wx = off ? 'clear' : sky.wx || 'clear', wind = off ? 'calm' : sky.wn || 'calm', code = readHooks().code;
+    return clock => {
+      const r = readingsNow(clock);
+      return { at: clock, now: wx, wind, code: code != null ? code : CODE_BY_WEATHER[wx], kmh: KMH_BY_WIND[wind], sun: off ? null : ST.sunDay(clock),
+        tempC: r ? r.temp : null, rain: null, rainKnown: true, spells: r ? r.spells : [], spellsKnown: true };
     };
   }
   /* The quiet line for n adverts blocked, as the collector sends it: its parts, in the collector's
@@ -292,10 +352,10 @@
     parts.push({ k: 'backup', at: '03:12' }, { k: 'up', n: '29' }, { k: 'ads', n: count(n), short: shortCount(n) });
     return { parts, text: KW.world.join(parts, COLLECTOR_QUIET, KW.world.QUIET_MAX) };
   }
-  /* The quiet line and an event's caption, shown as live mode shows them: the line as its parts and
-     the collector's own text, which main.js fits to its box, and the failed sources of
-     the address's fl=. */
-  const idleLine = () => { const q = quietFor(ads, readingsNow()); return { parts: q.parts, own: q.text, failed: KW.hooks ? KW.hooks.fl : [] }; };
+  /* The calm screen and an event's caption, shown as live mode shows them: the quiet line as its
+     parts and the collector's own text, the failed sources of the address's fl=, and the weather
+     (weatherFor), from which main.js makes the lines and fits each to its box. */
+  const idleLine = () => { const q = quietFor(ads, readingsNow(clockNow())); return { parts: q.parts, own: q.text, failed: KW.hooks ? KW.hooks.fl : [], weather: weatherFor(), nothing: false }; };
   const captionOf = type => { const e = EVENTS[type]; return KW.world.caption(e.type, e.parts, e.text); };
   /* The entries on, highest first, each id once: of Under strain's entries the first on. */
   const active = () => { const on = S.on.split(',').filter(Boolean), ids = new Set(); return CONDS.filter(c => on.includes(c.key) && !ids.has(c.id) && ids.add(c.id)); };
@@ -345,8 +405,9 @@
     // knight looks towards the first of them
     if (w.id === 'device_down') w = Object.assign({}, w, downWords(list) || {}, { place: ST.lookPlace(downOf(list), placed.at) });
     E.input = Object.assign({ w, is: S.is, turnMs: DEMO_TURN_MS, devices: placed.devices, tv: isOn('streaming'), acting: act.map(c => c.id), helmet: S.h }, KW.ui.extras(DEMO_TURN_MS));
-    const r = readingsNow(), q = idleLine();
-    KW.ui.show({ st: w.st, hl: w.hl, sub: w.sub, quiet: q, more: { n: others.length, crit: others.some(c => c.lv >= 4) },
+    const r = readingsNow(clockNow()), q = idleLine(), more = { n: others.length, crit: others.some(c => c.lv >= 4) };
+    // the night alone has no headline: the calm screen in its dim colours, as on a wall
+    KW.ui.show({ st: w.st, hl: ST.calmNight(w, more) ? '' : w.hl, sub: w.sub, quiet: q, more,
       id: w.id, streams: ST.streamsOf(streams), behind: isOn('streaming') && w.id !== 'streaming',
       temp: r ? r.temp : null, rain: r ? KW.world.rainWords(q.parts) : '' });
     // the helmet and the headline size go into the address only when the address or this bar set
@@ -455,7 +516,7 @@
   function renderSky() {
     if (!skyEl) return;
     const k = skyAsked(), off = skyOff(k), time = off ? 'off' : k.tod ? (TIMES.find(t => t[2] && t[2] === k.tod) || [''])[0] : 'live';
-    const reading = S.demo === '1' ? !!stepSky : S.rg === '1';
+    const reading = groupOn();
     for (const b of skyEl.querySelectorAll('button')) {
       const [g, v] = b.dataset.key.split(':');
       b.setAttribute('aria-pressed', String(g === 'rg' ? (v === '1') === reading : g === 'time' ? v === time : !off && v === (g === 'wx' ? k.wx || 'clear' : k.wn || 'calm')));
@@ -631,7 +692,7 @@
     /* The quiet line, the events and the streams, for the tests. */
     quietFor, captionOf, EVENTS, STREAMS, streamsFor, detailFor,
     /* The Sky row's times, the loop and the readings it shows, for the tests. */
-    TIMES, DEMO, READ_BY_WEATHER, READ_TEXTS, readings: () => readingsNow(),
+    TIMES, DEMO, READ_BY_WEATHER, READ_TEXTS, CODE_BY_WEATHER, readings: () => readingsNow(clockNow()), weather: () => { const f = weatherFor(); return f ? f(clockNow()) : null; },
     /* The devices, for the tests: the kinds and the default set, the rules the panel keeps, and
        the panel's set as it stands. */
     SET_KEY, KINDS, OTHER_NAME, DEFAULT_SET, nameMax, cleanName, freshName, fits, readSet, loadSet, listOf, named, downWords, fullNote,

@@ -178,7 +178,7 @@ can name the check kind.
 
 The kind has no facts and no events. It applies the entry's test to the value and hands the
 condition `check:<name>` whether the test holds and the value its words show. An entry with `show`
-also gives the quiet line the value in its words (`212W`), and one with `show` and no `test` is a
+also gives the wall's day line the value in its words (`212W`), and one with `show` and no `test` is a
 reading alone, which raises no condition. A value absent, an object, or a list where the test is
 not `contains` fails the read, except with `missing`, which holds exactly when the value is
 absent.
