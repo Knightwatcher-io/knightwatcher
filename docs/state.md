@@ -356,7 +356,7 @@ section of `facts` and `sources` the quiet line comes from is shown:
   `quiet_parts`, an event's `parts`, `facts.streams.sessions`, `facts.weather`,
   `facts.weather.temp_c` and `facts.weather.rain`, the parts `rain`, `snow`, `sleet` and `reading`
   of `quiet_parts`, `defaults.display.lightning`, `defaults.display.temperature`,
-  `defaults.economy`, `analytics`, `realm`, `seasons`, `machines` on `cpu_hot` and `fifths` on
+  `defaults.display.seasons`, `defaults.economy`, `analytics`, `realm`, `seasons`, `machines` on `cpu_hot` and `fifths` on
   `disk_full`, are optional: a page from before them ignores them, and a file from a collector
   before them lacks them. So are the conditions `check:<name>`, which a page from before them skips
   as ids it does not know.
@@ -661,7 +661,8 @@ section of `facts` and `sources` the quiet line comes from is shown:
   - `display`: `headline` is `small`, `medium` or `large`; `clock` is the number `24` or `12`;
     `helmet_indoors` is `true` or `false`; `lightning` is `true` or `false`, whether thunder
     lights the sky with a flash; `temperature` is `celsius` or `fahrenheit`, the unit of the
-    temperature under the clock.
+    temperature under the clock; `seasons` is `true` or `false`, whether the world's seasonal
+    decorations show in their season.
   - `quiet`: `scenes` is a list of one or more of `battlement`, `camp`, `house`, `yard` and `smithy`, or
     long names of quiet scenes, with no repeats, in the order they take turns; `minutes` is a whole number from 1 to 240, how long
     each quiet scene shows.
@@ -691,8 +692,9 @@ section of `facts` and `sources` the quiet line comes from is shown:
   other worlds could be drawn ignores a long name in `build`, `skin`, `hair`, `tabard` and
   `plume` the same way, and a page from before parts could be mixed on the screen one in
   `monarch_skin`, `monarch_hair`, `monarch_robe` and `pet_coat`. A page from before the weather
-  ignores `display.lightning` as a key it does not know, and a page from before the readings
-  `display.temperature`. A page from before the realm ignores `economy` as a key it does not know,
+  ignores `display.lightning` as a key it does not know, a page from before the readings
+  `display.temperature`, and a page from before the seasons `display.seasons`. A page from before
+  the realm ignores `economy` as a key it does not know,
   and a file from a collector before it has the other four.
 
 - **`config`** says which settings the collector is using, for the bundled server's admin page:

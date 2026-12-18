@@ -34,6 +34,12 @@ is [state.md](./state.md).
   fly) and **pets** (the mouser cat).
 - **A pack** is a JSON file that carries the watcher's gear or a world's parts as data
   ([packs.md](./packs.md)).
+- **A season** is a set of decorations a world lends the household for a few days a year: the
+  medieval world's Midwinter, from 1 December to 1 January, puts up holly and candles. The collector
+  says which season is on, by its own date, and the world's pack says what goes up and where. The
+  page puts the items in places still empty, so they never cover what the household placed, and
+  shows them as "here for Midwinter". The pack format calls such an item lent, a word the page never
+  shows ([worlds.md](./worlds.md#format-110)).
 
 ## What the display is for
 
@@ -404,7 +410,8 @@ a tap still toggles full screen. It holds the knight's look (build, weapon, skin
 style, tabard, plume, and under Armour the shield, helmet, plume style, body, shoulders, arms,
 hands, legs, feet and back), the monarch and the monarch's skin, hair and robe, the cat's coat, the display preferences
 (headline size, a 24-hour or 12-hour clock, the temperature in degrees Celsius or Fahrenheit,
-whether the helmet stays on indoors, whether lightning flashes in a storm), which quiet
+whether the helmet stays on indoors, whether lightning flashes in a storm, whether the world's
+seasonal decorations show in their season), which quiet
 scenes take turns and for how long, the scene each offered condition plays in, where the world's
 decorations hang and stand, and a read-only status page: the page's version, the state file's age, the sources and the packs. A side rail keeps every page one tap away. A choice applies at once, to the scene
 behind as well, which keeps running dimmed, and there is no Save button; each page ends with a

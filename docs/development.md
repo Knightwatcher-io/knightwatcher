@@ -21,7 +21,8 @@ web/                 the page: static files, no build step (index.html, css/, fo
 collector/           the collector: Python, standard library only (overlay.py reads the admin
                      page's admin.json and lays it over config.toml, reload.py takes up a change
                      between polls, heartbeat.py sends the usage counts, displays.py reads and
-                     counts the server's displays.json, orders.py answers the walls' orders)
+                     counts the server's displays.json, orders.py answers the walls' orders, seasons.py says
+                     which seasons are on today)
   realm/             the realm: file.py the realm file, earn.py the earning rules, pure, whose
                      numbers tools/realm-sim.py tunes, bestiary.py the creatures met and the
                      milestones, pure, catalogue.py and shop.py the shop and its rates, place.py
@@ -141,11 +142,16 @@ README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example 
   `tests/web/sky.test.js` holds equal value for value. The mouser cat is written
   into the pack by a tool: after a change to `web/js/cat.js`, run `node tools/cat-stamps.js` and
   then `node tools/pack-carrier.js`, and `node --test 'tests/tools/**/*.test.js'` fails while the pack and the
-  code differ. The decorations, the trophies, the tally, the lectern and the creatures with their
-  stages are the exceptions: they are pack data
+  code differ. The decorations (Midwinter's lent set among them), the trophies, the tally, the lectern and the
+  creatures with their stages are the exceptions: they are pack data
   only, with no code copy, so each is changed in the pack alone
   ([world-loading.md](./world-loading.md#decorations), [cast.md](./cast.md#the-tallys-drawing),
   [worlds.md](./worlds.md#the-creatures)).
+- **The seasons' ids are in two places.** `SEASONS` in `collector/seasons.py` and in
+  `web/js/pack.js` list the same four, in the same order, and `tests/web/fixtures/seasons.json`
+  holds the dates a season is on in one table that the collector's tests and the page's both read.
+  A season added to one is added to the other in the same commit, and its dates are the collector's
+  alone ([collector.md](./collector.md#seasons)).
 - **A setting starts in the schema.** Every setting of `config.toml` and every variable of `.env`
   is described in `collector/settings-schema.json`. A new or changed one is written there first,
   then in `config.example.toml` or `.env.example`; then run `node tools/settings-schema.js`, which
