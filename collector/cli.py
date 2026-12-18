@@ -26,6 +26,8 @@ DEFAULT_CONFIG = "/etc/knightwatcher/config.toml"
 # Beside state.json: the names of the credential variables the collector's environment holds, for
 # the bundled server's admin page. Never a value.
 CREDENTIALS_FILE = "credentials.json"
+# While the next poll is further off than this, the settings are looked at this often.
+LOOK_S = 60
 
 log = logging.getLogger("collector")
 
@@ -313,6 +315,27 @@ def _health(config) -> int:
     return 0
 
 
+def _rest(
+    stop: threading.Event, settings: reload.Settings, interval_s: int, started: float
+) -> None:
+    """Wait until the next poll is due, interval_s after started, or the collector is told to stop.
+
+    Over a long interval the settings are looked at every LOOK_S, and a change ends the wait: the
+    next poll takes it up, so an interval set too long can be put right without a restart."""
+    while not stop.is_set():
+        left = interval_s - (time.monotonic() - started)
+        if left <= LOOK_S:
+            stop.wait(max(0.0, left))
+            return
+        stop.wait(LOOK_S)
+        try:
+            if settings.changed():
+                return
+        except Exception:
+            log.exception("the settings could not be looked at")
+            return
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -419,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
             runner.cycle()
         except Exception:
             log.exception("poll failed")
-        stop.wait(max(0.0, runner.config.interval_s - (time.monotonic() - started)))
+        _rest(stop, settings, runner.config.interval_s, started)
     runner.realm.close(utcnow())
     runner.close()
     return 0

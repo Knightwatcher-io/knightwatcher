@@ -247,7 +247,7 @@ class ListConfigTest(unittest.TestCase):
         cases = [
             ({"url": ""}, "sources.imports[0].url: required when the source is enabled"),
             ({"url": "192.0.2.34"}, "sources.imports[0].url: must start with http:// or https://"),
-            ({"every_s": 0}, "sources.imports[0].every_s: must be above zero"),
+            ({"every_s": 0}, "sources.imports[0].every_s: must be above 0 and at most 604800"),
             ({"every_s": "30"}, "sources.imports[0].every_s: expected int"),
             (
                 {"verify_tls": False},

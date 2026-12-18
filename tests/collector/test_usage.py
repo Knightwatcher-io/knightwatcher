@@ -242,7 +242,7 @@ class ConfigTest(unittest.TestCase):
             (entry(url="ftp://192.0.2.40/s"), f"{w}.url: must start with http:// or https://"),
             (entry(header="Cookie"), f"{w}.header: this header cannot be set"),
             (entry(secret="nas"), f"{w}.secret: only applies with header"),
-            (entry(window_s=5), f"{w}.window_s: must be at least 10"),
+            (entry(window_s=5), f"{w}.window_s: must be from 10 to 604800"),
             (entry(window_s=30.5), f"{w}.window_s: expected int"),
             (entry(every_s=5), f"{w}.every_s: must be from 10 to 3600"),
             (entry(name="Nas"),

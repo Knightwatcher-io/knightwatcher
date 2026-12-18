@@ -4,13 +4,71 @@ import json
 import os
 import secrets
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
 
-from collector import contract
+from collector import cli, contract, schema
 from collector.cli import main
 from kw_helpers import FakeProc
+
+
+class Clock:
+    """Time that passes only as it is waited for, and what the waits were."""
+
+    def __init__(self, stop_after=None):
+        self.now, self.waits, self.stop_after = 1000.0, [], stop_after
+
+    def monotonic(self):
+        return self.now
+
+    def is_set(self):
+        return self.stop_after is not None and len(self.waits) >= self.stop_after
+
+    def wait(self, seconds):
+        self.waits.append(seconds)
+        self.now += seconds
+
+
+class Looked:
+    """Settings that have changed at the nth look, or whose nth look fails."""
+
+    def __init__(self, at=None, error=None):
+        self.at, self.error, self.looks = at, error, 0
+
+    def changed(self):
+        self.looks += 1
+        if self.looks == self.at and self.error:
+            raise self.error
+        return self.looks == self.at
+
+
+class RestTest(unittest.TestCase):
+    def rest(self, interval, looked, spent=0.0, stop_after=None):
+        clock = Clock(stop_after)
+        with mock.patch.object(cli.time, "monotonic", clock.monotonic):
+            cli._rest(clock, looked, interval, 1000.0 - spent)
+        return clock.waits
+
+    def test_a_short_interval_is_one_wait_less_what_the_poll_took(self):
+        looked = Looked(at=1)
+        self.assertEqual(self.rest(10, looked, spent=3.0), [7.0])
+        self.assertEqual(self.rest(60, looked), [60.0])
+        self.assertEqual(self.rest(10, looked, spent=12.0), [0.0], "a late poll waits for nothing")
+        self.assertEqual(looked.looks, 0)
+
+    def test_a_long_interval_is_waited_out_a_minute_at_a_time(self):
+        looked = Looked()
+        self.assertEqual(self.rest(150, looked), [60, 60, 30.0])
+        self.assertEqual(looked.looks, 2)
+
+    def test_changed_settings_end_a_long_wait(self):
+        self.assertEqual(self.rest(86400, Looked(at=3)), [60] * 3)
+        self.assertEqual(self.rest(86400, Looked(at=2, error=OSError("gone"))), [60] * 2)
+
+    def test_the_stop_ends_a_long_wait(self):
+        self.assertEqual(self.rest(86400, Looked(), stop_after=1), [60])
 
 
 class CliTest(unittest.TestCase):
@@ -76,6 +134,18 @@ class CliTest(unittest.TestCase):
             "conditions.cpu_hot.memory_pct = 90, since Under strain (cpu_hot) now covers memory; "
             "set that instead\n",
         )
+
+    def test_check_config_refuses_an_interval_no_wait_could_hold(self):
+        # It passed once, and the collector stopped at its first wait and after every restart.
+        path = os.path.join(self.tmp.name, "config.toml")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("[collector]\n", "[collector]\ninterval_s = 10000000000\n", 1))
+        code, _, err = self.run_cli("--check-config")
+        self.assertEqual(code, 2)
+        self.assertEqual(err, "config: collector.interval_s: must be from 5 to 86400\n")
+        self.assertLess(schema.setting("collector", "interval_s")["max"], threading.TIMEOUT_MAX)
 
     def test_check_config_reports_problems(self):
         self.write_config('[sources.adblock]\nurl = "http://192.0.2.53"\n')

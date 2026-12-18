@@ -735,7 +735,7 @@ class SettingsTest(AdminCase):
             fh.write('\n[sources.streams]\nurl = "http://192.0.2.20:8181"\n')
         status, _, body = self.patch({"set": {"collector.interval_s": 2}})
         self.assertEqual(status, 400)
-        self.assertEqual(body["error"], "collector.interval_s: must be at least 5")
+        self.assertEqual(body["error"], "collector.interval_s: must be from 5 to 86400")
         self.assertIn(".env: KW_TAUTULLI_API_KEY missing (for streams)", body["problems"])
         answer = self.s.json_call("GET", "/api/admin/settings", cookie=self.cookie)[2]
         self.assertEqual(answer["problems"], [".env: KW_TAUTULLI_API_KEY missing (for streams)"])
