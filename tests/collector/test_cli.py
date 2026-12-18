@@ -3,6 +3,7 @@ import io
 import json
 import os
 import secrets
+import signal
 import tempfile
 import threading
 import time
@@ -146,6 +147,39 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(err, "config: collector.interval_s: must be from 5 to 86400\n")
         self.assertLess(schema.setting("collector", "interval_s")["max"], threading.TIMEOUT_MAX)
+
+    def test_the_loop_takes_up_a_change_in_the_middle_of_a_long_wait(self):
+        old = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM)}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in old.items()])
+        admin = os.path.join(self.tmp.name, "admin.json")
+        state = os.path.join(self.out, "state.json")
+        taken = []
+
+        def within(seconds, done):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end and not done():
+                time.sleep(0.02)
+
+        def interval():
+            with contextlib.suppress(OSError, ValueError), open(state, encoding="utf-8") as fh:
+                return json.load(fh)["interval_s"]
+
+        def correct():
+            within(10, lambda: interval() == 86400)
+            with open(admin, "w", encoding="utf-8") as fh:
+                json.dump({"v": 1, "set": {"collector.interval_s": 20}}, fh)
+            within(10, lambda: interval() == 20)
+            taken.append(interval())
+            os.kill(os.getpid(), signal.SIGINT)
+
+        with open(self.config, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(self.config, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("[collector]\n", "[collector]\ninterval_s = 86400\n", 1))
+        threading.Thread(target=correct, daemon=True).start()
+        with mock.patch.object(cli, "LOOK_S", 0.05):
+            code, _, _ = self.run_cli("--admin", admin)
+        self.assertEqual((code, taken), (0, [20]))
 
     def test_check_config_reports_problems(self):
         self.write_config('[sources.adblock]\nurl = "http://192.0.2.53"\n')

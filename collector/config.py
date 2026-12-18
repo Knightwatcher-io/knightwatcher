@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import copy
 import difflib
+import math
 import os
 import re
 import tomllib
@@ -332,6 +333,15 @@ def _type_ok(default: Any, value: Any) -> bool:
     return isinstance(value, type(default))
 
 
+def _float(value: float) -> float:
+    """value as a float, and infinity for a whole number too large to be one, which the range of
+    every setting refuses in words."""
+    try:
+        return float(value)
+    except OverflowError:
+        return math.inf if value > 0 else -math.inf
+
+
 def _merge(
     where: str, defaults: dict, given: dict, problems: list[str], refused: Iterable[str] = ()
 ) -> dict:
@@ -364,7 +374,7 @@ def _merge(
         elif not _type_ok(d, value):
             problems.append(f"{where}.{key}: expected {type(d).__name__}")
         else:
-            out[key] = float(value) if isinstance(d, float) else value
+            out[key] = _float(value) if isinstance(d, float) else value
     return out
 
 
