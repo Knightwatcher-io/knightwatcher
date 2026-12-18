@@ -448,12 +448,17 @@ address's `sn=midwinter`, so that they show the season whatever the day they are
 - `season-full-<scene>`: the same seven with every decoration place and every device place full
   (`DECOR_FULL` and `FULL`), so that the season shows in its lent places alone, 7 shots;
 - `season-off`: the camp with the seasons switched off (`se=off`), which matches `is-camp`, 1 shot.
+- `settings-decorate-lent` and `settings-decorate-lent-tablet`: the Decorate page on the camp with
+  `sn=midwinter` and `dc=camp.decor2:shield`, the arch and the sprig in their places and the wreath in
+  the empty `decor1`, all at half alpha, under the line "Here for Midwinter: holly and candles until
+  1 January", 2 shots.
 
 No other shot names `sn=`, and the frozen date, 3 December, is inside Midwinter, so `take`, `worlds`
 and `site` add `sn=none` to every address that names none, and no other shot shows the season;
-`season-off` is `is-camp` byte for byte. Against a reference from before the
-set, the 15 `season-` shots differ, and so do `settings-status` and `settings-status-world`, which
-name the medieval world's pack's version and whether it is signed. Nothing else differs.
+`season-off` is `is-camp` byte for byte. Against a reference from before the set, the 15 `season-`
+shots and the two `settings-decorate-lent` shots are new, and `settings-status` and
+`settings-status-world` differ, since they name the medieval world's pack's version and whether it
+is signed. Nothing else differs.
 
 ### The realm
 

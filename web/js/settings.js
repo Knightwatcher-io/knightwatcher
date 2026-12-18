@@ -1344,6 +1344,7 @@
   const DEVICE_KINDS = [['pi', 'Pi'], ['camera', 'Camera'], ['machine', 'Host'], ['vm', 'VM'], ['box', 'Other']];
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const lowerFirst = s => s.charAt(0).toLowerCase() + s.slice(1);
+  const upperFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
   const listed = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   /* A label of the world's words, or own. */
   const labelOf = (labels, k, own) => (isObj(labels) && typeof labels[k] === 'string' && labels[k] ? labels[k] : own);
@@ -1956,14 +1957,39 @@
     bare: 'This world\'s scenes have no places for decorations.',
     hook: 'Set by the address: not saved.'
   };
+  /* ---- The seasons' words. A season (format 1.10) lends the household a world's decorations for a
+     few days a year (KW.world.keep.lent: { season, from, to, placed }). The page names each season in
+     its own words, not a word set's, and never calls an item lent: it is here for the season. */
+  const SEASON_NAMES = { midwinter: 'Midwinter', halloween: 'Halloween', anniversary: 'the anniversary', household: 'the household\'s day' };
+  /* What a season puts up, for the page's line; a season with none here is named alone. */
+  const SEASON_THINGS = { midwinter: 'holly and candles' };
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  /* A day as YYYY-MM-DD in the page's words, '1 January', or '' for anything else. */
+  function dayWords(day) {
+    const m = typeof day === 'string' ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(day) : null;
+    return m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 ? +m[3] + ' ' + MONTH_NAMES[+m[2] - 1] : '';
+  }
+  const seasonName = lent => (isObj(lent) && has(SEASON_NAMES, lent.season) ? SEASON_NAMES[lent.season] : 'the season');
+  const until = lent => (isObj(lent) && dayWords(lent.to) ? ' until ' + dayWords(lent.to) : '');
+  const seasonLines = {
+    // the page's line while the scene has items of the season and nothing else is said:
+    // 'Here for Midwinter: holly and candles until 1 January'
+    here: lent => 'Here for ' + seasonName(lent) + (isObj(lent) && has(SEASON_THINGS, lent.season) ? ': ' + SEASON_THINGS[lent.season] : '') + until(lent),
+    // a tap on one; free, whether its place is a decoration place, which takes the household's own
+    tap: (lent, free) => 'Here for ' + seasonName(lent) + until(lent) + '.' + (free ? ' Put something of yours here and it takes its place.' : ''),
+    // the Status page: the season laid, with its days where the page has them
+    status: lent => upperFirst(seasonName(lent)) + (dayWords(lent.from) && dayWords(lent.to) ? ', from ' + dayWords(lent.from) + ' to ' + dayWords(lent.to) : '') + '.'
+  };
   /* The Status page's lines for the keep's entries left out (KW.world.keep.ignored): [what, why],
-     'The camp, place decor1' and ': kw.medieval/urn. No pack the page has loaded gives it.' */
-  function keepLines(ignored, cat) {
-    return (Array.isArray(ignored) ? ignored : []).map(f => [sceneTitle(f.scene, cat) + ', place ' + f.place, ': ' + f.decoration + '. ' + f.reason.charAt(0).toUpperCase() + f.reason.slice(1) + '.']);
+     'The camp, place decor1' and ': kw.medieval/urn. No pack the page has loaded gives it.'; one of
+     the season's says whose it is, lent being KW.world.keep.lent: ': kw.medieval/season.arch, for Midwinter. ...' */
+  function keepLines(ignored, cat, lent) {
+    return (Array.isArray(ignored) ? ignored : []).map(f => [sceneTitle(f.scene, cat) + ', place ' + f.place, ': ' + f.decoration + (f.by === 'season' ? ', for ' + seasonName(lent) : '') + '. ' + upperFirst(f.reason) + '.']);
   }
   api.screen = { DEVICE_KINDS, partKeys, changedParts, partLabel, valueName, chosenLine, deviceRows, devicesAfter, fallbackLines,
     slotOf, drawnValue, worldOfValue, roleLabels, grouped, changedLine, knightRows, patronRows, castRows, sceneRows, quietGroups, noFoeLine, hostsFoe,
-    DECOR_ORDER, TOUCH, LAYOUTS, TRAY, layoutOf, decorLayout, decorWhere, decorStores, decorate, decorSceneBack, openPlaces, decorRoom, decorScenes, placeBox, touchArea, snapPlace, trayPer, decorKinds, sceneTitle, decorLines, keepLines };
+    DECOR_ORDER, TOUCH, LAYOUTS, TRAY, layoutOf, decorLayout, decorWhere, decorStores, decorate, decorSceneBack, openPlaces, decorRoom, decorScenes, placeBox, touchArea, snapPlace, trayPer, decorKinds, sceneTitle, decorLines, keepLines,
+    SEASON_NAMES, dayWords, seasonLines };
 
   function mount(o) {
     const store = o.store, K = KW.knight, D = KW.draw, V = KW.view, P = KW.props, U = V.U;
@@ -2546,7 +2572,8 @@
       }
       const fits = (d, s, p) => { const pl = W.decorPlaces(s); return !!(pl && has(pl, p) && KW.pack.fitsPlace(decOf(d), pl[p])); };
       const R = typeof o.realm === 'function' ? o.realm() : null;
-      const bought = !R ? [] : (R.on && R.open === true ? W.priced() : (R.owned || []).slice().reverse()).filter(d => !k.free.includes(d) && decOf(d));
+      // a season's item (format 1.10) is never owned, whatever a realm says
+      const bought = !R ? [] : (R.on && R.open === true ? W.priced() : (R.owned || []).slice().reverse()).filter(d => !k.free.includes(d) && decOf(d) && !decOf(d).lent);
       const knight = R && isObj(R.knight) && isObj(R.knight[k.world]) ? R.knight[k.world] : {};
       const isTrophy = d => { const dec = decOf(d); return !!(dec && typeof dec.milestone === 'string'); }, at = k.trophies ? k.trophies.scene : null;
       const won = at && typeof W.trophyOf === 'function' && R && Array.isArray(R.trophies) ? R.trophies.map(m => ({ id: m.id, long: W.trophyOf(m.id, k.world) })) : [];
@@ -2649,8 +2676,14 @@
       // wall no other place has; what is in those is drawn and stays as it is
       const scene = dc.scene, inScene = W.decorPlaces(scene), places = wall ? Object.fromEntries(Object.entries(inScene).filter(([, pl]) => pl.kind === 'trophy')) : openPlaces(inScene);
       const ids = Object.keys(places), title = wall ? 'The trophy wall' : sceneTitle(scene, store.catalogue()), all = W.keep.placed[scene] || {};
-      const lay = {}, others = [];
-      for (const p of Object.keys(all)) if (has(places, p)) lay[p] = all[p]; else others.push({ d: all[p], pl: inScene[p] });
+      // what the season put up (KW.world.keep.lent) is none of the household's: it is drawn lighter, and
+      // a decoration place that holds it is free, its button a free place's
+      const season = isObj(W.keep.lent) ? W.keep.lent : null, lentIn = season && isObj(season.placed[scene]) ? season.placed[scene] : {};
+      const lay = {}, others = [], lent = {};
+      for (const p of Object.keys(all)) {
+        if (lentIn[p] === all[p]) lent[p] = { d: all[p], pl: inScene[p], free: has(places, p) };
+        else if (has(places, p)) lay[p] = all[p]; else others.push({ d: all[p], pl: inScene[p] });
+      }
       const stores = (wall ? won.stores : W.keep.stores).filter(d => decOf(d)), at = d => ids.find(p => lay[p] === d) || null;
       dc.key = keepNow();
       // what is in hand, where it is now: another display may have moved it
@@ -2674,6 +2707,8 @@
       // the scene, at the largest size the stage holds, centred, its top at the stage's top
       const stage = el('div', 'kdc-stage' + (wall ? ' kbs-wall' : '')), pic = el('div', 'kdc-pic'), cv = el('canvas');
       cv.width = V.HW; cv.height = V.HH;
+      // a tap on the picture itself, not on a place, may be on an item of the season (lentTap)
+      cv.addEventListener('click', lentTap);
       pic.appendChild(cv); stage.appendChild(pic); box.appendChild(stage);
       // the bar: the scene's name between the arrows, the two resets under them, the tray beside
       const bar = el('div', 'kdc-bar' + (wall ? ' kbs-wallbar' : '')), step = el('div', 'kdc-step'), row = el('div', 'kdc-steprow');
@@ -2744,7 +2779,8 @@
         tiles.appendChild(t); tileEls[d] = { t, c };
       }
       if (pages > 1) arrows.appendChild(arrow('▶', 'more', 'The next items', 1, dc.page === pages - 1));
-      dc.P = Object.assign(P, { title, lay, others, tiles: tileEls, tray, cv, note, said, undoB, world: w.world, chip, handLine, helmet: r.values.display.helmet_indoors, fits: w.fits });
+      dc.P = Object.assign(P, { title, lay, others, lent, season: wall || !Object.keys(lent).length ? '' : seasonLines.here(season), lentLine: p => seasonLines.tap(season, lent[p].free),
+        tiles: tileEls, tray, cv, note, said, undoB, world: w.world, chip, handLine, helmet: r.values.display.helmet_indoors, fits: w.fits });
       // dg= holds an item at a point of the grid, as a drag would: one up in this scene, lifted from
       // its place, or one in the stores; a point off the grid is off the scene
       if (hooks && isObj(hooks.drag)) {
@@ -2781,7 +2817,7 @@
     }
     /* What the keep in use gives the Decorate page, as text: it is built again when that changes by
        something other than the keep's own writes, such as a trophy earned. */
-    const keepNow = () => { const k = KW.world && KW.world.keep; return k ? JSON.stringify([k.world, k.placed, k.stores, k.trophies]) : ''; };
+    const keepNow = () => { const k = KW.world && KW.world.keep; return k ? JSON.stringify([k.world, k.placed, k.stores, k.trophies, k.lent || null]) : ''; };
     /* Whether the world in use has a trophy wall to show: places for them, and a household that has a
        bestiary or has earned one. */
     const hasWall = () => {
@@ -2907,12 +2943,13 @@
       if (!P) return;
       if (P.wall) { tapWall(pr); return; }
       if (pr.place) {
-        // a free place: the item chosen goes up there, if the place takes it
+        // a free place: the item chosen goes up there, if the place takes it, over anything of the
+        // season's; with nothing in hand, what the season has there says whose it is
         if (dc.pick) {
           const d = dc.pick.id, dec = decOf(d);
           if (P.fits(d, P.scene, pr.place)) { dc.pick = null; decorWrite({ place: [P.scene, pr.place, d] }, decorLines.up(dec, P.title, P.scene)); return; }
           dropNote(decorLines.refused(dec, P.places[pr.place]));
-        }
+        } else if (has(P.lent, pr.place)) dropNote(P.lentLine(pr.place));
         render();
         return;
       }
@@ -2924,6 +2961,21 @@
       } else if (dc.pick && dc.pick.id === pr.id && dc.pick.from === pr.from) { dc.pick = null; dc.note = ''; }
       else { dc.pick = { id: pr.id, from: pr.from }; dropNote(P.handLine(pr.id, pr.from)); }
       render();
+    }
+    /* A click on the scene's picture where no place's button is: on an item of the season's, the line
+       that says whose it is, and nothing taken in hand. Its place, a lent one, has no button; a
+       decoration place's button may not cover all of what the season put there. With an item in hand
+       or a question asked, the line they have stays. */
+    function lentTap(e) {
+      const P = dc.P;
+      if (!P || dc.drag || dc.pick || dc.ask || !Number.isFinite(e.clientX)) return;
+      const rc = P.pic.getBoundingClientRect(), gx = P.view.x + (e.clientX - rc.left) / P.s, gy = P.view.y + (e.clientY - rc.top) / P.s;
+      const p = Object.keys(P.lent).find(q => {
+        const { d, pl } = P.lent[q], dec = decOf(d), o2 = dec && KW.pack.decorOrigin(dec, pl);
+        return !!o2 && gx >= o2[0] - dec.box[0] / 2 && gx < o2[0] + dec.box[0] / 2 && gy >= o2[1] && gy < o2[1] + dec.box[1];
+      });
+      if (p === undefined) return;
+      dropNote(P.lentLine(p)); render();
     }
     /* Hangs the trophy in hand, { id, from }, in the place p of the wall, and says where each went: what
        hung there goes to the place it came from, or to the stores. */
@@ -2965,11 +3017,13 @@
       return scratch;
     }
     /* The line: the question, what is said of the item in hand for as long as it is held, what was
-       done for NOTE_MS, and else the last reset's, with its UNDO; nothing while an item is dragged. */
+       done for NOTE_MS, and else the last reset's, with its UNDO; nothing while an item is dragged.
+       With none of those, what the season has put up in the scene, if anything, unboxed. */
     function sayDecor() {
       const P = dc.P;
-      const note = dc.ask ? (dc.askWon ? decorLines.everyAskWon : decorLines.everyAsk) : dc.note && (dc.pick || performance.now() - dc.noteAt < NOTE_MS) ? dc.note : '', u = note || dc.drag ? null : undoOf(keepKey(P.world)), text = note || (u ? u.text : '');
-      if (P.said.textContent !== text) { P.said.textContent = text; P.note.classList.toggle('on', !!text); }
+      const note = dc.ask ? (dc.askWon ? decorLines.everyAskWon : decorLines.everyAsk) : dc.note && (dc.pick || performance.now() - dc.noteAt < NOTE_MS) ? dc.note : '', u = note || dc.drag ? null : undoOf(keepKey(P.world)), said = note || (u ? u.text : '');
+      const text = said || (dc.drag ? '' : P.season);
+      if (P.said.textContent !== text) { P.said.textContent = text; P.note.classList.toggle('on', !!said); }
       if (P.undoB.hidden !== !u) {
         P.undoB.hidden = !u;
         // a button that goes takes the keyboard's place with it
@@ -2984,6 +3038,15 @@
       if (P.wall && (big.width !== V.HW || big.height !== V.HH)) { big.width = V.HW; big.height = V.HH; }
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, V.HW, V.HH);
       c.drawImage(barePicture(P.scene, P.helmet), 0, 0);
+      // what the season put up, at half its alpha, as a whole so that its own alpha holds: none where a
+      // drag would put something of the household's
+      for (const p of Object.keys(P.lent)) {
+        const { d, pl } = P.lent[p], dec = decOf(d);
+        if (!dec || (g && g.target === p)) continue;
+        const o2 = KW.pack.decorOrigin(dec, pl);
+        c.globalAlpha = 0.5;
+        try { c.drawImage(itemCanvas(dec, t), Math.round(o2[0] - dec.box[0] / 2), Math.round(o2[1])); } finally { c.globalAlpha = 1; }
+      }
       onGrid(c, () => {
         for (const { d, pl } of P.others) {
           const dec = decOf(d), o2 = dec && KW.pack.decorOrigin(dec, pl);
@@ -3229,8 +3292,8 @@
       });
       if (!wishes.length) rows.appendChild(el('p', 'kws-line', 'Nothing left to buy.'));
       list.appendChild(rows);
-      // what is owned, newest first, and where it stands
-      const owned = (R.open ? [] : R.owned.slice().reverse()).filter(d => decOf(d));
+      // what is owned, newest first, and where it stands; a season's item never is (decorWorld)
+      const owned = (R.open ? [] : R.owned.slice().reverse()).filter(d => decOf(d) && !decOf(d).lent);
       if (owned.length) {
         list.appendChild(el('p', 'krl-h', 'Owned'));
         const own = el('div', 'krl-owned'), K = KW.world && KW.world.keep ? KW.world.keep.placed : {};
@@ -3286,7 +3349,9 @@
       const W = KW.world, placed = W && W.keep ? W.keep.placed : {}, w = W && W.keep ? decorWorld() : null;
       const scenes = W && typeof W.decorPlaces === 'function' ? decorScenes(Object.keys(KW.scenes), n => W.decorPlaces(n)) : [];
       const shown = KW.engine && KW.engine.scene ? KW.engine.scene() : '';
-      const room = sc => { const pl = W.decorPlaces(sc) || {}, lay = placed[sc] || {}; return Object.keys(pl).some(p => !lay[p] && w.fits(d, sc, p)); };
+      // a place that holds the season's item is free (buildDecorate)
+      const lent = W && W.keep && isObj(W.keep.lent) ? W.keep.lent.placed : {};
+      const room = sc => { const pl = W.decorPlaces(sc) || {}, lay = placed[sc] || {}, lt = lent[sc] || {}; return Object.keys(pl).some(p => (!lay[p] || lt[p] === lay[p]) && w.fits(d, sc, p)); };
       const order = scenes.includes(shown) ? [shown].concat(scenes.filter(sc => sc !== shown)) : scenes;
       dc.hooks = { scene: w ? order.find(room) || null : null, pick: d, drag: null }; rl.tab = 'decorate'; dc.wall = false; render();
     }
@@ -3648,8 +3713,11 @@
           const ul = el('ul'); dd.appendChild(ul);
           for (const [what, why] of out) { const li = el('li'); li.appendChild(el('code', '', what)); li.appendChild(document.createTextNode(why)); ul.appendChild(li); }
         });
-        // what the keep places that the page cannot use, kept in the store until it can (KW.world.useKeep)
-        const left = WK.keep && Array.isArray(WK.keep.ignored) ? keepLines(WK.keep.ignored, cat) : [];
+        // the season laid, only while one is (KW.world.keep.lent)
+        if (WK.keep && isObj(WK.keep.lent)) stat('Season', dd => line(dd, '', seasonLines.status(WK.keep.lent)));
+        // what the keep places that the page cannot use, kept in the store until it can (KW.world.useKeep),
+        // and what the season would put up and cannot
+        const left = WK.keep && Array.isArray(WK.keep.ignored) ? keepLines(WK.keep.ignored, cat, WK.keep.lent) : [];
         if (left.length) stat('Decorations left out', dd => {
           line(dd, 'warn', left.length === 1 ? 'One placement is left out:' : left.length + ' placements are left out:');
           const ul = el('ul'); dd.appendChild(ul);
