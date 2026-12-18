@@ -1433,8 +1433,11 @@ function mounted(given, info, globals) {
   let world = 'medieval';
   // a world the page has not loaded is laid out as the base world and named as it is, which is all the screen reads of it
   const lay = () => { KW.world.useKeep(world, store.now().keep[world] || null, false, given.now); KW.world.keep.world = world; };
+  // a season laid from the start, [id, from, to], as main.js gives it before the layout
+  if (given.season) KW.world.useSeason(...given.season);
   store.on(lay); lay();
-  const screen = KW.settings.mount({ store, surface: new El('div'), info: info || (() => ({ version: 'dev', mode: 'live', view: null })), time: () => 0, realm: () => given.now, served: () => true });
+  const screen = KW.settings.mount({ store, surface: new El('div'), info: info || (() => ({ version: 'dev', mode: 'live', view: null })), time: () => 0, realm: () => given.now, served: () => true,
+    decorate: given.decorate });
   const focus = f => main.querySelector('[data-focus="' + f + '"]');
   const frame = () => { for (const f of frames.splice(0)) f(); };
   // the world in use changes, as a choice of world does, and the page is drawn again
@@ -1769,6 +1772,154 @@ test('the Decorate page\'s words: each item by its name, how it goes up and its 
   assert.equal(L.place('The cellar', 2, W.decorPlaces('cellar').decor2, null), 'The cellar, place 2: free. Takes an item that stands on a surface, up to 48 wide, 56 tall.');
   assert.deepEqual(SCREEN.keepLines([{ scene: 'camp', place: 'decor1', decoration: 'kw.medieval/urn', reason: 'no pack the page has loaded gives it' }], {}),
     [['The camp, place decor1', ': kw.medieval/urn. No pack the page has loaded gives it.']]);
+});
+
+/* ---- The season on the Decorate page (format 1.10) ---------------------------------------------
+   Midwinter lays its items last, in each place still empty: in the training yard, with the world's
+   banner in decor1, its sprig in decor2 and its bough in the yard's own place for it, season1. */
+const MIDWINTER = ['midwinter', '2026-12-20', '2027-01-01'];
+const HERE = 'Here for Midwinter: holly and candles until 1 January';
+const TAPPED = 'Here for Midwinter until 1 January. Put something of yours here and it takes its place.';
+/* How many elements of the class cls also have the class mark (the small document reads one class a selector). */
+const marked = (m, cls, mark) => m.main.querySelectorAll('.' + cls).filter(e => e.classes.includes(mark)).length;
+/* Whether anything of the season's is named anywhere in the shared keep. */
+const noneLent = m => assert.doesNotMatch(JSON.stringify(m.store.now().keep), /season\./, 'nothing of the season is written in the keep');
+
+test('the season\'s words: each season by the page\'s own name, its end as the page writes a day, and the Status page\'s lines', () => {
+  const L = SCREEN.seasonLines, lent = { season: 'midwinter', from: '2026-12-20', to: '2027-01-01', placed: {} };
+  assert.deepEqual(Object.keys(SCREEN.SEASON_NAMES), plain(withMedieval().pack.SEASONS), 'a name for each season the format knows, in its order');
+  assert.deepEqual(['2027-01-01', '2026-12-20', '2026-10-31', '2026-13-01', '1 January', null].map(SCREEN.dayWords), ['1 January', '20 December', '31 October', '', '', '']);
+  assert.equal(L.here(lent), HERE);
+  assert.equal(L.tap(lent, true), TAPPED);
+  // in a place of the season's own nothing of the household's can go
+  assert.equal(L.tap(lent, false), 'Here for Midwinter until 1 January.');
+  assert.equal(L.status(lent), 'Midwinter, from 20 December to 1 January.');
+  // a season with no dates and nothing named of what it puts up, as the address's sn= gives Halloween
+  const bare = { season: 'halloween', from: null, to: null, placed: {} };
+  assert.deepEqual([L.here(bare), L.tap(bare, true), L.status(bare)], ['Here for Halloween', 'Here for Halloween. Put something of yours here and it takes its place.', 'Halloween.']);
+  assert.equal(L.status({ season: 'anniversary', from: '2027-03-14', to: '2027-03-14' }), 'The anniversary, from 14 March to 14 March.');
+  // a placement of the season's left out says whose it is; the keep's own as before
+  assert.deepEqual(SCREEN.keepLines([{ scene: 'camp', place: 'season1', decoration: D('season.arch'), reason: 'it does not fit the place', by: 'season' },
+    { scene: 'camp', place: 'decor1', decoration: D('horn'), reason: 'under owner', by: 'knight' }], {}, lent),
+  [['The camp, place season1', ': kw.medieval/season.arch, for Midwinter. It does not fit the place.'], ['The camp, place decor1', ': kw.medieval/horn. Under owner.']]);
+  // no page line says the word the format uses
+  for (const t of [L.here(lent), L.tap(lent, true), L.tap(lent, false), L.status(lent)]) assert.doesNotMatch(t, /\blent\b/i);
+});
+
+test('the season on the Decorate page: its items lighter, a decoration place that holds one free, and a tap, a key or a drag on one takes nothing in hand', () => {
+  const m = mounted({ now: OFF, season: MIDWINTER }), F = fingers(m), pic = () => m.main.querySelector('.kdc-pic');
+  m.screen.open('decorate'); steps(m, 'THE TRAINING YARD');
+  assert.deepEqual(plain(m.W.keep.lent.placed.yard), { season1: D('season.bough'), decor2: D('season.sprig') });
+  // the line says whose they are, unboxed; the sprig's place counts as free and is drawn as one; the
+  // season's own place has no button
+  assert.equal(lineOf(m), HERE);
+  assert.equal(m.main.querySelector('.kdc-note').classes.includes('on'), false);
+  assert.equal(m.main.querySelector('.kdc-name').children[1].textContent, '1 of 2 free');
+  assert.equal(m.focus('dc|place.decor2').className, 'kdc-place free');
+  assert.equal(m.focus('dc|place.decor2').attrs['aria-label'], 'The training yard, place 2: free. Takes an item that hangs, up to 56 wide, 96 tall.');
+  assert.equal(m.focus('dc|place.season1'), null);
+  // a tap, a key, a drag onto the scene and a drag off it: the line, and nothing in hand or written
+  const ways = [['a tap', () => F.tap('dc|place.decor2')], ['a key', () => m.press('dc|place.decor2')], ['a drag to the other place', () => F.drag('dc|place.decor2', 126, 240)],
+    ['a drag off the scene', () => F.drag('dc|place.decor2', 600, 900)]];
+  for (const [how, go] of ways) {
+    m.wait(5000);
+    go();
+    assert.equal(lineOf(m), TAPPED, how);
+    assert.deepEqual([m.focus('dc|away'), marked(m, 'kdc-place', 'picked'), marked(m, 'kdc-place', 'target'), m.keep()], [null, 0, 0, null], how);
+  }
+  // a tap on the bough, in a place with no button, and beside it on nothing of the season's
+  m.wait(5000);
+  m.send('click', { clientX: 480, clientY: 100, detail: 1 }, pic().children[0]); m.frame();
+  assert.equal(lineOf(m), HERE);
+  m.send('click', { clientX: 238, clientY: 360, detail: 1 }, pic().children[0]);
+  assert.equal(lineOf(m), 'Here for Midwinter until 1 January.');
+  // with an item in hand, a tap on the season's item leaves the line of what is in hand
+  m.wait(5000); m.press('dc|tile.' + D('hanging'));
+  const holding = lineOf(m);
+  m.send('click', { clientX: 238, clientY: 360, detail: 1 }, pic().children[0]);
+  assert.equal(lineOf(m), holding, 'the line of the item in hand stays');
+  m.press('dc|tile.' + D('hanging'));
+  // with a tile chosen first, a tap on the season's item takes the tile and leaves the sprig: no swap
+  m.press('dc|tile.' + D('hanging'));
+  assert.ok(m.focus('dc|place.decor2').classes.includes('lit'), 'an item that fits lights the place');
+  m.wait(5000); m.press('dc|tile.' + D('hanging'));
+  m.press('dc|place.decor2'); m.press('dc|tile.' + D('hanging'));
+  assert.deepEqual([marked(m, 'kdc-tile', 'on'), m.keep()], [1, null]);
+  // and put up there it takes the sprig's place: the household's own, the sprig no longer laid there
+  m.press('dc|place.decor2');
+  assert.equal(lineOf(m), 'Wall hanging is up in the training yard.');
+  assert.deepEqual(m.keep(), { placed: { yard: { decor2: D('hanging') } }, away: [] });
+  assert.deepEqual(plain(m.W.keep.lent.placed.yard), { season1: D('season.bough') });
+  assert.equal(m.main.querySelector('.kdc-name').children[1].textContent, '0 of 2 free');
+  // put away, it goes to the stores and the sprig comes back
+  F.drag('dc|place.decor2', 600, 900);
+  assert.deepEqual(m.keep(), { placed: {}, away: [] });
+  assert.deepEqual(plain(m.W.keep.lent.placed.yard), { season1: D('season.bough'), decor2: D('season.sprig') });
+  // the scene's reset and every scene's, each with the hanging up there, bring the sprig back and
+  // write nothing of the season's either
+  for (const [reset, line] of [[() => m.press('dc|reset'), 'The training yard is reset. 1 item went to the stores.'],
+    [() => { m.press('dc|every'); m.press('dc|yes'); }, 'Every scene is as the world sets it, with what the knight has put up.']]) {
+    m.press('dc|tile.' + D('hanging')); m.press('dc|place.decor2');
+    reset();
+    assert.equal(lineOf(m), line);
+    assert.deepEqual(plain(m.W.keep.lent.placed.yard), { season1: D('season.bough'), decor2: D('season.sprig') });
+    noneLent(m);
+  }
+});
+
+test('the season\'s items are drawn over the scene at half their alpha, none where a drag would put the household\'s', () => {
+  const m = mounted({ now: OFF, season: MIDWINTER });
+  m.screen.open('decorate'); steps(m, 'THE TRAINING YARD');
+  const cv = m.main.querySelector('.kdc-pic').children[0], log = [];
+  let alpha = 1;
+  cv.ctx = new Proxy({}, { set(_, k, v) { if (k === 'globalAlpha') alpha = v; return true; }, get: (_, k) => (k === 'drawImage' ? (img, x, y) => log.push([x, y, alpha]) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}) });
+  m.frame();
+  // the scene's picture, then the bough from (202, 318) and the sprig from (702, 194), the top left of each box
+  assert.deepEqual(log, [[0, 0, 1], [202, 318, 0.5], [702, 194, 0.5]]);
+  assert.equal(alpha, 1, 'the alpha is put back');
+  // the wall hanging dragged over the sprig's place: the sprig is not drawn under it
+  const F = fingers(m);
+  F.down(1, 'dc|tile.' + D('hanging')); F.move(1, 40, 40); F.move(1, 726, 240);
+  assert.ok(m.focus('dc|place.decor2').classes.includes('target'));
+  log.length = 0; m.frame();
+  assert.deepEqual(log.filter(x => x[2] === 0.5), [[202, 318, 0.5]]);
+  F.up(1, 726, 240);
+  assert.deepEqual(m.keep(), { placed: { yard: { decor2: D('hanging') } }, away: [] });
+  noneLent(m);
+});
+
+test('nothing of the season is ever the household\'s: not in the tray or the Shop\'s owned, not by the address\'s dp= or dg=, and not from the knight', () => {
+  // a realm that names the season's sprig as bought and as the knight's, which no collector writes
+  const now = { on: true, open: false, purse: 40, owned: [D('season.sprig'), D('tankard')], knight: { medieval: { yard: { decor2: D('season.sprig') } } }, orders: [], renown: { score: 0 },
+    ledger: { rate: '+12/h' }, today: { crowns: 0, wages: 0 } };
+  for (const decorate of [{ scene: 'yard', pick: 'season.sprig' }, { scene: 'yard', drag: { id: 'season.sprig', x: 126, y: 240 } }, { scene: 'yard', pick: 'season.bough' }]) {
+    const m = mounted({ now, season: MIDWINTER, decorate });
+    m.screen.open('decorate');
+    assert.ok(m.main.querySelector('.kdc-name').textContent.startsWith('THE TRAINING YARD'));
+    const tiles = m.main.querySelectorAll('.kdc-tile').map(b => b.dataset.focus);
+    assert.ok(tiles.includes('dc|tile.' + D('tankard')) && !tiles.some(t => /season\./.test(t)), JSON.stringify(tiles));
+    assert.deepEqual([lineOf(m), m.focus('dc|away'), marked(m, 'kdc-place', 'target')], [HERE, null, 0], JSON.stringify(decorate));
+    assert.equal(plain(m.W.keep.placed.yard).decor2, D('season.sprig'), 'laid by the season, not by the knight');
+    assert.ok(m.W.keep.ignored.some(f => f.by === 'knight' && f.decoration === D('season.sprig') && f.reason === 'the world does not own it'));
+    // the Shop lists the tankard as owned and has no PLACE IT for the sprig
+    m.screen.open('shop');
+    assert.ok(m.focus('own|' + D('tankard')));
+    assert.equal(m.focus('own|' + D('season.sprig')), null);
+    noneLent(m);
+  }
+});
+
+test('the Status page says which season is laid and lists a placement of it left out; with none laid it says nothing of seasons', () => {
+  const info = () => ({ version: 'dev', mode: 'demo', view: null });
+  const stat = (m, name) => { const d = m.main.querySelectorAll('dl').find(x => x.children[0].textContent === name); return d ? d.children[1].textContent : null; };
+  const m = mounted({ now: OFF, season: MIDWINTER }, info);
+  m.W.keep.ignored.push({ scene: 'camp', place: 'season1', decoration: D('season.arch'), reason: 'it does not fit the place', by: 'season' });
+  m.screen.open('status');
+  assert.equal(stat(m, 'Season'), 'Midwinter, from 20 December to 1 January.');
+  assert.equal(stat(m, 'Decorations left out'), 'One placement is left out:The camp, place season1: kw.medieval/season.arch, for Midwinter. It does not fit the place.');
+  const n = mounted({ now: OFF }, info);
+  n.screen.open('status');
+  assert.deepEqual([stat(n, 'Season'), stat(n, 'Decorations left out')], [null, null]);
 });
 
 /* ---- Resets, the question and the held stepper: what the cold reader found ----------------------- */

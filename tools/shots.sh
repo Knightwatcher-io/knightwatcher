@@ -608,6 +608,11 @@ SHOTS=(
   "season-full-cellar|bar=0&t=2300&on=disk&$FULL&$DECOR_FULL&sn=midwinter"
   "season-full-court|bar=0&t=2300&on=ssh&$FULL&$DECOR_FULL&sn=midwinter"
   "season-off|bar=0&t=2300&is=camp&$CAMS&sn=midwinter&se=off"
+  # the Decorate page on the camp with Midwinter on, at 960 by 600 and the tablet's size: the arch and
+  # the sprig in their own places, and with dc= leaving decor1 empty, the wreath in it, all three
+  # drawn lighter, decor1 free under the wreath, and the line that says whose they are
+  "settings-decorate-lent|bar=0&t=2300&is=battlement&set=decorate&ds=camp&dc=camp.decor2:shield&sn=midwinter"
+  "settings-decorate-lent-tablet|bar=0&t=2300&is=battlement&set=decorate&ds=camp&dc=camp.decor2:shield&sn=midwinter|1480,924"
   # the realm, each with rp= so the figures are fixed: the tally (format 1.8) in the seven scenes by
   # day, and in the camp, the yard, the house and the cellar at night; the total at each length, four
   # figures, 48,100 in full and 1.4M; the knight's birdcage in the camp, under the owner's pennant in

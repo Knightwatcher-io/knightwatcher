@@ -764,8 +764,8 @@ the scene at the largest size the room allows, `min(W / 960, H / 600)` of the ro
 (0.46 at 960 by 600, 0.87 on the tablet's 1480 by 924, 1.13 at 1920 by 1080, 0.59 at 800 by 1280),
 drawn as the screen's frozen picture of the scene with nothing placed (`KW.world.withoutDecor`), and
 over it every decoration placed there, drawn each frame by `KW.pack.drawDecoration`, so the
-lantern's flame flickers as on the wall. Under it a bar, 132 pixels tall (110 in a small window): on
-the left the scene's name, on two lines at most, between two arrows, which step through the scenes
+lantern's flame flickers as on the wall, and a season's at half its alpha (below). Under it a bar,
+132 pixels tall (110 in a small window): on the left the scene's name, on two lines at most, between two arrows, which step through the scenes
 with decor places (the battlement, the camp, the house, the yard, the cellar, the smithy and the
 court, then another pack's), starting from the scene on the wall, `1 of 2 free` under it, and under
 that the two resets, AS THE WORLD SETS IT and the smaller EVERY SCENE; on the right the tray, the
@@ -780,6 +780,27 @@ places, and the tray lists no trophy: the trophies that hang are drawn in the pi
 over all of their places, TROPHY WALL, opens [the trophy wall](#the-realm). It is there while
 the household has a bestiary or has earned a trophy, with the realm on or off. A scene with no other
 place is not one the arrows step to.
+
+While a season is laid ([world-loading.md](./world-loading.md#the-season)), what it puts up is
+here for the season and none of the household's. Each of its items is drawn over the scene at half
+its alpha, as a whole, so that it reads as not the household's. A place of the season's own (format
+1.10) has no button, no outline and no part in the count, as a trophy place has none, and a scene
+with no other place is not one the arrows step to. A decoration place that holds one of the
+season's items is free: its outline is a free place's, it counts as free, it lights while an item
+that fits is in hand, and an item dropped or tapped into it goes up as in any free place, after which
+the season's item is no longer drawn there. Nothing of the season's is ever taken in hand: a tap on
+one, or on its place with nothing in hand, by touch, mouse or keyboard, says "Here for Midwinter until
+1 January. Put something of yours here and it takes its place.", or in a place of the season's own,
+which takes nothing of the household's, "Here for Midwinter until 1 January."; a drag that starts on
+one starts nothing, and none is ever in the tray, the stores, the Shop's list of what is owned or the
+keep's entry, whatever the address's `dp=` and `dg=` or a realm's file name. While the scene has any
+of them and nothing else is said, the page's line reads "Here for Midwinter: holly and candles until
+1 January", without the box the line has when it says what to do or what was done
+(`KW.settings.screen.seasonLines`). The season's name and what it puts up are the page's own words,
+not a word set's: Midwinter, holly and candles; Halloween, the anniversary and the household's day,
+each named alone. Its last day is `KW.world.keep.lent.to`, written as the page writes a date, "1
+January", and left out where the season has no dates, as Halloween under the address's `sn=` has
+none. The page never calls an item lent.
 
 Each decor place of the scene is a button over the picture at its box, its touch area the box
 grown to at least 48 by 48 about its middle (the house's 48-by-48 place is 22 pixels across at 960
@@ -1123,9 +1144,9 @@ file), the sources in it (all working, or each failing one with its error and th
 last read; `at the last report`, when the file is not current), the weather (below), whether the collector's usage counts are on (On., or Off., with
 a line saying that `KW_ANALYTICS` in `.env` changes it; "Not known" before a state file, or from
 a collector that does not say; [configuration.md](./configuration.md#usage-counts)), then three
-entries for the world, the decorations left out when there are any, and the packs refused, each
-with its step and reason. Its last line says where to look when something is off, as plain text,
-since a wall's browser should open nothing: `When something is off:
+entries for the world, the season while one is laid, the decorations left out when there are any,
+and the packs refused, each with its step and reason. Its last line says where to look when
+something is off, as plain text, since a wall's browser should open nothing: `When something is off:
 knightwatcher.io/docs/install/#when-something-is-off`.
 
 The **Weather** entry says what the sky is drawn from, from the last valid state file:
@@ -1175,11 +1196,15 @@ the demo.". A failing source is listed under the sources, as any other is. The w
   without its tally or its lectern, or one that plays no creature for a condition, for the same reason,
   and the knight's items that fell back. "None. Every part is
   drawn from where it is set." when there are none.
+- **Season**, only while a season is laid (`KW.world.keep.lent`): which one, with its first and last
+  day where it has them, "Midwinter, from 20 December to 1 January."
 - **Decorations left out**, only when there are any: each entry of the keep the page cannot use
   (`KW.world.keep.ignored`, [world-loading.md](./world-loading.md#decorations)), under "One
   placement is left out:" or "3 placements are left out:", a line each: "The camp, place decor1:
   kw.medieval/urn. No pack the page has loaded gives it." An entry left out stays in the keep, so
-  a pack that comes back brings it back.
+  a pack that comes back brings it back. A placement of the season's the page cannot use is listed
+  with them and says whose it is: "The camp, place season1: kw.medieval/season.arch, for Midwinter.
+  It does not fit the place."
 
 **Where choices are kept.** Under the title, each editable page says where its choices go: "Saved
 on the Knightwatcher server, for every display." with the bundled server, or "Kept in this browser
