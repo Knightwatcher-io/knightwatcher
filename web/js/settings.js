@@ -539,7 +539,7 @@
     const k = Object.keys(e).find(x => x !== 'name' && x !== 'day' && x !== 'on');
     if (k !== undefined) return 'it has an unknown key ' + show(k);
     if (typeof e.name !== 'string' || !e.name || Array.from(e.name).length > DATES.name) return 'its name is not 1 to ' + DATES.name + ' characters';
-    if (/[\u0000-\u001f\u007f-\u009f]/.test(e.name)) return 'its name holds a control character';
+    if (/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(e.name)) return 'its name holds a control character or half of a character';
     if (e.name !== e.name.trim()) return 'its name has a space at an end';
     if (!isYearDay(e.day)) return 'its day is not a day of the year, MM-DD';
     return has(e, 'on') && typeof e.on !== 'boolean' ? 'its on is not true or false' : '';
@@ -2108,10 +2108,10 @@
     own: 'The collector keeps its own record of the day the knight first went on watch. Set the day here where that record is wrong.',
     unsaved: 'That could not be saved.'
   };
-  /* A typed name as it is kept: control characters and runs of spaces as one space, none at either end,
-     and at most DATES.name characters, in code points. */
+  /* A typed name as it is kept: control characters, halves of a surrogate pair and runs of spaces as one
+     space, none at either end, and at most DATES.name characters, in code points. */
   const clipName = s => Array.from(s).slice(0, DATES.name).join('');
-  const tidyName = s => clipName(String(s).replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim()).trim();
+  const tidyName = s => clipName(String(s).replace(/[\s\u0000-\u001f\u007f-\u009f\ud800-\udfff]+/gu, ' ').trim()).trim();
   /* The dates that show on their day but for an earlier one of the list on the same day: for each entry
      the entry that shows in its stead, or null. */
   const shadowed = list => list.map((e, i) => (e.on === false ? null : list.slice(0, i).find(x => x.on !== false && x.day === e.day) || null));

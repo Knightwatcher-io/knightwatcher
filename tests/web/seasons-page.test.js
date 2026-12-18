@@ -31,7 +31,7 @@ test('the dates are cleaned as the collector cleans them: a bad entry is dropped
   const [kept, none] = clean(good);
   assert.deepEqual(kept, { list: good.list.slice(0, 3).concat({ name: good.list[3].name, day: '12-31' }), since: '2024-02-29' });
   assert.deepEqual(none, []);
-  const bad = [null, 'Ada', { day: '05-14' }, { name: '', day: '05-14' }, { name: 'x'.repeat(25), day: '05-14' }, { name: ' Ada', day: '05-14' }, { name: 'Ada ', day: '05-14' }, { name: 'A\nda', day: '05-14' },
+  const bad = [null, 'Ada', { day: '05-14' }, { name: '', day: '05-14' }, { name: 'x'.repeat(25), day: '05-14' }, { name: ' Ada', day: '05-14' }, { name: 'Ada ', day: '05-14' }, { name: 'A\nda', day: '05-14' }, { name: 'A\ud83d', day: '05-14' }, { name: '\ufeffAda', day: '05-14' },
     { name: 'Ada' }, { name: 'Ada', day: '5-14' }, { name: 'Ada', day: '02-30' }, { name: 'Ada', day: '13-01' }, { name: 'Ada', day: '04-31' }, { name: 'Ada', day: '2026-05-14' }, { name: 'Ada', day: '05-14', on: 'yes' },
     { name: 'Ada', day: '05-14', year: 1990 }];
   for (const e of bad) {
