@@ -47,7 +47,9 @@ was signed on 16 December. Version 0.15.0, of format 1.9, adds the creatures, th
 the thirteen trophies with their places in the house and the lectern, and was signed on 16 December.
 Version 0.15.1, which words a finished backup's caption `BACKUP SAFE`, was signed on 16 December.
 Version 0.16.0, of format 1.10, adds Midwinter's set: seven lent decorations, eleven lent places and
-the season's layout ([Midwinter's set](#midwinters-set)); it was signed on 18 December. Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
+the season's layout ([Midwinter's set](#midwinters-set)); it was signed on 18 December. Version 0.17.0
+adds the sets of ten more occasions, 26 lent decorations and a layout for each
+([The ten occasions' sets](#the-ten-occasions-sets)); it waits to be signed. Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
 alone.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
@@ -574,7 +576,9 @@ meant to go in the scenes last, in each place still empty, so that they never mo
 owner or the knight placed. When a season is on is the collector's alone, so a pack holds no dates.
 The page checks all of it and, while a season is on, lays its items in their places
 ([world-loading.md](./world-loading.md#the-season)). The medieval world's pack is of 1.10 from
-version 0.16.0, with Midwinter's set ([Midwinter's set](#midwinters-set)). What 1.10 adds:
+version 0.16.0, with Midwinter's set ([Midwinter's set](#midwinters-set)), and has a set for each of the
+page's eleven seasons from version 0.17.0 ([The ten occasions' sets](#the-ten-occasions-sets)). What
+1.10 adds:
 
 - **A lent decoration**, `"lent": true`: never sold, owned, stored or earned, at most 3 000 fills,
   placed by a season alone ([packs.md](./packs.md#lent-decorations-in-format-110)). A pack has at most
@@ -623,11 +627,11 @@ to fill while the household leaves it empty.
 The format does not list the seasons. The page lays those the collector may write (`SEASONS`):
 `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`, `blossom`, `pride`,
 `solstice`, `harvest` and `bonfire`. The collector writes Midwinter alone today
-([collector.md](./collector.md#seasons)). A world gives a layout for those it has items for. A layout
+([collector.md](./collector.md#seasons)). A world gives a layout for those it has items for, and the medieval world for all eleven. A layout
 under any other id is held to every rule above, kept and never laid, so a season added to the list
 later needs no new format. The loaded pack keeps all of `seasons` in the preset's data, frozen, as it
 keeps `keep`. `tests/web/world.test.js` holds the shipped medieval pack's seasons to the list, so an
-id misspelt there fails.
+id misspelt there, or a season it has no set for, fails.
 
 ### What a scene of 1.10 keeps room for
 
@@ -875,7 +879,7 @@ preset is complete.
 ## The medieval world's pack
 
 `web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 10]`,
-version 0.16.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
+version 0.17.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
 `tools/pack-carrier.js` like the base pack's ([library.md](./library.md#carriers)), and `index.html`
 loads it after the base pack's. It holds:
 
@@ -1106,10 +1110,12 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 708 164 bytes unsigned, 0.68 of the 1 MiB a
+court counts none of them. The whole file weighs 786 527 bytes unsigned, 0.75 of the 1 MiB a
 pack may; the cat's stamps are 106 KB of it, the lamps' 15 KB and the starter set's decorations
 26 KB, and the ten priced decorations and the tally add 36 KB. What format 1.9 adds is 212 KB, the
 five creatures the most of it, and Midwinter's set of 1.10 adds 39 KB, 37 KB of it the drawings.
+The ten occasions' sets add 78 KB, 71 KB of it the drawings. `tests/web/world.test.js` holds the file
+under nine tenths of the limit.
 The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each
 frame and 1 for what falls, against a limit of 200 for each. The cat's poses cost from 621 fills
@@ -1234,7 +1240,7 @@ house's still layers are the fullest, at 1 226 of 2 000 shapes and 143 295 of 20
 ### Midwinter's set
 
 Midwinter's seven decorations are lent (format 1.10): never sold, owned, stored or earned, and placed
-by the season alone. They are drawn in the base palette and the palette set `season`, three greens
+by the season alone. They are drawn in the base palette and eight colours of the palette set `season`, three greens
 (`leaf`, `dark`, `rib`), the berry red, the wax, the bark, the ember and the candle flame, outlined in
 `@base.k` and lit from the upper left, and none uses a pix shape. Only the log's embers and the
 candles' flames move.
@@ -1289,6 +1295,95 @@ and `tests/web/season-places.test.js` holds each item clear of the knight on its
 work, the goblin, the crate, the cat, the devices, the television, the gear at rest, the tally, the
 lectern, the trophies, the decoration places and the words, with the knight drawn through every act
 on the greatsword and the Classic build and at the stops of its patrol on every other weapon and build.
+
+### The ten occasions' sets
+
+Ten more seasons have a set, in the same eleven lent places: Valentine's Day, St Patrick's Day, the
+spring blossom, Pride Month, the summer solstice, the autumn harvest, Halloween, Bonfire Night, the
+household's own dates and the display's anniversary. The page lays one when `state.json` or the
+address's `sn=` names it. The collector writes Midwinter alone today
+([collector.md](./collector.md#seasons)), so until it writes another they show by the address alone,
+such as `sn=halloween`.
+
+Their 26 items are lent, as Midwinter's are, and smaller, since each set shows for a shorter time. They use
+the base palette, colours of their own and sixteen more entries of `season`, for the colours that
+more than one item has or that are shaded in bands: `orange`, `yellow`, `green`, `violet`, `pink`,
+`rose`, `straw`, `reed`, `pumpkin`, `apple`, `clay`, `cloth`, `redfold`, `goldfold`, `bluefold` and
+`bat`. With Midwinter's eight the set has 24 of the 32 entries it may. None uses a pix shape, and only the
+flames of the brazier, the cake and the pie move, each two pictures that take turns.
+
+| Id | Name | Fits | Box | Shapes | Cost | Moving part |
+|---|---|---|---|---|---|---|
+| `season.heart` | Heart on a ribbon | hang | 48 by 46 | 16 | 248 | none |
+| `season.roses` | Jug of roses | surface, floor | 48 by 48 | 26 | 467 | none |
+| `season.shamrock` | Shamrock | hang | 48 by 46 | 19 | 472 | none |
+| `season.greenbunting` | Green and gold bunting | hang | 64 by 40 | 14 | 410 | none |
+| `season.blossombough` | Blossoming bough | hang | 64 by 72 | 37 | 578 | none |
+| `season.blossomsprig` | Sprig of blossom | hang | 48 by 46 | 22 | 274 | none |
+| `season.flowers` | Jug of flowers | surface, floor | 48 by 48 | 35 | 574 | none |
+| `season.blossomgarland` | Blossom garland | hang | 136 by 54 | 43 | 787 | none |
+| `season.pridebanner` | Rainbow banner | hang | 64 by 72 | 21 | 153 | none |
+| `season.pridebunting` | Rainbow bunting | hang | 136 by 54 | 30 | 852 | none |
+| `season.pridepennant` | Rainbow pennant | hang | 48 by 46 | 11 | 89 | none |
+| `season.sun` | Straw sun | hang | 48 by 46 | 23 | 485 | none |
+| `season.harvestwreath` | Harvest wreath | hang | 64 by 72 | 39 | 1 148 | none |
+| `season.dolly` | Corn dolly | hang | 48 by 46 | 23 | 581 | none |
+| `season.apples` | Basket of apples | surface, floor | 48 by 48 | 30 | 450 | none |
+| `season.wheatgarland` | Wheat garland | hang | 136 by 54 | 33 | 1 227 | none |
+| `season.ghost` | Cloth ghost | hang | 48 by 46 | 18 | 287 | none |
+| `season.bats` | Paper bat | hang | 64 by 40 | 19 | 373 | none |
+| `season.pumpkin` | Carved pumpkin | surface, floor | 48 by 48 | 16 | 297 | none |
+| `season.widebats` | Long string of bats | hang | 136 by 54 | 43 | 914 | none |
+| `season.wheel` | Catherine wheel | hang | 48 by 46 | 23 | 289 | none |
+| `season.brazier` | Brazier | surface, floor | 48 by 48 | 23 | 312 | 10 shapes, 159 fills: the fire, every 0.7 s |
+| `season.bunting` | Bunting | hang | 64 by 40 | 16 | 486 | none |
+| `season.widebunting` | Wide bunting | hang | 136 by 54 | 30 | 1 183 | none |
+| `season.cake` | Cake with candles | surface, floor | 48 by 48 | 23 | 210 | 6 shapes, 57 fills: three flames, every 1.1 s |
+| `season.pie` | Raspberry pie | surface, floor | 48 by 48 | 21 | 168 | 2 shapes, 21 fills: the flame, every 1.1 s |
+
+The dearest, the wheat garland, costs 1 227 of the 3 000 fills a lent decoration may. The pack has 33 of
+the 48 lent decorations it may, and 31 of the 64 of the rest.
+
+| Place | `valentine` | `stpatrick` | `blossom` | `pride` | `solstice` | `harvest` | `halloween` | `bonfire` | `household` | `anniversary` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| battlement `decor1` | roses | - | flowers | - | flowers | apples | pumpkin | brazier | cake | pie |
+| battlement `season1` | heart | greenbunting | blossombough | pridebanner | sun | harvestwreath | bats | wheel | bunting | bunting |
+| battlement `season2` | roses | - | flowers | - | flowers | apples | pumpkin | brazier | cake | pie |
+| camp `decor1` | heart | shamrock | blossombough | pridebanner | sun | harvestwreath | bats | wheel | bunting | bunting |
+| camp `season1` | heart | shamrock | blossombough | pridebanner | sun | harvestwreath | ghost | - | bunting | bunting |
+| camp `season2` | heart | shamrock | blossomsprig | pridepennant | sun | dolly | ghost | wheel | - | - |
+| yard `decor1` | - | - | blossombough | pridebanner | - | harvestwreath | - | - | - | - |
+| yard `decor2` | - | - | - | pridepennant | - | - | - | - | - | - |
+| yard `season1` | heart | greenbunting | blossombough | pridebanner | sun | harvestwreath | ghost | wheel | bunting | bunting |
+| cellar `season1` | heart | shamrock | blossomsprig | pridepennant | sun | harvestwreath | ghost | wheel | bunting | bunting |
+| smithy `decor1` | heart | shamrock | blossombough | pridepennant | sun | harvestwreath | ghost | wheel | bunting | bunting |
+| smithy `season1` | heart | greenbunting | blossombough | pridebanner | sun | harvestwreath | bats | wheel | bunting | bunting |
+| house `decor1` | heart | shamrock | blossomsprig | pridepennant | sun | dolly | ghost | wheel | - | - |
+| house `season1` | - | - | - | - | - | - | - | - | - | - |
+| house `season2` | heart | greenbunting | blossomgarland | pridebunting | sun | wheatgarland | widebats | wheel | widebunting | widebunting |
+| house `season3` | roses | - | flowers | - | flowers | apples | pumpkin | - | cake | pie |
+| court `season1` | heart | shamrock | blossombough | pridebanner | sun | harvestwreath | ghost | wheel | bunting | bunting |
+
+The `decor` places are filled while nothing of the household's is there. Those left out of the table
+take nothing from these sets, and neither do the decoration places of the cellar and the court, as in
+Midwinter. Where a lent place is empty (-), it is on purpose:
+
+- the house's `season1` in all ten: the hearth's flames burn in front of whatever lies there, so anything
+  but a log looks as if it were on fire;
+- the battlement's `season2` and the house's `season3` on St Patrick's Day and in Pride Month, whose
+  sets have nothing that stands;
+- the camp's `season1` on Bonfire Night, since a burning wheel does not hang on the tent's canvas, and
+  the house's `season3`, since the brazier stands outdoors alone;
+- the camp's `season2` on the household's dates and the anniversary, whose bunting is wider than the
+  place.
+
+Nothing passes in front of an item in a lent place but what passes in front of Midwinter's there, and over
+no more pixels. Behind the bunting on the cellar's pillar a thread of the cobweb shows at one end.
+`tests/web/season-places.test.js` holds every item in every lent place a season lays it in as it holds
+Midwinter's, names the places each set leaves empty, and holds each item to 830 pixels painted and 38
+the long way, just under the smallest, the Catherine wheel at 838 and the cloth ghost at 39. Midwinter's
+largest item in each scene keeps its own floor, 1 800 pixels and 64. `tests/web/decor-places.test.js`
+holds a lent item to the places a layout names for it, and every other decoration to each place it fits.
 
 ### The creatures
 
@@ -1393,7 +1488,8 @@ table, where the trophies now hang, to the beam left of the weapon; it was signe
 caption `BACKUP SAFE {at}`, which was `STORES SAFE {at}`; it was signed on 16 December. Version
 0.16.0, of format `[1, 10]`, adds Midwinter's set: the palette set `season`, the seven lent
 decorations, the eleven lent places, six of them still, and the preset's `seasons` with Midwinter's
-layout; it was signed on 18 December. A
+layout; it was signed on 18 December. Version 0.17.0, of the same format, adds the ten occasions' sets:
+26 lent decorations, sixteen colours of `season` and ten layouts; it waits to be signed. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s

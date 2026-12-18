@@ -39,7 +39,9 @@ is [state.md](./state.md).
   says which season is on, by its own date, and the world's pack says what goes up and where. The
   page puts the items in places still empty, so they never cover what the household placed, and
   shows them as "here for Midwinter". The pack format calls such an item lent, a word the page never
-  shows ([worlds.md](./worlds.md#format-110)).
+  shows ([worlds.md](./worlds.md#format-110)). The medieval world has sets for ten more occasions, from
+  Valentine's Day to Bonfire Night and the household's own dates, which the collector does not put on yet
+  ([worlds.md](./worlds.md#the-ten-occasions-sets)).
 
 ## What the display is for
 

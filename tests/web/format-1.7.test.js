@@ -139,7 +139,7 @@ const quiet = { w: { id: 'idle', lv: 0 } };
 
 test('a counting corner is not drawn: with the realm on, every scene of a pack of 1.7 keys, paints, draws and costs as with it off', () => {
   const m = load(CORNER);
-  assert.deepEqual([m.W.status.source, plain(m.W.status.pack)], ['pack', { id: 'kw.medieval', version: '0.16.0', signed: false }]);
+  assert.deepEqual([m.W.status.source, plain(m.W.status.pack)], ['pack', { id: 'kw.medieval', version: '0.17.0', signed: false }]);
   // each asked for twice and the second kept, since a glow's first call makes the canvas it keeps
   const twice = fn => { m.calls(fn); return m.calls(fn); };
   const drawn = () => Object.fromEntries(Object.keys(PK.read(CORNER, { allowUnsigned: true }).data.scenes).map(n => {

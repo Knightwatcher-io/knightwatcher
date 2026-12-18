@@ -4,7 +4,7 @@
 // lent place and a moving one out of a still place; a lent decoration and a scene's lent places are held
 // to their limits at the edge and one past it; and the counts keep a lent place's own reserve. Run with:
 // node --test tests/web/format-1.10.test.js
-// The pack is the shipped medieval world's with its Midwinter set taken off, at format 1.9, made a pack
+// The pack is the shipped medieval world's with its seasons' sets taken off, at format 1.9, made a pack
 // of 1.10 by additions invented here; every refusal test changes one thing in a copy of it and reads it back.
 'use strict';
 const test = require('node:test');
@@ -15,7 +15,7 @@ const vm = require('node:vm');
 const PK = require('../../web/js/pack.js');
 
 const WEB = path.join(__dirname, '../../web');
-// the shipped pack at format 1.9, with Midwinter's set taken off (fixtures/season-pack.js)
+// the shipped pack at format 1.9, with the seasons' sets taken off (fixtures/season-pack.js)
 const { SHIPPED } = require('./fixtures/season-pack.js');
 const plain = v => JSON.parse(JSON.stringify(v));
 // the invented pack's parts, shared with the season's tests on the page (fixtures/season-pack.js)

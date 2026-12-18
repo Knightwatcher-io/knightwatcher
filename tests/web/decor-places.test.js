@@ -1,7 +1,7 @@
 // Tests for where the medieval world's pack puts its scenes' decor places (docs/worlds.md, The
-// decorations): that every decoration of the pack that fits a place hangs or stands on the part of
-// the scene named here, with no furniture, crate or opening behind it, and that nothing else the
-// page draws covers it but a passing figure; and the same for each scene's tally (docs/scenes.md, The
+// decorations): that every decoration of the pack that fits a place, and every lent one in the places a
+// season lays it in, hangs or stands on the part of the scene named here, with no furniture, crate or
+// opening behind it, and that nothing else the page draws covers it but a passing figure; and the same for each scene's tally (docs/scenes.md, The
 // tally). Run with: node --test 'tests/web/**/*.test.js'
 //
 // Each shape of a scene's still layers is compiled in a scene of its own and drawn under Node into
@@ -50,7 +50,7 @@ const PLACES = {
   'house.trophy6': { on: ['0.2 rect', '0.3 planks', '0.4 tile'], behind: [], least: 100 },
   'court.decor1': { on: ['0.0 bricks'], behind: [], least: 100 },
   'court.decor2': { on: ['0.1 tile'], behind: ['0.0 bricks'], least: 80 },
-  // Midwinter's lent places (format 1.10), each with the lent decorations that fit it. Some of behind
+  // the lent places (format 1.10), each with the items the seasons lay there. Some of behind
   // lies under what the place hangs on and never shows: the ridges behind the merlon, the hood and
   // the back wall behind the chimney, the end of the cellar's shelf behind the pillar, and the
   // house's wall behind its floor, its mantel and its window
@@ -66,6 +66,9 @@ const PLACES = {
   'cellar.season1': { on: ['0.10 tile'], behind: ['0.0 bricks', '0.2 shelf'], least: 50 }, // the pillar at the right
   'court.season1': { on: ['0.0 bricks'], behind: [], least: 100 } // the wall right of the throne
 };
+/* What else one item alone may have behind it in a place, as in season-places.test.js: a thread of the
+   cellar's cobweb past one end of the bunting, which is wider than the pillar. */
+const BESIDE = { 'cellar.season1 season.bunting': ['0.19 strip'] };
 /* The same for each scene's tally, whose nail lies on one of on. The tree of the camp is narrower than
    the board, which shows against the pines at each side of it. The house's hangs from the beam, over the
    post left of the sword. */
@@ -108,8 +111,9 @@ function load() {
 }
 const M = load(), { KW, R, paint } = M, LIB = KW.pack, SCENES = JSON.parse(TEXT).pack.scenes;
 const places = Object.keys(SCENES).flatMap(s => Object.keys(SCENES[s].decor).map(p => [s, p, SCENES[s].decor[p]]));
-/* Midwinter's layout (format 1.10): what the season lays in each of its places. */
-const MIDWINTER = JSON.parse(TEXT).pack.worlds['world.medieval'].seasons.midwinter.layout;
+/* The lent decorations the seasons' layouts (format 1.10) lay in the place p of the scene s. */
+const LAYOUTS = Object.values(JSON.parse(TEXT).pack.worlds['world.medieval'].seasons).map(o => o.layout);
+const laidIn = (s, p) => [...new Set(LAYOUTS.map(l => (l[s] || {})[p]).filter(Boolean))];
 const boxOf = p => [p.x - p.w / 2, LIB.hangs(p.kind) ? p.y : p.y - p.h, p.x + p.w / 2, LIB.hangs(p.kind) ? p.y + p.h : p.y];
 const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
@@ -132,11 +136,15 @@ function still(s) {
   }));
   return (stills[s] = out);
 }
-/* The decorations that fit a place, each with the index of every pixel it paints there, its moving part's at six
-   moments among them. */
+/* The decorations that may stand in a place, each with the index of every pixel it paints there, its
+   moving part's at six moments among them: every one that fits it, since the owner and the knight may
+   put any of them there, but of the lent ones only those a season's layout names for it. A layout alone
+   places a lent item, so a place it fits and no layout names, such as the yard's narrow merlons for a
+   ghost, is one it never hangs in. */
 const fitted = new Map();
 const fitting = p => { if (!fitted.has(p)) fitted.set(p, drawnIn(p)); return fitted.get(p); };
-const drawnIn = p => Object.entries(R.decorations).filter(([, d]) => LIB.fitsPlace(d, p)).map(([id, d]) => {
+const named = new Map(places.map(([s, p, pl]) => [pl, laidIn(s, p)]));
+const drawnIn = p => Object.entries(R.decorations).filter(([id, d]) => LIB.fitsPlace(d, p) && (!d.lent || named.get(p).includes(id))).map(([id, d]) => {
   const [x, y] = LIB.decorOrigin(d, p);
   const g = paint(() => { LIB.drawDecoration(d, 'still', x, y, 0, KW.draw); for (const t of [0, 0.3, 0.6, 0.9, 1.2, 1.5]) LIB.drawDecoration(d, 'moving', x, y, t, KW.draw); });
   return [id, g.reduce((a, v, i) => (v && a.push(i), a), [])];
@@ -158,13 +166,17 @@ function boardOf(s) {
   return (boards[s] = { box: sc.tally, item: g.reduce((a, q, i) => (q && a.push(i), a), []) });
 }
 
-test('every decor place is described here, and something fits it: four decorations at least a decoration place, and the season\'s own item a lent place, which takes lent ones alone', () => {
+test('every decor place is described here, and something fits it: four decorations that are not lent at least a decoration place, and lent ones alone a lent place, with every item a season lays in either', () => {
   assert.deepEqual(places.map(([s, p]) => s + '.' + p).sort(), Object.keys(PLACES).sort());
   for (const [s, p, pl] of places) {
-    if (!pl.lent) { assert.ok(fitting(pl).length >= 4, `${s}.${p}: ${fitting(pl).length} decorations fit it`); continue; }
-    assert.ok(fitting(pl).some(([id]) => id === MIDWINTER[s][p]), `${s}.${p}: ${MIDWINTER[s][p]} does not fit it`);
-    assert.ok(fitting(pl).every(([id]) => R.decorations[id].lent), `${s}.${p}: takes what is not lent`);
+    const ids = fitting(pl).map(([id]) => id), lent = ids.filter(id => R.decorations[id].lent), key = `${s}.${p}`;
+    if (pl.lent) assert.ok(lent.length && lent.length === ids.length, `${key}: takes what is not lent, or nothing`);
+    else assert.ok(ids.length - lent.length >= 4, `${key}: ${ids.length - lent.length} decorations fit it`);
+    assert.deepEqual(lent.sort(), laidIn(s, p).sort(), `${key}: each item a season lays there fits it`);
   }
+  // no lent decoration goes unseen by these tests for want of a layout that names it
+  const laid = new Set(places.flatMap(([s, p]) => laidIn(s, p)));
+  assert.deepEqual(Object.keys(R.decorations).filter(id => R.decorations[id].lent && !laid.has(id)), []);
 });
 
 test('each decoration in each place has behind it only the wall, the trunk or the view named for the place, never furniture, a crate or an opening', () => {
@@ -173,7 +185,7 @@ test('each decoration in each place has behind it only the wall, the trunk or th
     const key = s + '.' + p, want = PLACES[key], shapes = still(s);
     for (const n of [...want.on, ...want.behind]) assert.ok(shapes.some(q => q[0] === n), `${key}: the scene has no still shape ${n}`);
     for (const [id, item] of fitting(pl)) for (const [name, g] of shapes) {
-      if (want.on.includes(name) || want.behind.includes(name)) continue;
+      if (want.on.includes(name) || want.behind.includes(name) || (BESIDE[`${key} ${id}`] || []).includes(name)) continue;
       const n = count(item, g);
       if (n) bad.push(`${key}: ${n} pixels of ${id} lie over ${name}`);
     }

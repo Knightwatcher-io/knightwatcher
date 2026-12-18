@@ -6,11 +6,11 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 503 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 523 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
-| `site` | writes the website's pictures, `site/img/`, from the 27 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
+| `site` | writes the website's pictures, `site/img/`, from the 28 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
 
 `take`, `worlds` and `site` need `CHROME`, the path of a headless Chromium, and `PAGE` names another
 copy of the page for `take` to shoot, such as one kept outside the repository; `take` shoots a copy of
@@ -439,15 +439,22 @@ Against a reference this script takes from a copy of the page from before the de
 the first is the one read, and so do `settings-status` and `settings-status-world`, which name the
 medieval world's pack's version and whether it is signed. Nothing else differs.
 
-The 15 `season-` shots show Midwinter's set ([worlds.md](./worlds.md#midwinters-set)), each with the
-address's `sn=midwinter`, so that they show the season whatever the day they are taken:
+The 35 `season-` shots show the seasons' sets, 15 of them Midwinter's ([worlds.md](./worlds.md#midwinters-set))
+and 20 the ten occasions' ([worlds.md](./worlds.md#the-ten-occasions-sets)), each with the address's
+`sn=` and its season, so that they show it whatever the day they are taken:
 
 - `season-<scene>`: the seven scenes with the decoration places as the world starts them and a Pi,
   a camera and a machine (`PI_MIX`), the five quiet scenes by `is=`, the cellar with the disk full and
   the court with a shell open, 7 shots;
 - `season-full-<scene>`: the same seven with every decoration place and every device place full
   (`DECOR_FULL` and `FULL`), so that the season shows in its lent places alone, 7 shots;
-- `season-off`: the camp with the seasons switched off (`se=off`), which matches `is-camp`, 1 shot.
+- `season-off`: the camp with the seasons switched off (`se=off`), which matches `is-camp`, 1 shot;
+- `season-<id>-house` and `season-<id>-<scene>`: each of the ten occasions by its id (`valentine`,
+  `stpatrick`, `blossom`, `pride`, `solstice`, `harvest`, `halloween`, `bonfire`, `household` and
+  `anniversary`), in the house and in the scene outdoors that shows its set best: the camp for St
+  Patrick's Day, Pride Month and Halloween, and the battlement for the rest. They have the same devices
+  (`PI_MIX`). The five from St Patrick's Day to the harvest, and the house on Valentine's Day, are at
+  noon, and the rest at night, 20 shots;
 - `settings-decorate-lent` and `settings-decorate-lent-tablet`: the Decorate page on the camp with
   `sn=midwinter` and `dc=camp.decor2:shield`, the arch and the sprig in their places and the wreath in
   the empty `decor1`, all at half alpha, under the line "Here for Midwinter: holly and candles until
@@ -455,8 +462,8 @@ address's `sn=midwinter`, so that they show the season whatever the day they are
 
 No other shot names `sn=`, and the frozen date, 3 December, is inside Midwinter, so `take`, `worlds`
 and `site` add `sn=none` to every address that names none, and no other shot shows the season;
-`season-off` is `is-camp` byte for byte. Against a reference from before the set, the 15 `season-`
-shots and the two `settings-decorate-lent` shots are new, and `settings-status` and
+`season-off` is `is-camp` byte for byte. Against a reference from before the ten occasions' sets their 20
+shots are new; from before Midwinter's, all 35 and the two `settings-decorate-lent` shots are. Against either `settings-status` and
 `settings-status-world` differ, since they name the medieval world's pack's version and whether it
 is signed. Nothing else differs.
 
@@ -537,8 +544,8 @@ No shot is known to vary between takes, so a single DIFF is a real difference.
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.16.0 are
-signed. A page of either kind refuses a pack whose signature fails, so a pack changed after
+from code otherwise: today the base pack 1.6.0 is signed, and the medieval world's pack 0.17.0
+waits for its signing run. A page of either kind refuses a pack whose signature fails, so a pack changed after
 signing draws the medieval world from code, with no decorations and no tally, until its next signing
 run. To shoot a changed pack before it is signed, copy `web/` outside the repository, take the signature off the copy's medieval pack with
 `node tools/sign-pack.js --unsign <copy>/packs/medieval.pack.json`, which writes its carrier

@@ -142,7 +142,7 @@ README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example 
   `tests/web/sky.test.js` holds equal value for value. The mouser cat is written
   into the pack by a tool: after a change to `web/js/cat.js`, run `node tools/cat-stamps.js` and
   then `node tools/pack-carrier.js`, and `node --test 'tests/tools/**/*.test.js'` fails while the pack and the
-  code differ. The decorations (Midwinter's lent set among them), the trophies, the tally, the lectern and the
+  code differ. The decorations (the seasons' lent sets among them), the trophies, the tally, the lectern and the
   creatures with their stages are the exceptions: they are pack data
   only, with no code copy, so each is changed in the pack alone
   ([world-loading.md](./world-loading.md#decorations), [cast.md](./cast.md#the-tallys-drawing),
@@ -483,7 +483,7 @@ the base pack is unchanged. Version 0.14.0 of the medieval world's pack, which m
 `[1, 8]` for the tally, was signed on 16 December, from its branch's commit before it merged; the
 base pack is unchanged. Version 0.15.0 of the medieval world's pack, which moves it to format `[1, 9]`
 for the creatures, the trophies and the lectern, was signed on 16 December in the same way; the base
-pack is unchanged. Version 0.15.1, which words a finished backup's caption anew, was signed on 16 December. Version 0.16.0, of format 1.10, which lends Midwinter's set, was signed on 18 December. A signed version is drawn from by a deployed page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
+pack is unchanged. Version 0.15.1, which words a finished backup's caption anew, was signed on 16 December. Version 0.16.0, of format 1.10, which lends Midwinter's set, was signed on 18 December. Version 0.17.0, which lends the sets of ten more occasions, waits to be signed; the base pack is unchanged. A signed version is drawn from by a deployed page and a `dev` page alike, every scene, every device and the cast it gives, with its words and its
 overlay; a version changed after signing ships unsigned until its next run, and meanwhile a deployed
 page draws every scene from code and shows the collector's own words ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The page's tests hold in either state, so carrying a signature
 across changes no test.

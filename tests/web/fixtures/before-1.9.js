@@ -1,5 +1,5 @@
 /* The medieval world's pack as it would be without what formats 1.9 and 1.10 added, for the tests that
-   hold an older format to its rules by a pack made from the shipped one. off(p) takes Midwinter's lent
+   hold an older format to its rules by a pack made from the shipped one. off(p) takes the seasons' lent
    decorations, their palette set, the lent places and the preset's seasons (1.10), and the creatures,
    the stages, the trophies with their places and the lectern (1.9) off the pack p and returns it;
    before19(text) is a pack file's text with them taken off, at format 1.8. The scenes, the decorations that hang in
