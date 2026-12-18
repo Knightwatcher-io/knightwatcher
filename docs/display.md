@@ -1197,7 +1197,7 @@ the demo.". A failing source is listed under the sources, as any other is. The w
   and the knight's items that fell back. "None. Every part is
   drawn from where it is set." when there are none.
 - **Season**, only while a season is laid (`KW.world.keep.lent`): which one, with its first and last
-  day where it has them, "Midwinter, from 20 December to 1 January."
+  day where it has them, "Midwinter, from 1 December to 1 January."
 - **Decorations left out**, only when there are any: each entry of the keep the page cannot use
   (`KW.world.keep.ignored`, [world-loading.md](./world-loading.md#decorations)), under "One
   placement is left out:" or "3 placements are left out:", a line each: "The camp, place decor1:

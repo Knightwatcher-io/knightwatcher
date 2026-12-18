@@ -47,7 +47,7 @@ was signed on 16 December. Version 0.15.0, of format 1.9, adds the creatures, th
 the thirteen trophies with their places in the house and the lectern, and was signed on 16 December.
 Version 0.15.1, which words a finished backup's caption `BACKUP SAFE`, was signed on 16 December.
 Version 0.16.0, of format 1.10, adds Midwinter's set: seven lent decorations, eleven lent places and
-the season's layout ([Midwinter's set](#midwinters-set)); it waits to be signed. Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
+the season's layout ([Midwinter's set](#midwinters-set)); it was signed on 18 December. Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
 alone.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
@@ -533,7 +533,7 @@ it as `realm: { still: { n, cost } }`.
 ## Format 1.9
 
 Format 1.9 adds what a world needs for creatures that come while a condition is acted, and for the
-record a household keeps of them. The medieval world's pack is of 1.9, and the page draws all of it:
+record a household keeps of them. The medieval world's pack has been of 1.9 or later since version 0.15.0, and the page draws all of it:
 how the creatures play is in [page.md](./page.md#the-creatures), which trophies hang and where in
 [world-loading.md](./world-loading.md#the-trophies), and when the lectern stands in
 [world-loading.md](./world-loading.md#the-tally). What 1.9 adds:
@@ -1387,7 +1387,7 @@ table, where the trophies now hang, to the beam left of the weapon; it was signe
 caption `BACKUP SAFE {at}`, which was `STORES SAFE {at}`; it was signed on 16 December. Version
 0.16.0, of format `[1, 10]`, adds Midwinter's set: the palette set `season`, the seven lent
 decorations, the eleven lent places, six of them still, and the preset's `seasons` with Midwinter's
-layout; it waits to be signed. A
+layout; it was signed on 18 December. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s

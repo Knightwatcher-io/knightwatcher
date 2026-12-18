@@ -462,7 +462,7 @@ with their six places in the house and the lectern, and moves the house's tally;
 on 16 December. Version 0.15.1, which changes only the caption of a finished backup, was signed
 on 16 December. Version 0.16.0, which moves it to format `[1, 10]` for the seasons, adds Midwinter's
 set: seven lent decorations, eleven lent places across the seven scenes and the preset's `seasons`
-with Midwinter's layout; it waits to be signed. The pack holds every scene as data, its sky, light
+with Midwinter's layout; it was signed on 18 December. The pack holds every scene as data, its sky, light
 and ground among it, the sky set `sky.medieval`, the three
 monarchs, the goblin, the fly and the mouser cat as its cast, the devices and the television as the
 prop set `props.medieval`, the word set `words.medieval`, the overlay `overlay.phosphor`, the preset

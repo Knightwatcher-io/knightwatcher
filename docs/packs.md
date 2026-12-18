@@ -26,11 +26,10 @@ counting corner and a prop set's ledger and coffer
 Format 1.8 takes the counting corner out and gives a scene and a prop set the tally
 ([The tally in format 1.8](#the-tally-in-format-18), [Format 1.8](./worlds.md#format-18)).
 Format 1.9 adds the cast role `creature`, a scene's `stages`, trophies with their places, and the
-lectern ([Trophies in format 1.9](#trophies-in-format-19), [Format 1.9](./worlds.md#format-19)), and
-the medieval world's pack is of it. Format 1.10 adds the seasons: a lent decoration, a lent decor
-place and its still mark, and a preset's `seasons`
-([Lent decorations in format 1.10](#lent-decorations-in-format-110),
-[Format 1.10](./worlds.md#format-110)).
+lectern ([Trophies in format 1.9](#trophies-in-format-19), [Format 1.9](./worlds.md#format-19)).
+Format 1.10 adds the seasons: a lent decoration, a lent decor place and its still mark, and a
+preset's `seasons` ([Lent decorations in format 1.10](#lent-decorations-in-format-110),
+[Format 1.10](./worlds.md#format-110)), and the medieval world's pack is of it.
 
 `web/js/pack.js` is the library that reads packs. It checks a pack's text whole and either returns
 the pack or refuses it with the step and the field at fault, turns a look into flat lists of

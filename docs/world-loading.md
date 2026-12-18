@@ -342,7 +342,7 @@ calls `KW.world.useSeason(id, from, to)` before `useKeep()`:
 - in live mode, the state file's `seasons` as `KW.state.map` reads it ([state.md](./state.md));
 - in the demo and from disk, where there is no collector, the seasons on at the page's date by the
   collector's own rule (`KW.state.seasonsOn`, through `KW.demo.seasons`): the date of the sky's
-  clock, so that `t=` alone stands at 3 December 2026, when none is on, and `tod=` moves it;
+  clock, so that `t=` alone stands at 3 December 2026, inside Midwinter, and `tod=` moves it;
 - while the page waits for its first state file, none;
 - with the address's `sn=` ([display.md](./display.md#the-address)), that season in place of any of
   these, in every mode, with the dates of the one about the page's date (`KW.state.seasonAbout`), or

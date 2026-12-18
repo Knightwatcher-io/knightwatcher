@@ -16,7 +16,7 @@ interval_s = 10
 output_dir = "/out"
 state_dir = "/var/lib/knightwatcher"
 # Your own time zone, such as "Europe/London" or "America/New_York". The night hours further down,
-# when the knight sleeps, and the times in the headlines follow it.
+# when the knight sleeps, the times in the headlines and the dates of the seasons follow it.
 timezone = "UTC"
 http_timeout_s = 5.0
 auth_backoff_s = 1200
