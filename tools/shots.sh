@@ -589,6 +589,25 @@ SHOTS=(
   "decor-camp-day|bar=0&t=2300&is=camp&tod=12:00&$FULL&$DECOR_FULL"
   "decor-yard-day|bar=0&t=2300&is=yard&tod=12:00&$FULL&$DECOR_FULL"
   "decor-house-day|bar=0&t=2300&is=house&tod=12:00&$FULL&$DECOR_FULL"
+  # Midwinter (format 1.10), each with sn=midwinter so that it holds whatever the day: the seven scenes
+  # with the decoration places as the world starts them and a Pi, a camera and a machine; the same
+  # with every decoration place and device place full; and the camp with the seasons switched off,
+  # which is is-camp
+  "season-battlement|bar=0&t=2300&is=battlement&$PI_MIX&sn=midwinter"
+  "season-camp|bar=0&t=2300&is=camp&$PI_MIX&sn=midwinter"
+  "season-yard|bar=0&t=2300&is=yard&$PI_MIX&sn=midwinter"
+  "season-house|bar=0&t=2300&is=house&$PI_MIX&sn=midwinter"
+  "season-smithy|bar=0&t=2300&is=smithy&$PI_MIX&sn=midwinter"
+  "season-cellar|bar=0&t=2300&on=disk&$PI_MIX&sn=midwinter"
+  "season-court|bar=0&t=2300&on=ssh&$PI_MIX&sn=midwinter"
+  "season-full-battlement|bar=0&t=2300&is=battlement&$FULL&$DECOR_FULL&sn=midwinter"
+  "season-full-camp|bar=0&t=2300&is=camp&$FULL&$DECOR_FULL&sn=midwinter"
+  "season-full-yard|bar=0&t=2300&is=yard&$FULL&$DECOR_FULL&sn=midwinter"
+  "season-full-house|bar=0&t=2300&is=house&$FULL&$DECOR_FULL&sn=midwinter"
+  "season-full-smithy|bar=0&t=2300&is=smithy&$FULL&$DECOR_FULL&sn=midwinter"
+  "season-full-cellar|bar=0&t=2300&on=disk&$FULL&$DECOR_FULL&sn=midwinter"
+  "season-full-court|bar=0&t=2300&on=ssh&$FULL&$DECOR_FULL&sn=midwinter"
+  "season-off|bar=0&t=2300&is=camp&$CAMS&sn=midwinter&se=off"
   # the realm, each with rp= so the figures are fixed: the tally (format 1.8) in the seven scenes by
   # day, and in the camp, the yard, the house and the cellar at night; the total at each length, four
   # figures, 48,100 in full and 1.4M; the knight's birdcage in the camp, under the owner's pennant in

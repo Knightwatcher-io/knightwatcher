@@ -38,9 +38,10 @@ shorter commands below leave the wrapper out.
 | `tests/web/stages.test.js` | the creatures on a clock given to the test: the way on, the loop, the way off and how long it holds the scene, what ends the hold, a rat more and a rat fewer, day to night at the turn of a loop, NO SIGNAL, a page loaded with the condition up, where a creature leaves from and which way it runs, another condition taking its scene, a way on cut short, the level that takes a scene at once, a stage of a pack started again or of a world that has gone, the owner's own scene for a condition, less motion, time frozen, `cp=` and `rl=`, the television put away, the cat's part, the screen's edges, a stage that throws, and what the engine asks of the stages, with the flies and events a way off holds back ([page.md](./page.md#the-creatures)) |
 | `tests/web/stages-contact.test.js` | no creature covers what must stay to be seen, at any moment, and one that comes up from behind something shows no pixel before or after ([The creatures' contact sweep](#the-creatures-contact-sweep)) |
 | `tests/web/trophies.test.js` | which trophies hang and where, for every number earned and with the owner's placements and put away ones, a later one moving none, the realm off, `dc=`, and another world's trophies with its pack gone; and the moment a new one is hung: once, for the house and an all clear, several in turn with the gap between them, never on a page just loaded, frozen or asked for less motion, and at a moment by `tn=`; and with the engine and the sky running, that a trophy which lands shows whole and in one place in every frame until the backdrop has it, by night, by day and in a fade, through a change of weather, three in a row, a scene left and come back to, a slow frame and a scene with no sky, and that nothing is asked for or kept once none hangs |
-| `tests/web/decor-places.test.js` | every decoration that fits a decor place of the medieval world's pack hangs or stands on the wall, trunk or edge named for it, with no furniture behind it, and the scene's moving layers, the devices, the television and the gear at rest stay out of it; and the same of each scene's tally, with every shield and weapon, and clear of the words at the largest headline, the house's beam of trophies at the default one; and the house's weapon on its pegs clear of the trophies, the tally and the lectern |
+| `tests/web/decor-places.test.js` | every decoration that fits a decor place of the medieval world's pack hangs or stands on the wall, trunk or edge named for it, with no furniture behind it, and the scene's moving layers, the devices, the television and the gear at rest stay out of it; and the same of each scene's tally, with every shield and weapon, and clear of the words at the largest headline, the house's beam of trophies at the default one; and the house's weapon on its pegs clear of the trophies, the tally and the lectern; and Midwinter's lent places, each taking the season's items alone, held to those items' pixels against the moving layers, with the camp's fireflies, the house's hearth and the smithy's embers let past |
 | `tests/web/places.test.js` | what stands in every scene's places stays on the grid and clear of the others |
 | `tests/web/props.test.js` | the devices inside their places, gone against up, only what moves drawn each frame |
+| `tests/web/season-places.test.js` | Midwinter's lent places in the medieval world's pack: the season's layout fills each with a lent item that fits it; each item hangs on the wall named for it, with nothing behind it that shows; and nothing the page draws covers it but the passings named, the knight drawn through every act on the greatsword and the Classic build and at the patrol's stops on every other weapon and build |
 | `tests/web/scenes.test.js` | every scene's paint and draw against the stored records, from code and from the pack |
 | `tests/web/settings-schema.test.js` | the page's lists of settings, scenes and conditions against the settings schema |
 | `tests/web/settings.test.js` | the settings' levels, storage, look and engine input, the knight in 1 080 looks within the caps and in 216 of them drawn, the lightning flash, the seasons and the temperature's unit from each level in turn, every display setting on the wall's Display page and the admin page's Household display, the Display page's reset sentence, the status page's read-only line on the usage counts, its Weather entry (the temperature in the display's unit, rain on the way in its clock, the stale line) and Open-Meteo's credit, and its source code link, the conditions active now, with when the report was written once the page is not live on it, what is said of a state file that was read but is not usable, and the line on where to look when something is off; whether the settings were ever opened on this display, kept in its storage; each page's reset clearing that page alone, with its undo in both modes; a world chosen, with the UNDO that puts back the world and every part, and what ends it and its line, and none for the world already in use with nothing to clear, and each page's reset losing its UNDO to it where a world sets what was reset; the keep cleaned by the server's rules, `setKeep`, each world's entry kept apart, the Decorate page's writes row by row, one scene's reset among them, and its layout held to `KW.world.useKeep`'s, its build at four sizes with no button under the footer, the layout each window size gets, the queries and the tray's sizes those of `settings.css`, every touch target of a small tablet upright at least 48, the preview scrolling with the options on a phone on its side, and the screen mounted: with the realm on and then off, its resets and their UNDO (a page's going once it has choices again, each world's kept apart, the keyboard returned to the button that began the reset, a refusal said in the line), the question of every scene gone with its page or world, a full scene, a refusal and a swap, the Bestiary tab with nothing, some and everything met and earned, each milestone out of reach, an older collector and a realm file left alone, the trophy wall by taps, keys and drags, its places at eleven sizes, the page's scroll and the click after a tap, the fingers down, a phone's swipe, the window turned during a press and a drag, the item in hand moved by another display, BACK, a world with no wall, a poll under a finger and another display's change, a trophy earned while the screen is open and hung behind it once it closes, the Shop with little in the purse, a row of its list dragged by the grip, let go by Escape, by closing or by a lost pointer with nothing written, and left in the page while a save lands, an UNDO whose time runs out under a press, another display's choice under a press, in the rotation's list and during a drag, and a rate held, let go when its pointer is lost, its window blurred or its page hidden |
@@ -148,7 +149,7 @@ query is answered by the whole of it, query included. The fixtures are in
 full record of one pose, idle at 2 300 ms, compared call by call), the scenes'
 (`scenes/<scene>.json`, one for each of the seven scenes, and `scenes/cast.json`), the test world
 (`worlds/`), the world pack of format 1.5 (`world-1.5.json`), the weather's section of the state
-file (`weather-facts.json`), the seasons on each date (`seasons.json`), shared with the collector's tests, the pack of format 1.10 with a season made in memory from the shipped one (`season-pack.js`), and the packs and states listed in [development.md](./development.md#layout).
+file (`weather-facts.json`), the seasons on each date (`seasons.json`), shared with the collector's tests, the shipped pack at format 1.9, with Midwinter's set taken off, and the pack of format 1.10 with a season made in memory from it (`season-pack.js`), and the shipped pack with what formats 1.9 and 1.10 add taken off, for the older formats' tests (`before-1.9.js`), and the packs and states listed in [development.md](./development.md#layout).
 
 ## The port proof
 
@@ -1009,8 +1010,9 @@ rings before the devices), the bed and the screen, the keyframes' tracks, the re
 and the pegs, format 1.3's quench, bellows and `pump` (read in 1.3 alone, refused by name in 1.1
 and 1.2, `pump` only in a moving or over layer of a scene with bellows, its coefficient on eighths),
 and that what the compiler does not build yet is refused by name. It holds the pack to version
-0.15.1 at format 1.9 and under nine tenths of 1 MiB, with the costs of its starter set, the preset's
-`keep`, owning all eight, and each scene's decor places, trophy places, tally and lectern with their
+0.16.0 at format 1.10 and under nine tenths of 1 MiB, with the costs of its starter set and of
+Midwinter's seven lent decorations, the preset's `keep`, owning all eight, and each scene's decor
+places, lent places, trophy places, tally and lectern with their
 reserve in its counts.
 
 `tests/web/sky.test.js` checks the sky, `web/js/sky.js` ([page.md](./page.md#the-sky)): the phase at
@@ -1153,7 +1155,7 @@ weather, the total's and the rate's: 4.5 and 4.3 to 1 clear and cloudy, 4.5 and 
 and 3.3 in rain, 4.4 and 3.5 in snow.
 
 `tests/web/format-1.9.test.js` checks format 1.9 ([worlds.md](./worlds.md#format-19)) on the shipped
-medieval pack, unsigned in memory, with what it gives of 1.9 taken off (`fixtures/before-1.9.js`) and
+medieval pack, unsigned in memory, with what it gives of 1.9 and 1.10 taken off (`fixtures/before-1.9.js`) and
 other additions written in the test: two
 creatures, stages in the cellar and on the battlement, thirteen trophies and six places for them, and
 the lectern in the house with its drawing. It reads that whole, then refuses one changed copy of it
@@ -1169,7 +1171,8 @@ world is `tests/web/world-loading.test.js`'s, which counts the reads of a start,
 with a downloaded pack, and of a text that changed.
 
 `tests/web/format-1.10.test.js` checks format 1.10 ([worlds.md](./worlds.md#format-110)) on the
-shipped medieval pack, unsigned in memory and made 1.10 with additions written in the test: a still
+shipped medieval pack with its Midwinter set taken off, at format 1.9 (`fixtures/season-pack.js`),
+unsigned in memory and made 1.10 with additions written in the test: a still
 wreath and moving candles, both lent, a still lent place and an open one on the battlement, a still
 one in the camp, and a Midwinter layout over both. It reads that whole, refuses one changed copy for
 each rule with the exact reason, refuses each addition by name in a pack of 1.9, and holds a library
@@ -1280,7 +1283,8 @@ engine's own drawing not put down to the pack, and the downloaded world packs
 `tests/web/scenes.test.js`'s ([The page's tests](#the-pages-tests)); that its `quiet` and `hosts` agree with
 the engine's own lists, that the foe's and the places' checks hold on it, and that its decorations
 draw where their places put them, is `tests/web/world-scenes.test.js`'s: with nothing placed every
-scene keys, paints, draws and costs as before; a placed decoration's still part comes after the
+scene keys, paints, draws and costs as before; its places are the pack's eleven decoration places,
+six trophy places and eleven lent places; a placed decoration's still part comes after the
 scene's still layers and its moving part before its moving layers; the layout takes the owner's
 placements, each item once, then the default in each place left empty; each entry it cannot use is
 left out with its reason; and a decoration that throws is not drawn again until the world starts

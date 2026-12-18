@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 486 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 501 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -57,8 +57,8 @@ Pi put in the pie's place, its dish empty. The rest take one of five sets named 
 | Set | Devices | Shots |
 |---|---|---|
 | `PI` | the Pi alone, where the pie is the point | `on-night` and the smithy's quench, which walks past the pie (`is-smithy-forge`, `is-smithy-steam`, `is-smithy-look`) |
-| `PI_MIX` | the Pi, a camera and a machine | `is-house`, `on-update` |
-| `CAMS` | three cameras, every high place, and a VM | `is-camp`, `on-disk` |
+| `PI_MIX` | the Pi, a camera and a machine | `is-house`, `on-update`, `season-<scene>` |
+| `CAMS` | three cameras, every high place, and a VM | `is-camp`, `on-disk`, `season-off` |
 | `LAB` | two machines and a VM, every ground place, and a camera | `is-yard`, `on-wan`, `on-ssh` |
 | `SPARE` | a camera and a router alone | `on-backup`, `on-cpu`, `on-many`, `mon-b` |
 
@@ -439,6 +439,21 @@ Against a reference this script takes from a copy of the page from before the de
 the first is the one read, and so do `settings-status` and `settings-status-world`, which name the
 medieval world's pack's version and whether it is signed. Nothing else differs.
 
+The 15 `season-` shots show Midwinter's set ([worlds.md](./worlds.md#midwinters-set)), each with the
+address's `sn=midwinter`, so that they show the season whatever the day they are taken:
+
+- `season-<scene>`: the seven scenes with the decoration places as the world starts them and a Pi,
+  a camera and a machine (`PI_MIX`), the five quiet scenes by `is=`, the cellar with the disk full and
+  the court with a shell open, 7 shots;
+- `season-full-<scene>`: the same seven with every decoration place and every device place full
+  (`DECOR_FULL` and `FULL`), so that the season shows in its lent places alone, 7 shots;
+- `season-off`: the camp with the seasons switched off (`se=off`), which matches `is-camp`, 1 shot.
+
+No other shot names `sn=`, and the frozen date, 3 December, is outside Midwinter, so no other shot
+shows the season; `season-off` is `is-camp` byte for byte. Against a reference from before the
+set, the 15 `season-` shots differ, and so do `settings-status` and `settings-status-world`, which
+name the medieval world's pack's version and whether it is signed. Nothing else differs.
+
 ### The realm
 
 The 32 `realm-` and `settings-realm-` shots, the last of the set, show the realm
@@ -516,8 +531,8 @@ No shot is known to vary between takes, so a single DIFF is a real difference.
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.15.1 are both
-signed. A page of either kind refuses a pack whose signature fails, so a pack changed after
+from code otherwise: today the base pack 1.6.0 is signed, and the medieval world's pack 0.16.0
+waits for its signing run. A page of either kind refuses a pack whose signature fails, so a pack changed after
 signing draws the medieval world from code, with no decorations and no tally, until its next signing
 run. To shoot a changed pack before it is signed, copy `web/` outside the repository, take the signature off the copy's medieval pack with
 `node tools/sign-pack.js --unsign <copy>/packs/medieval.pack.json`, which writes its carrier

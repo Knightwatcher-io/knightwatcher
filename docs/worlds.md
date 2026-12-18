@@ -46,7 +46,8 @@ was signed on 15 December. Version 0.14.0, of format 1.8, puts the tally in the 
 was signed on 16 December. Version 0.15.0, of format 1.9, adds the creatures, the stages they play,
 the thirteen trophies with their places in the house and the lectern, and was signed on 16 December.
 Version 0.15.1, which words a finished backup's caption `BACKUP SAFE`, was signed on 16 December.
-Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
+Version 0.16.0, of format 1.10, adds Midwinter's set: seven lent decorations, eleven lent places and
+the season's layout ([Midwinter's set](#midwinters-set)); it waits to be signed. Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
 alone.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
@@ -571,7 +572,9 @@ page of 1.8 also takes at most 512 KiB, where this one takes 1 MiB, so it refuse
 Format 1.10 adds the seasons: a set of decorations a world lends a household for a few days a year,
 meant to go in the scenes last, in each place still empty, so that they never move or cover what the
 owner or the knight placed. When a season is on is the collector's alone, so a pack holds no dates.
-The page checks all of it and lays none of it yet, and no shipped pack is of 1.10. What 1.10 adds:
+The page checks all of it and, while a season is on, lays its items in their places
+([world-loading.md](./world-loading.md#the-season)). The medieval world's pack is of 1.10 from
+version 0.16.0, with Midwinter's set ([Midwinter's set](#midwinters-set)). What 1.10 adds:
 
 - **A lent decoration**, `"lent": true`: never sold, owned, stored or earned, at most 3 000 fills,
   placed by a season alone ([packs.md](./packs.md#lent-decorations-in-format-110)).
@@ -865,8 +868,8 @@ preset is complete.
 
 ## The medieval world's pack
 
-`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 9]`,
-version 0.15.1, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
+`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 10]`,
+version 0.16.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
 `tools/pack-carrier.js` like the base pack's ([library.md](./library.md#carriers)), and `index.html`
 loads it after the base pack's. It holds:
 
@@ -1097,10 +1100,11 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 669 110 bytes unsigned, 0.64 of the 1 MiB a
+court counts none of them. The whole file weighs 708 164 bytes unsigned, 0.68 of the 1 MiB a
 pack may; the cat's stamps are 106 KB of it, the lamps' 15 KB and the starter set's decorations
 26 KB, and the ten priced decorations and the tally add 36 KB. What format 1.9 adds is 212 KB, the
-five creatures the most of it. The goblin's poses cost from 3 624 fills (`hit`) to 3 867
+five creatures the most of it, and Midwinter's set of 1.10 adds 39 KB, 37 KB of it the drawings.
+The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each
 frame and 1 for what falls, against a limit of 200 for each. The cat's poses cost from 621 fills
 (calico, resting) to 1 263 (ginger, the pounce), against a limit of 8 000 for each, and its stamps
@@ -1200,24 +1204,85 @@ battlement, the horn in the camp, the banner in the yard, the shield in the hous
 the smithy. The candlestick, the cask and the wall hanging start in the stores, and the cellar and
 the court start bare, since they show only during an alert.
 
-With its places' reserve ([The reserve](#the-reserve)), its tally's
+With its places' reserve ([The reserve](#the-reserve)), its lent places'
+([What a scene of 1.10 keeps room for](#what-a-scene-of-110-keeps-room-for)), its tally's
 ([The tally's reserve](#the-tallys-reserve)), the lectern's and its stages' players
 ([What a scene of 1.9 keeps room for](#what-a-scene-of-19-keeps-room-for)) each scene comes to:
 
 | Scene | Places | Still layers, the weather's and the reserves | One frame, the weather's and the reserves | Left in a frame |
 |---|---|---|---|---|
-| battlement | 1 | 570 shapes, 23 953 fills | 25 shapes, 13 901 fills | 2 099 |
-| camp | 2 | 348 shapes, 63 423 fills | 39 shapes, 14 682 fills | 1 318 |
-| yard | 2 | 589 shapes, 35 433 fills | 76 shapes, 14 812 fills | 1 188 |
-| house | 1, and 6 for trophies | 1 034 shapes, 134 295 fills | 69 shapes, 4 020 fills | 11 980 |
-| smithy | 1 | 567 shapes, 28 432 fills | 70 shapes, 2 453 fills | 13 547 |
-| cellar | 2 | 732 shapes, 97 901 fills | 40 shapes, 920 fills | 15 080 |
-| court | 2 | 705 shapes, 71 875 fills | 51 shapes, 1 704 fills | 14 296 |
+| battlement | 1, and 2 lent, 1 still | 698 shapes, 29 953 fills | 41 shapes, 14 301 fills | 1 699 |
+| camp | 2, and 2 lent, both still | 476 shapes, 69 423 fills | 39 shapes, 14 682 fills | 1 318 |
+| yard | 2, and 1 lent, still | 653 shapes, 38 433 fills | 76 shapes, 14 812 fills | 1 188 |
+| house | 1, 6 for trophies and 3 lent | 1 226 shapes, 143 295 fills | 117 shapes, 5 220 fills | 10 780 |
+| smithy | 1, and 1 lent | 631 shapes, 31 432 fills | 86 shapes, 2 853 fills | 13 147 |
+| cellar | 2, and 1 lent, still | 796 shapes, 100 901 fills | 40 shapes, 920 fills | 15 080 |
+| court | 2, and 1 lent, still | 769 shapes, 74 875 fills | 51 shapes, 1 704 fills | 14 296 |
 
 against the limits of 2 000 shapes and 200 000 fills for the still layers and 400 shapes and 16 000
-fills for a frame. The yard's frame is the closest: it has room for two more places, and with a
-fifth it would cost 16 012 fills. The house's still layers are the fullest, at 1 034 of 2 000 shapes
-and 134 295 of 200 000 fills.
+fills for a frame. The yard's frame is the closest: its lent place is still and keeps nothing there,
+so it has room for two more places that are not, and with a third it would cost 16 012 fills. The
+house's still layers are the fullest, at 1 226 of 2 000 shapes and 143 295 of 200 000 fills.
+`tests/web/world.test.js` holds these figures.
+
+### Midwinter's set
+
+Midwinter's seven decorations are lent (format 1.10): never sold, owned, stored or earned, and placed
+by the season alone. They are drawn in the base palette and the palette set `season`, three greens
+(`leaf`, `dark`, `rib`), the berry red, the wax, the bark, the ember and the candle flame, outlined in
+`@base.k` and lit from the upper left, and none uses a pix shape. Only the log's embers and the
+candles' flames move.
+
+| Id | Name | Fits | Box | Shapes | Cost | Moving part |
+|---|---|---|---|---|---|---|
+| `season.wreath` | Holly wreath | hang | 64 by 72 | 60 | 1 746 | none |
+| `season.bough` | Holly bough | hang | 72 by 88 | 45 | 1 779 | none |
+| `season.arch` | Holly arch | hang | 64 by 84 | 54 | 1 625 | none |
+| `season.garland` | Holly garland | hang | 136 by 54 | 64 | 2 102 | none |
+| `season.sprig` | Holly sprig | hang | 48 by 46 | 26 | 651 | none |
+| `season.log` | Yule log | floor | 96 by 34 | 31 | 549 | 3 shapes, 27 fills: the embers, `season.ember`, breathing every 2.4 s |
+| `season.candles` | Midwinter candles | surface, floor | 48 by 48 | 40 | 643 | 12 shapes, 84 fills: three flames taking turns, their colour breathing, every 1.1 s |
+
+The dearest, the garland, is well under the 3 000 fills a lent decoration may cost. Each scene has a
+lent place of its own, eleven in all, which takes the season's items alone, so what is placed there
+always shows:
+
+| Scene | Place | Kind | x, y | w by h | Still | Where | Midwinter |
+|---|---|---|---|---|---|---|---|
+| battlement | `season1` | hang | 160, 417 | 64 by 72 | yes | the second merlon and the parapet under it | wreath |
+| battlement | `season2` | surface | 880, 464 | 48 by 48 | no | the coping of the embrasure at the right | candles |
+| camp | `season1` | hang | 200, 386 | 64 by 84 | yes | the peak of the tent, over its door | arch |
+| camp | `season2` | hang | 734, 408 | 48 by 46 | yes | the tip of the bough over the fire | sprig |
+| yard | `season1` | hang | 238, 318 | 72 by 88 | yes | the curtain wall between the rack and the torch | bough |
+| house | `season1` | floor | 899, 548 | 96 by 34 | no | the floor before the hearth, under its flames | log |
+| house | `season2` | hang | 890, 322 | 136 by 54 | no | the edge of the mantel | garland |
+| house | `season3` | surface | 336, 316 | 48 by 48 | no | the window sill | candles |
+| smithy | `season1` | hang | 848, 168 | 64 by 72 | no | the chimney over the forge | wreath |
+| cellar | `season1` | hang | 797, 168 | 64 by 72 | yes | the pillar at the right | wreath |
+| court | `season1` | hang | 920, 190 | 72 by 88 | yes | the wall right of the throne | bough |
+
+A place is still where its scene has the least room left in a frame (the battlement, the camp and the
+yard) or shows only during an alert (the cellar and the court), and is left open where the scene has
+room, for a flame in a later season; the battlement's `season2` is open for its candles. The preset's
+`seasons` gives Midwinter's layout: each lent place's item, as in the table, and, while nothing of the
+household's is there, the candles in the battlement's `decor1`, the wreath in the camp's `decor1` and
+the yard's `decor1`, and the sprig in the yard's `decor2`, the house's `decor1` and the smithy's
+`decor1`. It names no decoration place in the cellar or the court, so an alert scene gets its one
+still item and no more. The wreath hangs in four scenes.
+
+Each item hangs on, or stands on, the part of its scene named in the table, with nothing behind it
+that shows but that wall, and the log's foot lies within the floor, under the hearth's flames, which
+burn on it from their moving layer. Nothing the page draws covers an item but weather and these, each
+with the most pixels it may take: the cat on its leap after a fly, over the battlement's wreath (820
+of its 2 451 pixels), the house's log (all of it) and the smithy's wreath (900); the question mark of
+a device gone at `g3` over the battlement's candles (1 020 of 1 263) and at `g2` over the camp's arch
+(545 of 2 491); the camp's fireflies over the arch (2 500, a few pixels at a time); the hearth's
+flames over the log (45 of 2 739); and the embers up the smithy's chimney while the CPU runs hot (170).
+`tests/web/decor-places.test.js` holds the lent places to their walls with the decoration places,
+and `tests/web/season-places.test.js` holds each item clear of the knight on its patrol and at its
+work, the goblin, the crate, the cat, the devices, the television, the gear at rest, the tally, the
+lectern, the trophies, the decoration places and the words, with the knight drawn through every act
+on the greatsword and the Classic build and at the stops of its patrol on every other weapon and build.
 
 ### The creatures
 
@@ -1319,7 +1384,10 @@ cobweb; it was signed on 16 December. Version 0.15.0, of format `[1, 9]`, adds t
 the stages of the battlement, the cellar and the house, the thirteen trophies with their six places,
 the lectern and the palette set `bestiary`, and moves the house's tally from the wall over the side
 table, where the trophies now hang, to the beam left of the weapon; it was signed on 16 December. Version 0.15.1 words a finished backup's
-caption `BACKUP SAFE {at}`, which was `STORES SAFE {at}`; it was signed on 16 December. A
+caption `BACKUP SAFE {at}`, which was `STORES SAFE {at}`; it was signed on 16 December. Version
+0.16.0, of format `[1, 10]`, adds Midwinter's set: the palette set `season`, the seven lent
+decorations, the eleven lent places, six of them still, and the preset's `seasons` with Midwinter's
+layout; it waits to be signed. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s

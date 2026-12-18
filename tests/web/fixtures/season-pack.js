@@ -1,5 +1,6 @@
-// A pack of format 1.10 with a season, for the tests: the shipped medieval world's pack, of format 1.9,
-// made a pack of 1.10 in memory by additions invented here. A still wreath and candles whose flames
+// A pack of format 1.10 with a season, for the tests: the shipped medieval world's pack with its own
+// Midwinter set taken off, at format 1.9 (SHIPPED), made a pack of 1.10 in memory by additions invented
+// here. A still wreath and candles whose flames
 // move, the shipped candlestick lent and named again; a still lent place and an open one on the
 // battlement and a still one in the camp; and Midwinter's layout, the wreath in two scenes and the
 // candles in a lent place and in a decoration place. tests/web/format-1.10.test.js checks a pack of
@@ -9,7 +10,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const SIGN = require('../../../tools/sign-pack.js');
 
-const SHIPPED = SIGN.withoutSig(fs.readFileSync(path.join(__dirname, '../../../web/packs/medieval.pack.json'), 'utf8'));
+/* The shipped pack as it was at format 1.9: Midwinter's set, the shipped pack's own 1.10 additions, taken
+   off, so that the additions here are the only ones. */
+const SHIPPED = (() => {
+  const env = JSON.parse(SIGN.withoutSig(fs.readFileSync(path.join(__dirname, '../../../web/packs/medieval.pack.json'), 'utf8'))), p = env.pack;
+  for (const d of Object.keys(p.decorations)) if (p.decorations[d].lent) delete p.decorations[d];
+  delete p.palettes.season;
+  for (const w of Object.values(p.worlds)) delete w.seasons;
+  for (const s of Object.values(p.scenes)) for (const n of Object.keys(s.decor || {})) if (s.decor[n].lent) delete s.decor[n];
+  p.format = [1, 9];
+  return JSON.stringify(env);
+})();
 const plain = v => JSON.parse(JSON.stringify(v));
 const rect = (x, y, w, h, fill) => ({ k: 'rect', p: [x, y], w, h, fill: fill || '@base.k' });
 
