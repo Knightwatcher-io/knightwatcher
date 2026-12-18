@@ -449,8 +449,9 @@ address's `sn=midwinter`, so that they show the season whatever the day they are
   (`DECOR_FULL` and `FULL`), so that the season shows in its lent places alone, 7 shots;
 - `season-off`: the camp with the seasons switched off (`se=off`), which matches `is-camp`, 1 shot.
 
-No other shot names `sn=`, and the frozen date, 3 December, is outside Midwinter, so no other shot
-shows the season; `season-off` is `is-camp` byte for byte. Against a reference from before the
+No other shot names `sn=`, and the frozen date, 3 December, is inside Midwinter, so `take`, `worlds`
+and `site` add `sn=none` to every address that names none, and no other shot shows the season;
+`season-off` is `is-camp` byte for byte. Against a reference from before the
 set, the 15 `season-` shots differ, and so do `settings-status` and `settings-status-world`, which
 name the medieval world's pack's version and whether it is signed. Nothing else differs.
 

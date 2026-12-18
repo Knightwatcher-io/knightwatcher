@@ -810,7 +810,7 @@
           "help": "Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true." },
         { "key": "seasons", "type": "boolean", "default": null, "page_default": true, "scope": "display",
           "gui": { "admin": { "section": "Household display", "label": "Seasons" }, "wall": { "section": "Display", "label": "Seasons" } }, "editable": true,
-          "help": "Whether the world's seasonal decorations show in their season, Midwinter's holly and candles from 20 December to 1 January." }
+          "help": "Whether the world's seasonal decorations show in their season, Midwinter's holly and candles from 1 December to 1 January." }
       ]
     },
     {

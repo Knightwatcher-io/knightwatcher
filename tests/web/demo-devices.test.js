@@ -703,8 +703,8 @@ test('the demo loop shows four skies, each with its own time and weather, and no
 
 test('the demo\'s seasons are those the collector would write for the page\'s date, which main.js takes from the sky\'s clock', () => {
   const s = start(), on = (y, m, d) => plain(s.D.seasons(new Date(y, m - 1, d, 12).getTime()));
-  // 3 December 2026, where the sky's clock stands with t= alone: none, so no frozen shot shows one
-  assert.deepEqual(on(2026, 12, 3), []);
-  for (const [y, m, d] of [[2026, 12, 20], [2026, 12, 31], [2027, 1, 1]]) assert.deepEqual(on(y, m, d), [{ id: 'midwinter', from: '2026-12-20', to: '2027-01-01' }], [y, m, d].join('-'));
-  assert.deepEqual([on(2026, 12, 19), on(2027, 1, 2)], [[], []]);
+  // 3 December 2026, where the sky's clock stands with t= alone: Midwinter, so a frozen shot shows it unless its address says sn=none
+  assert.deepEqual(on(2026, 12, 3), [{ id: 'midwinter', from: '2026-12-01', to: '2027-01-01' }]);
+  for (const [y, m, d] of [[2026, 12, 1], [2026, 12, 31], [2027, 1, 1]]) assert.deepEqual(on(y, m, d), [{ id: 'midwinter', from: '2026-12-01', to: '2027-01-01' }], [y, m, d].join('-'));
+  assert.deepEqual([on(2026, 11, 30), on(2027, 1, 2)], [[], []]);
 });

@@ -60,7 +60,7 @@ The website's Your devices and Sky and weather buttons show one row of the bar a
 button that hides it again.
 Browsers refuse to fetch from disk, so from disk the page does not try. With no collector to say
 which season is on, the demo lays the one on at the sky's clock's date by the collector's own rule,
-Midwinter from 20 December to 1 January, and takes up the next within a second of midnight
+Midwinter from 1 December to 1 January, and takes up the next within a second of midnight
 ([The season](./world-loading.md#the-season)); in live mode the season is the state file's.
 
 **Waiting.** Served without `?demo`, the page shows the plain idle scene, with no devices and no
@@ -1288,7 +1288,7 @@ down is used.
 | `tu=` | the temperature's unit: `c` Celsius or `f` Fahrenheit, at the address's level of `display.temperature`. Another value goes to the settings as it is, which ignore it with a line in the console, as for `ck=` |
 | `lt=` | the lightning flash: `on` or `off` |
 | `se=` | the seasons: `on` or `off`, at the address's level of `display.seasons`. Off, no season is laid, whatever `sn=` says |
-| `sn=` | the season on, in place of the state file's in live mode and of the page's date in the demo: a season, `midwinter`, `halloween`, `anniversary` or `household`, with the dates of the one about the page's date, such as `sn=midwinter`; or `none` for no season. The world in use lays it out where its pack gives that season a layout ([world-loading.md](./world-loading.md#the-season)). Without it the demo lays the season on at the sky's clock's date, so with `t=` and no `tod=`, on 3 December 2026, none. Another value is ignored, with the line `knightwatcher: sn=christmas is ignored: it is not a season or none` |
+| `sn=` | the season on, in place of the state file's in live mode and of the page's date in the demo: a season, `midwinter`, `halloween`, `anniversary` or `household`, with the dates of the one about the page's date, such as `sn=midwinter`; or `none` for no season. The world in use lays it out where its pack gives that season a layout ([world-loading.md](./world-loading.md#the-season)). Without it the demo lays the season on at the sky's clock's date, so with `t=` and no `tod=`, on 3 December 2026, Midwinter. Another value is ignored, with the line `knightwatcher: sn=christmas is ignored: it is not a season or none` |
 | `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
 | `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00` |
 | `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
