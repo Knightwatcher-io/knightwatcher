@@ -731,7 +731,7 @@ How every display shows the words. A choice made on a wall's settings screen or 
 | `temperature` | `"celsius"` or `"fahrenheit"` | none; the page's own is `"celsius"` | display | Whether the temperature by the clock is in degrees Celsius or Fahrenheit. It converts the weather's temperature alone; the household's own readings are shown as their sources give them. |
 | `helmet_indoors` | `true` or `false` | none; the page's own is `false` | display | Whether the helmet stays on in the house and the smithy. |
 | `lightning` | `true` or `false` | none; the page's own is `true` | display | Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true. |
-| `seasons` | `true` or `false` | none; the page's own is `true` | display | Whether the world's seasonal decorations show in their season, Midwinter's holly and candles from 20 December to 1 January. |
+| `seasons` | `true` or `false` | none; the page's own is `true` | display | Whether the world's seasonal decorations show in their season, Midwinter's holly and candles from 1 December to 1 January. |
 
 ### [quiet]
 

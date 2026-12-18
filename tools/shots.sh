@@ -877,13 +877,18 @@ take() {
     hash="${entry#*|}"
     size="${SIZE:-960,600}"
     if [[ "$hash" == *"|"* ]]; then size="${hash#*|}"; hash="${hash%%|*}"; fi
+    # The frozen date, 3 December 2026, is inside Midwinter, which runs from 1 December, so a shot
+    # that names no sn= is given sn=none and shows no season, as it did before the set. The shots
+    # that name sn= (the season- ones) keep it.
+    none="&sn=none"
+    [[ "$hash" != *sn=* ]] || none=""
     profile=()
     [[ -z "${PROFILES:-}" ]] || profile=(--user-data-dir="$PROFILES/$name")
     # a file left from an earlier run must not pass for this one's
     rm -f "$dir/$name.png"
     "$CHROME" --no-sandbox --hide-scrollbars --window-size="$size" --virtual-time-budget=1500 \
       "${extra[@]}" "${profile[@]}" \
-      --screenshot="$dir/$name.png" "file://$page#$hash${HASH_EXTRA:-}" </dev/null >/dev/null 2>&1 || true
+      --screenshot="$dir/$name.png" "file://$page#$hash${none}${HASH_EXTRA:-}" </dev/null >/dev/null 2>&1 || true
     if [[ -s "$dir/$name.png" ]]; then echo "took $name"; else echo "shots: the browser wrote no screenshot for $name" >&2; missed+=("$name"); fi
   done
   [[ -z "$copy" ]] || rm -rf "$copy"

@@ -545,7 +545,7 @@
      { id, from, to }, id one of the pack library's SEASONS and from and to the first and last day as
      YYYY-MM-DD, each id once; an empty list for none, or for a key it cannot read, which a collector
      from before the seasons writes none of. The demo and a page from disk have no collector, so they
-     lay the season from the sky's clock by the collector's own rule, seasonsOn: Midwinter from 20
+     lay the season from the sky's clock by the collector's own rule, seasonsOn: Midwinter from 1
      December to 1 January, both included, on the local date. tests/web/fixtures/seasons.json holds
      the two rules to one table. seasonAbout gives the address's sn= its dates: the Midwinter about
      a date, this year's from July and the last one before, and none for a season the page keeps no
@@ -553,7 +553,7 @@
   const DAY = /^\d{4}-\d\d-\d\d$/;
   const seasonIds = () => (KW.pack || (typeof require === 'function' ? require('./pack.js') : {})).SEASONS || [];
   const ymd = (y, m, d) => String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-  const midwinter = y => ({ id: 'midwinter', from: ymd(y, 12, 20), to: ymd(y + 1, 1, 1) });
+  const midwinter = y => ({ id: 'midwinter', from: ymd(y, 12, 1), to: ymd(y + 1, 1, 1) });
   function seasonsOf(v) {
     const known = seasonIds();
     return once((Array.isArray(v) ? v : []).filter(e => isObj(e) && known.includes(e.id) && DAY.test(e.from) && DAY.test(e.to) && e.from <= e.to).map(e => ({ id: e.id, from: e.from, to: e.to })));
@@ -561,7 +561,7 @@
   /* The seasons on at ms, on its local date, as collector/seasons.py's on() gives them for a day. */
   function seasonsOn(ms) {
     const c = new Date(ms), y = c.getFullYear(), m = c.getMonth() + 1, d = c.getDate();
-    if (m === 12 && d >= 20 && y < 9999) return [midwinter(y)];
+    if (m === 12 && y < 9999) return [midwinter(y)];
     if (m === 1 && d === 1 && y > 1) return [midwinter(y - 1)];
     return [];
   }

@@ -340,7 +340,7 @@ section of `facts` and `sources` the quiet line comes from is shown:
     "containers": { "total": 29, "running": 29, "unhealthy": [], "restarting": [], "failed": [] }
   },
   "seasons": [
-    { "id": "midwinter", "from": "2026-12-20", "to": "2027-01-01" }
+    { "id": "midwinter", "from": "2026-12-01", "to": "2027-01-01" }
   ],
   "sources": {
     "containers": { "ok": true, "at": "2027-01-01T11:20:10Z", "error": "" }
@@ -808,7 +808,7 @@ section of `facts` and `sources` the quiet line comes from is shown:
   ([collector.md](./collector.md#seasons)). Each is an object of three fields alone:
   - `id`: one of `midwinter`, `halloween`, `anniversary` and `household`, the seasons a world's
     pack may give its decorations for (`SEASONS` in `collector/seasons.py`). Only `midwinter` is
-    written yet, from 20 December to 1 January.
+    written yet, from 1 December to 1 January.
   - `from` and `to`: the season's first and last day, both included, as `YYYY-MM-DD`, in the
     collector's timezone (`collector.timezone`). Today, in that timezone, lies between them, and
     `from` is never after `to`.

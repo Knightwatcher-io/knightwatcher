@@ -993,9 +993,9 @@ first and last day, both included ([state.md](./state.md#fields)). The dates are
 alone, so a pack cannot disagree with them.
 
 The day is the collector's local date, in `collector.timezone` (UTC unless it is set), so the list
-changes at the first poll after local midnight. Midwinter is on from 20 December to 1 January, the
-same dates in both hemispheres: from 20 to 31 December 2026 the file says
-`{ "id": "midwinter", "from": "2026-12-20", "to": "2027-01-01" }`, on 1 January 2027 the same, and
+changes at the first poll after local midnight. Midwinter is on from 1 December to 1 January, the
+same dates in both hemispheres: from 1 to 31 December 2026 the file says
+`{ "id": "midwinter", "from": "2026-12-01", "to": "2027-01-01" }`, on 1 January 2027 the same, and
 on 2 January an empty list. Halloween, the install's anniversary and the household's own dates are
 in the list of seasons, so the page and the collector agree on every id, and none of them is on
 yet. When more than one is on, the household's own dates come first, then the anniversary, then

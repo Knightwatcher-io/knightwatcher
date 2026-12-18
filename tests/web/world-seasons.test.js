@@ -24,7 +24,7 @@ const SCRIPTS = ['js/draw.js', 'js/sprites.js', 'js/effects.js', 'js/props.js', 
   'js/scenes/yard.js', 'js/scenes/cellar.js', 'js/scenes/smithy.js', 'js/scenes/court.js', 'js/ed25519.js', 'js/pack.js', 'js/world.js', 'packs/base.pack.js', 'js/state.js'];
 const plain = v => JSON.parse(JSON.stringify(v));
 const M = d => 'kw.medieval/' + d;
-const MID = ['midwinter', '2026-12-20', '2027-01-01'];
+const MID = ['midwinter', '2026-12-01', '2027-01-01'];
 /* Midwinter's layout in the pack, by long name. */
 const LAYOUT = { battlement: { season1: M('season.wreath'), season2: M('season.candles'), decor1: M('season.candles') }, camp: { season1: M('season.wreath') } };
 const LENT_PLACES = { battlement: ['season1', 'season2'], camp: ['season1'] };
@@ -132,7 +132,7 @@ test('the season is laid last, in each place still empty: it moves nothing, repl
     // what is new is exactly the layout's, in the places that were empty, and the keep says so
     const added = {};
     for (const s of Object.keys(LAYOUT)) for (const p of Object.keys(LAYOUT[s])) if (!(before.placed[s] && p in before.placed[s])) (added[s] = added[s] || {})[p] = LAYOUT[s][p];
-    assert.deepEqual(after.lent, { season: 'midwinter', from: '2026-12-20', to: '2027-01-01', placed: added }, says);
+    assert.deepEqual(after.lent, { season: 'midwinter', from: '2026-12-01', to: '2027-01-01', placed: added }, says);
     for (const s of Object.keys(after.placed)) for (const p of Object.keys(after.placed[s])) if (!(before.placed[s] && p in before.placed[s])) assert.equal(added[s][p], after.placed[s][p], `${says}: ${s}.${p}`);
     // nothing the owner or the knight has can go in a lent place, so the season shows in each one
     // that dc= leaves empty; and nothing of the season is in the stores
@@ -161,9 +161,9 @@ test('a scene keys and draws what the season placed as any decoration, and nothi
   assert.equal(sc.cost, m.W.withoutDecor(() => sc.cost) + 2 * m.W.decorationOf(M('season.candles')).movingCost);
   assert.match(m.calls(() => sc.paint(s)), /./);
   // the dates alone are a change of the season, and of nothing drawn
-  assert.equal(m.W.useSeason('midwinter', '2027-12-20', '2028-01-01'), true);
+  assert.equal(m.W.useSeason('midwinter', '2027-12-01', '2028-01-01'), true);
   assert.equal(m.W.useKeep('medieval', { placed: {}, away: OWNED }, false, null), false);
-  assert.deepEqual(plain(m.W.keep.lent).from, '2027-12-20');
+  assert.deepEqual(plain(m.W.keep.lent).from, '2027-12-01');
   // gone: a season the page does not know is none
   assert.equal(m.W.useSeason('christmas'), true);
   assert.equal(m.W.useKeep('medieval', { placed: {}, away: OWNED }, false, null), true);

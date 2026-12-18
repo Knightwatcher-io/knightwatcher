@@ -363,7 +363,7 @@ class DefaultsContractTest(unittest.TestCase):
         )
 
 
-MIDWINTER = {"id": "midwinter", "from": "2026-12-20", "to": "2027-01-01"}
+MIDWINTER = {"id": "midwinter", "from": "2026-12-01", "to": "2027-01-01"}
 
 
 def seasons(given) -> list[str]:
@@ -387,16 +387,16 @@ class SeasonsContractTest(unittest.TestCase):
             ({"midwinter": MIDWINTER}, "seasons is not a list of at most 4"),
             ([*four, MIDWINTER, MIDWINTER], "seasons is not a list of at most 4"),
             (["midwinter"], shape),
-            ([{"id": "midwinter", "from": "2026-12-20"}], shape),
+            ([{"id": "midwinter", "from": "2026-12-01"}], shape),
             # `name` is for the household's own dates, which are not built yet
             ([{**MIDWINTER, "name": "Yule"}], shape),
             ([{**MIDWINTER, "id": "christmas"}], "seasons[0].id is not a season"),
             ([{**MIDWINTER, "id": None}], "seasons[0].id is not a season"),
             ([{**MIDWINTER, "from": "2026-12-32"}], "seasons[0].from is not a date"),
-            ([{**MIDWINTER, "from": "20261220"}], "seasons[0].from is not a date"),
-            ([{**MIDWINTER, "from": "2026-12-20T00:00:00Z"}], "seasons[0].from is not a date"),
+            ([{**MIDWINTER, "from": "20261201"}], "seasons[0].from is not a date"),
+            ([{**MIDWINTER, "from": "2026-12-01T00:00:00Z"}], "seasons[0].from is not a date"),
             ([{**MIDWINTER, "to": 20270101}], "seasons[0].to is not a date"),
-            ([{**MIDWINTER, "to": "2026-12-19"}], "seasons[0] ends before it starts"),
+            ([{**MIDWINTER, "to": "2026-11-30"}], "seasons[0] ends before it starts"),
             ([MIDWINTER, MIDWINTER], "seasons lists midwinter twice"),
         ):
             with self.subTest(problem=problem, given=given):
