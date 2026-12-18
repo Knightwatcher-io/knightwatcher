@@ -127,6 +127,8 @@ SHOTS=(
   "settings-knight|bar=0&t=2300&is=battlement&set=knight"
   "settings-monarch|bar=0&t=2300&is=battlement&set=monarch"
   "settings-display|bar=0&t=2300&is=battlement&set=display"
+  "settings-seasons|bar=0&t=2300&is=battlement&set=seasons"
+  "settings-seasons-tablet|bar=0&t=2300&is=battlement&set=seasons|1480,924"
   "settings-quiet|bar=0&t=2300&is=battlement&set=quiet"
   "settings-status|bar=0&t=2300&is=battlement&set=status"
   "settings-hold|bar=0&t=2300&is=battlement&set=hold"

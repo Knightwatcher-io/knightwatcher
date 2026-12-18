@@ -780,7 +780,7 @@ const MIDWINTER = { id: 'midwinter', from: '2026-12-01', to: '2027-01-01' };
 function seasonCalls(href, o = {}, laid = ['midwinter'], display = {}) {
   const calls = [];
   const world = Object.assign(WORLD([]), { useRealm: () => false, seasonsOf: () => laid,
-    useSeason: (id, from, to) => { calls.push(['season', id, from, to]); return false; }, useKeep: w => { calls.push(['keep', w]); return false; } });
+    useSeason: (id, from, to, name) => { calls.push(['season', id, from, to].concat(name ? [name] : [])); return false; }, useKeep: w => { calls.push(['keep', w]); return false; } });
   const rec = run(href, 'dev', Object.assign({ world, display: Object.assign({ clock: 24 }, display), store: { world: { id: 'medieval' } }, engine: { invalidate: () => calls.push(['invalidate']) } }, o));
   const last = () => calls.filter(c => c[0] === 'season').pop().slice(1);
   return { calls, rec, last };
@@ -847,7 +847,9 @@ test('sn= puts a season on in place of the state file\'s or the demo\'s, in ever
     return [g.last(), g.rec.warned];
   };
   assert.deepEqual(await live('#sn=midwinter', []), [['midwinter', '2026-12-01', '2027-01-01'], []]);
-  assert.deepEqual(await live('#sn=halloween', [MIDWINTER]), [['halloween', null, null], []]);
+  // the one about the page's date, where the page knows its days
+  const about = ST.seasonAbout('halloween', wall);
+  assert.deepEqual(await live('#sn=halloween', [MIDWINTER]), [['halloween', about.from, about.to], []]);
   assert.deepEqual(await live('#sn=none', [MIDWINTER]), [[null, null, null], []]);
   assert.deepEqual(await live('#sn=christmas', [MIDWINTER]), [['midwinter', '2026-12-01', '2027-01-01'], ['knightwatcher: sn=christmas is ignored: it is not a season or none']]);
   // the seasons setting off, as se=off sets it at the address's level, is no season whatever sn= says
@@ -857,4 +859,42 @@ test('sn= puts a season on in place of the state file\'s or the demo\'s, in ever
   assert.deepEqual(seasonCalls('file:///srv/kw/web/index.html#t=0&sn=midwinter', { demo: { seasons: () => [], sky: () => ({ tod: null }) } }).last(), ['midwinter', '2026-12-01', '2027-01-01']);
   // the dates of the Midwinter about the page's date: on 1 January, the one that ends that day
   assert.deepEqual(seasonCalls('http://192.0.2.5:8080/#sn=midwinter&tod=2027-01-01T09:00', { now: wall }).last(), ['midwinter', '2026-12-01', '2027-01-01']);
+});
+
+test('with several seasons on, the page lays the first whose own switch is on and that the world lays out, and none with the seasons off', async () => {
+  const wall = Date.UTC(2026, 9, 28, 12), ADA = { id: 'household', from: '2026-10-28', to: '2026-10-28', name: 'Ada\'s birthday' };
+  const HALLOWEEN = { id: 'halloween', from: '2026-10-24', to: '2026-10-31' }, BLOSSOM = { id: 'blossom', from: '2026-10-01', to: '2026-10-31' };
+  const all = ['household', 'halloween', 'blossom', 'pride'], live = async (display, laid = all, seasons = [ADA, HALLOWEEN, BLOSSOM]) => {
+    const state = liveState(wall, [], PARTS);
+    state.seasons = seasons;
+    const g = seasonCalls('http://192.0.2.5:8080/', { now: wall, state, els: readEls() }, laid, display);
+    await settled();
+    return g.last();
+  };
+  // whether the state file's reader keeps the name is KW.state.seasonsOf's to say
+  const named = ST.seasonsOf([ADA])[0].name;
+  assert.deepEqual(await live({}), ['household', ADA.from, ADA.to].concat(named ? [named] : []));
+  assert.deepEqual(await live({ season_household: false }), ['halloween', HALLOWEEN.from, HALLOWEEN.to]);
+  assert.deepEqual(await live({ season_household: false, season_halloween: false }), ['blossom', BLOSSOM.from, BLOSSOM.to]);
+  assert.deepEqual(await live({}, ['blossom']), ['blossom', BLOSSOM.from, BLOSSOM.to]);
+  assert.deepEqual(await live({ season_household: false, season_halloween: false, season_blossom: false }), [null, null, null]);
+  assert.deepEqual(await live({ seasons: false }), [null, null, null]);
+  assert.deepEqual(await live({ season_pride: false }, all, [{ id: 'pride', from: '2027-06-01', to: '2027-06-30' }]), [null, null, null]);
+});
+
+test('oc= sets a season\'s own switch at the address\'s level, beside se=, and an item it cannot read is ignored with a line', () => {
+  const display = hash => { const rec = run('http://192.0.2.5:8080/' + hash); return [{ ...rec.hooks.display }, rec.warned]; };
+  assert.deepEqual(display(''), [{}, []]);
+  assert.deepEqual(display('#oc=pride:on,halloween:off&se=on'), [{ season_pride: true, season_halloween: false, seasons: true }, []]);
+  assert.deepEqual(display('#oc=pride%3Aon'), [{ season_pride: true }, []]);
+  assert.deepEqual(display('#oc=christmas:on,pride,midwinter:maybe,pride:on:off,bonfire:off'), [{ season_bonfire: false },
+    ['christmas:on', 'pride', 'midwinter:maybe', 'pride:on:off'].map(x => 'knightwatcher: oc=' + x + ' is ignored: it is not <season>:<on or off>')]);
+});
+
+test('sn= answers to the season\'s own switch as to the one over them all, and gives the anniversary and a household\'s date today alone', () => {
+  const at = (id, display) => seasonCalls('http://192.0.2.5:8080/#sn=' + id, { now: Date.UTC(2026, 11, 3, 14, 5) }, [id], display).last();
+  assert.deepEqual(at('pride', { season_pride: false }), [null, null, null]);
+  assert.equal(at('pride', { season_pride: true })[0], 'pride');
+  // both days are the page's own, and no name is known
+  for (const id of ['household', 'anniversary']) assert.deepEqual(at(id, {}), [id, '2026-12-03', '2026-12-03'], id);
 });

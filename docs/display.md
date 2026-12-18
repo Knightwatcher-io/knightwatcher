@@ -343,7 +343,7 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
 
 1. **The address's hooks**: `wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
    `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`,
-   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=`, `tu=`, `lt=`, `se=` and `sc=` (see [The address](#the-address)).
+   `pc=`, `fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `hs=`, `h=`, `ck=`, `tu=`, `lt=`, `se=`, `oc=` and `sc=` (see [The address](#the-address)).
    They keep screenshots the same whatever is saved.
 2. **The saved settings**, made on the settings screen. Served by the bundled server they are the
    deployment's, kept by the server and the same on every display (see
@@ -360,7 +360,8 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
    its calico coat, the goblin, the fly,
    the medieval devices, overlay and words, all five quiet scenes, and each condition in its own
    scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on,
-   the seasons on, the temperature in Celsius, and ten minutes for each quiet scene in live mode and one in the demo.
+   the seasons on and each of them but Pride Month, the temperature in Celsius, and ten minutes for
+   each quiet scene in live mode and one in the demo.
 
 The keys, the values each may take and the page's own defaults come from the settings schema,
 `collector/settings-schema.json`, through the copy `tools/settings-schema.js` writes between the
@@ -371,7 +372,8 @@ a long name, is held to its `long_name` by `tests/web/settings-schema.test.js`. 
 `arms`, `hands`, `legs`, `feet` and `back`), `monarch`, `monarch_skin`, `monarch_hair`,
 `monarch_robe`, `pet`, `pet_coat`, `foe`, `critter`, `props`, `overlay` and `words`, and two tables, `items` (a slot to
 an item's long name) and `devices` (a kind of device to a prop set);
-`display` holds `headline`, `clock`, `temperature`, `helmet_indoors`, `lightning` and `seasons`; `quiet` holds `scenes` and `minutes`;
+`display` holds `headline`, `clock`, `temperature`, `helmet_indoors`, `lightning`, `seasons` and a switch
+for each season and holiday, `season_<id>` (`KW.settings.SEASON_IDS`, in the order of the year); `quiet` holds `scenes` and `minutes`;
 `scenes` holds a scene id for each condition offered, by its condition id. Which conditions are
 offered, and which scenes each may take, the store works out from the world it is given: each
 scene's `can` and each condition's own scene in the base world, from the medieval preset or, without
@@ -545,7 +547,13 @@ start, and again with every fetch of the state file, so every five seconds. A de
 `?demo` never asks, and keeps its choices in the browser. The bundled server answers
 `{ "v": 1, "look": {...}, "display": {...}, "quiet": {...}, "scenes": {...}, "keep": {...} }` with
 only the keys saved, `keep` holding the decorations each world has placed (the
-[Decorate page](#the-settings-screen)) ([server.md](./server.md#the-settings-api)). The fetch asks the browser to check its copy
+[Decorate page](#the-settings-screen)), and beside them `economy`, `wishes` and `dates`
+([server.md](./server.md#the-settings-api)). `dates` is the household's own, from the
+[Seasons page](#the-settings-screen): `{ "list": [{ "name": "Ada's birthday", "day": "05-14" }],
+"since": "2026-09-14" }`, at most 16 entries, each a name of 1 to 24 characters and a day of the
+year, `on` `false` for one switched off, and `since` the day the knight first went on watch. The
+collector reads it from the server's file. A server from before the dates refuses a write of them,
+and the line under the title says so. The fetch asks the browser to check its copy
 (`cache: "no-cache"`), so while nothing has changed the server answers `304` with no body. It is
 cut off after four seconds. `KW.settings.connect` does the rest:
 
@@ -570,8 +578,10 @@ cut off after four seconds. `KW.settings.connect` does the rest:
   when no click comes; it also waits for a scroll to end. What the server answers to a save waits in
   the same way. A choice made on the screen itself shows at once. Where
   the browser keeps no copy (a private window may refuse storage) the page is not reloaded, since
-  it would start from something else each time, and the settings apply in place. A change to the
-  keep alone, a layout made on another display's Decorate page, never reloads the page, the screen
+  it would start from something else each time, and the settings apply in place. While a date's name is
+  being written the page is not built again at all, so the field keeps its text and its cursor, and
+  what came meanwhile shows once the field is left. A change to the dates alone never reloads the page,
+  and neither does one to the keep alone, a layout made on another display's Decorate page, the screen
   open or not: it applies in place, and the wall shows it at its next frame, since each scene's
   key holds its placements and a new key paints the backdrop again
   ([world-loading.md](./world-loading.md#decorations)). A drop on a desktop would otherwise reload
@@ -615,9 +625,10 @@ bundled one.
 **The store.** `KW.settings.create({ hooks, storage, pack, world, say, cache })` holds the levels (`world`,
 a function giving `{ can, homes }`, defaults to `pageWorld`, and a test passes its own; `cache`
 true starts the saved level from the copy of the shared settings, as `main.js` does when served): `now()`
-gives `{ values, from, keep }`, every key's value and the level it came from (`hook`, `saved`,
+gives `{ values, from, keep, wishes, dates }`, every key's value and the level it came from (`hook`, `saved`,
 `defaults` or `built-in`), and the saved keep, cleaned by the server's rules entry by entry, each
-entry left out with a line in the console (the keep has no hook, defaults or built-in level); `fallback(section, keys)` the same without the hooks and, for the section and keys named, the saved choices, for the reset's
+entry left out with a line in the console (the keep has no hook, defaults or built-in level), the
+wish list and the dates in the same way; `fallback(section, keys)` the same without the hooks and, for the section and keys named, the saved choices, for the reset's
 line; `choose(section, key, value)` saves one choice and refuses a value it does not know;
 `clear(section, key)` clears the saved choice for one key, which the monarch's "As drawn"
 uses; `reset(section, keys)` clears a section's saved choices, or only those of `keys`; `own(section, keys)` says whether anything is
@@ -629,10 +640,11 @@ world chosen counting as a choice of every part it sets;
 `canPutBack` is false; `offered()` gives the conditions offered, each with the scenes that can act it;
 `defaults(raw)` takes the state file's section; `setKeep(world, entry)` saves one world's entry of
 the keep, `{ placed, away }`, or removes it for `null`, and refuses an entry the cleaning would
-change and a seventeenth world; and `on(fn)` adds a listener, told whenever what the display shows
-changes, with `true`, or with `false` when only the keep changed, and a second argument that is
+change and a seventeenth world; `setDates(entry)` saves the household's dates, `{ list, since }`, whole,
+and refuses what the cleaning would change; and `on(fn)` adds a listener, told whenever what the display shows
+changes, with `true`, or with `false` when only the keep, the wish list or the dates changed, and a second argument that is
 `true` when the change came from outside the page (another display, the state file, the packs). Choosing a world and the reset
-of a section leave the keep as it is: each world keeps its entry. For the shared settings, `mode()` says where choices are kept (`server` or
+of a section leave the keep and the dates as they are: each world keeps its entry of the keep. For the shared settings, `mode()` says where choices are kept (`server` or
 `local`), `shared(j)` takes the server's settings as the saved level and says whether what the
 display shows changed apart from the keep, `local()` goes back to this browser's choices, `sections()` gives the saved
 level as a write sends it, `carry()` this browser's own choices for the carry-over, the keep among them, and
@@ -656,11 +668,12 @@ for a minute ([On the tablet](#modes)). The click of any other press is swallowe
 so the screen that has just opened under the finger is not tapped by the release. The display asks
 for no menu, no selection and no scrolling on a long press (`touch-action: none` on `#surface`).
 
-**Layout.** A side rail of nine pages, World, Decorate, the knight, the monarch, the cast, display,
-quiet scenes, scenes and status, with DONE at the top right. The screen opens on the knight's page;
+**Layout.** A side rail of ten pages, World, Decorate, the knight, the monarch, the cast, display,
+seasons, quiet scenes, scenes and status, with DONE at the top right. The screen opens on the knight's page;
 World is first in the rail and Decorate second, both being about the world in use; while the realm
 is on, the second entry is Realm ([The realm](#the-realm)). The rail's
-entries are 56 pixels tall and 6 apart, so that all nine fit at 1280 by 800. The knight's and the monarch's pages take their names from the labels of the
+entries are 56 pixels tall and 3 apart, so that all ten fit at 1280 by 800, and 52 tall on a window
+lower than that. The knight's and the monarch's pages take their names from the labels of the
 world's words in use, `watcher` and `patron` ("The knight" and "The monarch" in `words.medieval`),
 and keep "The knight" and "The monarch" where there are none. A role's label is the words' own while
 the part in that role comes from the words' world, and the role's plain name otherwise
@@ -683,8 +696,9 @@ row `{ key, label, groups, cur, own, changed, warn }`, which the admin page's ho
 too. With only the medieval world loaded each row has its one group and reads as before. The screen covers the whole window, review bar included; the scene
 keeps running behind, dimmed, and shows each choice as it is made. Every choice applies at once,
 with no Save button. On a window up to 1200 wide or 760 tall the screen is drawn a little tighter,
-with labels above their choices, the rail's entries 48 pixels tall and 2 apart, with 6 above and
-below, so that all nine fit at 960 by 600, and the house's preview left out; every touch target
+with labels above their choices, the rail's entries 48 pixels tall and 2 apart, and the house's preview
+left out; on one up to 650 tall the frame, the head and the foot are lower and the entries 1 apart, so
+that all ten fit at 960 by 600; every touch target
 stays at least 48 pixels tall, except on a phone (below). A preview beside the options shrinks to the height the window leaves it.
 
 On a window up to 780 wide or 450 tall, a phone or a small tablet upright, the screen is one column
@@ -797,10 +811,12 @@ keep's entry, whatever the address's `dp=` and `dg=` or a realm's file name. Whi
 of them and nothing else is said, the page's line reads "Here for Midwinter: holly and candles until
 1 January", without the box the line has when it says what to do or what was done
 (`KW.settings.screen.seasonLines`). The season's name and what it puts up are the page's own words,
-not a word set's: Midwinter, holly and candles; and each other season, such as Halloween, the
-anniversary or the household's day, named alone (`KW.settings.screen.SEASON_NAMES`). Its last day is
+not a word set's, for all eleven: "Here for Halloween: pumpkins, a ghost and bats until 31 October"
+(`KW.settings.screen.SEASON_NAMES`). One of a single day says today in place of its date, and a date
+of the household's goes by its own name, "Here for Ada's birthday: bunting and a cake, today", or "the
+household's day" without one. Its last day is
 `KW.world.keep.lent.to`, written as the page writes a date, "1 January", and left out where the
-season has no dates, as Halloween under the address's `sn=` has none. The page never calls an item
+season has no dates. The page never calls an item
 lent.
 
 Each decor place of the scene is a button over the picture at its box, its touch area the box
@@ -1101,11 +1117,43 @@ address still opens it with `set=pet`.
 temperature (Celsius, `7°C`, or Fahrenheit, `45°F`), the helmet indoors (off in the house and the
 smithy, or kept on everywhere) and the lightning flash (On, the sky flashes in a storm; Off, the
 storm without the flash) and the seasons (On, seasonal decorations in their season; Off, no
-seasonal decorations). The flash lights the sky alone, never the knight or the words, so the
+seasonal decorations), the same switch that heads the Seasons page. The flash lights the sky alone, never the knight or the words, so the
 status colours stay true. The temperature converts the weather's reading alone: the household's
 readings in the quiet line are shown as their sources give them. The reset button names the
 defaults: "a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on and
 the temperature in Celsius".
+
+**Seasons.** At the head the switch over them all, the Display page's own. While it is off a line
+says "The seasons are off. Each choice here waits for them.", and the rows under it are dimmed and can
+still be changed.
+
+- **Your dates**, the household's own: a row for each, with its name, its day ("14 May", and "29
+  February, or the 28th in other years"), a switch, EDIT and REMOVE, which has UNDO beside what it
+  did for 20 seconds, as a reset has. On each date that is on, the household's set shows for that
+  day. Two on one day show as the first of the list that is on, and the other's line says which. ADD A
+  DATE is there up to sixteen. A line says that anyone who can open the display can see them.
+- **The form** of a date takes the page's place until SAVE or CANCEL. The name is a text field of at
+  most 24 characters, with three names ready to tap, Birthday, Wedding anniversary and Moving-in day,
+  so that a wall with no keyboard can set one. The day and the month are stepped by − and +, which
+  repeat while held, each going round at its end; a new date starts on today. The line under them says
+  what that comes to, "Every year on 14 May.", or why the date cannot be saved. Opened by touch, the
+  form leaves the field alone, so no on-screen keyboard comes up unasked; opened from the keyboard, it
+  starts in the field. Enter there goes on to the day. Escape cancels the form, and a second one closes
+  the screen. Each key typed starts the idle minute again. Nothing is written before SAVE, which writes
+  the dates whole over what they then hold, so a date another display added meanwhile stays.
+- **On watch since**, the day the anniversary of the watch counts from: the one set here, with EDIT and
+  USE THE COLLECTOR'S, or SET THE DAY while none is. It is stepped in the same way, with the year, and
+  is never later than today. The collector's own record is not in the state file, so the page shows a
+  day only where the household has set one.
+- **Seasons and holidays**, a switch for each in the order of the year, with what it puts up and when,
+  the dates south of the equator beside the north's where they differ: "Blossom and flowers, in April,
+  or in October south of the equator." Pride Month's is off until it is turned on, and the rest are on.
+- The reset clears the switches of this page and leaves the dates: "The default is the seasons on,
+  with Pride Month off. Your dates stay as they are."
+
+With no bundled server nothing could hand the dates to the collector, so in place of the dates and the
+day of the watch a line says so, and there is no form. The switches are there all the same. The demo
+has no dates and no anniversary.
 
 **Quiet scenes.** The five quiet scenes, each with a picture drawn by its own code and a switch,
 and once another world gives quiet scenes, each world's under its name, the world in use's first;
@@ -1198,7 +1246,8 @@ the demo.". A failing source is listed under the sources, as any other is. The w
   and the knight's items that fell back. "None. Every part is
   drawn from where it is set." when there are none.
 - **Season**, only while a season is laid (`KW.world.keep.lent`): which one, with its first and last
-  day where it has them, "Midwinter, from 1 December to 1 January."
+  day where it has them, "Midwinter, from 1 December to 1 January.", or its one day, "Ada's birthday,
+  14 May."
 - **Decorations left out**, only when there are any: each entry of the keep the page cannot use
   (`KW.world.keep.ignored`, [world-loading.md](./world-loading.md#decorations)), under "One
   placement is left out:" or "3 placements are left out:", a line each: "The camp, place decor1:
@@ -1220,7 +1269,9 @@ The button clears the choices saved on that page, on every display with the serv
 back to the defaults, and leaves every other page's alone. The look is one section of the settings
 that four pages share, so each clears its own keys of it (`KW.settings.LOOK_PAGES`): World the world,
 the devices, the overlay and the words; The monarch the monarch, the skin, the hair and the robe; The
-cast the pet, its coat, the foe and the pest; and The knight the rest. On the scenes page it clears
+cast the pet, its coat, the foe and the pest; and The knight the rest. The display's section is shared
+in the same way (`KW.settings.DISPLAY_PAGES`): Seasons clears the switch over them all and each
+season's, and Display the switch over them all and its other keys. On the scenes page it clears
 every condition's scene. A row a hook sets says "The page's address sets this for now."
 
 Every reset, the Decorate page's two and each rate's among them, shows what it did with UNDO beside
@@ -1229,7 +1280,7 @@ keeps it until the press is lifted and its click has come. UNDO puts back exactl
 changed, where they were kept, in one write. It goes early when one of those choices has been made
 anew since, here or on another display (a choice made on another display is learnt at the next
 poll), or when the server refused the reset, so that it never undoes a newer choice. A page's reset
-(the look's four pages, the economy's, the display's, the quiet scenes' and the scenes') goes as
+(the look's four pages, the economy's, the display's, the seasons', the quiet scenes' and the scenes') goes as
 soon as that page has choices of its own again, whichever key, for its words ("The knight is back to
 the default.", "Every rate is back to the default.", "The display is back to the default.") are then
 no longer true, and the button is there again; a rate's RESET and the Decorate resets keep theirs
@@ -1277,7 +1328,7 @@ the page looks exactly as before there were settings.
 The hash holds the demo's settings and a set of test hooks. `h=`, `hs=`, `t=`, `kx=`, `pt=`, `pl=`,
 the creatures' and the trophies' (`cp=`, `rl=`, `bm=`, `bt=` and `tn=`), `set=`, the Decorate page's (`ds=`, `dp=` and `dg=`), `dc=` and the settings hooks (`wd=`, `bd=`, `arm=`, `sk=`, `hc=`, `hy=`, `tb=`, `pm=`, the gear's `sh=`,
 `hm=`, `ps=`, `bo=`, `so=`, `am=`, `hn=`, `lg=`, `ft=` and `bk=`, `mon=`, `ms=`, `mh=`, `mr=`, `pc=`,
-`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `se=`, `sc=`), the season's `sn=` and the sky's (`tod=`, `wx=`, `wn=` and
+`fo=`, `cr=`, `pr=`, `wo=`, `ov=`, `ck=`, `tu=`, `lt=`, `se=`, `oc=`, `sc=`), the season's `sn=` and the sky's (`tod=`, `wx=`, `wn=` and
 `wxa=`) also work in live mode, so a shot can drive a live file's weather as well as the demo's. `f=`, `fa=`, `fl=`, `e=`, `sw=`, `dv=`, `st=`, `sm=` and the readings' (`tc=`, `rn=`, `rd=` and `rg=`) act in the demo and do nothing elsewhere, since a wall's readings are its state file's. The
 settings hooks, `h=` and `hs=` are the highest of the settings' levels (see [Settings](#settings)):
 each outranks this display's saved choices and the state file's defaults while the address holds
@@ -1314,7 +1365,8 @@ down is used.
 | `tu=` | the temperature's unit: `c` Celsius or `f` Fahrenheit, at the address's level of `display.temperature`. Another value goes to the settings as it is, which ignore it with a line in the console, as for `ck=` |
 | `lt=` | the lightning flash: `on` or `off` |
 | `se=` | the seasons: `on` or `off`, at the address's level of `display.seasons`. Off, no season is laid, whatever `sn=` says |
-| `sn=` | the season on, in place of the state file's in live mode and of the page's date in the demo: a season, `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`, `blossom`, `pride`, `solstice`, `harvest` or `bonfire`, with the dates of the one about the page's date, such as `sn=midwinter`; or `none` for no season. The world in use lays it out where its pack gives that season a layout ([world-loading.md](./world-loading.md#the-season)). Without it the demo lays the season on at the sky's clock's date, so with `t=` and no `tod=`, on 3 December 2026, Midwinter. Another value is ignored, with the line `knightwatcher: sn=christmas is ignored: it is not a season or none` |
+| `oc=` | each season's own switch, at the address's level of `display.season_<id>`: `<season>:<on or off>`, separated by commas, such as `oc=pride:on,halloween:off`. An item that names no season, or neither `on` nor `off`, is ignored, with the line `knightwatcher: oc=pride is ignored: it is not <season>:<on or off>` |
+| `sn=` | the season on, in place of the state file's in live mode and of the page's date in the demo: a season, `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`, `blossom`, `pride`, `solstice`, `harvest` or `bonfire`, with the dates of the one about the page's date, such as `sn=midwinter`, the anniversary and a date of the household's being the page's date alone; or `none` for no season. It answers to the season's own switch, so Pride Month is `sn=pride&oc=pride:on`. The world in use lays it out where its pack gives that season a layout ([world-loading.md](./world-loading.md#the-season)). Without it the demo lays the season on at the sky's clock's date, so with `t=` and no `tod=`, on 3 December 2026, Midwinter. Another value is ignored, with the line `knightwatcher: sn=christmas is ignored: it is not a season or none` |
 | `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
 | `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00` |
 | `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
@@ -1324,7 +1376,7 @@ down is used.
 | `wx=` | the weather now: `off`, no weather at all, or one of `clear`, `cloud`, `overcast`, `fog`, `drizzle`, `rain`, `heavy_rain`, `sleet`, `snow` and `thunder`. With `tod=` or `wx=` a sky is drawn where the state file has no weather, clear and calm unless the hooks say otherwise |
 | `wn=` | the wind: `calm`, `breezy` or `strong`; calm when `wx=` comes without it |
 | `wxa=` | the weather before `wx=` and how many minutes ago it changed, `<state>:<minutes>`, decimals allowed: the slow changes and the fade worked out as if that had happened. `wx=clear&wxa=rain:5` is the ground drying under a rainbow, `wx=snow&wxa=cloud:30` snow half settled, and `wxa=rain:0.75` half way through the 90-second fade |
-| `set=` | opens the settings screen at load on a page: `world`, `decorate`, `knight`, `monarch`, `pet` (the cast), `display`, `quiet`, `scenes` or `status`, or the Realm entry at its tab, `shop`, `bestiary` or `economy`, while the realm is on, or at [the trophy wall](#the-realm), `wall`, where `dp=` and `dg=` work too. `set=hold` instead shows the cue of the hold seven tenths of the way through, over the knight's head, and leaves it there; for screenshots. A later change of the hash to one holding `set=<page>` opens the screen at that page without a reload, and takes the `set=` out of the hash again, so the same change works each time; the website's Open the settings button sets its demo frame's hash so. `set=hold` does nothing then |
+| `set=` | opens the settings screen at load on a page: `world`, `decorate`, `knight`, `monarch`, `pet` (the cast), `display`, `seasons`, `quiet`, `scenes` or `status`, or the Realm entry at its tab, `shop`, `bestiary` or `economy`, while the realm is on, or at [the trophy wall](#the-realm), `wall`, where `dp=` and `dg=` work too. `set=hold` instead shows the cue of the hold seven tenths of the way through, over the knight's head, and leaves it there; for screenshots. A later change of the hash to one holding `set=<page>` opens the screen at that page without a reload, and takes the `set=` out of the hash again, so the same change works each time; the website's Open the settings button sets its demo frame's hash so. `set=hold` does nothing then |
 | `ds=` | the scene the Decorate page opens on, by the name `KW.scenes` gives it, such as `set=decorate&ds=cellar`. Without it, or for a scene with no decor places, the page opens on the scene on the wall when that scene has some, and otherwise on the first that has |
 | `dp=` | chooses an item on the Decorate page as a tap would, by its long name or its id in the pack of the world in use: an item in the stores, or one placed in the scene shown, such as `ds=camp&dp=horn`; another is ignored |
 | `dg=` | holds an item on the Decorate page mid-drag, for screenshots, `<decoration>:<x>,<y>`, the item named as for `dp=` and the point on the scene's grid of 960 by 600: `dg=horn:820,430`. An item placed in the scene shown is lifted from its place, any other from the tray; a point off the grid is off the scene, over the tray: `dg=horn:480,690` |
@@ -1423,9 +1475,9 @@ and the server's words after "Not saved: ". A new device is filled in first and 
 by Add to the list. A change to the look, display, quiet scenes, scenes or the realm's rates is
 sent to `api/settings`, as a wall's screen sends it. Put everything back, at the foot of the `.env`
 section, asks first and says what it clears. It clears the look, display, quiet scenes, scenes and
-the realm's rates and leaves the keep, the household's decorations, and the wish list, which are
-not settings of `config.toml`, and the realm file; the admin page shows nothing of the keep or the
-wish list, and Download config.toml has no table for either.
+the realm's rates and leaves the keep, the household's decorations, the wish list and the household's
+dates, which are not settings of `config.toml`, and the realm file; the admin page shows nothing of
+the three, and Download config.toml has no table for them.
 
 The Realm section, after Scenes, holds the realm from the collector's side. A card shows what the
 state file's `realm` section says: the purse, every crown earned, the wage now and today's crowns,
@@ -1448,7 +1500,8 @@ collector" until the state file's `realm.admin` answers it, then the answer
 ([server.md](./server.md#the-realm-file)).
 
 The Household display section holds the rows of a wall's Display page, from the headline size to
-the seasons, the temperature's unit (Celsius or Fahrenheit) among them. The entries of
+the seasons, the temperature's unit (Celsius or Fahrenheit) among them, and then the switch of each
+season and holiday from its Seasons page. The household's dates are set on a wall alone. The entries of
 `[[sources.json]]` are listed as `config.toml` has them, read only, each by what it is: a check
 says the condition it acts as and its words; a reading says what its `show` puts in the quiet
 line, `Shows "{value}W" in the quiet line while all is quiet.`, and how often it is read; and one
