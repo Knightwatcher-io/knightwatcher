@@ -478,7 +478,7 @@ thirteen trophies and the seasons' 33 lent decorations, the tally and the lecter
 candelabrum's keyframes drive and whose `eye` the dragon's head's, `bestiary`, the gradients of
 the creatures, the trophies and the lectern, and `season`, Midwinter's greens, berry, wax, bark,
 ember and flame and the sixteen colours the ten occasions share. The
-page draws those scenes, devices and the cast from it, builds the quiet line and the captions in its
+page draws those scenes, devices and the cast from it, builds the server line and the captions in its
 words and takes the colours of the words over the scene from its overlay, on a `dev` page, and on a
 deployed page while it is signed; a copy changed after signing is refused by a deployed page, which
 shows the collector's own words in `display.css`'s colours. Its preset is the page's own level of

@@ -1450,14 +1450,66 @@
   const PAGE_QUIET = { rain: ['RAIN {at}'], snow: ['SNOW {at}'], sleet: ['SLEET {at}'], reading: ['{text}'],
     failed: ['{text}'] };
   const RAIN_KINDS = ['rain', 'snow', 'sleet'];
+  /* The calm screen's words, the page's own and the same in every world (docs/display.md): the
+     parts KW.state.calmParts gives the weather line and the day line, and NOTHING IS WATCHED for
+     the third line. The weather now is named by its kind, now_<name>, with its end when it has one
+     (LIGHT RAIN UNTIL 16:00); rain on the way later in the day is PAGE_QUIET's, RAIN 21:00. They go
+     through join() with a word set's quiet templates first, so that a later format can word them
+     in a world's terms with no change to the lines. */
+  const NOW_WORDS = { sunny: 'SUNNY', clear: 'CLEAR', partly_cloudy: 'PARTLY CLOUDY', cloudy: 'CLOUDY', fog: 'FOG', freezing_fog: 'FREEZING FOG',
+    drizzle: 'DRIZZLE', freezing_drizzle: 'FREEZING DRIZZLE', light_rain: 'LIGHT RAIN', rain: 'RAIN', heavy_rain: 'HEAVY RAIN', freezing_rain: 'FREEZING RAIN',
+    light_snow: 'LIGHT SNOW', snow: 'SNOW', heavy_snow: 'HEAVY SNOW', snow_showers: 'SNOW SHOWERS', showers: 'SHOWERS', heavy_showers: 'HEAVY SHOWERS',
+    thunderstorm: 'THUNDERSTORM', thunder_hail: 'THUNDER AND HAIL' };
+  const PAGE_CALM = { rain_likely: ['RAIN LIKELY'], snow_likely: ['SNOW LIKELY'], sleet_likely: ['SLEET LIKELY'], windy: ['WINDY'], gale: ['GALE'],
+    date: ['{day} {date} {month}'], sunrise: ['SUNRISE {at}'], sunset: ['SUNSET {at}'], nothing: ['NOTHING IS WATCHED'] };
+  for (const k of Object.keys(NOW_WORDS)) PAGE_CALM['now_' + k] = [NOW_WORDS[k] + ' UNTIL {until}', NOW_WORDS[k]];
+  /* The templates of the page's own lines: its own words, under a word set's quiet templates. */
+  const pageSets = () => Object.assign({}, PAGE_QUIET, PAGE_CALM, (api.words && api.words.quiet) || {});
+  const limitOf = limit => (Number.isInteger(limit) && limit > 0 ? Math.min(limit, QUIET_MAX) : QUIET_MAX);
   /* The quiet line the page shows: built from the collector's quiet_parts in the words in use, or
      the collector's quiet_line as it is. limit is how many characters the line's box holds, at
      most QUIET_MAX, its length without one: join() drops whole parts from the end until the line
      fits, so the box never cuts a part. The collector's own line is not fitted. */
   function quietLine(parts, own, limit) {
-    const n = Number.isInteger(limit) && limit > 0 ? Math.min(limit, QUIET_MAX) : QUIET_MAX;
-    const sets = api.words && api.words.quiet, s = sets ? filled(parts, Object.assign({}, PAGE_QUIET, sets), n) : null;
+    const n = limitOf(limit);
+    const sets = api.words && api.words.quiet, s = sets ? filled(parts, pageSets(), n) : null;
     return s === null ? text(own) : s;
+  }
+  /* The calm screen's weather line from its parts (KW.state.calmParts), within limit characters
+     as quietLine's: the wind goes first, then the next rain, then the end of the weather now,
+     whose name always stays. '' with no parts. */
+  function weatherLine(parts, limit) {
+    return (Array.isArray(parts) && parts.length && filled(parts, pageSets(), limitOf(limit))) || '';
+  }
+  /* The calm screen's day line from its parts: the date, the sun and up to two readings, shown in
+     that order and given up in another, the second reading first, then the sun, then the first
+     reading, so that the sun goes before the one figure nothing else on the wall gives. The date
+     always stays. */
+  function dayLine(parts, limit) {
+    if (!Array.isArray(parts) || !parts.length) return '';
+    const n = limitOf(limit), [date, ...rest] = parts, sun = rest.find(p => isObj(p) && p.k !== 'reading'), reads = rest.filter(p => isObj(p) && p.k === 'reading');
+    for (const tried of [[date, sun, ...reads], [date, sun, reads[0]], [date, reads[0]]]) {
+      const line = filled(tried.filter(Boolean), pageSets(), Infinity);
+      if (line !== null && chars(line).length <= n) return line;
+    }
+    return filled([date], pageSets(), n) || '';
+  }
+  /* The calm screen's third line: o is { parts, own, failed, nothing }, the collector's quiet_parts
+     and quiet_line, the failed source whose turn it is in the wall's words or '', and whether the
+     wall watches nothing. Its first part is the failed source, or with none NOTHING IS WATCHED
+     where nothing is watched; off (on false) the line is that part alone, or '' with neither. On,
+     the server's parts follow it, the backup, the containers and the adverts, in the words in use,
+     after ALL QUIET where there is no first part: rain on the way and the readings are the other
+     lines'. Without words for them, it is the collector's own line, the first part in place of its
+     ALL QUIET. The first part is never dropped, and alone and too long it is cut with an ellipsis. */
+  function serverLine(o, on, limit) {
+    const n = limitOf(limit), q = isObj(o) ? o : {}, first = q.failed ? { k: 'failed', text: q.failed } : q.nothing ? { k: 'nothing' } : null;
+    if (!on) return first ? filled([first], pageSets(), n) || '' : '';
+    const kept = Array.isArray(q.parts) ? q.parts.filter(p => isObj(p) && !RAIN_KINDS.includes(p.k) && p.k !== 'reading') : null;
+    const parts = kept && first ? [first].concat(kept.filter(p => p.k !== 'quiet')) : kept;
+    const own = text(q.own).split(SEP).filter(Boolean);
+    if (first) own.splice(0, 1, first.text || PAGE_CALM.nothing[0]);
+    return quietLine(parts, own.join(SEP), n);
   }
   /* Rain on the way in the quiet line's words, for the readout under the clock: the first part of
      kind rain, snow or sleet filled from PAGE_QUIET, RAIN 18:00, or '' when there is none. */
@@ -2771,6 +2823,6 @@
   }
 
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    PAGE_QUIET, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, useSeason, seasonsOf, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, lecternOf, priced, trophyOf, trophiesHung, drawLectern, stageFell, HANG,
+    PAGE_QUIET, PAGE_CALM, NOW_WORDS, weatherLine, dayLine, serverLine, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, useSeason, seasonsOf, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, lecternOf, priced, trophyOf, trophiesHung, drawLectern, stageFell, HANG,
     status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, realm: null, covered: false, changes: 0 };
 })(window.KW);

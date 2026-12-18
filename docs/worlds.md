@@ -37,7 +37,7 @@ The medieval world's pack holds all seven scenes (the battlement, the camp, the 
 the smithy, the house and the court), the devices as the prop set `props.medieval`, the cast (the
 three monarchs, the goblin, the fly, the mouser cat and the five creatures of its stages), the words, the overlay and the preset
 `world.medieval` ([The medieval world's pack](#the-medieval-worlds-pack)). The page builds the
-quiet line and the events' captions from the parts the collector sends, in the world's words, and
+server's line of the calm screen and the events' captions from the parts the collector sends, in the world's words, and
 takes the colours and the font of the words over the scene from the world's overlay. Version
 0.12.0, which adds the eight decorations of the starter set, every scene's decor places and the
 preset's `keep` (format 1.6), was signed on 15 December. Version 0.13.0, of format 1.7, adds the
@@ -75,7 +75,7 @@ loaded pack's `data`.
 **`read()` compiles nothing of these sections:** it checks them and keeps them as data. The scene
 compiler, `web/js/world.js`, compiles a scene of a loaded pack into the scene interface, and the
 page draws every scene from the medieval world's pack that way, with its devices from its prop set
-and its monarchs, goblin and fly from its cast, builds the quiet line and the captions in its words,
+and its monarchs, goblin and fly from its cast, builds the server line and the captions in its words,
 takes the words' colours from its overlay, resolves the settings against its presets and draws
 each kind of device from the prop set chosen for it. The closed lists those parts own are fixed in `pack.js` under the names below and exported
 as `WORLD_LISTS`. The effects library is built: `effects.js` gives each effect's table of fields and
@@ -687,7 +687,7 @@ contrast on black (WCAG's), and `sleep`'s are darker than `ok`'s:
 | `info` | 180 to 215 | 6 or more |
 | `sleep` | 110 to 160 | 3 to 6 |
 
-The page builds the quiet line and the captions from the collector's parts in a word set, and sets
+The page builds the calm screen's server line and the captions from the collector's parts in a word set, and sets
 an overlay's values as CSS custom properties; [worlds.md](#the-words-and-the-overlay-on-the-page)
 describes both.
 
@@ -717,13 +717,16 @@ sets, limit)` builds a line from them:
   them.
 
 `join` gives `null` when the set has no templates for a kind of part that was sent, or no part can
-be written. `quietLine` gives `join` the page's own templates for rain on the way and the readings,
-`KW.world.PAGE_QUIET`, beside the set's, since no format yet lets a word set word them; so the
-medieval line reads `ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29 up`. The quiet line is
-joined within 52 characters, or within the characters its box holds when that is fewer
-(`quietLine(parts, text, limit)`, which `main.js` calls with a smaller limit until the line fits;
-[page.md](./page.md#the-words-over-the-scene)), and a caption, one part of the event's type, within
-44 (`caption`). Either one shows the collector's text as it is when
+be written. `quietLine` gives `join` the page's own templates for rain on the way, the readings and
+the calm screen, `KW.world.PAGE_QUIET` and `PAGE_CALM`, under the set's, since no format yet lets a
+word set word them; so the medieval line reads `ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29
+up`. The calm screen ([display.md](./display.md#the-calm-screen)) words its weather and day lines
+in the page's own words alone, the same in every world (`weatherLine`, `dayLine`), and its third
+line with Server details on from the server's parts in the world's words, after the failed source
+or ALL QUIET (`serverLine`, through `quietLine`). Each line is joined within 52 characters, or
+within the characters its box holds when that is fewer (`main.js` calls with a smaller limit until
+the line fits; [page.md](./page.md#the-words-over-the-scene)), and a caption, one part of the
+event's type, within 44 (`caption`). Either one shows the collector's text as it is when
 there are no parts (an older collector, or an event without them), no words in use, or `join`
 gives `null`. So the medieval words give `ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain`
 where the collector wrote `... 4,812 ads blocked`, `BANISHED 203.0.113.77 · sshd` for `BANNED
@@ -1491,7 +1494,7 @@ layout; it was signed on 18 December. Version 0.17.0, of the same format, adds t
 26 lent decorations, sixteen colours of `season` and ten layouts; it was signed on 18 December. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
-included, from code, shows the collector's own quiet line and captions, and keeps `display.css`'s
+included, from code, shows the collector's own captions and server line, and keeps `display.css`'s
 colours, while a `dev` page reads it all from the pack once the signature is taken off
 (`node tools/sign-pack.js --unsign`), since a `dev` page refuses a signature that fails as a
 deployed page does and accepts only a pack with none.

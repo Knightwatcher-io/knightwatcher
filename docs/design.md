@@ -52,9 +52,11 @@ posture and colour, and words are kept to one headline and one line of reason.
 Rules that follow from this:
 
 - The scene fills the screen. Text lies over it: a headline and one line when something needs
-  saying, and only the clock, the temperature under it and one small line when all is quiet. The
-  small line holds rain on the way and up to two of the household's own readings when they are
-  set up, and fits its box by dropping whole parts from the end. Under the clock, beside a headline
+  saying, and only the clock, the temperature under it and two small lines when all is quiet, and
+  through the night: the weather, and the day with the next sunrise or sunset and up to two of the
+  household's own readings ([display.md](./display.md#the-calm-screen)). A third comes only for a
+  source the wall cannot read, for a house where nothing is watched, or with Server details on.
+  Each line fits its box by dropping whole parts. Under the clock, beside a headline
   that is not a warning, the temperature and rain on the way stay; a warning or a critical
   condition clears the corner to the clock alone. In an upright window the clock does not stand
   beside the headline: it stands below it.
@@ -76,7 +78,7 @@ Rules that follow from this:
   up to eight, and the knight swats them all at most once every 30 seconds. Indoors, and outdoors
   while the knight is busy with an event, the fly is the mouser cat's (see [The cat](#the-cat)),
   which catches its flies one at a time, three at most on screen; a blocked advert past that is
-  only counted, in the quiet line's count of adverts slain. The knight's swat passes over the
+  only counted, in the count of adverts slain that the Status page and Server details give. The knight's swat passes over the
   cat's flies, and the cat never takes the knight's. During a warning or worse a blocked advert
   adds no fly, only the count, and the flies already on screen fly off; the cellar, which plays
   only under a warning, never gets one. A new scene starts with no flies.

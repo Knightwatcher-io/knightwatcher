@@ -67,7 +67,7 @@ test('with nothing set, every value is the page\'s own and the knight\'s look is
     look: { world: 'medieval', build: 'a', weapon: 'greatsword', skin: 'warm', hair: 'brown', hair_style: 'short', tabard: 'blue', plume: 'red',
       shield: 'heater', helmet: 'open', plume_style: 'crest', body: 'tabard', shoulders: 'plate', arms: 'plate', hands: 'plate', legs: 'plate', feet: 'leather', back: 'none',
       monarch: 'a', monarch_skin: 'warm', monarch_hair: null, monarch_robe: null, pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} },
-    display: { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true, seasons: true, ...SWITCHES },
+    display: { headline: 'medium', clock: 24, temperature: 'celsius', server_details: false, helmet_indoors: false, lightning: true, seasons: true, ...SWITCHES },
     quiet: { scenes: ['battlement', 'camp', 'house', 'yard', 'smithy'], minutes: 10 },
     scenes: { attack: 'battlement', disk_full: 'cellar', backup_overdue: 'house', pi_silent: 'house', cpu_hot: 'yard' },
     economy: { preset: 'normal', wage: 12, work_times: 2, sleep_times: 0.5, device_wage: 1, goblin_bounty: 2, crate_bounty: 5, flies_bounty: 5, backup_bounty: 20,
@@ -392,7 +392,7 @@ test('the state file\'s defaults reach the store through KW.state.map, with its 
     monarch: 'b', monarch_skin: 'brown', monarch_hair: 'silver', monarch_robe: 'teal', pet: 'cat', pet_coat: 'calico', foe: 'goblin', critter: 'fly', props: 'medieval', overlay: 'medieval', words: 'medieval', items: {}, devices: {} });
   for (const k of ['shield', 'helmet', 'plume_style', 'body', 'shoulders', 'arms', 'hands', 'legs', 'feet', 'back']) assert.equal(r.from.look[k], 'built-in', k);
   assert.deepEqual([r.values.scenes.cpu_hot, r.from.scenes.cpu_hot, r.values.scenes.pi_silent, r.from.scenes.pi_silent], ['camp', 'defaults', 'battlement', 'defaults']);
-  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, temperature: 'celsius', helmet_indoors: true, lightning: true, seasons: true, ...SWITCHES });
+  assert.deepEqual(r.values.display, { headline: 'large', clock: 12, temperature: 'celsius', server_details: false, helmet_indoors: true, lightning: true, seasons: true, ...SWITCHES });
   assert.deepEqual(r.values.quiet, { scenes: ['battlement', 'yard'], minutes: 15 });
   assert.deepEqual(SET.knightLook(r), { build: 'kw.base/build.a', items: { main: 'kw.base/main.arming', off: 'kw.base/off.heater', hair: 'kw.base/hair.curls' },
     swatches: { skin: 'kw.base/deep', hair: 'kw.base/black', tabard: 'kw.base/sable', plume: 'kw.base/gold' } });
@@ -965,6 +965,22 @@ test('the status page says whether the usage counts are on, read only, and how .
   assert.ok(!Object.keys(SET.SCHEMA).includes('analytics'));
 });
 
+test('the status page\'s Server entry gives the last backup in the display\'s clock, the containers and the adverts, which the wall shows only with Server details on', () => {
+  const now = new Date(2026, 11, 3, 14, 5).getTime(), at = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
+  const lines = (server, hours = 24) => SET.serverLines({ server }, 'live', hours, now);
+  assert.deepEqual(lines({ backup: at(3, 3, 12), running: 29, blocked: 4812 }), [['', 'Last backup 03:12.'], ['', '29 containers running.'], ['', '4,812 adverts blocked today.']]);
+  // the backup in the 12-hour clock, and its date when that is not today's; one of each
+  assert.deepEqual(lines({ backup: at(2, 3, 12), running: 1, blocked: 1 }, 12), [['', 'Last backup 2 Dec, 3:12 AM.'], ['', '1 container running.'], ['', '1 advert blocked today.']]);
+  // each line while the collector has the reading, and a word when it has none
+  assert.deepEqual(lines({ backup: null, running: 0, blocked: null }), [['', '0 containers running.']]);
+  assert.deepEqual(lines({ backup: null, running: null, blocked: null }), [['quiet', 'Nothing to show yet.']]);
+  assert.deepEqual(SET.serverLines(null, 'demo', 24, now), [['quiet', 'Not known. The display is showing the demo.']]);
+  assert.deepEqual(SET.serverLines(null, 'wait', 24, now), [['quiet', 'Not known yet.']]);
+  // after Sources, before the weather
+  const text = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8');
+  assert.ok(text.indexOf("stat('Sources'") < text.indexOf("stat('Server'") && text.indexOf("stat('Server'") < text.indexOf("stat('Weather'"));
+});
+
 test('the status page lists the conditions active now first, worst first, with when each began, and ends with where to look when something is off', () => {
   const now = new Date(2026, 11, 3, 14, 5).getTime(), at = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
   const view = { active: [
@@ -1114,10 +1130,35 @@ test('the temperature\'s unit comes from each level in turn: tu= in the address,
   assert.match(text, /choose\('display', 'temperature'\), hookNote\(r, 'display', 'temperature'\)/);
   assert.ok(text.indexOf("row('clock', 'Clock'") < text.indexOf("row('temperature', 'Temperature'") && text.indexOf("row('temperature', 'Temperature'") < text.indexOf("row('helmet_indoors'"));
   assert.match(text, /reset\('display', \{[^}]*displayWords\(/);
-  const own = { headline: 'medium', clock: 24, temperature: 'celsius', helmet_indoors: false, lightning: true, seasons: true, ...SWITCHES };
-  assert.equal(SET.displayWords(own), 'a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on and the temperature in Celsius');
-  assert.equal(SET.displayWords(Object.assign({}, own, { headline: 'large', clock: 12, temperature: 'fahrenheit', helmet_indoors: true, lightning: false, seasons: false })),
-    'a large headline, a 12-hour clock, the helmet on indoors, the lightning flash off, the seasons off and the temperature in Fahrenheit');
+  const own = { headline: 'medium', clock: 24, temperature: 'celsius', server_details: false, helmet_indoors: false, lightning: true, seasons: true, ...SWITCHES };
+  assert.equal(SET.displayWords(own), 'a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on, the seasons on, the temperature in Celsius and the server details off');
+  assert.equal(SET.displayWords(Object.assign({}, own, { headline: 'large', clock: 12, temperature: 'fahrenheit', helmet_indoors: true, lightning: false, seasons: false, server_details: true })),
+    'a large headline, a 12-hour clock, the helmet on indoors, the lightning flash off, the seasons off, the temperature in Fahrenheit and the server details on');
+});
+
+test('Server details comes from each level in turn, off by default, and has its row after the temperature and a word in the reset', () => {
+  const level = (hook, own, file) => {
+    const st = storage(own === undefined ? undefined : saved({ display: { server_details: own } }));
+    const { s, lines } = store({ storage: st, hooks: hook === undefined ? undefined : { display: { server_details: hook } } });
+    if (file !== undefined) s.defaults({ display: { server_details: file } });
+    const r = s.now();
+    return [r.values.display.server_details, r.from.display.server_details, lines.length];
+  };
+  assert.deepEqual(level(), [false, 'built-in', 0]);
+  assert.deepEqual(level(undefined, undefined, true), [true, 'defaults', 0]);
+  assert.deepEqual(level(undefined, false, true), [false, 'saved', 0]);
+  assert.deepEqual(level(true, false, false), [true, 'hook', 0]);
+  // sd= with a value main.js cannot read reaches the store as it is, which refuses it with a line
+  assert.deepEqual(level('maybe', undefined, true), [true, 'defaults', 1]);
+  const st = storage(), a = store({ storage: st });
+  assert.equal(a.s.choose('display', 'server_details', true), true);
+  assert.deepEqual(JSON.parse(st.m.get(SET.KEY)).display, { server_details: true });
+  // the Display page offers it after the temperature, Off then On, in the draft's words
+  const text = fs.readFileSync(path.join(WEB, 'js/settings.js'), 'utf8'), at = text.indexOf("row('server_details', 'Server details'");
+  assert.ok(text.indexOf("row('temperature', 'Temperature'") < at && at < text.indexOf("row('helmet_indoors'"));
+  assert.match(text.slice(at), /^row\('server_details', 'Server details', \[\{ id: false, chip: 'Off', name: 'The time and the weather alone', kind: 'text' \},\s+\{ id: true, chip: 'On', name: 'Also the last backup, the containers and the blocked adverts', kind: 'text' \}\]/);
+  assert.match(text, /choose\('display', 'server_details'\), hookNote\(r, 'display', 'server_details'\)/);
+  assert.deepEqual(SET.DISPLAY_PAGES.display.slice(0, 4), ['headline', 'clock', 'temperature', 'server_details']);
 });
 
 test('the status page\'s Weather entry gives the temperature in the display\'s unit and rain on the way in its clock, while the reading is fresh', () => {

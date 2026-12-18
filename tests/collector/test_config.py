@@ -1390,6 +1390,7 @@ class LoadTest(unittest.TestCase):
                     "headline": "medium",
                     "clock": 24,
                     "temperature": "celsius",
+                    "server_details": False,
                     "helmet_indoors": False,
                     "lightning": True,
                     "seasons": True,

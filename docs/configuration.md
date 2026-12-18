@@ -52,8 +52,8 @@ plays in are its settings. Each comes from four levels, highest first, key by ke
    pack's defaults for the knight, monarch A with each monarch's own colours, the goblin, the fly,
    the medieval devices, words and overlay, all five quiet scenes, and each condition in its own
    scene; with a medium headline, a 24-hour clock, the helmet off indoors, the lightning flash on,
-   the seasons on and each of them but Pride Month, the temperature in Celsius and ten minutes for
-   each quiet scene.
+   the seasons on and each of them but Pride Month, the temperature in Celsius, the server details
+   off and ten minutes for each quiet scene.
 
 A value a level holds that the page does not know is ignored at that level, and the next one down
 is used. So is a long name, `"<pack>/<id>"`, of something the display has not loaded.
@@ -730,6 +730,7 @@ How every display shows the words. A choice made on a wall's settings screen or 
 | `headline` | `"small"`, `"medium"` or `"large"` | none; the page's own is `"medium"` | display | The size of the headline. |
 | `clock` | `24` or `12` | none; the page's own is `24` | display | Whether the clock shows 24 hours or 12. |
 | `temperature` | `"celsius"` or `"fahrenheit"` | none; the page's own is `"celsius"` | display | Whether the temperature by the clock is in degrees Celsius or Fahrenheit. It converts the weather's temperature alone; the household's own readings are shown as their sources give them. |
+| `server_details` | `true` or `false` | none; the page's own is `false` | display | Whether a third line shows the last backup, the running containers and the adverts blocked while nothing is wrong. Off, they are on the Status page. |
 | `helmet_indoors` | `true` or `false` | none; the page's own is `false` | display | Whether the helmet stays on in the house and the smithy. |
 | `lightning` | `true` or `false` | none; the page's own is `true` | display | Whether thunder lights the sky with a flash. Off, a storm is dark rain and cloud with no flash. The flash lights the sky alone, so the status colours stay true. |
 | `seasons` | `true` or `false` | none; the page's own is `true` | display | Whether the world's seasonal decorations show at all. Each season and holiday also has a switch of its own. |
@@ -945,13 +946,14 @@ the sunrise and sunset of yesterday and the coming week, and rain on the way
 roughly where the house is from the sun times, to within some tens of kilometres, which is one more
 reason to keep the display on your own network ([security.md](./security.md#the-page)).
 
-**Rain on the way.** While all is quiet, the quiet line names the first rain, snow or sleet likely
-in the rest of the day, by the collector's clock (`[collector] timezone`): `ALL QUIET · RAIN 18:00
-· backup 03:12 · 29 up`. Likely means the hour's forecast is for rain, snow or sleet and its
-chance is at least 50%, so a passing shower at a small chance is left out. The hour moves on while
-it rains (`RAIN 14:00` at 14:20), and the part goes once the last wet hour of the day is over, or
-once the weather has not been read for two hours. It is worked out from the same request, with
-nothing more sent ([collector.md](./collector.md#rain-on-the-way)).
+**The weather on the wall.** While all is quiet, the calm screen's first line words the weather
+now, until when it lasts and the next rain, snow or sleet of the day: `LIGHT RAIN UNTIL 16:00 ·
+RAIN 21:00 · WINDY` ([display.md](./display.md#the-calm-screen)). Likely means the hour's forecast
+is for rain, snow or sleet and its chance is at least 50%, so a passing shower at a small chance is
+left out. The collector works out rain on the way and the spells of wet hours from the same
+request, with nothing more sent, and the line goes once the weather has not been read for two
+hours ([collector.md](./collector.md#rain-on-the-way)). Its times are each display's own clock,
+in its zone, beside the clock they stand by.
 
 **Every key is set here alone.** `enabled`, the location, `every_s`, `url`, `verify_tls` and
 `secret` decide whether the location is sent and where, so the admin page shows them and cannot
@@ -977,13 +979,19 @@ anyone who can open the display can read every name and date
 off what they put up.
 
 **The temperature.** Each wall shows the temperature under its clock, as a whole number of degrees
-with no letter: `7°` while all is quiet, and `7° · RAIN 18:00` beside a headline that is not a
-warning. It is shown while the reading is no more than two hours old, and never under a warning or
+with no letter: `7°` while all is quiet and through the night, and `7° · RAIN 18:00` beside a
+headline that is not a warning. It is shown while the reading is no more than two hours old, and never under a warning or
 a critical condition. `temperature = "fahrenheit"` in `[display]` gives it in degrees Fahrenheit
 (`45°`) on every display that has not chosen for itself, and each wall may choose on its Display
 page. The setting converts the weather's temperature alone: the household's readings of
-`[[sources.json]]` are shown as their sources give them, and rain on the way keeps the collector's
-24-hour time on every display.
+`[[sources.json]]` are shown as their sources give them, and rain on the way beside a headline keeps
+the collector's 24-hour time on every display.
+
+**Server details.** `server_details = true` in `[display]` keeps a third line on the calm screen
+of every display that has not chosen for itself, under the weather and the day: `ALL QUIET · backup
+03:12 · 29 up · 4,812 ads slain`, the last backup, the running containers and the adverts blocked.
+Off, the default, they are on each wall's Status page, and the wall shows a third line only for a
+source it cannot read or when nothing is watched ([display.md](./display.md#the-calm-screen)).
 
 **Far north and far south.** Under a midnight sun the state file holds no sunrise or sunset, the
 same as in a polar night, so the wall draws night until the sun sets again.
@@ -1130,8 +1138,8 @@ machine, by its place in `machines`, to tune a threshold by ([collector.md](./co
 `[[sources.json]]` watches anything that answers in JSON, without a provider: each entry reads one
 value at an address, tests it, and while the test holds raises a condition of its own,
 `check:<name>`. The display acts it as a condition you choose, in that condition's scene, with the
-check's own words. An entry may also show its value in the quiet line while all is quiet, or only
-that, with no test: a reading alone, such as a solar inverter's output. Each entry is a table of
+check's own words. An entry may also show its value on the calm screen's day line while all is
+quiet, or only that, with no test: a reading alone, such as a solar inverter's output. Each entry is a table of
 its own, at most 16, and a source of its own, `json:<name>`:
 
 ```toml
@@ -1163,7 +1171,7 @@ as = "disk_full"
 name = "solar"                             # a reading alone: no test, so no condition
 url = "http://192.0.2.41/api/live"
 path = "$.power_w"
-show = "{value}W"                          # ALL QUIET · 212W · backup 03:12 · 29 up
+show = "{value}W"                          # FRI 18 DEC · SUNSET 15:53 · 212W
 ```
 
 - **The read.** `url` is the whole address, path and query included, read with one GET by the
@@ -1189,7 +1197,7 @@ show = "{value}W"                          # ALL QUIET · 212W · backup 03:12 �
   with its control characters made spaces and cut to fit, a number as the collector writes it
   (`71`, `71.5`) and `true` or `false` as themselves. For a list that `contains` the value it is
   the element found. `{value}` is refused with `missing`, and no other braces are allowed.
-- **`show`** puts the value in the quiet line while all is quiet: 1 to 20 printable characters
+- **`show`** puts the value on the calm screen's day line while all is quiet: 1 to 20 printable characters
   holding `{value}` once and no other braces, filled as `detail` fills it. A number is shown as
   the source gives it, with no rounding and no unit converted (`212` is `212W`, `212.0` is
   `212.0W`, `21.53` with `"{value}°C loft"` is `21.53°C loft`), text is cleaned, and the whole is
@@ -1235,7 +1243,7 @@ show = "{value}W"                          # ALL QUIET · 212W · backup 03:12 �
   alone that line in place of the test's. An entry that is off needs only its name.
 
 The admin page lists the checks with what each reads, the condition it acts as, its words, what
-it shows in the quiet line and how it is doing, but they are set in `config.toml` alone; its
+it shows on the wall and how it is doing, but they are set in `config.toml` alone; its
 Download config.toml writes them as the file has them.
 
 ### Plex Media Server
