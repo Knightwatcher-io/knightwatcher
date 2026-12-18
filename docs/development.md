@@ -194,13 +194,11 @@ fails with exit 2. `--shard=N/M` passes `--test-shard` to node, and a part after
 expands itself, and never a folder: Node 24 loads a folder as a module, so `node --test tests/web/`
 fails there although it runs on Node 26. A pattern that matches no file fails the step, and so
 does a run in which node reports no test, such as a shard that is given no file, so a mistake in a
-pattern cannot pass having run nothing. `KW_TEST_CONCURRENCY` is node's `--test-concurrency`: by
-default the number of the machine's cores, at most 8, and the script raises the ceiling below to a
-core and 1 GB for each test file at once, never less than four cores and 4 GB, unless `KW_CPU` or
-`KW_MEM` is set already. Each step prints a line as it starts and one as it ends, the run stops with
-the failing command's exit code, and the script exits 2 on an argument it does not take. It puts
-itself inside the ceiling described below. On a machine with eight cores or more the whole set
-takes about four minutes: the page's tests under three, the collector's under one.
+pattern cannot pass having run nothing. `KW_TEST_CONCURRENCY` (default 2) is node's
+`--test-concurrency`, the number of test files run at once. Each step prints a line as it starts
+and one as it ends, the run stops with the failing command's exit code, and the script exits 2 on
+an argument it does not take. It puts itself inside the ceiling described below. The whole set
+takes about ten minutes, nine of them the page's tests.
 
 CI, in `.github/workflows/ci.yml`, runs the same subsets through `tools/check.sh` on every pull
 request and every push to `main`: python, lint, the page in three parts side by side (with
@@ -224,8 +222,8 @@ otherwise take a core for each test file at once, and the scene records' file gr
 Under a systemd user session the wrapper runs its command in a transient scope with `CPUQuota=400%`
 (four cores) and `MemoryMax=4G`, at `nice` 10; without systemd it lowers the priority alone.
 `KW_CPU` and `KW_MEM` change the ceiling, for example `KW_CPU=200% tools/capped.sh ...`.
-`tools/check.sh` and `tools/shots.sh` put themselves inside the same ceiling, `tools/check.sh` raised
-to fit the test files it runs at once, as above. The wrapper exports `KW_CAPPED` to
+`tools/check.sh` and `tools/shots.sh` put themselves inside the same ceiling, and `node --test` is given
+`--test-concurrency=2`, so at most two test files run at once. The wrapper exports `KW_CAPPED` to
 its command either way, the ceiling in the scope it makes and `nice` where it makes none, and a
 script that caps itself, as `tools/shots.sh` does, sees it and does not cap itself again;
 `tools/capped.sh` called with `KW_CAPPED` set runs its command at `nice` 10 without a second scope.
@@ -294,8 +292,8 @@ The page:
 
 ```bash
 for f in $(find web/js web/packs web/admin -name '*.js'); do node --check "$f" || exit 1; done
-tools/capped.sh node --test --test-concurrency=4 'tests/web/**/*.test.js'
-tools/capped.sh node --test --test-concurrency=4 'tests/tools/**/*.test.js'
+tools/capped.sh node --test --test-concurrency=2 'tests/web/**/*.test.js'
+tools/capped.sh node --test --test-concurrency=2 'tests/tools/**/*.test.js'
 CHROME=/path/to/chrome-headless-shell tools/shots.sh take /tmp/kw-ref    # before a change
 CHROME=/path/to/chrome-headless-shell tools/shots.sh take /tmp/kw-new    # after it
 tools/shots.sh compare /tmp/kw-ref /tmp/kw-new
@@ -324,7 +322,7 @@ The website, in `site/`, needs Node 24 or newer and nothing else. Its tests, and
 writes `site/dist/` (ignored by git):
 
 ```bash
-tools/capped.sh node --test --test-concurrency=4 'tests/site/**/*.test.mjs'
+tools/capped.sh node --test --test-concurrency=2 'tests/site/**/*.test.mjs'
 tools/capped.sh node site/build.mjs
 ```
 

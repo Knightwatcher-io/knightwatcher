@@ -3,8 +3,8 @@
 For contributors: what the tests check and how to read a failure. The commands that run them,
 inside the ceiling every run keeps to, are in [development.md](./development.md#checks); the
 screenshots are in [shots.md](./shots.md). Every run of a test goes through `tools/capped.sh`, with
-as many test files at once as the machine has cores, at most 8, as development.md says, though the
-shorter commands below leave the wrapper out.
+two test files at once, as development.md says, though the shorter commands below leave the
+wrapper out.
 
 ## Every test file
 

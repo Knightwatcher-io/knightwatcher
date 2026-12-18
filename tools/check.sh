@@ -27,10 +27,8 @@
 # all runs node --check, python, lint, the page's tests, tools-site, schema and private. Each step
 # prints a line as it starts and one as it ends; the first failure stops the run, with that
 # command's exit code. KW_TEST_CONCURRENCY is node --test's --test-concurrency, the number of test
-# files run at once: by default the machine's cores, at most 8. The script runs itself within the
-# ceiling of tools/capped.sh, which it raises to fit that many files at once: KW_CPU a core for each
-# and KW_MEM 1 GiB for each, never below capped.sh's own 400% and 4G, unless KW_CPU or KW_MEM is
-# set already. It exits 2 on an argument it does not take.
+# files run at once, 2 by default. The script runs itself within the ceiling of tools/capped.sh,
+# 400% and 4G unless KW_CPU or KW_MEM says otherwise. It exits 2 on an argument it does not take.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -73,15 +71,10 @@ if [[ -n "$shard" ]]; then
   fi
   shard_n="${BASH_REMATCH[1]}"
 fi
-cores="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
-concurrency="${KW_TEST_CONCURRENCY:-$(( cores < 8 ? cores : 8 ))}"
+concurrency="${KW_TEST_CONCURRENCY:-2}"
 if [[ ! "$concurrency" =~ ^[1-9][0-9]*$ ]]; then
   echo "check: KW_TEST_CONCURRENCY=$concurrency is not a positive whole number" >&2; exit 2
 fi
-# the ceiling for that many test files at once: a core and 1 GiB for each, at least four of each
-fit=$(( concurrency > 4 ? concurrency : 4 ))
-export KW_CPU="${KW_CPU:-${fit}00%}" KW_MEM="${KW_MEM:-${fit}G}"
-
 # Within the ceiling of tools/capped.sh, which exports KW_CAPPED to the run it wraps, with or
 # without a systemd user session (as on a CI runner), so the script does not wrap itself again.
 [[ -n "${KW_CAPPED:-}" ]] || exec "$root/tools/capped.sh" "$root/tools/check.sh" "$@"
