@@ -75,6 +75,22 @@ class BuildTest(unittest.TestCase):
             cm.exception.problems, ["sources.wan.every_s: must be above 0 and at most 604800"]
         )
 
+    def test_an_absurd_number_is_refused_in_words_whichever_setting_holds_it(self):
+        # Not one of them may stop the collector with anything but a ConfigError.
+        for table in schema.SCHEMA["tables"]:
+            for s in table["settings"]:
+                if s["type"] not in ("integer", "number") or table.get("many"):
+                    continue
+                for value in (10**400, -(10**400), float("inf"), float("-inf"), float("nan")):
+                    raw = {s["key"]: value}
+                    for part in reversed(table["table"].split(".")):
+                        raw = {part: raw}
+                    where = f"{table['table']}.{s['key']}"
+                    with self.subTest(setting=where, value=str(value)[:6]):
+                        with self.assertRaises(ConfigError) as cm:
+                            build(raw)
+                        self.assertTrue(any(p.startswith(where) for p in cm.exception.problems))
+
     def test_interval_is_at_least_five_seconds(self):
         c = build({"collector": {"interval_s": 5, "http_timeout_s": 4.0}})
         self.assertEqual(c.interval_s, 5)
