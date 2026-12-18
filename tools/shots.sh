@@ -871,6 +871,7 @@ SITE_SHOTS=(
   "decorate|bar=0&t=2300&is=camp&set=decorate&ds=camp|1280,800"
   "decor-yard|bar=0&t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging&dv=camera,box"
   "midwinter-house|bar=0&t=2300&is=house&sn=midwinter&dv=camera,box"
+  "halloween-house|bar=0&t=2300&is=house&sn=halloween&dv=machine,vm"
   "readings|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&dv=camera,vm"
   "realm-camp|bar=0&t=2300&is=camp&tod=2026-12-03T12:00&wx=clear&wn=calm&dv=camera,machine,vm"
   "realm-shop|bar=0&t=2300&is=camp&set=shop|1280,800"
