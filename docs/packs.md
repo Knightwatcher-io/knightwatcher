@@ -814,8 +814,8 @@ seasons (`LIMITS.seasons`). The page lays those of the collector's list alone (`
 `pack.js`): `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`,
 `blossom`, `pride`, `solstice`, `harvest` and `bonfire`. The format does not hold a pack to that
 list: a layout under any other id is checked by every rule below, kept in the preset's data and never
-laid, so a season can join the list without a new format. Today the collector writes `midwinter`
-alone ([collector.md](./collector.md#seasons)). A season's `layout` is written as a keep's is, up to
+laid, so a season can join the list without a new format. The collector puts
+all eleven on by their dates ([collector.md](./collector.md#seasons)). A season's `layout` is written as a keep's is, up to
 32 of the pack's own scenes, each of up to 16 of its decor places, and names lent decorations alone;
 unlike a keep's, it may place one decoration in more than one place.
 

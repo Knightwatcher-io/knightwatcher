@@ -626,7 +626,7 @@ to fill while the household leaves it empty.
 
 The format does not list the seasons. The page lays those the collector may write (`SEASONS`):
 `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`, `blossom`, `pride`,
-`solstice`, `harvest` and `bonfire`. The collector writes Midwinter alone today
+`solstice`, `harvest` and `bonfire`. The collector puts all eleven on by their dates
 ([collector.md](./collector.md#seasons)). A world gives a layout for those it has items for, and the medieval world for all eleven. A layout
 under any other id is held to every rule above, kept and never laid, so a season added to the list
 later needs no new format. The loaded pack keeps all of `seasons` in the preset's data, frozen, as it
@@ -1301,9 +1301,8 @@ on the greatsword and the Classic build and at the stops of its patrol on every 
 Ten more seasons have a set, in the same eleven lent places: Valentine's Day, St Patrick's Day, the
 spring blossom, Pride Month, the summer solstice, the autumn harvest, Halloween, Bonfire Night, the
 household's own dates and the display's anniversary. The page lays one when `state.json` or the
-address's `sn=` names it. The collector writes Midwinter alone today
-([collector.md](./collector.md#seasons)), so until it writes another they show by the address alone,
-such as `sn=halloween`.
+address's `sn=` names it, such as `sn=halloween`. The collector puts each on by its dates
+([collector.md](./collector.md#seasons)).
 
 Their 26 items are lent, as Midwinter's are, and smaller, since each set shows for a shorter time. They use
 the base palette, colours of their own and sixteen more entries of `season`, for the colours that

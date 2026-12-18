@@ -102,7 +102,8 @@ the seasons ([collector.md](./collector.md#seasons)), which `config.toml` has no
 `since`, the day the knight first went on watch, in place of the collector's own record. The
 collector reads `economy`, `wishes` and `dates` from the server's folder, so the rates and the wish
 list saved here are the ones it earns and shops by, and a date shows at its next poll. A
-store with nothing saved gives eight empty sections. A display that chooses a world sends `look`, `quiet` and
+store with nothing saved gives eight empty sections. The answer is open to anyone who can reach the
+server, so anyone who can open the display can read every date's name and day. A display that chooses a world sends `look`, `quiet` and
 `scenes` in one write, the world alone in `look` and the parts it cleared left out
 ([display.md](./display.md#worlds)).
 

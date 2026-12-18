@@ -261,7 +261,7 @@ port, so it gets less than the collector:
   credential.
 - The household's dates are names and days, birthdays among them, set on the wall's settings screen.
   `GET /api/settings` gives every one of them to anyone who can reach the server, since the walls
-  have no login. `state.json` carries the name of the one that falls today, for that day alone. No
+  have no login, so anyone who can open the display can read every name and day. `state.json` carries the name of the one that falls today, for that day alone. No
   name is in a line of the server's log or the collector's, a refused write's among them: a problem
   gives a date's place in the list. The usage counts send nothing of them, nor of the first day on
   watch.
