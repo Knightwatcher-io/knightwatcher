@@ -128,6 +128,17 @@ class SchemaShapeTest(unittest.TestCase):
             self.assertTrue(e["help"].strip() and e["example"], e["name"])
             self.assertRegex(e["name"], r"^KW_[A-Z0-9_]+$")
 
+    def test_no_number_goes_without_a_limit(self):
+        # One absurd number once stopped the collector for good. http_timeout_s is held below
+        # interval_s instead, and the clock is one of two values.
+        bare = {
+            f"{t['table']}.{s['key']}"
+            for t in schema.SCHEMA["tables"]
+            for s in t["settings"]
+            if s["type"] in ("integer", "number") and "max" not in s and "values" not in s
+        }
+        self.assertEqual(bare, {"collector.http_timeout_s"})
+
     def test_the_display_settings_appear_on_the_wall_and_the_rest_do_not(self):
         for t in S["tables"]:
             for s in t["settings"]:

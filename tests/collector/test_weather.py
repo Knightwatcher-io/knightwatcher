@@ -829,7 +829,8 @@ class ConfigTest(unittest.TestCase):
     def test_the_pace_and_the_address(self):
         here = {"latitude": 51.5, "longitude": -0.12}
         self.assertEqual(
-            self.problems(**here, every_s=599), ["sources.weather.every_s: must be at least 600"]
+            self.problems(**here, every_s=599),
+            ["sources.weather.every_s: must be from 600 to 604800"],
         )
         for url, words in (
             ("https://api.open-meteo.com/?x=1", "must not carry a query"),

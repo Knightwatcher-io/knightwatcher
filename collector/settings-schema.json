@@ -30,7 +30,7 @@
       "table": "collector",
       "help": "How the collector runs. The whole table may be left out to take the defaults.",
       "settings": [
-        { "key": "interval_s", "type": "integer", "default": 10, "min": 5, "unit": "seconds", "scope": "household",
+        { "key": "interval_s", "type": "integer", "default": 10, "min": 5, "max": 86400, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Collector", "label": "Poll every" } }, "editable": true,
           "help": "Seconds between polls. The displays treat a state file older than three polls as stale and say so." },
         { "key": "output_dir", "type": "string", "default": "/out", "form": "a folder inside the container", "scope": "household",
@@ -45,7 +45,7 @@
         { "key": "http_timeout_s", "type": "number", "default": 5.0, "above": 0, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Collector", "label": "Network timeout" } }, "editable": true,
           "help": "Timeout for each network call. Must be shorter than the time between polls, so a poll every 5 seconds needs it lowered. A device's check uses at most 3 seconds of it for each step." },
-        { "key": "auth_backoff_s", "type": "integer", "default": 1200, "min": 1200, "problem": "must be at least 1200 (20 minutes)", "unit": "seconds", "scope": "household",
+        { "key": "auth_backoff_s", "type": "integer", "default": 1200, "min": 1200, "max": 604800, "problem": "must be from 1200 to 604800 (20 minutes to a week)", "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Collector", "label": "Pause after a refused login" } }, "editable": true,
           "help": "Pause after a 401, 403 or 429 before the service is called again. Cannot be set below 1200." },
         { "key": "proc_root", "type": "string", "default": "/host/proc", "form": "a folder inside the container", "scope": "household",
@@ -65,7 +65,7 @@
           "form": "condition ids, each once", "scope": "household",
           "gui": { "admin": { "section": "Conditions", "label": "Priority" } }, "editable": true,
           "help": "Conditions, highest first. One left out is never raised. Device down (device_down) must stay in the list while any device alerts." },
-        { "key": "clear_after_s", "type": "integer", "default": 30, "min": 0, "unit": "seconds", "scope": "household",
+        { "key": "clear_after_s", "type": "integer", "default": 30, "min": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Conditions", "label": "Clear after" } }, "editable": true,
           "help": "How long a cause must be absent before its condition clears." }
       ]
@@ -74,13 +74,13 @@
       "table": "conditions.attack",
       "help": "Under attack: a ban in a watched jail, or enough bans of any kind, within the window.",
       "settings": [
-        { "key": "window_s", "type": "integer", "default": 600, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "window_s", "type": "integer", "default": 600, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Conditions: under attack", "label": "Window" } }, "editable": true,
           "help": "The window for recent bans." },
         { "key": "jails", "type": "list", "items": "string", "default": ["sshd"], "form": "fail2ban jail names", "scope": "household",
           "gui": { "admin": { "section": "Conditions: under attack", "label": "Jails" } }, "editable": true,
           "help": "A ban in one of these jails within the window is an attack." },
-        { "key": "bans", "type": "integer", "default": 5, "min": 1, "scope": "household",
+        { "key": "bans", "type": "integer", "default": 5, "min": 1, "max": 1000000, "scope": "household",
           "gui": { "admin": { "section": "Conditions: under attack", "label": "Bans" } }, "editable": true,
           "help": "So is this many bans of any kind within the window." }
       ]
@@ -89,7 +89,7 @@
       "table": "conditions.wan_down",
       "help": "WAN down: the internet checks fail several times in a row.",
       "settings": [
-        { "key": "failed_checks", "type": "integer", "default": 2, "min": 1, "scope": "household",
+        { "key": "failed_checks", "type": "integer", "default": 2, "min": 1, "max": 1000000, "scope": "household",
           "gui": { "admin": { "section": "Conditions: WAN down", "label": "Failed checks" } }, "editable": true,
           "help": "Failed internet checks in a row before the WAN counts as down. Each check is a fresh read of the internet source, so they are as far apart as it is read." }
       ]
@@ -98,7 +98,7 @@
       "table": "conditions.container_unhealthy",
       "help": "Unwell: a container is unhealthy, restarting or exited with an error for a while.",
       "settings": [
-        { "key": "for_s", "type": "integer", "default": 180, "min": 0, "unit": "seconds", "scope": "household",
+        { "key": "for_s", "type": "integer", "default": 180, "min": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Conditions: unwell container", "label": "For" } }, "editable": true,
           "help": "How long a container must be unhealthy, restarting or exited non-zero." }
       ]
@@ -116,7 +116,7 @@
       "table": "conditions.backup_overdue",
       "help": "Backup overdue: the last completed backup is too long ago.",
       "settings": [
-        { "key": "hours", "type": "number", "default": 30.0, "above": 0, "unit": "hours", "scope": "household",
+        { "key": "hours", "type": "number", "default": 30.0, "above": 0, "max": 8760, "unit": "hours", "scope": "household",
           "gui": { "admin": { "section": "Conditions: backup overdue", "label": "After" } }, "editable": true,
           "help": "Hours since the last completed backup." }
       ]
@@ -125,7 +125,7 @@
       "table": "conditions.pi_silent",
       "help": "Pi silent: the Pi of [sources.pi] has not answered for a while.",
       "settings": [
-        { "key": "for_s", "type": "integer", "default": 180, "min": 0, "unit": "seconds", "scope": "household",
+        { "key": "for_s", "type": "integer", "default": 180, "min": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Conditions: Pi silent", "label": "For" } }, "editable": true,
           "help": "How long the second machine must be unreachable." }
       ]
@@ -145,7 +145,7 @@
         { "key": "memory_pct", "type": "number", "default": 90.0, "above": 0, "max": 100, "unit": "percent", "scope": "household",
           "gui": { "admin": { "section": "Conditions: under strain", "label": "Memory used" } }, "editable": true,
           "help": "Memory used, percent of all memory, averaged over the window: at or above. A machine's memory_pct replaces it for that machine. Used is all but what the system counts as available (MemAvailable), so caches that can be dropped are not counted, and swap never is." },
-        { "key": "window_s", "type": "integer", "default": 30, "min": 10, "unit": "seconds", "scope": "household",
+        { "key": "window_s", "type": "integer", "default": 30, "min": 10, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Conditions: under strain", "label": "Window" } }, "editable": true,
           "help": "The window CPU and memory are both averaged over, on every machine but those of a [[sources.usage]] entry with a window_s of its own." },
         { "key": "band", "type": "number", "default": 5.0, "min": 0, "max": 50, "unit": "percent", "scope": "household",
@@ -157,10 +157,10 @@
       "table": "conditions.ssh_session",
       "help": "At court: someone has an SSH session open.",
       "settings": [
-        { "key": "min_sessions", "type": "integer", "default": 1, "min": 1, "scope": "household",
+        { "key": "min_sessions", "type": "integer", "default": 1, "min": 1, "max": 1000000, "scope": "household",
           "gui": { "admin": { "section": "Conditions: at court", "label": "Sessions" } }, "editable": true,
           "help": "Open SSH sessions needed." },
-        { "key": "show_for_s", "type": "integer", "default": 600, "min": 0, "unit": "seconds", "scope": "household",
+        { "key": "show_for_s", "type": "integer", "default": 600, "min": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Conditions: at court", "label": "Show for" } }, "editable": true,
           "help": "How long a new SSH session keeps the condition up. 0 keeps it up for as long as the sessions it needs are open." }
       ]
@@ -174,7 +174,7 @@
       "table": "conditions.streaming",
       "help": "Now showing: a stream is playing. It plays in whichever quiet scene is showing, the television standing in it; at night the knight sleeps in the house with the television on.",
       "settings": [
-        { "key": "min_streams", "type": "integer", "default": 1, "min": 1, "scope": "household",
+        { "key": "min_streams", "type": "integer", "default": 1, "min": 1, "max": 1000000, "scope": "household",
           "gui": { "admin": { "section": "Conditions: now showing", "label": "Streams" } }, "editable": true,
           "help": "Streams playing needed." }
       ]
@@ -207,7 +207,7 @@
         { "key": "memory_pct", "type": "number", "default": null, "optional": true, "default_note": "conditions.cpu_hot.memory_pct", "above": 0, "max": 100, "unit": "percent", "scope": "household",
           "gui": { "admin": { "section": "Sources: host", "label": "Memory threshold" } }, "editable": false,
           "help": "This host's own memory threshold for Under strain, in place of conditions.cpu_hot.memory_pct. Must be above conditions.cpu_hot.band." },
-        { "key": "every_s", "type": "integer", "default": 10, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 10, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: host", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read. Should be at least as often as the averaging window is long; when it is read less often, an average reaches back to the previous read instead." },
         { "key": "disks", "type": "list", "items": "table", "item_keys": ["mount", "path"], "default": [],
@@ -223,7 +223,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: containers", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 10, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 10, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: containers", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "url", "type": "string", "default": null, "required": true, "form": "an http:// or https:// address", "scope": "household",
@@ -241,7 +241,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: internet", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: internet", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "urls", "type": "list", "items": "string", "default": ["https://1.1.1.1/cdn-cgi/trace"], "form": "one or more http:// or https:// addresses", "scope": "household",
@@ -262,7 +262,7 @@
         { "key": "longitude", "type": "number", "default": null, "optional": true, "required": true, "required_problem": "required", "min": -180, "max": 180, "problem": "must be a number from -180 to 180", "scope": "household",
           "gui": { "admin": { "section": "Sources: weather", "label": "Longitude" } }, "editable": false,
           "help": "The location's longitude in degrees, east positive, such as -0.12. Rounded to two decimal places as latitude is. Set in config.toml alone, not on the admin page." },
-        { "key": "every_s", "type": "integer", "default": 900, "min": 600, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 900, "min": 600, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: weather", "label": "Read every" } }, "editable": false,
           "help": "How often the source is read, each time plus an offset of up to three minutes drawn afresh, so that installs started together drift apart. Set in config.toml alone." },
         { "key": "url", "type": "string", "default": "https://api.open-meteo.com", "form": "an http:// or https:// address, with no query", "scope": "household",
@@ -283,13 +283,13 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: DNS", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: DNS", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "server", "type": "string", "default": "127.0.0.53", "form": "an address", "scope": "household",
           "gui": { "admin": { "section": "Sources: DNS", "label": "Server" } }, "editable": true,
           "help": "DNS server to ask. The default is the resolver most Linux hosts run, systemd-resolved, which answers on 127.0.0.53; a host that runs its own DNS server, such as AdGuard Home or Pi-hole, often turns that off, so give that server's address instead." },
-        { "key": "port", "type": "integer", "default": 53, "scope": "household",
+        { "key": "port", "type": "integer", "default": 53, "min": 1, "max": 65535, "scope": "household",
           "gui": { "admin": { "section": "Sources: DNS", "label": "Port" } }, "editable": true,
           "help": "Its port." },
         { "key": "name", "type": "string", "default": "example.com", "form": "a domain name", "scope": "household",
@@ -304,7 +304,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: backup", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 60, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 60, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: backup", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "log", "type": "string", "default": "/host/backup.log", "form": "a file inside the container", "scope": "household",
@@ -316,7 +316,7 @@
         { "key": "timezone", "type": "string", "default": "UTC", "form": "an IANA time zone", "scope": "household",
           "gui": { "admin": { "section": "Sources: backup", "label": "Time zone" } }, "editable": true,
           "help": "Zone for a date printed without one." },
-        { "key": "read_bytes", "type": "integer", "default": 262144, "unit": "bytes", "scope": "household",
+        { "key": "read_bytes", "type": "integer", "default": 262144, "min": 1, "max": 67108864, "unit": "bytes", "scope": "household",
           "gui": { "admin": { "section": "Sources: backup", "label": "Read the last" } }, "editable": true,
           "help": "How much of the end of the log to read." }
       ]
@@ -328,7 +328,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: Pi", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: Pi", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "host", "type": "string", "default": null, "required": true, "form": "an address or a name", "scope": "household",
@@ -346,7 +346,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: updates", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 10, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 10, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: updates", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "holders", "type": "list", "items": "table", "item_keys": ["name", "pattern"], "default": null, "required": true, "required_problem": "list at least one lock holder",
@@ -362,10 +362,10 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: SSH", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 10, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 10, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: SSH", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
-        { "key": "port", "type": "integer", "default": 22, "scope": "household",
+        { "key": "port", "type": "integer", "default": 22, "min": 1, "max": 65535, "scope": "household",
           "gui": { "admin": { "section": "Sources: SSH", "label": "Port" } }, "editable": true,
           "help": "The SSH server's port." },
         { "key": "ignore_sources", "type": "list", "items": "string", "default": [], "form": "address ranges, such as \"198.51.100.0/24\"", "scope": "household",
@@ -380,7 +380,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: streams", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: streams", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "from", "type": "string", "default": "tautulli", "values_from": "providers", "kind": "streams", "scope": "household",
@@ -407,7 +407,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: adverts blocked", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: adverts blocked", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "from", "type": "string", "default": "adguard", "values_from": "providers", "kind": "adblock", "scope": "household",
@@ -422,7 +422,7 @@
         { "key": "secret", "type": "string", "default": null, "default_note": "the provider's id", "form": "letters, digits and underscores", "scope": "household",
           "gui": { "admin": { "section": "Sources: adverts blocked", "label": "Credential name" } }, "editable": false,
           "help": "The name its credentials are read under in .env: `KW_<SECRET>_<FIELD>`, in capitals, for each field its provider names (AdGuard Home's are USERNAME and PASSWORD, Pi-hole's PASSWORD, Technitium's TOKEN). Left out, it is the provider's id. Set in config.toml alone." },
-        { "key": "fly_every_s", "type": "number", "default": 300.0, "min": 0, "unit": "seconds", "scope": "household",
+        { "key": "fly_every_s", "type": "number", "default": 300.0, "min": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: adverts blocked", "label": "A fly every" } }, "editable": true,
           "help": "Average seconds between flies while blocking runs at the household's normal rate, which the service's own statistics give. A burst brings flies faster, at most eight to an event. 0 sends one fly for every blocked query." }
       ]
@@ -434,7 +434,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: security", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: security", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "from", "type": "string", "default": "fail2ban", "values_from": "providers", "kind": "security", "scope": "household",
@@ -461,7 +461,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: Sonarr", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: Sonarr", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "url", "type": "string", "default": null, "required": true, "form": "an http:// or https:// address", "scope": "household",
@@ -482,7 +482,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: Radarr", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: Radarr", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "url", "type": "string", "default": null, "required": true, "form": "an http:// or https:// address", "scope": "household",
@@ -503,7 +503,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: Lidarr", "label": "On" } }, "editable": true,
           "help": "Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: Lidarr", "label": "Read every" } }, "editable": true,
           "help": "How often the source is read." },
         { "key": "url", "type": "string", "default": null, "required": true, "form": "an http:// or https:// address", "scope": "household",
@@ -532,7 +532,7 @@
         { "key": "enabled", "type": "boolean", "default": true, "scope": "household",
           "gui": { "admin": { "section": "Sources: more imports", "label": "On" } }, "editable": false,
           "help": "Whether the source is read. Off (false) keeps the table for when it is turned on again." },
-        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "unit": "seconds", "scope": "household",
+        { "key": "every_s", "type": "integer", "default": 30, "above": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: more imports", "label": "Read every" } }, "editable": false,
           "help": "How often the source is read." },
         { "key": "url", "type": "string", "default": null, "required": true, "form": "an http:// or https:// address", "scope": "household",
@@ -573,7 +573,7 @@
         { "key": "secret", "type": "string", "default": null, "default_note": "the provider's id; with from = \"json\", the entry's name, each - made _", "form": "letters, digits and underscores", "scope": "household",
           "gui": { "admin": { "section": "Sources: machines under strain", "label": "Credential name" } }, "editable": false,
           "help": "The name its credentials are read under in .env: `KW_<SECRET>_<FIELD>`, in capitals; with from = \"json\", its header's value, `KW_<SECRET>_HEADER`, and only with header. A variable no built-in provider names reaches the collector only when compose.override.yaml names it in the collector's environment." },
-        { "key": "window_s", "type": "integer", "default": null, "optional": true, "default_note": "conditions.cpu_hot.window_s", "min": 10, "unit": "seconds", "scope": "household",
+        { "key": "window_s", "type": "integer", "default": null, "optional": true, "default_note": "conditions.cpu_hot.window_s", "min": 10, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Sources: machines under strain", "label": "Window" } }, "editable": false,
           "help": "The window its machines' CPU and memory are averaged over, in place of conditions.cpu_hot.window_s. A figure a service gives is itself an average over the service's own span, so a machine's window is never shorter than that." },
         { "key": "machines", "type": "list", "items": "table", "item_keys": ["id", "name", "cpu_pct", "memory_pct"], "default": null, "required": true, "required_problem": "list at least one machine", "min_items": 1, "max_items": 32,

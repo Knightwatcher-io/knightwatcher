@@ -99,7 +99,9 @@ checks is left out and never stops the collector: its problems are logged
 (`provider myflix refused; see the settings problems`).
 
 **While it runs**, the collector looks at both files at the start of every poll, by their inode,
-size and time, and at the providers folder's files by their name, inode, size and time. When any
+size and time, and at the providers folder's files by their name, inode, size and time. With an
+interval over a minute it looks every minute as well, and a change starts the next poll at once, so
+an interval set too long can be put right without a restart. When any
 has changed it reads the folder again and builds the settings again the same way, without
 requiring `config.toml` to pass alone, and when they pass it swaps to them between polls:
 

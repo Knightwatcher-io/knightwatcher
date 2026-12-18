@@ -71,14 +71,16 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(c.sources["wan"]["every_s"], 5)
         with self.assertRaises(ConfigError) as cm:
             build({"sources": {"wan": {"every_s": 0}}})
-        self.assertEqual(cm.exception.problems, ["sources.wan.every_s: must be above zero"])
+        self.assertEqual(
+            cm.exception.problems, ["sources.wan.every_s: must be above 0 and at most 604800"]
+        )
 
     def test_interval_is_at_least_five_seconds(self):
         c = build({"collector": {"interval_s": 5, "http_timeout_s": 4.0}})
         self.assertEqual(c.interval_s, 5)
         with self.assertRaises(ConfigError) as cm:
             build({"collector": {"interval_s": 4, "http_timeout_s": 2.0}})
-        self.assertEqual(cm.exception.problems, ["collector.interval_s: must be at least 5"])
+        self.assertEqual(cm.exception.problems, ["collector.interval_s: must be from 5 to 86400"])
 
     def test_windows_are_at_least_ten_seconds(self):
         c = build({"conditions": {"cpu_hot": {"window_s": 10}}})
@@ -86,7 +88,7 @@ class BuildTest(unittest.TestCase):
         with self.assertRaises(ConfigError) as cm:
             build({"conditions": {"cpu_hot": {"window_s": 9}}})
         self.assertEqual(
-            cm.exception.problems, ["conditions.cpu_hot.window_s: must be at least 10"]
+            cm.exception.problems, ["conditions.cpu_hot.window_s: must be from 10 to 604800"]
         )
 
     def test_under_strain_thresholds_and_band(self):
@@ -134,7 +136,7 @@ class BuildTest(unittest.TestCase):
         with self.assertRaises(ConfigError) as cm:
             build({"conditions": {"clear_after_s": -1}})
         self.assertEqual(
-            cm.exception.problems, ["conditions.clear_after_s: must be zero or above zero"]
+            cm.exception.problems, ["conditions.clear_after_s: must be from 0 to 604800"]
         )
 
     def test_removed_settings_name_their_replacements(self):
@@ -230,7 +232,7 @@ class BuildTest(unittest.TestCase):
         with self.assertRaises(ConfigError) as cm:
             build({"conditions": {"ssh_session": {"show_for_s": -1}}})
         self.assertEqual(
-            cm.exception.problems, ["conditions.ssh_session.show_for_s: must be zero or above zero"]
+            cm.exception.problems, ["conditions.ssh_session.show_for_s: must be from 0 to 604800"]
         )
 
     def test_session_and_stream_minimums_are_at_least_one(self):
@@ -246,8 +248,8 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(
             cm.exception.problems,
             [
-                "conditions.ssh_session.min_sessions: must be at least 1",
-                "conditions.streaming.min_streams: must be at least 1",
+                "conditions.ssh_session.min_sessions: must be from 1 to 1000000",
+                "conditions.streaming.min_streams: must be from 1 to 1000000",
             ],
         )
 
@@ -318,7 +320,7 @@ class BuildTest(unittest.TestCase):
         with self.assertRaises(ConfigError) as cm:
             adblock(fly_every_s=-1)
         self.assertEqual(
-            cm.exception.problems, ["sources.adblock.fly_every_s: must be zero or above zero"]
+            cm.exception.problems, ["sources.adblock.fly_every_s: must be from 0 to 604800"]
         )
         with self.assertRaises(ConfigError) as cm:
             adblock(fly_every_s="often")
@@ -1529,7 +1531,7 @@ class EveryProblemTest(unittest.TestCase):
         self.assertEqual(
             problems({"conditions": {"cpu_hot": {"band": 40.0, "pct": 30.0, "window_s": 1}}}),
             [
-                "conditions.cpu_hot.window_s: must be at least 10",
+                "conditions.cpu_hot.window_s: must be from 10 to 604800",
                 "conditions.cpu_hot.band: must be below pct and memory_pct",
             ],
         )

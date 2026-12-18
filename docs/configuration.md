@@ -207,12 +207,12 @@ logs one warning at most once an hour and tries again an hour later.
 ### When a change applies
 
 - **A change on the admin page** is checked by the collector's own rules before the server keeps
-  it, and the collector takes it up at the start of its next poll, within one interval, with no
-  restart: sources started and stopped, devices added, removed and reordered, the interval
+  it, and the collector takes it up at the start of its next poll, within one interval and never
+  more than about a minute, with no restart: sources started and stopped, devices added, removed and reordered, the interval
   rescheduled. The page says when the collector reports it in use. A choice of look, display,
   quiet scenes or scenes reaches every display as a settings screen's does.
 - **`config.toml`** is read when the collector starts, and again at the start of any poll after
-  the file has been written in place. An editor that saves by writing a new file and renaming it
+  the file has been written in place, or within a minute when the interval is longer. An editor that saves by writing a new file and renaming it
   over the old one leaves the container reading the old file, since `compose.yaml` mounts the one
   file; restart the collector after such a save: `docker compose restart collector`. A change
   that the collector's checks refuse while it runs is not taken up: it keeps the settings it has,
@@ -313,12 +313,12 @@ How the collector runs. The whole table may be left out to take the defaults.
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `interval_s` | a whole number of seconds, at least 5 | `10` | household | Seconds between polls. The displays treat a state file older than three polls as stale and say so. |
+| `interval_s` | a whole number of seconds, from 5 to 86400 | `10` | household | Seconds between polls. The displays treat a state file older than three polls as stale and say so. |
 | `output_dir` | a folder inside the container | `"/out"` | household | Folder state.json is written to, with a copy of the realm file, realm.json, for the admin page's download. compose.yaml mounts KW_OUT here. |
 | `state_dir` | a folder inside the container | `"/var/lib/knightwatcher"` | household | Folder for memory.json, the realm file realm.json and its day's copy, the usage counts' install.json and the collector's lock. compose.yaml mounts KW_VAR here. |
 | `timezone` | an IANA time zone, such as "Europe/London" | `"UTC"` | household | Zone for the night hours, the times shown in words and the seasons' dates. |
 | `http_timeout_s` | a number of seconds, above zero | `5.0` | household | Timeout for each network call. Must be shorter than the time between polls, so a poll every 5 seconds needs it lowered. A device's check uses at most 3 seconds of it for each step. |
-| `auth_backoff_s` | a whole number of seconds, at least 1200 | `1200` | household | Pause after a 401, 403 or 429 before the service is called again. Cannot be set below 1200. |
+| `auth_backoff_s` | a whole number of seconds, from 1200 to 604800 | `1200` | household | Pause after a 401, 403 or 429 before the service is called again. Cannot be set below 1200. |
 | `proc_root` | a folder inside the container | `"/host/proc"` | household | Where the host's /proc is mounted, for CPU, memory, load and the lock table. |
 | `providers_dir` | a folder, relative to the one config.toml is in, or absolute | `"providers"` | household | The folder of provider files of your own, one provider each, each named after its id with .toml (myflix.toml). Relative, it is taken from the folder config.toml is in, so the default is /etc/knightwatcher/providers in the containers, where compose.yaml mounts KW_PROVIDERS. A folder that does not exist holds none. Read at start and again whenever a file in it changes. |
 
@@ -329,7 +329,7 @@ When each condition is raised. The whole table, and each condition's own table, 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `priority` | condition ids, each once | `["attack", "wan_down", "container_unhealthy", "disk_full", "backup_overdue", "pi_silent", "device_down", "cpu_hot", "ssh_session", "updating", "streaming", "night"]` | household | Conditions, highest first. One left out is never raised. Device down (device_down) must stay in the list while any device alerts. |
-| `clear_after_s` | a whole number of seconds, zero or more | `30` | household | How long a cause must be absent before its condition clears. |
+| `clear_after_s` | a whole number of seconds, from 0 to 604800 | `30` | household | How long a cause must be absent before its condition clears. |
 
 ### [conditions.attack]
 
@@ -337,9 +337,9 @@ Under attack: a ban in a watched jail, or enough bans of any kind, within the wi
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `window_s` | a whole number of seconds, above zero | `600` | household | The window for recent bans. |
+| `window_s` | a whole number of seconds, above 0, at most 604800 | `600` | household | The window for recent bans. |
 | `jails` | fail2ban jail names | `["sshd"]` | household | A ban in one of these jails within the window is an attack. |
-| `bans` | a whole number, at least 1 | `5` | household | So is this many bans of any kind within the window. |
+| `bans` | a whole number, from 1 to 1000000 | `5` | household | So is this many bans of any kind within the window. |
 
 ### [conditions.wan_down]
 
@@ -347,7 +347,7 @@ WAN down: the internet checks fail several times in a row.
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `failed_checks` | a whole number, at least 1 | `2` | household | Failed internet checks in a row before the WAN counts as down. Each check is a fresh read of the internet source, so they are as far apart as it is read. |
+| `failed_checks` | a whole number, from 1 to 1000000 | `2` | household | Failed internet checks in a row before the WAN counts as down. Each check is a fresh read of the internet source, so they are as far apart as it is read. |
 
 ### [conditions.container_unhealthy]
 
@@ -355,7 +355,7 @@ Unwell: a container is unhealthy, restarting or exited with an error for a while
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `for_s` | a whole number of seconds, zero or more | `180` | household | How long a container must be unhealthy, restarting or exited non-zero. |
+| `for_s` | a whole number of seconds, from 0 to 604800 | `180` | household | How long a container must be unhealthy, restarting or exited non-zero. |
 
 ### [conditions.disk_full]
 
@@ -371,7 +371,7 @@ Backup overdue: the last completed backup is too long ago.
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `hours` | a number of hours, above zero | `30.0` | household | Hours since the last completed backup. |
+| `hours` | a number of hours, above 0, at most 8760 | `30.0` | household | Hours since the last completed backup. |
 
 ### [conditions.pi_silent]
 
@@ -379,7 +379,7 @@ Pi silent: the Pi of [sources.pi] has not answered for a while.
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `for_s` | a whole number of seconds, zero or more | `180` | household | How long the second machine must be unreachable. |
+| `for_s` | a whole number of seconds, from 0 to 604800 | `180` | household | How long the second machine must be unreachable. |
 
 ### [conditions.device_down]
 
@@ -393,7 +393,7 @@ Under strain: a watched machine's CPU or memory, averaged over the window, is at
 |---|---|---|---|---|
 | `pct` | a percentage, above 0, at most 100 | `85.0` | household | CPU use, percent of all cores, averaged over the window: at or above. A machine's cpu_pct replaces it for that machine. |
 | `memory_pct` | a percentage, above 0, at most 100 | `90.0` | household | Memory used, percent of all memory, averaged over the window: at or above. A machine's memory_pct replaces it for that machine. Used is all but what the system counts as available (MemAvailable), so caches that can be dropped are not counted, and swap never is. |
-| `window_s` | a whole number of seconds, at least 10 | `30` | household | The window CPU and memory are both averaged over, on every machine but those of a [[sources.usage]] entry with a window_s of its own. |
+| `window_s` | a whole number of seconds, from 10 to 604800 | `30` | household | The window CPU and memory are both averaged over, on every machine but those of a [[sources.usage]] entry with a window_s of its own. |
 | `band` | a percentage, from 0 to 50 | `5.0` | household | Points below its threshold that a raised machine and resource may fall and stay raised, so that a figure hovering at the threshold does not raise and clear over and over. Once its average is below the threshold less the band, it clears after clear_after_s. Must be below pct and memory_pct, and below every machine's own threshold. |
 
 ### [conditions.ssh_session]
@@ -402,8 +402,8 @@ At court: someone has an SSH session open.
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `min_sessions` | a whole number, at least 1 | `1` | household | Open SSH sessions needed. |
-| `show_for_s` | a whole number of seconds, zero or more | `600` | household | How long a new SSH session keeps the condition up. 0 keeps it up for as long as the sessions it needs are open. |
+| `min_sessions` | a whole number, from 1 to 1000000 | `1` | household | Open SSH sessions needed. |
+| `show_for_s` | a whole number of seconds, from 0 to 604800 | `600` | household | How long a new SSH session keeps the condition up. 0 keeps it up for as long as the sessions it needs are open. |
 
 ### [conditions.updating]
 
@@ -415,7 +415,7 @@ Now showing: a stream is playing. It plays in whichever quiet scene is showing, 
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `min_streams` | a whole number, at least 1 | `1` | household | Streams playing needed. |
+| `min_streams` | a whole number, from 1 to 1000000 | `1` | household | Streams playing needed. |
 
 ### [conditions.night]
 
@@ -436,7 +436,7 @@ CPU, memory and load from the host's /proc, and the size of each configured disk
 | `name` | 1 to 20 printable ASCII characters, no space at either end | `"Host"` | household | What the wall calls this host when it is under strain: HOST CPU 97%. Unique among the machines of [[sources.usage]], ignoring case. When it is a device's name, ignoring case, the condition names that device. |
 | `cpu_pct` | a percentage, above 0, at most 100 | conditions.cpu_hot.pct | household | This host's own CPU threshold for Under strain, in place of conditions.cpu_hot.pct. Must be above conditions.cpu_hot.band. |
 | `memory_pct` | a percentage, above 0, at most 100 | conditions.cpu_hot.memory_pct | household | This host's own memory threshold for Under strain, in place of conditions.cpu_hot.memory_pct. Must be above conditions.cpu_hot.band. |
-| `every_s` | a whole number of seconds, above zero | `10` | household | How often the source is read. Should be at least as often as the averaging window is long; when it is read less often, an average reaches back to the previous read instead. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `10` | household | How often the source is read. Should be at least as often as the averaging window is long; when it is read less often, an average reaches back to the previous read instead. |
 | `disks` | tables of mount and path, such as { mount = "/data", path = "/host/disks/data" } | `[]` | household | Disks to report. mount is the label written to the file; path is any path inside the container on that filesystem. |
 
 ### [sources.containers]
@@ -446,7 +446,7 @@ Container health, from a read-only Docker API proxy.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `10` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `10` | household | How often the source is read. |
 | `url` | an http:// or https:// address | required | household | Base URL of a read-only Docker API proxy, such as http://192.0.2.10:2375. |
 | `ignore` | shell patterns, such as `"*-run-*"` | `[]` | household | Container names to leave out. Use it for one-off and intentionally stopped containers. |
 
@@ -457,7 +457,7 @@ Whether the internet answers.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `urls` | one or more http:// or https:// addresses | `["https://1.1.1.1/cdn-cgi/trace"]` | household | Tried in turn; the internet is up if any answers with a 2xx. An address avoids depending on DNS. |
 
 ### [sources.weather]
@@ -469,7 +469,7 @@ Weather and a real day and night, from Open-Meteo or the address url names: the 
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. Set in config.toml alone, not on the admin page, since it decides whether the location is sent out. |
 | `latitude` | a number, from -90 to 90 | required | household | The location's latitude in degrees, north positive, such as 51.50. Rounded to two decimal places (about 1 km) before it is sent, and never sent, logged or kept with more. South of the equator the seasons' blossom, midsummer and harvest take the southern dates, whether this source is on or off. Set in config.toml alone, not on the admin page. |
 | `longitude` | a number, from -180 to 180 | required | household | The location's longitude in degrees, east positive, such as -0.12. Rounded to two decimal places as latitude is. Set in config.toml alone, not on the admin page. |
-| `every_s` | a whole number of seconds, at least 600 | `900` | household | How often the source is read, each time plus an offset of up to three minutes drawn afresh, so that installs started together drift apart. Set in config.toml alone. |
+| `every_s` | a whole number of seconds, from 600 to 604800 | `900` | household | How often the source is read, each time plus an offset of up to three minutes drawn afresh, so that installs started together drift apart. Set in config.toml alone. |
 | `url` | an http:// or https:// address, with no query | `"https://api.open-meteo.com"` | household | Where the weather is asked for, and the only place the location goes: Open-Meteo's free API by default, which is for non-commercial use. A business sets Open-Meteo's paid API, https://customer-api.open-meteo.com, with its key in .env as KW_WEATHER_API_KEY, or a copy of Open-Meteo it runs itself. A path is kept and a trailing / dropped. Set in config.toml alone, not on the admin page, since it decides where the location and the key are sent. |
 | `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a copy of Open-Meteo whose certificate is self-signed: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the location and the key are sent. |
 | `secret` | letters, digits and underscores | `"weather"` | household | The name its key is read under in .env: `KW_<SECRET>_API_KEY`, in capitals, so KW_WEATHER_API_KEY by default. The key is optional: Open-Meteo's free API takes none. Set in config.toml alone. |
@@ -481,9 +481,9 @@ Whether the DNS server answers.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `server` | an address | `"127.0.0.53"` | household | DNS server to ask. The default is the resolver most Linux hosts run, systemd-resolved, which answers on 127.0.0.53; a host that runs its own DNS server, such as AdGuard Home or Pi-hole, often turns that off, so give that server's address instead. |
-| `port` | a whole number | `53` | household | Its port. |
+| `port` | a whole number, from 1 to 65535 | `53` | household | Its port. |
 | `name` | a domain name | `"example.com"` | household | Name to look up. An answer of no error or of "no such name" counts as up. |
 
 ### [sources.backup]
@@ -493,11 +493,11 @@ The last completed backup, from the backup log.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `60` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `60` | household | How often the source is read. |
 | `log` | a file inside the container | `"/host/backup.log"` | household | The backup log, inside the container. compose.yaml mounts KW_BACKUP_LOG here. |
 | `pattern` | a regular expression with one group | `"System Backup Completed: (.+)$"` | household | Regular expression for a completion line; its first group is the date, in ISO 8601 or the form date prints, such as Thu 15 Jan 03:12:00 UTC 2026. Set in config.toml alone, not on the admin page: a regular expression can take the collector hours to run against one line. |
 | `timezone` | an IANA time zone | `"UTC"` | household | Zone for a date printed without one. |
-| `read_bytes` | a whole number of bytes | `262144` | household | How much of the end of the log to read. |
+| `read_bytes` | a whole number of bytes, from 1 to 67108864 | `262144` | household | How much of the end of the log to read. |
 
 ### [sources.pi]
 
@@ -506,7 +506,7 @@ The older way to watch a second machine, kept with no end date: it becomes the f
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `host` | an address or a name | required | household | Address of the second machine, such as 192.0.2.4. |
 | `ports` | one or more TCP port numbers | `[22]` | household | TCP ports to try, all at once. A refused connection counts as an answer. |
 
@@ -517,7 +517,7 @@ Whether a lock holder, such as nightly maintenance, is running.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `10` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `10` | household | How often the source is read. |
 | `holders` | tables of name and pattern, such as { name = "nightly maintenance", pattern = 'nightly-maintenance\.sh' } | required | household | While a process whose command line matches pattern holds any lock, name is reported as running. Set in config.toml alone, not on the admin page: the patterns are matched against other processes' command lines, which can hold secrets, and a regular expression can take the collector hours to run. |
 
 ### [sources.ssh]
@@ -527,8 +527,8 @@ Open SSH sessions.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `10` | household | How often the source is read. |
-| `port` | a whole number | `22` | household | The SSH server's port. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `10` | household | How often the source is read. |
+| `port` | a whole number, from 1 to 65535 | `22` | household | The SSH server's port. |
 | `ignore_sources` | address ranges, such as "198.51.100.0/24" | `[]` | household | Address ranges whose sessions are not counted. |
 
 ### [sources.streams]
@@ -538,7 +538,7 @@ Streams playing, from the service its provider reads: Tautulli by default, Plex 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `from` | `"jellyfin"`, `"plex"`, `"tautulli"` or `"tracearr"`: a provider of the streams kind (see Providers below) | `"tautulli"` | household | The provider the streams are read through, by its id: the service it reads, and the credentials it reads from .env. A provider of another kind, or one that does not exist, is refused by name. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `url` | an http:// or https:// address | required | household | Base URL of the service the provider reads. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
@@ -552,12 +552,12 @@ Blocked adverts, from the service its provider reads: AdGuard Home by default, P
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `from` | `"adguard"`, `"pihole"` or `"technitium"`: a provider of the adblock kind (see Providers below) | `"adguard"` | household | The provider the blocked queries are read through, by its id: the service it reads, and the credentials it reads from .env. A provider of another kind, or one that does not exist, is refused by name. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `url` | an http:// or https:// address | required | household | Base URL of the service the provider reads. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its credentials are read under in .env: `KW_<SECRET>_<FIELD>`, in capitals, for each field its provider names (AdGuard Home's are USERNAME and PASSWORD, Pi-hole's PASSWORD, Technitium's TOKEN). Left out, it is the provider's id. Set in config.toml alone. |
-| `fly_every_s` | a number of seconds, zero or more | `300.0` | household | Average seconds between flies while blocking runs at the household's normal rate, which the service's own statistics give. A burst brings flies faster, at most eight to an event. 0 sends one fly for every blocked query. |
+| `fly_every_s` | a number of seconds, from 0 to 604800 | `300.0` | household | Average seconds between flies while blocking runs at the household's normal rate, which the service's own statistics give. A burst brings flies faster, at most eight to an event. 0 sends one fly for every blocked query. |
 
 ### [sources.security]
 
@@ -566,7 +566,7 @@ Bans, and the attack they may add up to, from the provider its from names: fail2
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `from` | `"fail2ban"`: a provider of the security kind (see Providers below) | `"fail2ban"` | household | The provider the bans are read through, by its id: fail2ban, fail2ban's own database at database, which needs its folder mounted and a read grant on the host (docs/configuration.md, fail2ban's database), or a provider file of your own. A provider of another kind, or one that does not exist, is refused by name. Set in config.toml alone, with the mount. |
 | `url` | an http:// or https:// address | required | household | Base URL of the service a provider file of your own reads, and required by one. Refused with fail2ban, which reads database instead. Set in config.toml alone, with from. |
 | `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Refused with fail2ban, which reads no address. Set in config.toml alone, with from. |
@@ -580,7 +580,7 @@ Episodes imported, from Sonarr.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `url` | an http:// or https:// address | required | household | Base URL of Sonarr. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its API key is read under in .env: `KW_<SECRET>_API_KEY`, in capitals. Left out, it is the provider's id, the section's own name. Set in config.toml alone. |
@@ -592,7 +592,7 @@ Films imported, from Radarr.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `url` | an http:// or https:// address | required | household | Base URL of Radarr. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its API key is read under in .env: `KW_<SECRET>_API_KEY`, in capitals. Left out, it is the provider's id, the section's own name. Set in config.toml alone. |
@@ -604,7 +604,7 @@ Albums imported, from Lidarr.
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `url` | an http:// or https:// address | required | household | Base URL of Lidarr. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. false reads a service whose certificate is self-signed, as a Pi-hole's often is: the connection is still encrypted, but nothing proves it reaches the service named. Only with an https url. Set in config.toml alone, not on the admin page, since it decides where the source's credential is sent. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its API key is read under in .env: `KW_<SECRET>_API_KEY`, in capitals. Left out, it is the provider's id, the section's own name. Set in config.toml alone. |
@@ -618,7 +618,7 @@ More services whose imports are read, each a [[sources.imports]] table under [so
 | `name` | 1 to 20 of a-z, 0-9 and -, starting with a letter or digit | required | household | The source's own name: `imports:<name>` in the state file, and in its memory. Unique among the list, and not sonarr, radarr or lidarr, which have sections of their own. |
 | `from` | `"lidarr"`, `"radarr"` or `"sonarr"`: a provider of the imports kind (see Providers below) | required | household | The provider it is read through, by its id: a built-in one, or a provider file of your own of the imports kind. Two sources that read one provider at one url are refused, since each import would be raised twice. |
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false) keeps the table for when it is turned on again. |
-| `every_s` | a whole number of seconds, above zero | `30` | household | How often the source is read. |
+| `every_s` | a whole number of seconds, above 0, at most 604800 | `30` | household | How often the source is read. |
 | `url` | an http:// or https:// address | required | household | Base URL of the service the provider reads. |
 | `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. Only with an https url. |
 | `secret` | letters, digits and underscores | the provider's id | household | The name its credentials are read under in .env: `KW_<SECRET>_<FIELD>`, in capitals. Left out, it is the provider's id, so a second Sonarr needs a secret of its own. A variable no built-in provider names reaches the collector only when compose.override.yaml names it in the collector's environment. |
@@ -636,7 +636,7 @@ Machines other than this host whose CPU and memory Under strain watches, each a 
 | `url` | an http:// or https:// address; with from = "json" the whole address, path and query included | required | household | Base URL of the service the provider reads, or with from = "json" the whole address read, with one GET and no redirect followed: no user name or password in it, no fragment, and each name of its query once. |
 | `verify_tls` | `true` or `false` | `true` | household | Whether the certificate of an https url is checked. Only with an https url. |
 | `secret` | letters, digits and underscores | the provider's id; with from = "json", the entry's name, each - made _ | household | The name its credentials are read under in .env: `KW_<SECRET>_<FIELD>`, in capitals; with from = "json", its header's value, `KW_<SECRET>_HEADER`, and only with header. A variable no built-in provider names reaches the collector only when compose.override.yaml names it in the collector's environment. |
-| `window_s` | a whole number of seconds, at least 10 | conditions.cpu_hot.window_s | household | The window its machines' CPU and memory are averaged over, in place of conditions.cpu_hot.window_s. A figure a service gives is itself an average over the service's own span, so a machine's window is never shorter than that. |
+| `window_s` | a whole number of seconds, from 10 to 604800 | conditions.cpu_hot.window_s | household | The window its machines' CPU and memory are averaged over, in place of conditions.cpu_hot.window_s. A figure a service gives is itself an average over the service's own span, so a machine's window is never shorter than that. |
 | `machines` | 1 to 32 tables, such as { id = "nas-01", name = "NAS", memory_pct = 95 } | required | household | The machines it watches; one the service gives that is not listed is ignored, and its name is never written anywhere. name is what the wall calls it, 1 to 20 printable ASCII characters with no space at either end, unique among every machine, this host's included, ignoring case; a machine named as a device, ignoring case, is tied to it. id is its key in the service, needed when the provider reads several machines and left out when it reads one (from = "json" reads one). cpu_pct and memory_pct, each a percentage above 0 and at most 100, replace the condition's thresholds for it. |
 | `cpu` | a JSONPath of the subset docs/providers.md describes | none | household | With from = "json": where CPU busy is in the reply, in percent, such as $.cpu.busy_pct: a number, or text holding one. Give cpu, memory or both. |
 | `memory` | a JSONPath of the subset docs/providers.md describes | none | household | With from = "json": where memory used is in the reply, in percent of all memory, such as $.memory.used_pct. |

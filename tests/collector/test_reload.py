@@ -289,7 +289,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(
             said["problems"],
             [
-                "collector.interval_s: must be at least 5",
+                "collector.interval_s: must be from 5 to 86400",
                 "collector.http_timeout_s: must be shorter than interval_s",
             ],
         )
