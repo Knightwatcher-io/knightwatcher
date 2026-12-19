@@ -446,7 +446,9 @@
     // the ledge of the forge
     smithy: { rest: [884, 318], face: -1, floors: [[724, 958, 318]], lane: 530, fly: [760, 262] },
     // the lowest step of the dais, the catch over the floor between the knight and the dais
-    court: { rest: [620, 512], face: -1, floors: [[600, 958, 512]], lane: 530, fly: [532, 420] }
+    court: { rest: [620, 512], face: -1, floors: [[600, 958, 512]], lane: 530, fly: [532, 420] },
+    // the floor before the hearth, the catch between the window and the knight
+    tavern: { rest: [80, 530], face: 1, floors: [], lane: 530, fly: [392, 420] }
   };
 
   /* The cat as the engine draws it, with the interface the compiler gives a pet of a pack

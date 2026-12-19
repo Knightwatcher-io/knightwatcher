@@ -4,7 +4,9 @@
 // overlap. Run with: node --test 'tests/web/**/*.test.js'
 //
 // Each kind is drawn under Node against a fake context that keeps the box every fillRect and every
-// drawImage covers, so the boxes are what the page paints, not what a place declares.
+// drawImage covers, so the boxes are what the page paints, not what a place declares. The scenes are the
+// code's, and the tavern, which has no code copy, the medieval world's pack's (format 1.11): its
+// places, which the compiler copies from its things as they are (world.js).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,6 +41,7 @@ function load() {
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f });
   }
   const KW = box.window.KW;
+  KW.scenes.tavern = { places: JSON.parse(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8')).pack.scenes.tavern.things };
   KW.draw.setCtx(ctx);
   const take = f => { bb = null; f(); const r = bb; bb = null; return r; };
   const every = f => { all = []; f(); const r = all; all = null; bb = null; return r; };

@@ -54,6 +54,11 @@ const PLACES = {
   'house.trophy6': { on: ['0.2 rect', '0.3 planks', '0.4 tile'], behind: [], least: 100 },
   'court.decor1': { on: ['0.0 bricks'], behind: [], least: 100 },
   'court.decor2': { on: ['0.1 tile'], behind: ['0.0 bricks'], least: 80 },
+  // the tavern, a scene that is bought (format 1.11): two on the plaster, either side of the window's
+  // timber and of the lantern's, and one on the left end of the bar, before the plaster and a timber
+  'tavern.decor1': { on: ['0.2 rect'], behind: [], least: 100 },
+  'tavern.decor2': { on: ['0.2 rect'], behind: [], least: 100 },
+  'tavern.decor3': { on: ['0.90 rrect', '0.91 rrect', '0.92 rect'], behind: ['0.2 rect', '0.5 tile'] },
   // the lent places (format 1.10), each with the items the seasons lay there. Some of behind
   // lies under what the place hangs on and never shows: the ridges behind the merlon, the hood and
   // the back wall behind the chimney, the end of the cellar's shelf behind the pillar, and the
@@ -68,7 +73,9 @@ const PLACES = {
   'house.season3': { on: ['0.17 rect'], behind: ['0.8 rrect', '0.10 rect', '0.11 rect', '0.16 rrect', '0.7 rrect', '0.2 rect', '0.3 planks'] }, // the window sill
   'smithy.season1': { on: ['0.59 bricks'], behind: ['0.0 bricks', '0.58 hood'], least: 100 }, // the chimney over the forge
   'cellar.season1': { on: ['0.10 tile'], behind: ['0.0 bricks', '0.2 shelf'], least: 50 }, // the pillar at the right
-  'court.season1': { on: ['0.0 bricks'], behind: [], least: 100 } // the wall right of the throne
+  'court.season1': { on: ['0.0 bricks'], behind: [], least: 100 }, // the wall right of the throne
+  'tavern.season1': { on: ['0.8 rect', '0.9 bricks'], behind: ['0.2 rect'], least: 100 }, // the stone breast over the hearth, the plaster behind it
+  'tavern.season2': { on: ['0.47 rrect', '0.48 rect'], behind: ['0.34 rrect', '0.35 rrect', '0.37 rect', '0.38 rect', '0.39 rect', '0.40 rect', '0.41 rect', '0.42 rect', '0.43 rect', '0.44 rect', '0.45 rect', '0.46 rect', '0.2 rect'] } // the window's sill
 };
 /* What else one item alone may have behind it in a place, as in season-places.test.js: a thread of the
    cellar's cobweb past one end of the bunting, which is wider than the pillar. */
@@ -83,7 +90,9 @@ const TALLIES = {
   cellar: { on: ['0.0 bricks'], behind: ['0.6 shelf'] },
   smithy: { on: ['0.0 bricks'], behind: [] },
   house: { on: ['0.5 rrect', '0.6 rect'], behind: HOUSE_WALL },
-  court: { on: ['0.0 bricks'], behind: [] }
+  court: { on: ['0.0 bricks'], behind: [] },
+  // the tavern's, from a nail in the timber right of the window
+  tavern: { on: ['0.5 tile'], behind: ['0.2 rect'] }
 };
 
 /* The page's scripts and the pack, in a sandbox whose drawing marks pixels: paint(fn) gives the grid

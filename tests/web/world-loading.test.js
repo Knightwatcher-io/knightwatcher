@@ -199,7 +199,7 @@ test('a part that fails to compile is drawn from code alone, each kind of part, 
     d.props['props.medieval'].kinds.vm.up.still[0].k = 'zz';
     d.cast['critter.fly'].frames.flap0[0].k = 'zz';
   });
-  assert.deepEqual(plain(s.st.scenes), { battlement: 'pack', camp: 'pack', yard: 'pack', cellar: 'code', smithy: 'pack', house: 'pack', court: 'pack' });
+  assert.deepEqual(plain(s.st.scenes), { battlement: 'pack', camp: 'pack', yard: 'pack', cellar: 'code', smithy: 'pack', house: 'pack', court: 'pack', tavern: 'pack' });
   assert.deepEqual([s.W.props.kinds.vm, s.W.props.kinds.pi, s.W.cast.members['critter.fly'], s.W.cast.members['foe.goblin']], ['code', 'pack', 'code', 'pack']);
   assert.equal(s.KW.scenes.cellar, s.code.scenes.cellar);
   assert.equal(s.KW.kinds.vm, s.code.kinds.vm);
@@ -224,7 +224,7 @@ test('a scene whose still layers throw is caught, and from the next frame that s
   assert.notDeepEqual(a[0], b[0], 'the frame that threw drew what it had');
   assert.equal(s.KW.scenes.camp, s.code.scenes.camp);
   assert.equal(s.KW.scenes['kw.medieval/camp'], s.code.scenes.camp, 'the long name stands for the short one');
-  assert.deepEqual(plain(s.st.scenes), { battlement: 'pack', camp: 'code', yard: 'pack', cellar: 'pack', smithy: 'pack', house: 'pack', court: 'pack' });
+  assert.deepEqual(plain(s.st.scenes), { battlement: 'pack', camp: 'code', yard: 'pack', cellar: 'pack', smithy: 'pack', house: 'pack', court: 'pack', tavern: 'pack' });
   assert.equal(s.st.source, 'pack', 'the rest of the pack is still in use');
   assert.equal(s.st.faults.length, 1);
   const f = s.st.faults[0];
@@ -429,9 +429,9 @@ test('starting again with the same version of the pack keeps a part that threw o
   assert.ok(s.lines.some(l => l[1] === 'knightwatcher: the scene camp is drawn from code: it threw while drawing: ' + again.faults[0].reason.split('drawing: ')[1]));
   assert.notEqual(s.KW.scenes.yard, s.code.scenes.yard, 'the rest is the pack\'s');
   // a different version of the pack is tried afresh, and what does not throw is drawn from it
-  const newer = edited(p => { p.version = '0.19.0'; });
+  const newer = edited(p => { p.version = '0.20.0'; });
   const fresh = s.W.start([TEXT, newer], true);
-  assert.equal(fresh.pack.version, '0.19.0');
+  assert.equal(fresh.pack.version, '0.20.0');
   assert.deepEqual(plain(fresh.faults), []);
   assert.equal(s.W.cast.members['critter.fly'], 'pack');
   assert.equal(s.W.words.source, 'pack');
@@ -464,29 +464,29 @@ function served(texts, dl, dev, o) {
 }
 
 test('a downloaded kw.medieval of a higher version takes the place of the shipped one at once; a lower or equal one is passed over', () => {
-  const higher = edited(p => { p.version = '0.19.0'; p.scenes.camp.can = p.scenes.camp.can.slice(); });
+  const higher = edited(p => { p.version = '0.20.0'; p.scenes.camp.can = p.scenes.camp.can.slice(); });
   const s = served([BASE_TEXT, TEXT], got({ 'medieval.pack.json': higher }), true);
-  assert.deepEqual(plain(s.first.pack), { id: 'kw.medieval', version: '0.18.0', signed: false });
-  assert.deepEqual(plain(s.st.pack), { id: 'kw.medieval', version: '0.19.0', signed: false });
-  assert.match(s.st.note, /drawn from the pack kw\.medieval 0\.19\.0, unsigned$/);
+  assert.deepEqual(plain(s.first.pack), { id: 'kw.medieval', version: '0.19.0', signed: false });
+  assert.deepEqual(plain(s.st.pack), { id: 'kw.medieval', version: '0.20.0', signed: false });
+  assert.match(s.st.note, /drawn from the pack kw\.medieval 0\.20\.0, unsigned$/);
   for (const n of SCENES) assert.equal(s.KW.scenes[n], s.KW.scenes['kw.medieval/' + n], n);
-  for (const v of ['0.14.0', '0.15.0', '0.15.1', '0.16.0', '0.17.0', '0.18.0']) {
+  for (const v of ['0.14.0', '0.15.0', '0.15.1', '0.16.0', '0.17.0', '0.18.0', '0.19.0']) {
     const t = served([BASE_TEXT, TEXT], got({ 'medieval.pack.json': edited(p => { p.version = v; }) }), true);
-    assert.equal(t.st.pack.version, '0.18.0', v);
+    assert.equal(t.st.pack.version, '0.19.0', v);
   }
 });
 
 test('a downloaded world pack is read under the knight\'s rule: a deployed page refuses it unsigned, and the knight alone says so, once', () => {
-  const higher = edited(p => { p.version = '0.19.0'; });
+  const higher = edited(p => { p.version = '0.20.0'; });
   const s = served([signedText(BASE_TEXT), signedText(TEXT)], got({ 'medieval.pack.json': higher }), false, { keys: true });
-  assert.deepEqual(plain(s.st.pack), { id: 'kw.medieval', version: '0.18.0', signed: true }, 'the shipped copy stays');
+  assert.deepEqual(plain(s.st.pack), { id: 'kw.medieval', version: '0.19.0', signed: true }, 'the shipped copy stays');
   assert.equal(s.st.refused, null);
   const said = s.after.filter(l => /refused/.test(l[1]));
   assert.deepEqual(plain(said), [['warn', 'knightwatcher: the pack kw.medieval was refused at the signature step: ' + MISSING]]);
   assert.deepEqual(plain(s.KW.knight.status.refused.map(r => [r.id, r.file, r.step])), [['kw.medieval', 'medieval.pack.json', 'signature']]);
   // signed with the key the page knows, it is drawn
   const t = served([signedText(BASE_TEXT), signedText(TEXT)], got({ 'medieval.pack.json': signedText(higher) }), false, { keys: true });
-  assert.deepEqual(plain(t.st.pack), { id: 'kw.medieval', version: '0.19.0', signed: true });
+  assert.deepEqual(plain(t.st.pack), { id: 'kw.medieval', version: '0.20.0', signed: true });
   // with no copy shipped, the refused download leaves every part on code, the refusal said once
   const u = served([signedText(BASE_TEXT)], got({ 'medieval.pack.json': higher }), false, { keys: true });
   assert.deepEqual([u.st.source, u.st.refused.step], ['code', 'signature']);

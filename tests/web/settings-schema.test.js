@@ -61,13 +61,19 @@ test('the page\'s own defaults are the schema\'s', () => {
   assert.deepEqual(SET.BUILT_IN.scenes, {}, 'the scenes section is filled from the world');
 });
 
-test('the quiet scenes and every scene are the schema\'s, and every scene has its file', () => {
+test('the quiet scenes and every scene are the schema\'s, and every scene has its file but a scene that is bought', () => {
   const quiet = settings('quiet').find(s => s.key === 'scenes');
   assert.deepEqual(SET.SCENES, SCHEMA.scenes.filter(s => s.quiet).map(s => s.id));
   assert.deepEqual(SET.SCENES, quiet.values);
   assert.deepEqual(SET.ALL_SCENES, SCHEMA.scenes.map(s => s.id));
+  // a scene the medieval world's pack sells whole (format 1.11), the tavern, is drawn from the pack alone,
+  // and the schema lists it as not quiet, so that no setting puts it in the rotation
+  const ups = JSON.parse(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8')).pack.upgrades;
+  const bought = Object.values(ups).filter(u => u.opens).map(u => u.scene);
+  assert.deepEqual(bought, ['tavern']);
+  for (const n of bought) assert.deepEqual(SCHEMA.scenes.find(s => s.id === n), { id: n, name: 'Tavern', quiet: false });
   const files = fs.readdirSync(path.join(WEB, 'js/scenes')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)).sort();
-  assert.deepEqual(files, SET.ALL_SCENES.slice().sort());
+  assert.deepEqual(files, SET.ALL_SCENES.filter(n => !bought.includes(n)).sort());
   assert.deepEqual(plain(page().engine.TURNS), SET.SCENES, 'the engine turns between the same quiet scenes');
 });
 

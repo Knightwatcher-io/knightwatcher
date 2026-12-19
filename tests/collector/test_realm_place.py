@@ -50,7 +50,17 @@ class FitsPlaceTest(unittest.TestCase):
         world = shipped.world("medieval")
         want = {s: {n: vars(p) for n, p in places.items()} for s, places in world.places.items()}
         self.assertEqual({s: p for s, p in want.items() if p}, fixture["places"])
-        self.assertEqual(WORLD.places, world.places, "the priced fixture has the shipped places")
+        # the priced fixture, of the first shop, has the shipped places but the tavern's, which is
+        # bought (format 1.11); the upgrades fixture has the tavern's
+        self.assertEqual(world.bought, {"tavern": "kw.medieval/home.tavern"})
+        plain = {s: p for s, p in world.places.items() if s not in world.bought}
+        self.assertEqual(WORLD.places, plain, "the priced fixture has the shipped places")
+        upgrades, _ = catalogue.read(os.path.join(FIXTURES, "upgrades"))
+        self.assertEqual(
+            upgrades.world("medieval").places["tavern"],
+            world.places["tavern"],
+            "the upgrades fixture has the tavern's",
+        )
 
 
 class TrophyTest(unittest.TestCase):
@@ -91,8 +101,10 @@ class TrophyTest(unittest.TestCase):
         walls = [n for n, p in world.places["house"].items() if p.kind == "trophy"]
         self.assertEqual(len(walls), 6)
         # everything for sale bought in turn, but the home upgrades (format 1.11), which are drawn
-        # in their scenes and never placed, then small items of every kind until nothing is free
-        self.assertEqual(len(cat.upgrades), 6)
+        # in their scenes and never placed, the tavern among them, which opens its own scene; then
+        # small items of every kind until nothing is free
+        self.assertEqual(len(cat.upgrades), 7)
+        self.assertEqual(world.bought, {"tavern": "kw.medieval/home.tavern"})
         self.assertEqual(set(cat.upgrades) & set(cat.decorations), set())
         knight: dict = {}
         queue = [(n, cat.decorations[n]) for n in sorted(cat.prices) if n not in cat.upgrades]
@@ -108,6 +120,14 @@ class TrophyTest(unittest.TestCase):
             up += 1
         self.assertGreater(up, 5)
         self.assertIsNone(place.place(world, SMALL, None, knight), "only trophy places are free")
+        # once the tavern is owned its three places are open to the knight, and no trophy place is
+        tavern = ["kw.medieval/home.tavern"]
+        for where in ("decor1", "decor2", "decor3"):
+            self.assertEqual(
+                place.place(world, SMALL, None, knight, owned=tavern), ("tavern", where)
+            )
+            knight.setdefault("tavern", {})[where] = f"kw.test/tavern-{where}"
+        self.assertIsNone(place.place(world, SMALL, None, knight, owned=tavern))
 
 
 class LentTest(unittest.TestCase):

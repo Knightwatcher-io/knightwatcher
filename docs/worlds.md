@@ -35,8 +35,8 @@ in [packs.md](./packs.md).
 
 The page ships one world, the medieval world, in its own pack, `kw.medieval`, beside the base pack
 that holds the knight. It is the base world: every part a page cannot find elsewhere comes from it.
-The medieval world's pack holds all seven scenes (the battlement, the camp, the yard, the cellar,
-the smithy, the house and the court), the devices as the prop set `props.medieval`, the cast (the
+The medieval world's pack holds every scene (the battlement, the camp, the yard, the cellar, the
+smithy, the house, the court, and the tavern, which the household buys), the devices as the prop set `props.medieval`, the cast (the
 three monarchs, the goblin, the fly, the mouser cat and the five creatures of its stages), the words, the overlay and the preset
 `world.medieval` ([The medieval world's pack](#the-medieval-worlds-pack)). The page builds the
 server's line of the calm screen and the events' captions from the parts the collector sends, in the world's words, and
@@ -53,7 +53,8 @@ the season's layout ([Midwinter's set](#midwinters-set)); it was signed on 18 De
 adds the sets of ten more occasions, 26 lent decorations and a layout for each
 ([The ten occasions' sets](#the-ten-occasions-sets)); it was signed on 18 December. Version 0.18.0, of
 format 1.11, adds six home upgrades for the quiet scenes ([The home upgrades](#the-home-upgrades)); it
-was signed on 19 December.
+was signed on 19 December. Version 0.19.0, of the same format, adds the tavern, a sixth quiet scene
+that the household buys ([The tavern](#the-tavern)).
 Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
 alone.
 
@@ -683,7 +684,8 @@ As before, a pack of an older format that gives either addition is refused at `f
 (`pack.upgrades: is not a field here`; `"own:home.flag" is a predicate of format 1.11, and this pack
 is of format 1.10`). A pack of 1.1 to 1.10 reads exactly as before and sells no upgrade, and a page
 of 1.10 refuses a pack of 1.11 at the `format` step. The medieval world's pack is of 1.11 from version
-0.18.0, with six home upgrades ([The home upgrades](#the-home-upgrades)). `tests/web/format-1.11.test.js`
+0.18.0, with six home upgrades ([The home upgrades](#the-home-upgrades)), and sells the tavern from
+0.19.0 ([The tavern](#the-tavern)). `tests/web/format-1.11.test.js`
 checks every rule of the format.
 
 ## Words and the overlay
@@ -919,7 +921,7 @@ preset is complete.
 ## The medieval world's pack
 
 `web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 11]`,
-version 0.18.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
+version 0.19.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
 `tools/pack-carrier.js` like the base pack's ([library.md](./library.md#carriers)), and `index.html`
 loads it after the base pack's. It holds:
 
@@ -1057,6 +1059,9 @@ loads it after the base pack's. It holds:
   `seat` is `{ "x": 770, "y": 490, "bubble": [622, 180], "turn": 3200, "mouth": 230 }`, which gives
   it the seat's act. Its one round, at its spot, is not compiled (a scene with a seat gives none).
   Its `light`, `indoor`, is the three sconces, with the throne as a caster;
+- the scene `tavern`, the sixth quiet scene, which has no copy in code and is drawn from the pack
+  alone. It is bought whole, by the upgrade `home.tavern`, and shows nowhere until then
+  ([The tavern](#the-tavern));
 - the prop set `props.medieval`, the devices of `props.js` written as data: the five kinds `pi`
   (the raspberry pie), `camera` (a barn owl), `machine` (a scrying crystal on its stool), `vm` (a
   potion flask beside the satchel) and `box` (an iron-bound chest on its mat), each up and gone,
@@ -1101,8 +1106,9 @@ loads it after the base pack's. It holds:
   the gradients the creatures, the trophies and the lectern share;
 - eight decorations, the starter set, and the realm's ten, below ([The decorations](#the-decorations));
 - thirteen trophies, one for each milestone, below ([The trophies](#the-trophies));
-- the six home upgrades of format 1.11, each drawn in a layer of its scene that waits on it, above,
-  and listed in `upgrades`, below ([The home upgrades](#the-home-upgrades));
+- the seven home upgrades of format 1.11, listed in `upgrades`: six drawn in a layer of their scene
+  that waits on each, above, and the tavern, which opens a scene of its own, below
+  ([The home upgrades](#the-home-upgrades));
 - the preset `world.medieval`, the medieval world whole: the base pack's Classic build and its
   default outfit, the quiet scenes `battlement`, `camp`, `house`, `yard` and `smithy`, the scene of each
   condition that has one (none for `streaming`, format 1.4), `patron.a`, `foe.goblin`, `critter.fly` and `pet.cat`, `props.medieval`, `overlay.phosphor`,
@@ -1126,6 +1132,7 @@ palisade and stone wall together:
 | smithy | 361 shapes, 15 757 fills | 54 shapes, 2 053 fills, 4 glows | 36 blits |
 | house | 394 shapes, 75 065 fills | 52 shapes, 2 146 fills, 9 glows | 1 474 fills, 2 glows; 47 blits; 1 076 109 pixel visits |
 | court | 413 shapes, 50 743 fills | 19 shapes, 904 fills, 8 glows | 40 blits |
+| tavern | 341 shapes, 68 190 fills | 17 shapes, 722 fills, 2 glows | 1 323 fills, 2 glows; 40 blits; 1 141 080 pixel visits |
 
 against limits of 200 000 fills for the still layers, the weather's among them, 16 000 fills, 24
 glows and 256 blits for a frame, its own and the weather's together, and 4 000 000 pixel visits to
@@ -1175,12 +1182,12 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 804 430 bytes unsigned, 0.77 of the 1 MiB a
+court counts none of them. The whole file weighs 828 209 bytes unsigned, 0.79 of the 1 MiB a
 pack may; the cat's stamps are 106 KB of it, the lamps' 15 KB and the starter set's decorations
 26 KB, and the ten priced decorations and the tally add 36 KB. What format 1.9 adds is 212 KB, the
 five creatures the most of it, and Midwinter's set of 1.10 adds 39 KB, 37 KB of it the drawings.
-The ten occasions' sets add 78 KB, 71 KB of it the drawings, and the six home upgrades of 1.11 add
-18 KB ([The home upgrades](#the-home-upgrades)). `tests/web/world.test.js` holds the file under nine
+The ten occasions' sets add 78 KB, 71 KB of it the drawings, the six home upgrades of 1.11 add
+18 KB ([The home upgrades](#the-home-upgrades)) and the tavern 24 KB ([The tavern](#the-tavern)). `tests/web/world.test.js` holds the file under nine
 tenths of the limit.
 The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each
@@ -1325,8 +1332,8 @@ candles' flames move.
 | `season.candles` | Midwinter candles | surface, floor | 48 by 48 | 40 | 643 | 12 shapes, 84 fills: three flames taking turns, their colour breathing, every 1.1 s |
 
 The dearest, the garland, is well under the 3 000 fills a lent decoration may cost. Each scene has a
-lent place of its own, eleven in all, which takes the season's items alone, so what is placed there
-always shows:
+lent place of its own, eleven in all and two more in the tavern ([The tavern](#the-tavern)), which
+takes the season's items alone, so what is placed there always shows:
 
 | Scene | Place | Kind | x, y | w by h | Still | Where | Midwinter |
 |---|---|---|---|---|---|---|---|
@@ -1341,6 +1348,8 @@ always shows:
 | smithy | `season1` | hang | 848, 168 | 64 by 72 | no | the chimney over the forge | wreath |
 | cellar | `season1` | hang | 797, 168 | 64 by 72 | yes | the pillar at the right | wreath |
 | court | `season1` | hang | 920, 190 | 72 by 88 | yes | the wall right of the throne | bough |
+| tavern | `season1` | hang | 72, 214 | 64 by 84 | yes | the stone breast over the hearth | wreath |
+| tavern | `season2` | surface | 252, 318 | 48 by 48 | no | the window sill | candles |
 
 A place is still where its scene has the least room left in a frame (the battlement, the camp and the
 yard) or shows only during an alert (the cellar and the court), and is left open where the scene has
@@ -1349,7 +1358,8 @@ room, for a flame in a later season; the battlement's `season2` is open for its 
 household's is there, the candles in the battlement's `decor1`, the wreath in the camp's `decor1` and
 the yard's `decor1`, and the sprig in the yard's `decor2`, the house's `decor1` and the smithy's
 `decor1`. It names no decoration place in the cellar or the court, so an alert scene gets its one
-still item and no more. The wreath hangs in four scenes.
+still item and no more. The wreath hangs in four scenes, and in the tavern too once it is open, where
+the sprig hangs in `decor1`.
 
 Each item hangs on, or stands on, the part of its scene named in the table, with nothing behind it
 that shows but that wall, and the log's foot lies within the floor, under the hearth's flames, which
@@ -1436,6 +1446,9 @@ the 48 lent decorations it may, and 31 of the 64 of the rest.
 | house `season2` | heart | greenbunting | blossomgarland | pridebunting | sun | wheatgarland | widebats | wheel | widebunting | widebunting |
 | house `season3` | roses | - | flowers | - | flowers | apples | pumpkin | - | cake | pie |
 | court `season1` | heart | shamrock | blossombough | pridebanner | sun | harvestwreath | ghost | wheel | bunting | bunting |
+| tavern `decor1` | heart | greenbunting | blossomsprig | pridepennant | sun | dolly | ghost | - | - | - |
+| tavern `season1` | heart | shamrock | blossombough | pridebanner | sun | harvestwreath | bats | wheel | bunting | bunting |
+| tavern `season2` | roses | - | flowers | - | flowers | apples | pumpkin | brazier | cake | pie |
 
 The `decor` places are filled while nothing of the household's is there. Those left out of the table
 take nothing from these sets, and neither do the decoration places of the cellar and the court, as in
@@ -1443,8 +1456,8 @@ Midwinter. Where a lent place is empty (-), it is on purpose:
 
 - the house's `season1` in all ten: the hearth's flames burn in front of whatever lies there, so anything
   but a log looks as if it were on fire;
-- the battlement's `season2` and the house's `season3` on St Patrick's Day and in Pride Month, whose
-  sets have nothing that stands;
+- the battlement's `season2`, the house's `season3` and the tavern's `season2` on St Patrick's Day
+  and in Pride Month, whose sets have nothing that stands;
 - the camp's `season1` on Bonfire Night, since a burning wheel does not hang on the tent's canvas, and
   the house's `season3`, since the brazier stands outdoors alone;
 - the camp's `season2` on the household's dates and the anniversary, whose bunting is wider than the
@@ -1465,8 +1478,8 @@ holds a lent item to the places a layout names for it, and every other decoratio
 
 Version 0.18.0 sells six home upgrades in its `upgrades` (format 1.11, [packs.md](./packs.md#upgrades-in-format-111)),
 one for each quiet scene and two for the yard, each drawn in layers of its scene that wait on it
-(`own:<upgrade>`) and described with its scene above. None opens a scene: the tavern is not in the
-pack yet.
+(`own:<upgrade>`) and described with its scene above. Version 0.19.0 adds a seventh, the tavern,
+which opens a scene of its own ([The tavern](#the-tavern), below).
 
 | Upgrade | Name | Scene | Price | `view` | Where it shows, on the grid |
 |---|---|---|---|---|---|
@@ -1476,6 +1489,7 @@ pack yet.
 | `home.hood` | Copper hood | smithy | 1 500 | `[672, 168, 288, 192]` | x 712 to 959, y 240 to 295, under the chimney's season place |
 | `home.fourposter` | Four-poster bed | house | 3 000 | `[0, 150, 450, 300]` | x 4 to 417, y 168 to 530, the canopy ending at 191, above the window's frame |
 | `home.stonewall` | Stone wall | yard | 4 000 | `[450, 50, 330, 220]` | the whole width, y 64 to 220, its turret from x 590 to 690 |
+| `home.tavern` | Tavern | tavern | 12 000 | `[0, 0, 900, 600]` | the whole scene, which it opens (`"opens": true`) |
 
 The stone wall is `after` the palisade, which must be owned first, and its layers take the palisade's
 place: the palisade waits on `["own:home.palisade", "!own:home.stonewall"]`. Only the banner moves:
@@ -1508,6 +1522,69 @@ among what `camp.season1` hangs on, as the tent's peak was, and the stakes, thei
 stone among what `yard.decor1`, `yard.decor2` and the yard's tally have behind them, where they show
 in the merlons' gaps as the sky did. `tests/web/decor-places.test.js` holds the four-poster off the
 house window's panes, frame and sill.
+
+### The tavern
+
+Version 0.19.0 adds the tavern, a sixth quiet scene that the household buys whole for 12 000 crowns
+with the upgrade `home.tavern` (`"opens": true`, [packs.md](./packs.md#upgrades-in-format-111)). It
+has no copy in code. Until it is owned and not put away it is in no rotation, no list of scenes and
+no Decorate page, and acts no condition; once it is, the page adds it to the end of the rotation the
+settings give ([page.md](./page.md#the-engines-input)), and the moment it is bought says `THE TAVERN
+IS OPEN`. No preset lists it in `scenes.quiet`, `scenes.for` or its keep's `layout`, as format 1.11
+requires of a scene that is bought; each of the eleven seasons has a line of layout for it, which lies
+unused until it is open. Without the pack, or with a pack that cannot draw it, it is left out.
+
+It is the brightest room the knight has: pale plaster between dark timbers at x 206, 430, 654 and
+878, the house's beam and rafters over it and honey boards under it. From left to right on the 960 by
+600 grid:
+
+| Part | Where |
+|---|---|
+| the hearth | a breast of grey stone from x -40 to 150, out past the grid's left edge; the fire's mouth from 2 to 142 over a stone step at y 500; the stew pot on its chain over a fire that moves, drawn in the first moving layer so the fire's light does not wash it; the mantel at y 300 with a plate and a jug |
+| the window | x 228 to 328, y 198 to 320, six panes of 34 by 29 with lead across them and the weather in them at a third of its size; the sill at y 318 |
+| the bench | x 452 to 640, along the wall behind the patrol, empty |
+| the rug | x 386 to 614 on the floor, woven: a dark green band and a gold line round a green field, nine gold lozenges with dark green hearts along it, and a cream fringe at each end |
+| the lantern | on a chain from the beam at x 664 |
+| the board | x 690 to 772, y 186 to 234, on two chains from the beam: a golden pie on green, with no word on it |
+| the plates' shelf | x 652 to 946 at y 300, two plates on edge |
+| the barrels | three, plain, on their sides behind the bar, x 694 to 842 |
+| the bar | x 622 to 946, its top at y 424, with a wheel of cheese and two loaves at 682 to 760 |
+
+Nobody drinks there, and there is no writing, gaming or religious sign anywhere in it. The spot is 104
+(x 520), and the patrol stops at `sniff`, 112, and `look`, 88, the window. The television stands on
+its table at x 330 and is watched from 88. The helmet rests on the bar at x 900, and the weapon is put
+away on the back. It acts `device_down` and `streaming`, as every quiet scene must, and offers
+`pi_silent` and `backup_overdue` on the Scenes page, which play there only when chosen. It hosts the
+feast alone: no goblin, no crate, and the flies are the cat's. Its `light` is `indoor`: the hearth,
+the lantern and the window, and the room keeps its light at night as the house does.
+
+| Place | Kind | x, y | w by h | What |
+|---|---|---|---|---|
+| `pie` | surface | 806, 432 | 88 by 112 | the pie on the bar, between the marks of `g2` and `g3` |
+| `h1`, `h2`, `h3` | surface | 905, 805, 703 at y 300 | 88 by 112 | the owls on their brackets over the plates' shelf, `h3` flipped |
+| `g1`, `g2`, `g3` | floor | 216, 735, 883 at y 594 | 132 by 112 | along the front, clear of the hearth |
+| `decor1` | hang | 596, 192 | 64 by 80 | the plaster left of the lantern and the board |
+| `decor2` | hang | 362, 192 | 64 by 80 | the plaster right of the window, over the television |
+| `decor3` | surface | 650, 424 | 48 by 56 | the left end of the bar |
+| `season1` | hang, lent, still | 72, 214 | 64 by 84 | the stone breast over the hearth |
+| `season2` | surface, lent | 252, 318 | 48 by 48 | the window sill |
+
+The tally hangs from a nail in the timber right of the window, at 439, 196. The cat rests on the floor
+before the hearth at 80, 530, facing the room, walks the floor at 530 and takes its fly at 392, 420
+([cast.md](./cast.md#the-cast-on-the-page)). It starts bare, with no decoration of its own: thirteen
+ordinary decorations fit each hang place and six fit `decor3`, and the knight's later purchases find
+the free places there once it is open.
+
+Its own drawing costs 341 shapes and 68 190 fills still, against the plan's 360 and 75 000, and 17
+shapes and 722 fills a frame, against 45 and 2 000; the window's weather 1 323 fills a frame. With its
+decoration and lent places and the tally it keeps 825 shapes and 103 322 fills still and 81 shapes and
+3 645 fills a frame, of about 844 and 110 132, and 109 and 5 074. It adds no colours to the palettes.
+As the pack writes it, the scene is 22 451 bytes, against 30 000, and its eleven lines of layout and
+the cat's spot 1 209, against 1 700. The rug's weave is 3 067 bytes and 29 shapes of it; the rest is
+the scene of the approved mock-up as drawn. `tests/web/world.test.js` holds its counts,
+`tests/web/places.test.js` its places for devices, `tests/web/decor-places.test.js` and
+`tests/web/season-places.test.js` what its decoration and lent places hang on and what passes before
+them, and `tests/web/pet.test.js` the cat's catch there.
 
 ### The creatures
 
@@ -1616,7 +1693,9 @@ layout; it was signed on 18 December. Version 0.17.0, of the same format, adds t
 26 lent decorations, sixteen colours of `season` and ten layouts; it was signed on 18 December.
 Version 0.18.0, of format `[1, 11]`, adds the six home upgrades, their layers in the five quiet
 scenes, the stamp `stake`, and the yard's still layer split after its sky; it was signed on 19
-December. A
+December. Version 0.19.0, of the same format, adds the tavern: the scene `tavern`, the upgrade
+`home.tavern` that opens it, its line in each of the eleven seasons' layouts and the cat's spot
+there. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own captions and server line, and keeps `display.css`'s
