@@ -46,7 +46,11 @@ a world pack holds, and the rules it is checked by, are in [worlds.md](./worlds.
 | `tallyOf(set)` | one prop set's tally compiled, `{ art, why }`: its drawing, or `null` and the reason it cannot give one |
 | `decorPlaces(scene)` | the decor places of a scene as `KW.scenes` names it, from its compiled scene, each `{ kind, x, y, w, h }` with `lent: true` and `still: true` where a place of format 1.10 has them, or `null` where it draws no decorations: a code scene, a scene of a pack before 1.6 or one with no places |
 | `decorationOf(long)` | the compiled decoration a long name names, `"<pack>/<decoration>"`, as the packs the last `start` loaded give it, or `null` for a name no loaded pack of format 1.6 gives, or a short name; the settings screen's Decorate page draws and names an item by it |
-| `withoutDecor(fn)` | runs `fn` with nothing placed in any scene, and returns what it returns, for a picture of a scene as its own pack draws it |
+| `withoutDecor(fn, up)` | runs `fn` with nothing placed in any scene and no upgrade drawn, and returns what it returns, for a picture of a scene as its own pack draws it. Given `up`, an array of upgrades' long names, exactly those upgrades are drawn, whatever the realm owns, the keep puts away or waits for its moment, for the Shop's picture of one; a scene's backdrop key holds what its still layers read of them, so a picture painted for one set is not reused for another |
+| `upgrades` | what is up and what waits ([Upgrades](#upgrades)): `{ up, wall, held, open, openWall }`, the long names of the upgrades up in a picture and on the wall, those waiting for their moment, oldest first, and the scenes that are bought and open in a picture and on the wall; `null` before the first `start` |
+| `upgradeList()`, `upgradeOf(long)` | every upgrade the loaded packs sell, the base world's first, or the one a long name names, or `null`: each `{ long, name, scene, price, view, after, opens }`, `scene` as `KW.scenes` names it and `after` a long name or `null` |
+| `upgradeDue()`, `upgradeShown(long)`, `upgradeLine(long)` | the first upgrade waiting for its moment, as `upgradeOf` gives it with its `line`, or `null`; the moment of `long` come, which the wall draws from then, returning whether it waited; and the line the caption says it in, `''` for a name that is no upgrade ([page.md](./page.md#something-new-going-up)) |
+| `opened(onWall)`, `closed(name)` | the scenes that are bought and open, as `KW.scenes` names them, in the order of their upgrades, leaving out with `onWall` one whose moment is still to come; and whether `name` is a scene that is bought and not open on the wall, which the engine must not play |
 | `others` | what the last `start` found of the other world packs, `{ packs, parts, faults }`, or `null` before it |
 | `MEDIEVAL`, `PROPS`, `WORDS`, `OVERLAY` | `'kw.medieval'`, `'props.medieval'`, `'words.medieval'`, `'overlay.phosphor'` |
 | `QUIET_MAX`, `CAPTION_MAX` | 52 and 44, the longest quiet line, each of the calm screen's lines, and caption, as the collector's |
@@ -62,11 +66,17 @@ supporting cast ([cast.md](./cast.md)).
 whose `kw-version` meta tag says `dev`. A `dev` page reads `kw.medieval` signed or not; a deployed
 page reads it only when it carries a signature that verifies against a key in `KEYS`.
 
-Each scene of `kw.medieval` whose id names a code scene (today every scene) is compiled and takes that scene's place in `KW.scenes`. It is also put under its long name, `kw.medieval/cellar`,
+Each scene of `kw.medieval` is compiled. One whose id names a code scene (today every scene but
+one that is bought) takes that scene's place in `KW.scenes`. It is also put under its long name, `kw.medieval/cellar`,
 which is not enumerable, so the engine and the settings, which list the base world's scenes by
 their short names, see the same seven scenes as before. The code scenes stay where they
 are, in `js/scenes/`, and are the fallback: the medieval world keeps a copy
-drawn from code, as the knight does.
+drawn from code, as the knight does. A scene with no code copy is drawn from the pack alone and has
+no fallback: it is put under its id too, not enumerable, so it is in no list of the base world's
+scenes, and is left out when the pack is not used, when it fails to
+compile (`knightwatcher: the scene tavern is left out: it could not be compiled: <reason>`) and from
+the frame after it throws (`... is left out: it threw while drawing: <message>`), its fault in
+`status.faults` as any scene's. A scene that is bought (format 1.11) is such a scene ([Upgrades](#upgrades)).
 
 A scene is drawn from code when:
 
@@ -77,7 +87,7 @@ A scene is drawn from code when:
 | the pack library is not loaded | `...: the pack library is not loaded` |
 | reading threw, which `read()` never should | `...: the pack kw.medieval was refused at the size step`, the reason `the pack could not be read: <message>` |
 | that scene failed to compile | `knightwatcher: the scene cellar is drawn from code: it could not be compiled: <reason>` |
-| the pack is loaded and gives no scene the engine knows | `...: the pack kw.medieval gives none of them` |
+| the pack is loaded and gives no scene | `...: the pack kw.medieval gives none of them` |
 | that scene threw while drawing, in this version of the pack ([When a part throws](#when-a-part-throws)) | `knightwatcher: the scene camp is drawn from code: it threw while drawing: <message>` |
 
 Otherwise the line is `knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house and court are drawn
@@ -407,6 +417,50 @@ While the collector cannot use the realm file (`realm.problem`, [state.md](./sta
 trophies, so none hangs, and one the owner placed is passed over as not earned. The owner's entry is
 in the settings and is kept: once the file can be used again, each trophy it gives hangs where it did.
 
+## Upgrades
+
+A pack of format 1.11 sells upgrades ([packs.md](./packs.md#upgrades-in-format-111)): more drawing in
+a scene that exists, in the layers that wait on one (`own:<upgrade>`,
+[scenes.md](./scenes.md#layers-that-wait-on-an-upgrade)), or, for one that opens its scene, the scene
+itself. What is owned reaches the page as decorations' does: `useKeep(world, entry, only, realm)`
+hears it each time `main.js` applies the settings and each state file that changes the realm, and
+works out what is up. An upgrade is up while a loaded pack sells it, the realm owns it
+(`realm.owned`, with the realm on or off, or every one while the realm is on and open) and the
+world's entry of the keep has not put it away (its long name in `away`, the same list the decorations
+use). `own:<upgrade>` holds while that upgrade is up, never inside `withoutDecor(fn)`, and inside `withoutDecor(fn, up)` exactly for the names in `up`. With
+the palisade and the stone wall both up, the wall shows; put the wall away and the palisade is back.
+
+The backdrop's key holds one character for each predicate the still layers name, `own:` among them, so
+a different mix paints the backdrop again and an equal one does not, and `useKeep` returns whether
+what is up changed, beside the placements. Nothing tells the engine, and `main.js` calls no
+`E.invalidate()` for it: `sky.js` paints the new backdrop in slices while the old one stays on screen
+([page.md](./page.md#the-still-layers)). With nothing owned a scene makes the calls it made before
+1.11, which is how the stored records hold a scene whose still layer is split round an upgrade's
+layer.
+
+An upgrade bought while the page is open waits for its moment ([page.md](./page.md#something-new-going-up)).
+New is what the realm owns that it did not when `useKeep` last heard it, in the order bought, and that
+is up; it joins a queue, and until its moment the wall draws its scene without it, while a picture of
+the scene (the settings screen's, `s.picture`) has it. Nothing is new the first time a realm with
+`owned` is heard, after a restore or a reset (a `realm.admin` whose id is not the last one heard; a file with no
+`admin` says nothing of one), or with
+`t=` frozen, when the queue is emptied. One put away while it waits leaves the queue, and brought back
+it is up at once. `upgradeDue()` gives the first of the queue with its line, and `upgradeShown(long)`
+draws it from then. `KW.world.upgrades` says what is up and what waits.
+
+**A scene that is bought.** Only a scene with no code copy is bought on the page: an upgrade with
+`opens` that names a scene with a code copy opens nothing, and that scene is never closed. The scene
+an upgrade with `opens` opens is compiled from the pack alone
+([Where the scenes are drawn from](#where-the-scenes-are-drawn-from)) and put in `KW.scenes` under its
+id and its long name, neither enumerable, so it is in no list of the base world's scenes and the
+engine plays it only by name. It is open while its upgrade is up, and open on the wall once that
+upgrade's moment has come: `opened(true)` lists it then, and `closed(name)` is true for it before.
+`main.js` adds each scene open on the wall to the end of the rotation, takes one that is closed out of
+the rotation and out of the scenes chosen for the conditions, and plays it for `is=` only while it is
+open ([page.md](./page.md#the-engines-input)). `opened()` without `onWall` also gives one whose moment
+is still to come, as a picture of it shows it, for the settings screen. A scene drawn from code shows no upgrade, as it shows
+no decoration, and a scene that is bought has no code copy: without the pack it is never open.
+
 ## The tally
 
 A scene of format 1.8 with a `realm` shows the tally while the realm is on
@@ -554,6 +608,9 @@ Each converted scene is drawn by two copies: its code in `js/scenes/`, the fallb
   under `dc=none` and inside `withoutDecor()` it holds every scene to its calls with nothing placed.
   `tests/web/world-seasons.test.js` holds a pack of format 1.10 with no season laid, or one it does
   not lay out, to the calls, keys and costs of the pack of 1.9 it was made from.
+  `tests/web/world-upgrades.test.js` holds a pack of format 1.11 with nothing owned, or everything
+  owned and put away, to the calls of the pack of 1.10 it was made from, the yard's still layer split
+  round the palisade's and the wall's among them, and inside `withoutDecor()` with everything up.
 - `tests/web/sky.test.js` holds the code's copy of the sky set, `sky.medieval` in `sky.js`, equal
   to the pack's, value for value, and draws every scene through every phase and weather from code
   and from the pack within the same frame budget.

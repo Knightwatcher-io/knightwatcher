@@ -27,6 +27,9 @@
   const given = {};
   H0.slice(1).split('&').forEach(kv => { const [k, v] = kv.split('='); if (k in S && v != null) S[k] = given[k] = decodeURIComponent(v); });
   for (const k of Object.keys(OPTS)) if (!(S[k] in OPTS[k])) S[k] = Object.keys(OPTS[k])[0];
+  /* is= may also name a scene that is bought (format 1.11), which plays only while it is open on the
+     wall (KW.world.opened): isBought holds such a name, which settle() puts in S.is or takes out. */
+  const isBought = given.is !== undefined && !(given.is in OPTS.is) && /^[a-z][a-z0-9-]{0,31}$/.test(given.is) ? given.is : null;
   // a bar= the demo does not know is as none: it never gives a visitor the whole bar
   if (!['0', '1', 'dev', 'sky'].includes(S.bar)) S.bar = BAR;
   const fixed = new Set(['h', 'hs'].filter(k => given[k] !== undefined && given[k] in OPTS[k]));
@@ -326,6 +329,11 @@
         realmSync(world);
         KW.world.useKeep(world, dcItems ? dcEntry(world) : saved, !!dcItems, realmNow(world));
       }
+      // is= naming a scene that is bought: played while it is open on the wall, and otherwise the turns
+      if (isBought && typeof KW.world.opened === 'function') {
+        const opened = KW.world.opened(true), open = Array.isArray(opened) && opened.includes(isBought);
+        if (open && S.is === 'auto') S.is = isBought; else if (!open && S.is === isBought) S.is = 'auto';
+      }
     }
     if (!fixed.has('h')) S.h = d.helmet_indoors ? 'on' : 'auto';
     if (!fixed.has('hs')) S.hs = { small: 's', medium: 'm', large: 'l' }[d.headline];
@@ -417,6 +425,31 @@
       }
     });
   }
+  /* The scenes that are bought (format 1.11) in the engine's input inp: one open on the wall joins the
+     end of the rotation the settings give, after their own list, whatever the household chose
+     (docs/page.md, The engine's input), and one that is not is taken out of the rotation and out of
+     the scenes chosen for the conditions, which then play in their own. The settings keep the choice.
+     KW.world.opened and closed say which (world.js, Upgrades). */
+  function withOpen(inp) {
+    const W = KW.world;
+    if (!W || typeof W.opened !== 'function' || !inp || !Array.isArray(inp.turns)) return inp;
+    const open = W.opened(true), shut = n => !!W.closed(n);
+    inp.turns = inp.turns.filter(n => !shut(n)).concat((Array.isArray(open) ? open : []).filter(n => !inp.turns.includes(n)));
+    if (inp.scenes && typeof inp.scenes === 'object') for (const c of Object.keys(inp.scenes)) if (shut(inp.scenes[c])) delete inp.scenes[c];
+    return inp;
+  }
+  /* The rotation again, after what is open changed: the engine's input takes the scenes open now. */
+  let openKey = '';
+  function rotation() {
+    openKey = openNow();
+    if (mode === 'demo') Demo.refresh();
+    else Object.assign(E.input, KW.ui.extras(LIVE_TURN_MS));
+  }
+  /* The bought scenes open on the wall now, as one string; and the rotation again, checked every
+     second, when they changed by another way than the settings or the realm: a scene with no code
+     copy that threw while drawing and was left out (world.js). */
+  const openNow = () => { const u = KW.world && KW.world.upgrades; return u && Array.isArray(u.openWall) ? u.openWall.join(',') : ''; };
+  function openSync() { if (openNow() !== openKey) rotation(); }
   KW.ui = {
     /* t: { st, hl, sub, quiet, more: { n, crit } }, and with a condition shown its id, the file's
        own (check:<name> for a check acted as streaming, whose detail is its own), the streams the
@@ -453,8 +486,9 @@
     /* Shows the last state again, after the headline size changed. */
     again() { if (lastShow) KW.ui.show(lastShow); },
     /* What the engine's input takes from the settings, with ownMs the length of each quiet scene
-       while nothing sets one (KW.settings.engineInput). */
-    extras: ownMs => KW.settings.engineInput(store.now(), KW.knight.basePack(), ownMs),
+       while nothing sets one (KW.settings.engineInput), with the scenes that are bought as the
+       world has them open (withOpen). */
+    extras: ownMs => withOpen(KW.settings.engineInput(store.now(), KW.knight.basePack(), ownMs)),
     quietText(q) { quietSrc = q; fitQuiet(); },
     /* The page's date and time as the calm lines read them, the sky's clock (pageDay). */
     pageDay: () => pageDay(),
@@ -472,7 +506,7 @@
     }
     if (!freeze) { const t = performance.now(); ov.style.transform = 'translate(' + (Math.sin(t / 97000) * surface.clientWidth * .012).toFixed(1) + 'px,' + (Math.cos(t / 131000) * surface.clientHeight * .012).toFixed(1) + 'px)'; }
   }
-  setInterval(() => { tick(); KW.ui.streamTick(); seasonSync(); }, 1000); tick();
+  setInterval(() => { tick(); KW.ui.streamTick(); seasonSync(); openSync(); moment(); }, 1000); tick();
 
   /* ---- Sizing: the scene cut to the screen's own shape ---------------------------------------
      From twice the grid's size upwards the canvas is scaled by a whole number of device pixels, which
@@ -544,8 +578,10 @@
     if (j.kind === 'live') {
       if (mode !== 'live') { mode = 'live'; E.reset(); document.body.classList.add('nobar'); keepAwake(); }
       lastGood = v; failed = ST.failedSources(v, failed.since); store.defaults(v.defaults); showLive(v);
-      // the realm: the tally's figures, and what is owned and placed by the knight
-      if (realmSync(store.now().world ? store.now().world.id : 'medieval')) { settle(); E.invalidate(); }
+      // the realm: the tally's figures, and what is owned and placed by the knight, through settle()
+      // alone: each scene's key holds what is placed and drawn in it, so the backdrop that changed is
+      // painted again while the old one stays on screen, with no E.invalidate()
+      if (realmSync(store.now().world ? store.now().world.id : 'medieval')) { settle(); rotation(); moment(); }
       // the season, at the first file after the collector's midnight: settle() alone, no E.invalidate()
       else seasonSync();
       if (screen && typeof screen.realm === 'function') screen.realm();
@@ -564,6 +600,37 @@
       E.input = Object.assign({}, E.input, { w, is: E.scene() || 'auto' });
       showOnce({ st: w.st, hl: w.hl, sub: w.sub, quiet: '', more: { n: 0, crit: false } });
     }
+  }
+
+  /* ---- The moment something new goes up -------------------------------------------------------
+     An upgrade bought while the page is open (format 1.11) waits, out of the wall's drawing, until
+     nothing at warning or above shows, the knight is not in bed for the night (the night, or a
+     stream at night) and the settings screen is shut (docs/page.md, Something new going up). Then, for the first
+     that waits (KW.world.upgradeDue): the wall draws it (KW.world.upgradeShown), a scene it opens
+     joins the rotation, and while all is quiet the quiet scenes turn to its scene, through the fade
+     between scenes when another is on the wall, for a whole turn from then (E.turnTo); while
+     something streams, an update runs or a shell is open the wall does not turn, and the scene is
+     seen at its turn. The caption says what went up for MOMENT_MS, in the page's own words
+     (KW.world.upgradeLine), and the next that waits follows after it. Checked every second and at
+     each state file that changes the realm. What waits is the world's: nothing does for what the
+     page found owned when it first heard the realm, for a switch pressed, after a restore, or with
+     time frozen, where moment() does nothing either. Each display plays its own. */
+  const MOMENT_MS = 20000;
+  let momentUntil = -Infinity;
+  function moment() {
+    const W = KW.world;
+    if (freeze || !W || typeof W.upgradeDue !== 'function' || (mode !== 'live' && mode !== 'demo')) return;
+    const now = performance.now();
+    if (now < momentUntil || !W.upgrades || !W.upgrades.held || !W.upgrades.held.length) return;
+    const w = E.input.w || ST.IDLE, bed = w.id === 'night' || (w.id === 'streaming' && !!w.night);
+    if ((lastShow && (lastShow.st === 'warn' || lastShow.st === 'crit')) || w.lv >= 3 || bed || (screen && screen.isOpen())) return;
+    const next = W.upgradeDue();
+    if (!next || typeof next.long !== 'string') return;
+    W.upgradeShown(next.long);
+    rotation();
+    if (!(w.lv > 0)) E.turnTo(next.scene, now);
+    KW.ui.caption(next.line, MOMENT_MS);
+    momentUntil = now + MOMENT_MS;
   }
 
   /* ---- A served wall: full screen on a tap, and the screen kept awake -------------------------
@@ -652,6 +719,8 @@
     if (freeze) now = KW.hooks.t;
     if (mode === 'demo') Demo.tick(now);
     if (KW.sky) E.input.sky = skyNow();
+    // a scene that is bought and held by is= or under NO SIGNAL, which has closed or could not be drawn
+    if (E.input.is !== 'auto' && KW.world && typeof KW.world.closed === 'function' && KW.world.closed(E.input.is) === true) E.input.is = 'auto';
     E.draw(now);
     if (mode === 'demo') Demo.note(E.note);
   }
@@ -673,7 +742,7 @@
   /* With dc=, the Decorate page changes what the address placed, on this display alone (dcOwn). */
   const keepHook = !dcItems ? null : {
     entry: world => dcEntry(world),
-    set(world, entry) { dcOwn[world] = entry; settle(); E.invalidate(); }
+    set(world, entry) { dcOwn[world] = entry; settle(); E.invalidate(); rotation(); }
   };
   const screen = KW.settings.mount({ store, surface, info: () => ({ version: ownVersion, mode, view: lastGood, last }), time: () => (freeze ? KW.hooks.t : performance.now()),
     keep: keepHook, decorate: decorHooks,

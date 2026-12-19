@@ -41,7 +41,7 @@ world rule, the shared settings and the screen.
 | `js/demo.js` | the invented conditions and streams, the review bar with its Sky row (with its Readings group) and its Devices row, either of which `bar=` can show alone under a head with DONE (the body's `data-bar` names what is shown, and the website's `site.js` watches it), the invented readings (`readingsNow`), and the demo loop, four of whose steps have a sky and readings of their own; and the seasons on at the page's date (`seasons`) |
 | `js/bestiary.js` | `KW.bestiaryPage`: the Realm entry's Bestiary tab, built from the realm with the settings screen's helpers, its words for each creature and milestone and its pictures of the creatures, and the part of the scene the trophy wall shows (`viewOf`). See [The realm](./display.md#the-realm) |
 | `js/settings.js` | `KW.settings`: the levels the display's settings come from, the saved settings (the server's, shared by every display, or this browser's own), the keep of each world's decorations among them, keeping them in step with the server (`connect`), the look and the engine's input made from them, the clock's words, the status page's lines, and the settings screen, its Decorate page and the trophy wall included (see [Settings](./display.md#settings)) |
-| `js/main.js` | start-up (starting the knight and then the world from the medieval world's pack, setting the overlay's custom properties on the display, reading the address's hooks, applying the settings and mounting their screen, asking the server for the shared settings, fetching the downloaded packs and starting the world again with them, posting the display's id to the server, sizing), the clock, the readout under it and the words over the scene, the calm screen's lines each fitted to its box, the sky's clock and `input.sky` each frame, the choice of mode (the demo from disk or forced by `?demo`, which asks the server nothing; served, waiting for the first state file, live, or NO SIGNAL, at load too), the tap's hint on how to reach the settings, the hash listener that opens the settings screen, the check for a new version, and the season laid, from the state file, the page's date in the demo or `sn=` ([The season](./world-loading.md#the-season)) |
+| `js/main.js` | start-up (starting the knight and then the world from the medieval world's pack, setting the overlay's custom properties on the display, reading the address's hooks, applying the settings and mounting their screen, asking the server for the shared settings, fetching the downloaded packs and starting the world again with them, posting the display's id to the server, sizing), the clock, the readout under it and the words over the scene, the calm screen's lines each fitted to its box, the sky's clock and `input.sky` each frame, the choice of mode (the demo from disk or forced by `?demo`, which asks the server nothing; served, waiting for the first state file, live, or NO SIGNAL, at load too), the tap's hint on how to reach the settings, the hash listener that opens the settings screen, the check for a new version, the season laid, from the state file, the page's date in the demo or `sn=` ([The season](./world-loading.md#the-season)), and the moment something new goes up ([Something new going up](#something-new-going-up)) |
 | `admin/index.html`, `admin/admin.js`, `admin/admin.css` | the admin page, served by the bundled server alone; see [The admin page](./display.md#the-admin-page) |
 
 The tools under `tools/` are listed in [development.md](./development.md#layout), and every test
@@ -180,9 +180,11 @@ pixels wider than the view, made the drawing context with `KW.draw.setCtx()`, wi
 16 pixels in, and the backdrop is laid 16 pixels left of the drift. A scene with a `sky` has its
 backdrop painted by `sky.js` instead, per state of the sky ([The still layers](#the-still-layers)). Besides the key, the screen's
 shape and `KW.world.changes`, the engine drops every cached backdrop (`KW.engine.invalidate()`) when
-`main.js` changes the prop set in use, changes the knight's look, adds downloaded packs, or hears
-from a state file that what the realm owns, earns or the knight placed has changed. A change of
-season never does: it changes the keys of the scenes it touches, and nothing else.
+`main.js` changes the prop set in use, changes the knight's look or adds downloaded packs. A change
+of season, and a state file that changes what the realm owns, earns or the knight placed, never do:
+they change the keys of the scenes they touch, and nothing else, so `sky.js` paints the new backdrop
+in slices while the old one stays on screen, and a scene with no sky paints it in one frame, as ever
+([Something new going up](#something-new-going-up)).
 `act(t, s)` runs after the patrol and before the foe's plan, the swat and the events, with the
 knight's pose already at its x (`s.o.x`), since a shot is aimed on the rig. `over(t, s)`
 runs after the knight, the pet, the devices in front, the flies, the foe's effects, the attack's red
@@ -374,7 +376,8 @@ canvas on screen while the new one is painted, and the fade starts when it is re
 season is a change of what is placed: the keys of the scenes it touches change, and the scene on
 screen keeps its old backdrop until the new one, with the season's items or without them, is
 painted and swapped in, with no fade from black, since it is the same scene
-([The season](./world-loading.md#the-season)). The first
+([The season](./world-loading.md#the-season)). So is a purchase, and an upgrade going up
+([Something new going up](#something-new-going-up)). The first
 frame of a scene, and every frame with time frozen, paints what it needs at once. A new scene
 comes in from black over 420 ms, and its first frame is black; the fade is timed from the frame
 after it, as if that came one frame of the loop (48 ms) later, so a first frame that takes long to
@@ -932,6 +935,39 @@ The Decorate page's picture of a scene shows every trophy, those waiting too.
 `KW.world.drawLectern(x, y)` draws the lectern as it stands, for the Bestiary tab's banner, and says
 whether there is one.
 
+## Something new going up
+
+A home upgrade (format 1.11, [scenes.md](./scenes.md#layers-that-wait-on-an-upgrade)) bought while the
+page is open is not drawn at once. `useKeep` keeps what the realm owned when it last heard it, and puts
+each upgrade newly owned and not put away in a queue, in the order bought; while one waits the wall is
+drawn without it, backdrop and key alike, and a picture of its scene on the settings screen has it
+([world-loading.md](./world-loading.md#upgrades)). Nothing waits for what the page found owned when it
+first heard the realm, for a switch that puts one away or brings it back, after a restore or a reset
+(a new `realm.admin`), or with `t=` frozen.
+
+`main.js` plays the moment (`moment()`), every second and at each state file that changes the realm,
+once three things hold: nothing at warning or above shows, the knight is not in bed for the night (the
+night, or a stream at night), and the settings screen is shut. Then, for the first of the queue
+(`KW.world.upgradeDue()`):
+
+1. it is drawn from then on (`KW.world.upgradeShown()`), and an upgrade that opens its scene puts that
+   scene at the end of the rotation (`withOpen`, [The engine's input](#the-engines-input));
+2. while all is quiet (no condition up), the quiet scenes turn to its scene (`KW.engine.turnTo(name,
+   t)`), which comes in through the fade there is between any two scenes and has a whole turn from
+   then, the rest following in their order. A scene already on the wall stays, and its new backdrop
+   takes the old one's place when it is painted, with no fade. While something streams, an update
+   runs or a shell is open the wall does not turn, and the scene is seen at its turn;
+3. the caption at the foot says it for 20 seconds (`MOMENT_MS`), in the page's own words
+   (`KW.world.upgradeLine()`): `NEW IN THE HOUSE · FOUR-POSTER BED`, `NEW ON THE BATTLEMENT · GREAT
+   BANNER`, and for a scene that is bought `THE TAVERN IS OPEN`, within the 44 characters of a caption.
+   Each scene is `IN THE` but the battlement, which is `ON THE` (`SCENE_AT` in `world.js`).
+
+The next of the queue follows 20 seconds after, so several bought together go up one after another.
+No `E.invalidate()` is called: the scene's key changes, and `sky.js` paints the new backdrop in slices
+while the old one stays on screen ([The still layers](#the-still-layers)). A fault that lasts for days
+holds an upgrade just as long, though the Decorate page's picture has it and a page loaded again draws
+it. Each display plays its own.
+
 ## The engine's input
 
 `KW.engine.input` (see the head of `engine.js`) takes from the settings `turns`, the quiet scenes
@@ -951,8 +987,18 @@ under the same rule, else the condition's own in code (`w.scene`, from `KW.state
 the quiet scene of the moment. A condition with no scene of its own follows the quiet scenes
 whatever `scenes` and `homes` say. `acting` is the ids of every condition up, the one acted first
 among them, from `KW.state.map`, which the creatures' way off asks ([The creatures](#the-creatures));
-without it the engine takes the condition acted as the only one. A `turns` list that names a scene the page has not loaded is
-passed over for `TURNS`. The frame and the events both ask it.
+without it the engine takes the condition acted as the only one. A scene of `turns` that the page has
+not loaded, or that is bought and not open (`KW.world.closed`), is left out of the turns, and only
+when none is left does the engine take `TURNS`. The frame and the events both ask it.
+
+A scene that is bought (format 1.11) is in none of these until it is open on the wall. `main.js`
+passes what the settings give through `withOpen`, which adds each scene `KW.world.opened(true)` gives to
+the end of `turns`, after the settings' own list and whatever the household chose, and takes out of
+`turns` and `scenes` any that `KW.world.closed()` says is not open, so a condition chosen for it plays
+in its own while the choice is kept. The address's `is=` takes such a scene by its name, and plays it
+only while it is open. `KW.engine.turnTo(name, t)` turns the quiet scenes to `name` at `t` for a whole
+turn from then, the rest following in their order, and gives `false` and does nothing while `is` is not
+`auto` or `name` is not in the rotation; `restartTurns(t)` starts them again from the first.
 
 `input.sky` is what the sky draws from, which `main.js` sets every frame while `sky.js` is loaded
 (`KW.state.skyInput`): `{ off, sun, now, wind, fresh, clock, flash, ago }`. `off` is no weather at

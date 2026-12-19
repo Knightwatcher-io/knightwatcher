@@ -126,9 +126,27 @@
     if (home && w.scene && acts(home, w.id)) return home;
     return w.scene || idleScene(t);
   }
+  /* The quiet scenes that take turns: the input's, leaving out a scene the page has not loaded and
+     one that is bought and not open (KW.world.closed), or TURNS when none is left. */
+  const turnList = () => {
+    const { turns } = E.input, W = KW.world, shut = W && typeof W.closed === 'function' ? n => W.closed(n) === true : () => false;
+    const list = Array.isArray(turns) ? turns.filter(n => KW.scenes[n] && !shut(n)) : [];
+    return list.length ? list : TURNS;
+  };
   function idleScene(t) {
-    const { is, turnMs, turns } = E.input, list = Array.isArray(turns) && turns.length && turns.every(n => KW.scenes[n]) ? turns : TURNS;
+    const { is, turnMs } = E.input, list = turnList();
     return is === 'auto' ? list[Math.floor((t - sceneT0) / turnMs) % list.length] : is;
+  }
+  /* Turns the quiet scenes to name at t, for a whole turn from then, the rest following in their
+     order: the moment of an upgrade (main.js). The fade between scenes plays as at any turn. Does
+     nothing, and gives false, while the scenes do not take turns or name is not among them. */
+  function turnTo(name, t) {
+    const { is, turnMs } = E.input, list = turnList(), i = list.indexOf(name);
+    if (is !== 'auto' || i < 0 || !(turnMs > 0)) return false;
+    sceneT0 = t - i * turnMs;
+    // a hair earlier where the sum rounds the turn's start past t
+    if (Math.floor((t - sceneT0) / turnMs) !== i) sceneT0 -= turnMs * 1e-9 + 1e-6;
+    return true;
   }
 
   /* A blocked advert becomes a fly, which belongs to whoever can take it when it comes: the knight
@@ -1347,6 +1365,7 @@
     scene: () => curScene,
     /* Starts the quiet scenes' turns again from the first, from time t. */
     restartTurns(t) { sceneT0 = t; },
+    turnTo,
     /* Forgets the cached backdrop, after the screen changes shape. */
     invalidate() { bgCache.key = ''; if (SK()) SK().invalidate(); },
     /* Clears the flies, the swat, any event, the shots and the scene, when the page turns to live

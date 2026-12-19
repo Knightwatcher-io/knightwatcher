@@ -52,7 +52,9 @@
      their still parts painted with the backdrop and their moving parts drawn with the scene's
      (Decorations, below), the trophies earned among them;
    - a scene's stages (format 1.9) and the creatures that play them, which stages.js plays, and the
-     lectern beside the tally (The tally, below).
+     lectern beside the tally (The tally, below);
+   - the layers that wait on an upgrade (format 1.11), and a scene that is bought, drawn from the
+     pack alone and in no list until it is open (Upgrades, below).
    A scene that needs more adds its rows to these tables. */
 (function (KW) {
   'use strict';
@@ -433,16 +435,22 @@
      hold in that phase of the sky, for the state being drawn (the frame's phase, 'night' when it
      gives none), and fair while the weather is clear or broken cloud short of a strong wind (the
      frame's fair, true when it gives none). Before 1.5 the medieval world was drawn at night, so
-     night always holds and day never does. */
+     night always holds and day never does. From 1.11 own (with id the upgrade's local id and long
+     its long name, <pack>/<id>) holds while that upgrade is up (Upgrades, below): on the wall
+     while it is owned, not put away and not waiting for its moment, and in a picture of a scene
+     (s.picture, the settings screen's) whether or not it waits; inside withoutDecor() never, or
+     with its up exactly for the upgrades up names. */
   const FROM_FRAME = { tv: 'tv', inBed: 'inBed', helmOff: 'helmOff', strike: 'strike' };
   const PHASES = ['dawn', 'day', 'dusk', 'night'];
-  function predicate(v, sky) {
+  function predicate(v, sky, packId) {
     const neg = v[0] === '!', name = neg ? v.slice(1) : v;
+    if (name.startsWith('own:')) return { n: 'own', id: name.slice(4), long: packId + '/' + name.slice(4), neg, sky };
     return name.startsWith('cond:') ? { n: 'cond', id: name.slice(5), neg, sky } : { n: name, id: null, neg, sky };
   }
   function holds(p, s) {
     let v;
     if (p.n === 'cond') v = !!(s.w && s.w.id === p.id);
+    else if (p.n === 'own') v = onlyUp ? onlyUp.has(p.long) : !bare && (s && s.picture ? ups.all : ups.wall).has(p.long);
     else if (PHASES.includes(p.n)) v = p.sky ? (typeof s.phase === 'string' ? s.phase : 'night') === p.n : p.n === 'night';
     else if (p.n === 'fair') v = s.fair !== false;
     else v = !!s[FROM_FRAME[p.n]];
@@ -504,8 +512,8 @@
   }
 
   function layer(l, path, env) {
-    const when = (l.when || []).map(v => predicate(v, env.skyFormat));
-    for (const p of when) if (p.n !== 'cond' && !PHASES.includes(p.n) && !(p.n === 'fair' && env.skyFormat) && !has(FROM_FRAME, p.n)) throw notBuilt(at(path, 'when'), 'the predicate ' + quote(p.n));
+    const when = (l.when || []).map(v => predicate(v, env.skyFormat, env.pack.id));
+    for (const p of when) if (p.n !== 'cond' && !PHASES.includes(p.n) && !(p.n === 'fair' && env.skyFormat) && !(p.n === 'own' && env.pack.format[1] >= 11) && !has(FROM_FRAME, p.n)) throw notBuilt(at(path, 'when'), 'the predicate ' + quote(p.n));
     const anim = has(l, 'anim') ? keyframes(l.anim, at(path, 'anim')) : null, inner = Object.assign({}, env, { groups: l.groups || null, animPal: palsOf(anim) });
     const screen = env.screen && l.groups && has(l.groups, env.screen) ? env.screen : null;
     return { when, anim, screen, shapes: l.shapes.map((s, i) => shape(s, idx(at(path, 'shapes'), i), inner)) };
@@ -1775,16 +1783,18 @@
      with the downloaded packs from data/packs/ once they have come, with the knight's rule: a 'dev'
      page accepts a pack unsigned, a deployed page only signed. Of two copies of one pack the
      higher version is used, as gather() chooses. Another pack
-     read cleanly is kept for its presets and prop sets (see catalogue and useKinds). Each of its scenes whose id names a code scene is
-     compiled and takes that scene's place in KW.scenes, and is also put under its long name,
+     read cleanly is kept for its presets and prop sets (see catalogue and useKinds). Each of its scenes is
+     compiled; one whose id names a code scene takes that scene's place in KW.scenes, and is also put under its long name,
      kw.medieval/<id>, which is not enumerable, so that the engine and the settings, which list the
      scenes by their short names, see no more of them than before. A scene that fails to compile,
      and every scene when the pack is refused, missing or the library is not loaded, stays the code
-     scene. The refusal itself is the knight's to report, since the knight reads the same texts;
+     scene. A scene with no code copy is put under its id as well, not enumerable, so that it is in
+     no list of the base world's scenes (a scene that is bought among them, Upgrades, below), and is
+     left out where another would fall back. The refusal itself is the knight's to report, since the knight reads the same texts;
      start() writes one line about where the scenes are drawn from, and one for each scene, kind of
      device, member of the cast, word set or overlay that failed to compile or, in this version of
      the pack, threw while drawing (Drawing faults, above). */
-  const CODE = {}, LONG = [], OTHER = [];
+  const CODE = {}, LONG = [], OTHER = [], OWN = [];
   const cutTo = (s, n) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
   const say = (level, line) => { const c = typeof console !== 'undefined' ? console : null; if (c && typeof c[level] === 'function') c[level](line); };
   const message = e => { try { return String(e && e.message !== undefined ? e.message : e); } catch (e2) { return 'something that cannot be named'; } };
@@ -1792,10 +1802,11 @@
   function idOf(text) {
     try { const env = JSON.parse(text); return isObj(env) && isObj(env.pack) && typeof env.pack.id === 'string' ? env.pack.id : null; } catch (e) { return null; }
   }
-  /* Puts the code scenes back, and takes the long names away. */
+  /* Puts the code scenes back, and takes the long names away, and the scenes of kw.medieval that
+     have no code copy (OWN). */
   function restore() {
     for (const n of Object.keys(CODE)) KW.scenes[n] = CODE[n];
-    for (const n of LONG.splice(0).concat(OTHER.splice(0))) delete KW.scenes[n];
+    for (const n of LONG.splice(0).concat(OTHER.splice(0), OWN.splice(0))) delete KW.scenes[n];
   }
   const listed = ids => (ids.length === 1 ? 'the scene ' + ids[0] + ' is' : 'the scenes ' + ids.slice(0, -1).join(', ') + ' and ' + ids[ids.length - 1] + ' are');
 
@@ -1858,6 +1869,8 @@
     return Object.isFrozen(obj) ? Object.freeze(out) : out;
   }
   const throwLine = (what, msg) => 'knightwatcher: ' + what + ' is drawn from code: it threw while drawing: ' + msg;
+  /* The same for a scene that has no code copy, which is left out. */
+  const leftLine = (what, msg) => 'knightwatcher: ' + what + ' is left out: it threw while drawing: ' + msg;
   /* A guarded part threw: it gives way from now on, is remembered, and, while it is still one the
      last start() put in place, says so. */
   function fell(part, e) {
@@ -2054,33 +2067,46 @@
       }
       const drawn = [], data = pack.data && isObj(pack.data.scenes) ? pack.data.scenes : {};
       for (const id of Object.keys(data)) {
-        if (!(has(KW.scenes, id) || has(CODE, id))) continue;
-        if (!has(CODE, id)) CODE[id] = KW.scenes[id];
-        const tk = threwKey(pack, 'scene:' + id), what = 'the scene ' + id, long = MEDIEVAL + '/' + id;
+        // a scene with a code copy, which is its fallback, or one the pack alone draws (a scene that
+        // is bought among them), which is left out when it cannot be drawn
+        const coded = has(KW.scenes, id) || has(CODE, id), long = MEDIEVAL + '/' + id;
+        if (coded && !has(CODE, id)) CODE[id] = KW.scenes[id];
+        const tk = threwKey(pack, 'scene:' + id), what = 'the scene ' + id;
         if (threw.has(tk)) {
           status.scenes[id] = 'code'; status.faults.push({ scene: id, reason: what + ' threw while drawing: ' + threw.get(tk), step: 'draw' });
-          line('warn', throwLine(what, threw.get(tk)));
+          line('warn', coded ? throwLine(what, threw.get(tk)) : leftLine(what, threw.get(tk)));
           continue;
         }
         // what the engine calls a scene for: its drawing, its act, its backdrop's key, the foe's
         // wall and the patrons' own colours
+        let sc = null;
         const part = { key: tk, gen, bad: false, code: () => CODE[id], fall: msg => {
-          KW.scenes[id] = CODE[id];
-          Object.defineProperty(KW.scenes, long, { value: CODE[id], enumerable: false, configurable: true, writable: false });
+          if (coded) {
+            KW.scenes[id] = CODE[id];
+            Object.defineProperty(KW.scenes, long, { value: CODE[id], enumerable: false, configurable: true, writable: false });
+          } else {
+            if (KW.scenes[id] === sc) { delete KW.scenes[id]; delete KW.scenes[long]; }
+            const i = LONG.indexOf(long);
+            if (i >= 0) LONG.splice(i, 1);
+            upgradesOpen();
+          }
           status.scenes[id] = 'code'; status.source = anyPack(status.scenes);
           status.faults.push({ scene: id, reason: what + ' threw while drawing: ' + msg, step: 'draw' });
-          return throwLine(what, msg);
+          return coded ? throwLine(what, msg) : leftLine(what, msg);
         } };
         try {
-          const sc = guard(compile(pack, id), part, ['paint', 'paintLayer', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']);
-          KW.scenes[id] = sc;
+          sc = guard(compile(pack, id), part, ['paint', 'paintLayer', 'draw', 'over', 'act'], ['key', 'wallAt', 'drawn']);
+          // a scene with no code copy is in no list of the base world's scenes: the engine plays it
+          // by its name, a scene that is bought once it is open (Upgrades, below)
+          if (coded) KW.scenes[id] = sc; else hide(KW.scenes, id, sc);
+          if (!coded) OWN.push(id);
           Object.defineProperty(KW.scenes, long, { value: sc, enumerable: false, configurable: true, writable: false });
           LONG.push(long);
           status.scenes[id] = 'pack'; drawn.push(id);
         } catch (e) {
           const reason = message(e);
           status.scenes[id] = 'code'; status.faults.push({ scene: id, reason });
-          line('warn', 'knightwatcher: the scene ' + id + ' is drawn from code: it could not be compiled: ' + cutTo(reason, 120));
+          line('warn', 'knightwatcher: the scene ' + id + (coded ? ' is drawn from code' : ' is left out') + ': it could not be compiled: ' + cutTo(reason, 120));
         }
       }
       if (drawn.length) { status.source = 'pack'; line('info', 'knightwatcher: ' + listed(drawn) + ' drawn from the pack ' + pack.id + ' ' + pack.version + (pack.signed ? ', signed' : ', unsigned')); }
@@ -2090,6 +2116,8 @@
     baseWords = words; baseOverlay = over;
     startOthers(line);
     useKinds(null); useWords(null); useOverlay(null); api.sky = null; useSky(null);
+    // the scenes that are bought, in the packs read now; what is up stays until useKeep() hears again
+    upgradesSaw();
     for (const [level, text] of lines) say(level, text);
     return status;
   }
@@ -2236,7 +2264,8 @@
      use placed, while one is laid (useSeason). A scene is named as KW.scenes holds it: a scene of
      kw.medieval by its own id, any other pack's by its long name. */
   const placedIn = new Map(), shownIn = new Map(), fallen = new Set(), NONE = Object.freeze([]);
-  let layoutKey = '', bare = false;
+  // onlyUp: inside withoutDecor(fn, up), the long names up, which alone are drawn there (Upgrades, below)
+  let layoutKey = '', bare = false, onlyUp = null;
   /* What is drawn in the scene name for the state s: its placements, each { place, long, dec, x, y },
      the box's top middle at (x, y). Nothing inside withoutDecor(). On the wall a trophy whose moment
      has not come is left out (hang, below); a picture of a scene (s.picture, the settings screen's)
@@ -2632,6 +2661,8 @@
     hangShow();
     const key = Array.from(next.keys()).sort().map(s => s + '|' + next.get(s).map(p => p.place + '=' + p.long).join(',')).join(';'), changed = key !== layoutKey;
     layoutKey = key;
+    // the upgrades that are up, and those that wait for their moment (Upgrades, below)
+    const raised = upgradesHeard(r, given);
     // the stores: what is bought, newest first, then what the world gives, in its order
     const stores = bought.slice().reverse().filter(d => !free.includes(d) && decorationOf(d) && !decorationOf(d).lent).concat(free).filter(d => !used.has(d));
     const upAs = new Set(Array.from(used).map(milestoneOf)), onWall = {};
@@ -2640,7 +2671,7 @@
     api.keep = { world: w.world, free, placed, knight, stores, ignored, trophies };
     // with no season laid the keep is as it was before the seasons
     if (isObj(lay)) api.keep.lent = Object.assign({ season: season.id, from: season.from, to: season.to }, season.name ? { name: season.name } : {}, { placed: lent });
-    return changed;
+    return changed || raised;
   }
   /* The long name of every decoration for sale (format 1.7) in the packs the page has loaded, the
      base world's first, each pack's in its own order. */
@@ -2652,12 +2683,136 @@
     }
     return out;
   }
-  /* fn(), with nothing placed in any scene, and what it returns: for a picture of a scene as its
-     own pack draws it. */
-  function withoutDecor(fn) {
-    const was = bare;
-    bare = true;
-    try { return fn(); } finally { bare = was; }
+  /* ---- Upgrades ----------------------------------------------------------------------------------
+     A pack of format 1.11 sells upgrades (docs/packs.md, Upgrades in format 1.11): more drawing in a
+     scene that exists, in the layers that wait on one (own:<upgrade>, in holds() above), or, for an
+     upgrade that opens its scene, the scene itself. useKeep() hears what is owned and put away each
+     time the settings or the realm change, and works out what is up: each upgrade of a loaded pack
+     that the realm owns (realm.owned, with the realm on or off, or every one while it is on and
+     open), and that the world's entry of the keep has not put away (away, by long name). The
+     scenes' keys hold the layers' predicates, so a different mix paints the backdrop again and an
+     equal one does not, and nothing need tell the engine.
+
+     The wall does not draw an upgrade bought while the page is open at once: it waits for its moment,
+     which main.js plays once all is calm (docs/page.md, Something new going up), and asks for here with
+     upgradeDue() and upgradeShown(). Until then it is left out on the wall and drawn in a picture of
+     its scene (s.picture, the settings screen's). New is what the realm owns that it did not when
+     useKeep() last heard it, in the order bought, and that is up. Nothing is new the first time the
+     realm is heard, after a restore or a reset (a realm.admin with another id than the last one;
+     a file with none says nothing), or with time frozen; and one put
+     away while it waits is no longer waited for. ups holds it all: all and wall the long names up in
+     a picture and on the wall, known what the realm owned when last heard (null before), admin the
+     last realm.admin's id, queue those waiting, oldest first, sold the scenes upgrades open that
+     have no code copy, open
+     and openWall those of them open in a picture and on the wall, and key what useKeep compares.
+
+     A scene that is bought is in no list until it is open: start() puts it in KW.scenes under its
+     name and its long name, neither enumerable, as every scene with no code copy, and closed() says it is not to be played, which
+     main.js heeds for the rotation, is= and the scenes chosen for the conditions. Once open on the
+     wall main.js adds it to the end of the rotation; opened() gives the list. A scene with no code
+     copy that cannot be drawn is left out, so a bought scene is never open without the pack. Only a
+     scene with no code copy is bought on the page: an upgrade that opens one with a code copy opens
+     nothing, and that scene is never closed. */
+  const ups = { all: new Set(), wall: new Set(), known: null, admin: undefined, queue: [], sold: [], open: [], openWall: [], key: '' };
+  /* Every upgrade the packs the page has loaded sell, the base world's first and each pack's in its
+     own order: { long, name, scene, price, view, after, opens }, scene as KW.scenes names it (the
+     local id for kw.medieval's, <pack>/<id> for another pack's) and after the long name of the one
+     that must be owned first, or null. */
+  function upgradeList() {
+    const out = [];
+    for (const p of [medieval].concat(Array.from(others.values()))) {
+      if (!p || !isObj(p.upgrades)) continue;
+      for (const id of Object.keys(p.upgrades)) {
+        const u = p.upgrades[id];
+        out.push({ long: u.long, name: u.name, scene: p.id === MEDIEVAL ? u.scene : p.id + '/' + u.scene, price: u.price, view: u.view.slice(), after: u.after ? p.id + '/' + u.after : null, opens: u.opens === true });
+      }
+    }
+    return out;
+  }
+  /* The upgrade a long name names, as upgradeList() gives it, or null. */
+  function upgradeOf(long) { return upgradeList().find(u => u.long === long) || null; }
+  /* The scenes that are bought, and those of them open, from what is up. */
+  function upgradesOpen() {
+    // only a scene with no code copy is bought on the page: one that has a code copy is never closed
+    const list = upgradeList().filter(u => u.opens && !has(CODE, u.scene));
+    ups.sold = list.map(u => u.scene);
+    const open = set => list.filter(u => set.has(u.long) && has(KW.scenes, u.scene)).map(u => u.scene);
+    ups.open = open(ups.all); ups.openWall = open(ups.wall);
+    api.upgrades = freeze({ up: Array.from(ups.all), wall: Array.from(ups.wall), held: ups.queue.slice(), open: ups.open.slice(), openWall: ups.openWall.slice() });
+  }
+  /* Hears the realm r and the world's entry of the keep given, from useKeep(): what is up, what is
+     new, and what waits. Returns whether what is drawn changed. */
+  function upgradesHeard(r, given) {
+    const owned = r && Array.isArray(r.owned) ? r.owned.filter((d, i, a) => typeof d === 'string' && a.indexOf(d) === i) : [];
+    const open = !!r && r.on !== false && r.open === true, away = new Set(given && Array.isArray(given.away) ? given.away : []);
+    const up = upgradeList().filter(u => (open || owned.includes(u.long)) && !away.has(u.long)).map(u => u.long);
+    const frozen = !!(KW.hooks && KW.hooks.frozen);
+    if (r && Array.isArray(r.owned)) {
+      const admin = isObj(r.admin) && typeof r.admin.id === 'string' ? r.admin.id : null;
+      // a file with no admin says nothing of one: only an id after another id is a restore or a reset
+      const restored = r.on !== false && admin !== null && typeof ups.admin === 'string' && admin !== ups.admin;
+      if (r.on !== false && admin !== null) ups.admin = admin;
+      const fresh = ups.known === null || restored || frozen ? [] : owned.filter(d => !ups.known.has(d) && !ups.queue.includes(d));
+      ups.known = new Set(owned);
+      ups.queue = ups.queue.concat(fresh);
+    }
+    ups.queue = frozen ? [] : ups.queue.filter(d => up.includes(d));
+    ups.all = new Set(up); ups.wall = new Set(up.filter(d => !ups.queue.includes(d)));
+    return upgradesSaw();
+  }
+  /* What is up and what waits, after a change: whether what is drawn changed. */
+  function upgradesSaw() {
+    upgradesOpen();
+    const key = Array.from(ups.all).join(',') + '|' + Array.from(ups.wall).join(','), changed = key !== ups.key;
+    ups.key = key;
+    return changed;
+  }
+  /* The page's own words for an upgrade's moment (docs/page.md, The line): NEW IN THE HOUSE ·
+     FOUR-POSTER BED, or, for one that opens its scene, THE TAVERN IS OPEN, each within the 44
+     characters of a caption. Each scene is IN THE or ON THE, by its local id: the battlement's is ON
+     THE, and every other scene's IN THE. */
+  const PAGE_NEW = { upgrade: ['NEW {at} {scene} · {name}'], opens: ['THE {scene} IS OPEN'] };
+  const SCENE_AT = { battlement: 'ON THE' };
+  function upgradeLine(long) {
+    const u = upgradeOf(long);
+    if (!u) return '';
+    const slash = u.scene.indexOf('/'), local = slash < 0 ? u.scene : u.scene.slice(slash + 1);
+    const p = slash < 0 ? medieval : others.get(u.scene.slice(0, slash)), sc = p && isObj(p.data.scenes) && isObj(p.data.scenes[local]) ? p.data.scenes[local] : null;
+    const scene = String(sc && typeof sc.name === 'string' ? sc.name : local).toUpperCase();
+    return join([{ k: u.opens ? 'opens' : 'upgrade', at: has(SCENE_AT, local) ? SCENE_AT[local] : 'IN THE', scene, name: String(u.name).toUpperCase() }], PAGE_NEW, CAPTION_MAX) || '';
+  }
+  /* The first upgrade waiting for its moment, as upgradeList() gives it with its line, or null. */
+  function upgradeDue() {
+    const u = ups.queue.length ? upgradeOf(ups.queue[0]) : null;
+    return u ? Object.assign(u, { line: upgradeLine(u.long) }) : null;
+  }
+  /* The moment of the upgrade long has come: the wall draws it from now. Returns whether it was
+     waiting. */
+  function upgradeShown(long) {
+    const i = ups.queue.indexOf(long);
+    if (i < 0) return false;
+    ups.queue.splice(i, 1);
+    if (ups.all.has(long)) ups.wall.add(long);
+    upgradesSaw();
+    return true;
+  }
+  /* The scenes that are bought and open, as KW.scenes names them, in the order of their upgrades: on
+     the wall (onWall true), leaving out one whose moment is still to come, or as a picture shows
+     them. */
+  function opened(onWall) { return (onWall ? ups.openWall : ups.open).slice(); }
+  /* Whether the scene name is one that is bought and is not open on the wall, so that the engine
+     must not play it. */
+  function closed(name) { return ups.sold.includes(name) && !ups.openWall.includes(name); }
+
+  /* fn(), with nothing placed in any scene and no upgrade drawn, and what it returns: for a picture
+     of a scene as its own pack draws it. Given up, an array of upgrades' long names, the upgrades it
+     names are drawn, and only they, whatever the realm owns, the keep puts away or waits for its
+     moment: for the Shop's picture of an upgrade. The backdrop's key holds what the still layers read
+     of them, so a picture painted for one set is not taken for another's. */
+  function withoutDecor(fn, up) {
+    const was = bare, wasOnly = onlyUp;
+    bare = true; onlyUp = Array.isArray(up) ? new Set(up.filter(d => typeof d === 'string')) : null;
+    try { return fn(); } finally { bare = was; onlyUp = wasOnly; }
   }
 
   /* ---- The tally and the lectern --------------------------------------------------------------
@@ -2823,6 +2978,6 @@
   }
 
   const api = KW.world = { MEDIEVAL, PROPS, WORDS, OVERLAY, QUIET_MAX, CAPTION_MAX, compile, compileKind, compileMember, compileWords, compileOverlay, join, quietLine, caption,
-    PAGE_QUIET, PAGE_CALM, NOW_WORDS, weatherLine, dayLine, serverLine, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, useSeason, seasonsOf, decorPlaces, decorationOf, withoutDecor, useRealm, tallyOf, lecternOf, priced, trophyOf, trophiesHung, drawLectern, stageFell, HANG,
-    status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, realm: null, covered: false, changes: 0 };
+    PAGE_QUIET, PAGE_CALM, NOW_WORDS, weatherLine, dayLine, serverLine, rainWords, start, catalogue, swatchOf, useKinds, useWords, useOverlay, useSky, skyFell, drawingOf, tvOf, useKeep, useSeason, seasonsOf, decorPlaces, decorationOf, withoutDecor, upgradeList, upgradeOf, upgradeLine, upgradeDue, upgradeShown, opened, closed, useRealm, tallyOf, lecternOf, priced, trophyOf, trophiesHung, drawLectern, stageFell, HANG,
+    status: null, others: null, props: null, tv: null, cast: null, words: null, overlay: null, devices: null, sky: null, keep: null, upgrades: null, realm: null, covered: false, changes: 0 };
 })(window.KW);
