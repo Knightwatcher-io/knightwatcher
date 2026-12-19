@@ -36,7 +36,7 @@ const SET = require('../../web/js/settings.js');
 
 const WEB = path.join(__dirname, '../../web');
 const SIGN = require('../../tools/sign-pack.js');
-const { off, before19 } = require('./fixtures/before-1.9.js');
+const { off, off11, before19 } = require('./fixtures/before-1.9.js');
 /* The pack as it ships with any signature taken off: these tests check its scenes, and a 'dev' page
    reads it unsigned, so they hold whether or not it has had its signing run. */
 const MEDIEVAL = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'));
@@ -578,7 +578,8 @@ test('a placed decoration is drawn where its place puts it: its still part after
   // the lantern and the candle move in the cellar, each on its clock, in seconds
   const s = frameAt(m.KW, 'cellar', 'idle', 0);
   assert.notEqual(m.calls(() => m.KW.scenes.cellar.draw(0, s)), m.calls(() => m.KW.scenes.cellar.draw(350, s)));
-  assert.deepEqual([m.KW.scenes.cellar.cost, m.KW.scenes.battlement.cost], [120 + 67 + 33, 171]);
+  // the battlement's own frame costs 171 and the great banner's cloth 879, counted whether owned or not
+  assert.deepEqual([m.KW.scenes.cellar.cost, m.KW.scenes.battlement.cost], [120 + 67 + 33, 171 + 879]);
   // a hang place puts the box's top middle on its nail, any other its bottom middle on the place's foot
   assert.deepEqual(plain(lib.decorOrigin(R.decorations.lantern, DECOR.cellar.decor1)), [700, 168]);
   assert.deepEqual(plain(lib.decorOrigin(R.decorations.candle, DECOR.cellar.decor2)), [402, 260 - 40]);
@@ -665,7 +666,7 @@ test('a decoration that throws while drawing is not drawn again in any scene unt
   // from then on it is drawn nowhere, and costs nothing; the candle beside it is drawn
   m.KW.scenes.battlement.paint(s); m.KW.scenes.cellar.paint(c); m.KW.scenes.cellar.draw(650, c);
   assert.equal(tries, 1);
-  assert.deepEqual([m.KW.scenes.battlement.cost, m.KW.scenes.cellar.cost], [171, 120 + 33]);
+  assert.deepEqual([m.KW.scenes.battlement.cost, m.KW.scenes.cellar.cost], [171 + 879, 120 + 33]);
   assert.notEqual(m.calls(() => m.KW.scenes.cellar.draw(0, c)), m.calls(() => m.KW.scenes.cellar.draw(350, c)));
   assert.deepEqual(m.warned, [line]);
   assert.equal(m.W.status.faults.length, 1);
@@ -682,7 +683,9 @@ test('a decoration that throws while drawing is not drawn again in any scene unt
 const FIGURES = met => Object.assign({ total: '12,480', rate: '+24/h' }, met === undefined ? {} : { met });
 
 test('with no trophy earned and no bestiary in the state every scene keys, paints, draws and costs as the same pack without creatures, trophies and lectern does', () => {
-  const now = loadDecor(), was = loadDecor([before19(MEDIEVAL)]);
+  // the shipped pack with its upgrades of 1.11 taken off, which before19 takes off too: what nothing
+  // owned draws is world-upgrades.test.js's and scenes.test.js's
+  const now = loadDecor([JSON.stringify((env => (off11(env.pack), env))(JSON.parse(MEDIEVAL)))]), was = loadDecor([before19(MEDIEVAL)]);
   for (const r of [null, FIGURES()]) {
     for (const m of [now, was]) { m.W.useRealm(r); m.W.useKeep('medieval', null, false); }
     for (const n of GIVEN) for (const [id, t] of RUNS_DECOR.concat([['disk_full', 900], ['wan_down', 900]])) assert.deepEqual(sceneOut(now, n, id, t), sceneOut(was, n, id, t), label(n, id, t) + (r ? ', realm on' : ''));

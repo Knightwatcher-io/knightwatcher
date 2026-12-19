@@ -122,10 +122,11 @@ test('in every look, the house and the smithy from kw.medieval paint and draw th
 
 test('the backdrop key of the smithy from kw.medieval names the equipped weapon and shield and the spot, and parts the looks as the code smithy\'s does', () => {
   const pack = load(true), code = load(false);
-  assert.equal(pack.KW.scenes.smithy.key({ kx: 440.4 }), '|440||kw.base/main.greatsword', 'no shield is equipped');
-  assert.equal(code.KW.scenes.smithy.key({ kx: 440 }), '|440|code|code');
+  // the copper hood's predicate first, not owned (format 1.11)
+  assert.equal(pack.KW.scenes.smithy.key({ kx: 440.4 }), '0|440||kw.base/main.greatsword', 'no shield is equipped');
+  assert.equal(code.KW.scenes.smithy.key({ kx: 440 }), '0|440|code|code');
   const one = load(true, ONE_LOOK);
-  assert.equal(one.KW.scenes.smithy.key({ kx: 440 }), '|440|kw.base/off.heater|kw.base/main.arming');
+  assert.equal(one.KW.scenes.smithy.key({ kx: 440 }), '0|440|kw.base/off.heater|kw.base/main.arming');
   // over the looks and two spots, two keys from the pack are equal exactly when the code's are
   const keys = [];
   for (const [, look] of LOOKS) {
@@ -153,10 +154,11 @@ test('the smithy from kw.medieval gives the code smithy\'s rests, and a weapon t
 });
 
 test('the backdrop key of the house from kw.medieval names the equipped weapon and shield and the television, and parts the looks as the code house\'s does', () => {
-  assert.equal(load(true).KW.scenes.house.key({ tv: true }), '10|kw.base/main.greatsword|');
-  assert.equal(load(false).KW.scenes.house.key({ tv: false }), '01|code|code');
+  // the four-poster's predicate first, not owned (format 1.11), then the television's two
+  assert.equal(load(true).KW.scenes.house.key({ tv: true }), '010|kw.base/main.greatsword|');
+  assert.equal(load(false).KW.scenes.house.key({ tv: false }), '001|code|code');
   const one = load(true, ONE_LOOK);
-  assert.equal(one.KW.scenes.house.key({ tv: false }), '01|kw.base/main.arming|kw.base/off.heater');
+  assert.equal(one.KW.scenes.house.key({ tv: false }), '001|kw.base/main.arming|kw.base/off.heater');
   const keys = [];
   for (const [, look] of LOOKS) {
     const b = load(true, look);

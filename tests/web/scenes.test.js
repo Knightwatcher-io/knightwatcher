@@ -484,6 +484,15 @@ if (MODE === 'write') {
     });
   }
 
+  test('the scenes kw.medieval sells upgrades for are held above to the stored records with nothing owned: each has layers that wait on one, and none is up', () => {
+    const p = JSON.parse(SRC.medieval).pack, waits = n => ['still', 'moving', 'over'].some(k => (p.scenes[n][k] || []).some(l => (l.when || []).some(w => w.includes('own:'))));
+    // the five scenes that change with format 1.11's upgrades, each drawn from the pack above
+    assert.deepEqual(fromPack(SRC).filter(waits), ['battlement', 'camp', 'yard', 'smithy', 'house']);
+    assert.deepEqual([...new Set(Object.values(p.upgrades || {}).map(u => u.scene))].sort(), ['battlement', 'camp', 'house', 'smithy', 'yard']);
+    // no realm is heard while the records are drawn, so nothing is owned and no upgrade is up
+    assert.deepEqual(plain(load(SRC, undefined, 'pack').KW.world.upgrades), { up: [], wall: [], held: [], open: [], openWall: [] });
+  });
+
   test('the check of the keys finds two states the keys tell apart differently', () => {
     assert.equal(partedAlike(['a', 'a', 'b'], ['x', 'x', 'y']), null);
     assert.equal(partedAlike(['', '', ''], ['', '', '']), null);

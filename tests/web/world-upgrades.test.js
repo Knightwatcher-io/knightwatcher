@@ -8,9 +8,9 @@
 // node --test tests/web/world-upgrades.test.js
 //
 // The page's scripts run under Node in a sandbox with a pack of format 1.11 (fixtures/upgrade-pack.js),
-// the shipped pack with five upgrades and a tavern added in memory, and beside it the shipped pack as
-// it is, of format 1.10, which tests/web/scenes.test.js holds to the stored records. What is owned is
-// invented.
+// the shipped pack with its own upgrades taken off and five upgrades and a tavern added in memory, and
+// beside it the shipped pack with its own taken off, of format 1.10, which draws the stored records of
+// tests/web/scenes.test.js as the shipped pack does with nothing owned. What is owned is invented.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -119,8 +119,9 @@ test('the backdrop\'s key is different for each mix the still layers read and th
   let last = null;
   for (const owned of subsets(FOUR)) for (const away of subsets(owned)) {
     const changed = m.W.useKeep('medieval', { placed: {}, away }, false, realm(owned)), up = FOUR.filter(d => owned.includes(d) && !away.includes(d));
-    // the yard's backdrop shows the palisade, the wall or neither
-    const shows = String([up.includes(PALISADE) && !up.includes(WALL), up.includes(WALL), up.includes(PALISADE)]), key = m.KW.scenes.yard.key(stateIn(m.KW, 'yard'));
+    // the yard's backdrop shows the palisade, the wall or neither: with the wall up the palisade
+    // owned or not draws alike, so the two share a key
+    const shows = String([up.includes(PALISADE) && !up.includes(WALL), up.includes(WALL)]), key = m.KW.scenes.yard.key(stateIn(m.KW, 'yard'));
     if (keys.has(shows)) assert.equal(keys.get(shows), key, shows); else keys.set(shows, key);
     for (const n of SCENES.filter(s => s !== 'yard')) others.add(n + ' ' + m.KW.scenes[n].key(stateIn(m.KW, n)));
     // a different set of upgrades up changes what is drawn; the same set heard again does not
@@ -128,9 +129,9 @@ test('the backdrop\'s key is different for each mix the still layers read and th
     assert.equal(m.W.useKeep('medieval', { placed: {}, away }, false, realm(owned)), false);
     last = String(up);
   }
-  // four mixes the yard's still layers tell apart, each its own key
-  assert.equal(keys.size, 4);
-  assert.equal(new Set(keys.values()).size, 4);
+  // three backdrops the yard's still layers draw, each its own key
+  assert.equal(keys.size, 3);
+  assert.equal(new Set(keys.values()).size, 3);
   // the other scenes' backdrops read no upgrade: one key each, whatever is owned
   assert.equal(others.size, SCENES.length - 1);
 });
@@ -164,7 +165,7 @@ test('withoutDecor() draws the plain scene: no upgrade and no decoration, whatev
 
 test('a scene that is bought is compiled from the pack alone, and is in no list until its upgrade is owned and not put away', () => {
   const m = load(), K = m.KW, W = m.W;
-  assert.equal(m.lines.pop(), 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house, court and tavern are drawn from the pack kw.medieval 0.17.0, unsigned');
+  assert.equal(m.lines.pop(), 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house, court and tavern are drawn from the pack kw.medieval 0.18.0, unsigned');
   assert.equal(W.status.scenes.tavern, 'pack');
   // by its name and its long name, neither of them listed
   assert.ok(K.scenes.tavern && K.scenes.tavern === K.scenes['kw.medieval/tavern']);
@@ -478,10 +479,11 @@ test('withoutDecor(fn, up) draws exactly the upgrades up names and no decoration
     assert.deepEqual(W.withoutDecor(() => drawn(m, n, { picture: true }), []), plainPic, n);
     assert.deepEqual(W.withoutDecor(() => drawn(m, n, { picture: true })), plainPic, n);
   }
-  // a key for each set the yard's still layers read, the same for sets they read alike
+  // a key for each backdrop the yard's still layers draw, the same for sets they draw alike: the
+  // wall with or without the palisade, and the flag, which no still layer of the yard reads
   const keys = [[], [PALISADE], [WALL], [PALISADE, WALL], [FLAG], undefined].map(up => key('yard', up));
-  assert.equal(new Set(keys.slice(0, 4)).size, 4);
-  assert.deepEqual([keys[4], keys[5]], [keys[0], keys[0]]);
+  assert.equal(new Set(keys.slice(0, 3)).size, 3);
+  assert.deepEqual([keys[3], keys[4], keys[5]], [keys[2], keys[0], keys[0]]);
   // and once out of it, the wall draws what it drew
   assert.ok(all(drawn(m, 'yard')).includes(MARK[PALISADE]) && !all(drawn(m, 'yard')).includes(MARK[WALL]));
   assert.ok(!all(drawn(m, 'battlement')).includes(MARK[FLAG]));

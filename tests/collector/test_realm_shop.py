@@ -25,6 +25,17 @@ from kw_helpers import make_config
 HERE = os.path.dirname(os.path.abspath(__file__))
 CAT, _ = catalogue.read(os.path.join(HERE, "fixtures", "realm"))
 PRICES = CAT.prices
+# What the shipped packs sell: the realm fixture's decorations, and from format 1.11 the medieval
+# world's six home upgrades.
+SHIPPED_PRICES = {
+    **PRICES,
+    "kw.medieval/home.banner": 200,
+    "kw.medieval/home.pavilion": 400,
+    "kw.medieval/home.palisade": 800,
+    "kw.medieval/home.hood": 1500,
+    "kw.medieval/home.fourposter": 3000,
+    "kw.medieval/home.stonewall": 4000,
+}
 T0 = dt.datetime(2026, 12, 23, 18, 0, 0, tzinfo=dt.UTC)
 TANKARD, HORSESHOE, PENNANT = "kw.medieval/tankard", "kw.medieval/horseshoe", "kw.medieval/pennant"
 BIRDCAGE, CROWN = "kw.medieval/birdcage", "kw.medieval/crown"
@@ -784,7 +795,7 @@ class DownloadedPacksTest(unittest.TestCase):
         self.put("extra.pack.json", extra_pack())
         cat, said = self.read()
         self.assertNotIn("kw.extra/lantern", cat.prices)
-        self.assertEqual(cat.prices, PRICES)
+        self.assertEqual(cat.prices, SHIPPED_PRICES)
         self.assertEqual(said, [])
 
     def test_only_the_names_the_page_would_fetch_are_read(self):
@@ -817,21 +828,21 @@ class DownloadedPacksTest(unittest.TestCase):
         self.put("extra.pack.json", extra_pack())
         self.index(*[f"p{i}.pack.json" for i in range(33)])
         cat, said = self.read()
-        self.assertEqual(cat.prices, PRICES)
+        self.assertEqual(cat.prices, SHIPPED_PRICES)
         self.assertIn("at most 32 are read", said[0])
         self.put("index.json", json.dumps({"packs": ["extra.pack.json"], "pad": "x" * 16 * 1024}))
-        self.assertEqual(self.read()[0].prices, PRICES)
+        self.assertEqual(self.read()[0].prices, SHIPPED_PRICES)
         # a pack may be 1 MiB
         self.index("big.pack.json")
         self.put("big.pack.json", extra_pack(pad="x" * 1000 * 1024))
-        self.assertEqual(self.read()[0].prices, {**PRICES, "kw.extra/lantern": 75})
+        self.assertEqual(self.read()[0].prices, {**SHIPPED_PRICES, "kw.extra/lantern": 75})
         self.put("big.pack.json", extra_pack(pad="x" * 1024 * 1024))
         os.symlink(
             os.path.join(self.packs, "extra.pack.json"), os.path.join(self.packs, "link.pack.json")
         )
         self.index("big.pack.json", "link.pack.json")
         cat, said = self.read()
-        self.assertEqual(cat.prices, PRICES)
+        self.assertEqual(cat.prices, SHIPPED_PRICES)
         self.assertEqual(len(said), 2, said)
 
     def test_a_higher_version_takes_the_shipped_packs_place_and_an_equal_one_does_not(self):
@@ -861,7 +872,7 @@ class DownloadedPacksTest(unittest.TestCase):
         self.put("free.pack.json", free)
         self.index("old.pack.json", "free.pack.json")
         cat, said = self.read()
-        self.assertEqual(cat.prices, PRICES)
+        self.assertEqual(cat.prices, SHIPPED_PRICES)
         self.assertIn("kw.extra/lantern", cat.decorations)
         self.assertTrue(any("priced and free" in line for line in said), said)
 

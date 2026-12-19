@@ -815,7 +815,9 @@ medieval world's layers say: the battlement's torch, the yard's sconce and the h
 `!day`, the far keep's lit windows `!day` and their dark copies `day`, and the camp's fireflies
 `!day`, `!dawn` and `fair`. The backdrop's key is worked out
 from what the still layers read: one character for each predicate their `when` names, in the order
-first named, `1` where it holds. A scene writes no key of its own, so the key cannot miss something
+first named, `1` where it holds, but one character for the whole `when` of a layer that waits on an
+upgrade, `1` where every predicate of it holds, so that a layer that is not drawn parts no backdrops
+that are painted alike. A scene writes no key of its own, so the key cannot miss something
 the backdrop reads. Where the still layers paint gear at rest, the key goes on with the spot's x,
 rounded, when any of their rests counts from the spot, and then, once for each slot in the order
 first painted, `'|'` and the equipped item's name, `KW.knight.rest.key(slot)`, so a change of gear

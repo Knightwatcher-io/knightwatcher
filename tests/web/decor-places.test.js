@@ -22,6 +22,10 @@ const TEXT = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack
 const W = 960, H = 600;
 const clone = o => JSON.parse(JSON.stringify(o));
 
+/* The yard's palisade and stone wall (format 1.11), which rise behind its merlons: the stakes, their lower
+   rail and the stone lie behind an item there, and show in the merlons' gaps behind its top corners, as
+   the sky did. */
+const YARD_UPGRADES = ['1.0 tile', '1.3 rect', '1.4 rect', '2.0 bricks'];
 /* The house's wall and its posts, and the dark under the roof, behind its beam. */
 const HOUSE_WALL = ['0.0 rect', '0.1 rafters', '0.2 rect', '0.3 planks', '0.4 tile'];
 /* What each place may have behind it, each shape of the scene's still layers as '<layer>.<shape>
@@ -35,8 +39,8 @@ const PLACES = {
   'battlement.decor1': { on: ['3.2 rect'], behind: ['0.1 ridge', '0.2 ridge'] },
   'camp.decor1': { on: ['0.4 tree'], behind: ['0.1 pines', '0.2 pines'], least: 85 },
   'camp.decor2': { on: ['0.5 tree'], behind: ['0.1 pines'], least: 85 },
-  'yard.decor1': { on: ['0.1 tile', '0.2 bricks'], behind: ['0.3 rect', '0.4 rect'], least: 85 },
-  'yard.decor2': { on: ['0.1 tile', '0.2 bricks'], behind: ['0.3 rect', '0.4 rect'], least: 85 },
+  'yard.decor1': { on: ['5.0 tile', '5.1 bricks'], behind: ['5.2 rect', '5.3 rect', ...YARD_UPGRADES], least: 85 },
+  'yard.decor2': { on: ['5.0 tile', '5.1 bricks'], behind: ['5.2 rect', '5.3 rect', ...YARD_UPGRADES], least: 85 },
   'cellar.decor1': { on: ['0.0 bricks'], behind: [], least: 100 },
   'cellar.decor2': { on: ['0.3 rect'], behind: ['0.0 bricks'] },
   'smithy.decor1': { on: ['0.0 bricks'], behind: [], least: 100 },
@@ -56,9 +60,9 @@ const PLACES = {
   // house's wall behind its floor, its mantel and its window
   'battlement.season1': { on: ['3.3 tile', '3.0 bricks', '3.1 rect', '3.2 rect'], behind: ['0.1 ridge', '0.2 ridge'], least: 100 }, // the second merlon and the parapet under it
   'battlement.season2': { on: ['3.2 rect'], behind: ['0.1 ridge', '0.2 ridge'] }, // the coping of the embrasure at the right
-  'camp.season1': { on: ['0.13 poly', '0.14 poly', '0.15 strip', '0.16 strip', '0.17 poly', '0.18 poly', '0.19 rect', '0.20 rect'], behind: ['0.1 pines', '0.2 pines'], least: 70 }, // the tent's peak, over its door
+  'camp.season1': { on: ['0.13 poly', '0.14 poly', '0.15 strip', '0.16 strip', '0.17 poly', '0.18 poly', '0.19 rect', '0.20 rect', '1.0 poly', '1.5 strip', '1.6 strip', '1.9 poly', '1.10 poly'], behind: ['0.1 pines', '0.2 pines'], least: 70 }, // the tent's peak, over its door
   'camp.season2': { on: ['0.26 strip', '0.27 strip'], behind: ['0.1 pines', '0.2 pines'], least: 1 }, // the tip of the bough over the fire, the sprig hanging from it
-  'yard.season1': { on: ['0.2 bricks'], behind: [], least: 100 }, // the curtain wall between the rack and the torch
+  'yard.season1': { on: ['5.1 bricks'], behind: [], least: 100 }, // the curtain wall between the rack and the torch
   'house.season1': { on: ['0.40 rect', '0.43 tile'], behind: ['0.41 rect', '0.20 bricks', '0.23 rrect', '0.24 rrect', '0.26 strip', '0.27 strip', '0.28 ell', '0.32 rect', '0.2 rect', '0.3 planks'], floor: true }, // the floor before the hearth
   'house.season2': { on: ['0.33 rrect', '0.34 rect'], behind: ['0.20 bricks', '0.21 rect', '0.2 rect', '0.3 planks', '0.4 tile'], least: 15 }, // the edge of the mantel
   'house.season3': { on: ['0.17 rect'], behind: ['0.8 rrect', '0.10 rect', '0.11 rect', '0.16 rrect', '0.7 rrect', '0.2 rect', '0.3 planks'] }, // the window sill
@@ -75,7 +79,7 @@ const BESIDE = { 'cellar.season1 season.bunting': ['0.19 strip'] };
 const TALLIES = {
   battlement: { on: ['3.3 tile'], behind: ['3.0 bricks', '3.1 rect', '3.2 rect', '0.1 ridge', '0.2 ridge'] },
   camp: { on: ['0.5 tree'], behind: ['0.1 pines'] },
-  yard: { on: ['0.1 tile', '0.2 bricks'], behind: ['0.3 rect', '0.4 rect'] },
+  yard: { on: ['5.0 tile', '5.1 bricks'], behind: ['5.2 rect', '5.3 rect', ...YARD_UPGRADES] },
   cellar: { on: ['0.0 bricks'], behind: ['0.6 shelf'] },
   smithy: { on: ['0.0 bricks'], behind: [] },
   house: { on: ['0.5 rrect', '0.6 rect'], behind: HOUSE_WALL },
@@ -366,4 +370,19 @@ test('no device, pole, television or gear at rest stands before a tally but an o
 test('every tally is clear of the words over the scene at the largest headline, and of the badges under them', () => {
   // the line under the headline ends at 166 and the badges under it, whose right end is at 379, at 213
   for (const s of Object.keys(SCENES)) { const [x, y] = KW.scenes[s].tally; assert.ok(y >= (x < 379 ? 213 : 166), `${s}: its nail at ${y}`); }
+});
+
+// ---- The upgrades (format 1.11) ------------------------------------------------------------------------
+
+test('the four-poster leaves the house\'s window open: no pixel of it over the panes, where the sky shows, the frame or the sill', () => {
+  const at = SCENES.house.still.findIndex(l => (l.when || []).includes('own:home.fourposter')), shapes = still('house');
+  assert.ok(at > 0, 'a still layer of the house waits on the four-poster');
+  const bed = new Uint8Array(W * H), grid = n => shapes.find(q => q[0] === n)[1];
+  for (const [n, g] of shapes) if (n.startsWith(at + '.')) for (let i = 0; i < g.length; i++) bed[i] |= g[i];
+  assert.ok(bed.reduce((n, v) => n + v, 0) > 20000, 'the four-poster paints');
+  const panes = boxGrid([0, 0, 0, 0]);
+  for (const [x, y, w, h] of SCENES.house.sky.window.panes) { const b = boxGrid([x, y, x + w, y + h]); for (let i = 0; i < b.length; i++) panes[i] |= b[i]; }
+  const over = g => { let n = 0; for (let i = 0; i < g.length; i++) n += g[i] & bed[i]; return n; };
+  // the frame's dark edge holds its wood and its mullion, and the sill's its board
+  assert.deepEqual({ panes: over(panes), frame: over(grid('0.7 rrect')), sill: over(grid('0.16 rrect')) }, { panes: 0, frame: 0, sill: 0 });
 });

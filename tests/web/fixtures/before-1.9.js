@@ -1,12 +1,31 @@
-/* The medieval world's pack as it would be without what formats 1.9 and 1.10 added, for the tests that
-   hold an older format to its rules by a pack made from the shipped one. off(p) takes the seasons' lent
-   decorations, their palette set, the lent places and the preset's seasons (1.10), and the creatures,
-   the stages, the trophies with their places and the lectern (1.9) off the pack p and returns it;
-   before19(text) is a pack file's text with them taken off, at format 1.8. The scenes, the decorations that hang in
-   them, the tally and the rest stay as the pack has them. */
+/* The medieval world's pack as it would be without what formats 1.9 to 1.11 added, for the tests that
+   hold an older format to its rules by a pack made from the shipped one. off11(p) takes the upgrades
+   off the pack p (1.11): the section, its entry in provides, every layer that waits on one, the stamps
+   only those layers use, and the yard's still layer split after its sky joined again, and returns it.
+   off(p) takes those off too, and the seasons' lent decorations, their palette set, the lent places and
+   the preset's seasons (1.10), and the creatures, the stages, the trophies with their places and the
+   lectern (1.9), and returns it; before19(text) is a pack file's text with them taken off, at format
+   1.8. The scenes, the decorations that hang in them, the tally and the rest stay as the pack has them. */
 'use strict';
+/* The stamps the shipped pack's upgrades use and nothing else does. */
+const UPGRADE_STAMPS = ['stake'];
+function off11(p) {
+  if (!p.upgrades) return p;
+  delete p.upgrades;
+  p.provides = p.provides.filter(k => k !== 'upgrades');
+  const waits = l => (l.when || []).some(w => w.replace(/^!/, '').startsWith('own:'));
+  for (const s of Object.values(p.scenes || {})) {
+    for (const k of ['still', 'moving', 'over']) if (s[k]) s[k] = s[k].filter(l => !waits(l));
+    // a layer that holds the sky mark alone, split from the one after it for the upgrades between
+    const [a, b] = s.still || [];
+    if (a && b && Object.keys(a).join() === 'shapes' && a.shapes.length === 1 && a.shapes[0].k === 'sky' && !b.when) s.still.splice(0, 2, Object.assign({}, b, { shapes: a.shapes.concat(b.shapes) }));
+  }
+  for (const n of UPGRADE_STAMPS) delete p.stamps[n];
+  return p;
+}
 function off(p) {
   const drop = (o, out) => { for (const k of Object.keys(o || {})) if (out(o[k])) delete o[k]; };
+  off11(p);
   // what format 1.10 added: the lent decorations, their palette set, the lent places and the seasons
   drop(p.decorations, d => d.lent);
   if (p.palettes) delete p.palettes.season;
@@ -27,4 +46,4 @@ function before19(text) {
   off(env.pack).format = [1, 8];
   return JSON.stringify(env);
 }
-module.exports = { off, before19 };
+module.exports = { off, off11, before19 };
