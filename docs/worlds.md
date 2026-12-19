@@ -52,7 +52,8 @@ Version 0.16.0, of format 1.10, adds Midwinter's set: seven lent decorations, el
 the season's layout ([Midwinter's set](#midwinters-set)); it was signed on 18 December. Version 0.17.0
 adds the sets of ten more occasions, 26 lent decorations and a layout for each
 ([The ten occasions' sets](#the-ten-occasions-sets)); it was signed on 18 December. Version 0.18.0, of
-format 1.11, adds six home upgrades for the quiet scenes ([The home upgrades](#the-home-upgrades)).
+format 1.11, adds six home upgrades for the quiet scenes ([The home upgrades](#the-home-upgrades)); it
+was signed on 19 December.
 Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
 alone.
 
@@ -1614,7 +1615,8 @@ decorations, the eleven lent places, six of them still, and the preset's `season
 layout; it was signed on 18 December. Version 0.17.0, of the same format, adds the ten occasions' sets:
 26 lent decorations, sixteen colours of `season` and ten layouts; it was signed on 18 December.
 Version 0.18.0, of format `[1, 11]`, adds the six home upgrades, their layers in the five quiet
-scenes, the stamp `stake`, and the yard's still layer split after its sky. A
+scenes, the stamp `stake`, and the yard's still layer split after its sky; it was signed on 19
+December. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own captions and server line, and keeps `display.css`'s
