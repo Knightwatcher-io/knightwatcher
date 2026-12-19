@@ -1468,10 +1468,10 @@
   const RAIN_KINDS = ['rain', 'snow', 'sleet'];
   /* The calm screen's words, the page's own and the same in every world (docs/display.md): the
      parts KW.state.calmParts gives the weather line and the day line, and NOTHING IS WATCHED for
-     the third line. The weather now is named by its kind, now_<name>, with its end when it has one
-     (LIGHT RAIN UNTIL 16:00); rain on the way later in the day is PAGE_QUIET's, RAIN 21:00. They go
-     through join() with a word set's quiet templates first, so that a later format can word them
-     in a world's terms with no change to the lines. */
+     the third line, and the readout's rain (rainWords). The weather now is named by its kind,
+     now_<name>, with its end when it has one (LIGHT RAIN UNTIL 16:00); rain on the way later in the
+     day is PAGE_QUIET's, RAIN 21:00. They go through join() with a word set's quiet templates
+     first, so that a later format can word them in a world's terms with no change to the lines. */
   const NOW_WORDS = { sunny: 'SUNNY', clear: 'CLEAR', partly_cloudy: 'PARTLY CLOUDY', cloudy: 'CLOUDY', fog: 'FOG', freezing_fog: 'FREEZING FOG',
     drizzle: 'DRIZZLE', freezing_drizzle: 'FREEZING DRIZZLE', light_rain: 'LIGHT RAIN', rain: 'RAIN', heavy_rain: 'HEAVY RAIN', freezing_rain: 'FREEZING RAIN',
     light_snow: 'LIGHT SNOW', snow: 'SNOW', heavy_snow: 'HEAVY SNOW', snow_showers: 'SNOW SHOWERS', showers: 'SHOWERS', heavy_showers: 'HEAVY SHOWERS',
@@ -1527,11 +1527,12 @@
     if (first) own.splice(0, 1, first.text || PAGE_CALM.nothing[0]);
     return quietLine(parts, own.join(SEP), n);
   }
-  /* Rain on the way in the quiet line's words, for the readout under the clock: the first part of
-     kind rain, snow or sleet filled from PAGE_QUIET, RAIN 18:00, or '' when there is none. */
-  function rainWords(parts) {
-    const p = Array.isArray(parts) ? parts.find(q => isObj(q) && RAIN_KINDS.includes(q.k)) : null;
-    return (p && fillIn(PAGE_QUIET[p.k][0], p)) || '';
+  /* The readout's rain, snow or sleet under a headline, in the weather line's words: part is the
+     rain KW.state.calmParts gives (the weather now with its end, rain likely, or the next spell),
+     worded through join() as the weather line words it, DRIZZLE UNTIL 00:00, RAIN LIKELY or
+     RAIN 21:00, or '' for none. */
+  function rainWords(part) {
+    return (isObj(part) && typeof part.k === 'string' && filled([part], pageSets(), QUIET_MAX)) || '';
   }
   /* An event's caption: built from its parts in the words in use for its type, or its text as it
      is. */

@@ -389,6 +389,17 @@
     return (i, limit) => (i === 0 ? KW.world.weatherLine(parts.weather, limit) : i === 1 ? KW.world.dayLine(parts.day, limit) : KW.world.serverLine(third, serverOn, limit));
   }
   const captionOf = e => (KW.world ? KW.world.caption(e.type, e.parts, e.text) : e.text);
+  /* The readout under the clock for t, as KW.ui.show takes it (KW.state.readout): its temperature,
+     and under a headline the rain, snow or sleet of the weather line at the page's clock (pageDay()),
+     the rain KW.state.calmParts gives from t's weather (a reading, or a function of the page's
+     clock that gives one, as the demo's) in the weather line's words (KW.world.rainWords). So the
+     readout names a spell's start until it has started and then its end, as the weather line does,
+     and never a start that has passed. */
+  function readOf(t) {
+    const now = pageDay(), wx = typeof t.weather === 'function' ? t.weather(now) : t.weather;
+    const rain = t.hl && KW.world && wx ? KW.world.rainWords(ST.calmParts({ weather: wx, parts: null }, now, twelve).rain) : '';
+    return ST.readout({ st: t.st, headline: !!t.hl, temp: t.temp, rain }, unit);
+  }
   /* The streams' words (KW.state.streamWords): the detail line while streaming is shown, each
      stream in turn by the clock, the frozen time of t= for screenshots and the wall clock
      otherwise, so that every display shows the same stream; and the badge while a higher
@@ -456,13 +467,13 @@
        file reports (KW.state.map's streams) and behind, whether streaming is up behind it.
        With no headline the screen is quiet and shows the calm lines instead of the detail: quiet
        is { parts, own, failed, weather, nothing } (quietOf) or a text. temp, the temperature now in
-       degrees Celsius, and rain, rain on the way in the quiet line's words, make the readout under the clock
-       (KW.state.readout), which has none at a warning or a critical level. */
+       degrees Celsius, and weather, the reading as the calm lines take it, make the readout under
+       the clock (readOf), which has none at a warning or a critical level. */
     show(t) {
       lastShow = t;
       surface.className = 'st-' + t.st + ' hs-' + S.hs + (t.hl ? '' : ' quiet');
       // the readout first: it widens the clock's corner, and with it narrows the calm lines' boxes
-      read.textContent = ST.readout({ st: t.st, headline: !!t.hl, temp: t.temp, rain: t.rain }, unit);
+      read.textContent = readOf(t);
       read.className = read.textContent ? 'on' : '';
       // a headline takes the calm lines away, the date with them: it shows only while all is calm
       hl.textContent = t.hl; if (!t.hl) { quietSrc = t.quiet; fitQuiet(); } else { sub.textContent = subOf(t); quietSrc = ''; lineEls.forEach(el => { el.textContent = ''; }); }
@@ -470,13 +481,17 @@
       streamsEl.style.display = t.behind ? 'inline-block' : 'none'; streamsEl.textContent = ST.streamWords(t.streams || null, 0).badge; streamsEl.className = t.more.n ? 'after' : '';
       requestAnimationFrame(fit);
     },
-    /* Moves the detail line on to the stream of the moment, and the calm lines on to the failed
-       source, the date, the sun and the weather of the moment, and puts the hint up or takes it
-       down; called every second. A line is written again only when its words change, so midnight,
-       a sunset and the end of a spell each show within a second. */
+    /* Moves the detail line on to the stream of the moment and the readout on to the rain of the
+       moment, or the calm lines on to the failed source, the date, the sun and the weather of the
+       moment, and puts the hint up or takes it down; called every second. A line is written again
+       only when its words change, so midnight, a sunset, the start of a spell and its end each
+       show within a second. */
     streamTick() {
-      if (lastShow && lastShow.hl) { const t = subOf(lastShow); if (sub.textContent !== t) sub.textContent = t; }
-      else if (calmNow() !== calmKey) fitQuiet();
+      if (lastShow && lastShow.hl) {
+        const t = subOf(lastShow), r = readOf(lastShow);
+        if (sub.textContent !== t) sub.textContent = t;
+        if (read.textContent !== r) { read.textContent = r; read.className = r ? 'on' : ''; requestAnimationFrame(fit); }
+      } else if (calmNow() !== calmKey) fitQuiet();
     },
     /* A tap on the display: the hint, on a display that has never opened the settings. */
     hint() {
@@ -561,9 +576,9 @@
      (KW.state.calmNight); a check that borrows it, or a badge over it, keeps the headline. */
   function showLive(v) {
     E.input = Object.assign({ w: v.w || ST.IDLE, is: 'auto', turnMs: LIVE_TURN_MS, devices: v.devices, tv: v.tv, acting: v.acting, helmet: S.h }, KW.ui.extras(LIVE_TURN_MS));
-    const temp = ST.tempNow(v, Date.now()), rain = KW.world ? KW.world.rainWords(v.quietParts) : '';
-    showOnce(v.w && !ST.calmNight(v.w, v.more) ? { st: v.w.st, hl: v.w.hl, sub: v.w.sub, quiet: '', more: v.more, id: v.w.file, streams: v.streams, behind: v.streamsBehind, temp, rain }
-      : { st: v.w ? v.w.st : 'ok', hl: '', sub: '', quiet: quietOf(v), more: { n: 0, crit: false }, temp, rain });
+    const temp = ST.tempNow(v, Date.now()), weather = v.weather;
+    showOnce(v.w && !ST.calmNight(v.w, v.more) ? { st: v.w.st, hl: v.w.hl, sub: v.w.sub, quiet: '', more: v.more, id: v.w.file, streams: v.streams, behind: v.streamsBehind, temp, weather }
+      : { st: v.w ? v.w.st : 'ok', hl: '', sub: '', quiet: quietOf(v), more: { n: 0, crit: false }, temp, weather });
   }
   /* The last answer for the state file, for the status page: { kind, problem, at }, judge's kind,
      the view's problem ('' for none) and when that file was written in ms, or null where it does
