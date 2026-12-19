@@ -1,0 +1,544 @@
+{
+ "kwpack": 1,
+ "pack": {
+  "id": "kw.medieval",
+  "name": "Medieval (a fixture with prices and upgrades)",
+  "version": "0.0.1",
+  "format": [
+   1,
+   11
+  ],
+  "decorations": {
+   "shield": {
+    "name": "Round shield",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     40,
+     44
+    ]
+   },
+   "banner": {
+    "name": "Tower banner",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     44,
+     76
+    ]
+   },
+   "horn": {
+    "name": "Hunting horn",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     56,
+     32
+    ]
+   },
+   "lantern": {
+    "name": "Lantern",
+    "fits": [
+     "hang",
+     "surface",
+     "floor"
+    ],
+    "box": [
+     28,
+     48
+    ]
+   },
+   "candle": {
+    "name": "Candlestick",
+    "fits": [
+     "surface",
+     "floor"
+    ],
+    "box": [
+     20,
+     40
+    ]
+   },
+   "cask": {
+    "name": "Small cask",
+    "fits": [
+     "floor",
+     "surface"
+    ],
+    "box": [
+     32,
+     40
+    ]
+   },
+   "herbs": {
+    "name": "Drying herbs",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     36,
+     48
+    ]
+   },
+   "hanging": {
+    "name": "Wall hanging",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     56,
+     76
+    ]
+   },
+   "tankard": {
+    "name": "Pewter tankard",
+    "fits": [
+     "surface",
+     "hang"
+    ],
+    "box": [
+     20,
+     24
+    ],
+    "price": 40
+   },
+   "horseshoe": {
+    "name": "Horseshoe",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     24,
+     24
+    ],
+    "price": 80
+   },
+   "pennant": {
+    "name": "Pennant",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     40,
+     72
+    ],
+    "price": 150
+   },
+   "birdcage": {
+    "name": "Songbird cage",
+    "fits": [
+     "hang",
+     "surface"
+    ],
+    "box": [
+     32,
+     48
+    ],
+    "price": 300
+   },
+   "hourglass": {
+    "name": "Hourglass",
+    "fits": [
+     "surface",
+     "floor"
+    ],
+    "box": [
+     24,
+     40
+    ],
+    "price": 600
+   },
+   "antlers": {
+    "name": "Stag antlers",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     60,
+     44
+    ],
+    "price": 1200
+   },
+   "swords": {
+    "name": "Crossed swords",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     56,
+     56
+    ],
+    "price": 2500
+   },
+   "candelabrum": {
+    "name": "Candelabrum",
+    "fits": [
+     "surface",
+     "floor"
+    ],
+    "box": [
+     36,
+     52
+    ],
+    "price": 5000
+   },
+   "dragon": {
+    "name": "Dragon's head",
+    "fits": [
+     "hang"
+    ],
+    "box": [
+     64,
+     60
+    ],
+    "price": 10000
+   },
+   "crown": {
+    "name": "Royal crown",
+    "fits": [
+     "surface",
+     "hang"
+    ],
+    "box": [
+     32,
+     28
+    ],
+    "price": 20000
+   }
+  },
+  "upgrades": {
+   "home.flag": {
+    "name": "Great banner",
+    "scene": "battlement",
+    "price": 200,
+    "view": [
+     150,
+     100,
+     300,
+     200
+    ]
+   },
+   "home.pavilion": {
+    "name": "Striped pavilion",
+    "scene": "camp",
+    "price": 400,
+    "view": [
+     420,
+     180,
+     360,
+     240
+    ]
+   },
+   "home.palisade": {
+    "name": "Palisade",
+    "scene": "yard",
+    "price": 800,
+    "view": [
+     300,
+     110,
+     420,
+     280
+    ]
+   },
+   "home.hood": {
+    "name": "Copper hood",
+    "scene": "smithy",
+    "price": 1500,
+    "view": [
+     180,
+     180,
+     240,
+     160
+    ]
+   },
+   "home.fourposter": {
+    "name": "Four-poster bed",
+    "scene": "house",
+    "price": 3000,
+    "view": [
+     0,
+     120,
+     450,
+     300
+    ]
+   },
+   "home.stonewall": {
+    "name": "Stone wall",
+    "scene": "yard",
+    "price": 4000,
+    "view": [
+     300,
+     60,
+     480,
+     320
+    ],
+    "after": "home.palisade"
+   },
+   "home.tavern": {
+    "name": "Tavern",
+    "scene": "tavern",
+    "price": 12000,
+    "view": [
+     0,
+     0,
+     900,
+     600
+    ],
+    "opens": true
+   }
+  },
+  "worlds": {
+   "world.medieval": {
+    "name": "Medieval",
+    "scenes": {
+     "quiet": [
+      "battlement",
+      "camp",
+      "house",
+      "yard",
+      "smithy"
+     ]
+    },
+    "keep": {
+     "free": [
+      "banner",
+      "shield",
+      "horn",
+      "lantern",
+      "herbs",
+      "candle",
+      "cask",
+      "hanging"
+     ],
+     "layout": {
+      "battlement": {
+       "decor1": "lantern"
+      },
+      "camp": {
+       "decor1": "horn"
+      },
+      "yard": {
+       "decor1": "banner"
+      },
+      "house": {
+       "decor1": "shield"
+      },
+      "smithy": {
+       "decor1": "herbs"
+      }
+     }
+    }
+   }
+  },
+  "scenes": {
+   "battlement": {
+    "name": "Battlement",
+    "quiet": true,
+    "decor": {
+     "decor1": {
+      "kind": "floor",
+      "x": 40,
+      "y": 464,
+      "w": 64,
+      "h": 48
+     }
+    }
+   },
+   "camp": {
+    "name": "Camp",
+    "quiet": true,
+    "decor": {
+     "decor1": {
+      "kind": "hang",
+      "x": 54,
+      "y": 330,
+      "w": 64,
+      "h": 80
+     },
+     "decor2": {
+      "kind": "hang",
+      "x": 884,
+      "y": 410,
+      "w": 64,
+      "h": 64
+     }
+    }
+   },
+   "yard": {
+    "name": "Yard",
+    "quiet": true,
+    "decor": {
+     "decor1": {
+      "kind": "hang",
+      "x": 118,
+      "y": 200,
+      "w": 64,
+      "h": 80
+     },
+     "decor2": {
+      "kind": "hang",
+      "x": 854,
+      "y": 272,
+      "w": 56,
+      "h": 96
+     }
+    }
+   },
+   "cellar": {
+    "name": "Cellar",
+    "quiet": false,
+    "decor": {
+     "decor1": {
+      "kind": "hang",
+      "x": 47,
+      "y": 196,
+      "w": 64,
+      "h": 80
+     },
+     "decor2": {
+      "kind": "surface",
+      "x": 250,
+      "y": 255,
+      "w": 48,
+      "h": 56
+     }
+    }
+   },
+   "smithy": {
+    "name": "Smithy",
+    "quiet": true,
+    "decor": {
+     "decor1": {
+      "kind": "hang",
+      "x": 228,
+      "y": 150,
+      "w": 64,
+      "h": 80
+     }
+    }
+   },
+   "house": {
+    "name": "House",
+    "quiet": true,
+    "decor": {
+     "decor1": {
+      "kind": "hang",
+      "x": 140,
+      "y": 194,
+      "w": 48,
+      "h": 48
+     },
+     "trophy1": {
+      "kind": "trophy",
+      "x": 699,
+      "y": 152,
+      "w": 32,
+      "h": 40
+     },
+     "trophy2": {
+      "kind": "trophy",
+      "x": 738,
+      "y": 152,
+      "w": 32,
+      "h": 40
+     },
+     "trophy3": {
+      "kind": "trophy",
+      "x": 777,
+      "y": 152,
+      "w": 32,
+      "h": 40
+     },
+     "trophy4": {
+      "kind": "trophy",
+      "x": 706,
+      "y": 260,
+      "w": 32,
+      "h": 40
+     },
+     "trophy5": {
+      "kind": "trophy",
+      "x": 742,
+      "y": 260,
+      "w": 32,
+      "h": 40
+     },
+     "trophy6": {
+      "kind": "trophy",
+      "x": 778,
+      "y": 260,
+      "w": 32,
+      "h": 40
+     }
+    }
+   },
+   "court": {
+    "name": "Court",
+    "quiet": false,
+    "decor": {
+     "decor1": {
+      "kind": "hang",
+      "x": 227,
+      "y": 352,
+      "w": 64,
+      "h": 80
+     },
+     "decor2": {
+      "kind": "hang",
+      "x": 44,
+      "y": 340,
+      "w": 64,
+      "h": 80
+     }
+    }
+   },
+   "tavern": {
+    "name": "Tavern",
+    "quiet": true,
+    "decor": {
+     "decor1": {
+      "kind": "hang",
+      "x": 610,
+      "y": 186,
+      "w": 64,
+      "h": 80
+     },
+     "decor2": {
+      "kind": "hang",
+      "x": 330,
+      "y": 200,
+      "w": 64,
+      "h": 80
+     },
+     "decor3": {
+      "kind": "surface",
+      "x": 846,
+      "y": 374,
+      "w": 48,
+      "h": 56
+     },
+     "season1": {
+      "kind": "hang",
+      "x": 78,
+      "y": 150,
+      "w": 64,
+      "h": 84,
+      "lent": true,
+      "still": true
+     },
+     "season2": {
+      "kind": "surface",
+      "x": 246,
+      "y": 328,
+      "w": 48,
+      "h": 48,
+      "lent": true
+     }
+    }
+   }
+  }
+ }
+}

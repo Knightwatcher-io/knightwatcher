@@ -95,12 +95,23 @@ class RunTest(unittest.TestCase):
     def test_check_names_the_targets_a_short_run_misses(self):
         code, out = run("--days", "2", "--jobs", "1", "--check", "--profile", "typical")
         self.assertEqual(code, 1)
-        self.assertIn("MISS  typical normal: grandest item on day -, wanted 80 to 100", out)
+        self.assertIn(
+            "MISS  typical normal: grandest purchase, the tavern, on day -, wanted 80 to 100", out
+        )
+        self.assertIn(
+            "note  typical normal: the last item, 20,000 crowns, not within the 2 days", out
+        )
         self.assertIn("pass  typical normal: first purchase d1", out)
 
+    def test_the_grandest_purchase_is_the_tavern_and_the_crown_comes_after_it(self):
+        self.assertEqual(earn.LADDER[sim.GRAND], earn.TAVERN)
+        self.assertEqual(earn.LADDER[-1], max(earn.LADDER))
+        self.assertLess(earn.TAVERN, earn.LADDER[-1])
+
     def test_check_holds_each_target(self):
-        def result(profile, preset, first, last, wages):
+        def result(profile, preset, first, last, wages, tavern=90):
             items = [1] * (len(earn.LADDER) - 1) + [last]
+            items[sim.GRAND] = tavern
             return {
                 "profile": profile,
                 "preset": preset,
@@ -109,14 +120,20 @@ class RunTest(unittest.TestCase):
                 "wages": wages,
             }
 
+        # the typical household's crown long after day 100: no target, so no miss
         good = [
-            result(p, s, 20 * 3600, 90 if p == "typical" else 60, 0.7)
+            result(p, s, 20 * 3600, 137 if p == "typical" else 60, 0.7)
             for p in sim.PROFILES
             for s in sim.PRESETS
         ]
         self.assertTrue(all(ok for ok, _ in sim.check(good)))
+        typical = next(r for r in good if (r["profile"], r["preset"]) == ("typical", "normal"))
+        self.assertEqual(
+            sim.notes([{**typical, "days": 150}]),
+            ["typical normal: the last item, 20,000 crowns, on day 137"],
+        )
         misses = {
-            "typical normal: grandest": dict(last=79),
+            "typical normal: grandest": dict(tavern=79),
             "busy slow: wages": dict(wages=0.59),
             "small fast: whole ladder": dict(last=92),
             "small normal: first purchase": dict(first=24 * 3600),
@@ -132,6 +149,7 @@ class RunTest(unittest.TestCase):
                             "first": r["first"],
                             "last": r["items"][-1],
                             "wages": r["wages"],
+                            "tavern": r["items"][sim.GRAND],
                             **(change if (r["profile"], r["preset"]) == (name, preset) else {}),
                         },
                     )

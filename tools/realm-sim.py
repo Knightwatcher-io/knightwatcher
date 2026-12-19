@@ -6,8 +6,9 @@ from 23:00 to 07:00, a spell at work, the evening's streams, a fault now and the
 watch, and each event's daily mean drawn as a Poisson count spread over the day. A run starts at
 18:00 on an invented day and steps every interval through earn.step and the knight's shopping
 against earn.LADDER: the head of the list, cheapest first, bought once the purse covers it, at most
-one a poll, and never while a condition at warning or critical is active. Every profile is run at
-every preset on the same seeded days, so the presets compare like for like.
+one a poll, and never while a condition at warning or critical is active. The ladder is the shop's
+decorations and the home upgrades together, and an upgrade is bought as a decoration is. Every
+profile is run at every preset on the same seeded days, so the presets compare like for like.
 
   tools/realm-sim.py                     the report: every profile at every preset, 100 days
   tools/realm-sim.py --check             the report, then the pace's targets; exits 1 on a miss
@@ -85,11 +86,13 @@ PROFILES = {
 PRESETS = tuple(earn.PRESETS)
 
 # The pace's targets, each checked by --check: at normal, the typical household's first purchase on
-# the first evening and its grandest item after about three months; every household's first
-# purchase on the first evening at normal and fast; wages the bulk of income everywhere; and the
-# small household at fast owning the whole ladder within three months.
+# the first evening and its grandest purchase, the tavern (earn.TAVERN), after about three months;
+# every household's first purchase on the first evening at normal and fast; wages the bulk of
+# income everywhere; and the small household at fast owning the whole ladder within three months.
+# The day of the last item, the Royal crown, is reported beside the targets, with none of its own.
 FIRST_BY_DAY = 1  # the first purchase on the first evening
-GRAND_DAYS = (80, 100)  # typical at normal: the grandest item between these days
+GRAND_DAYS = (80, 100)  # typical at normal: the tavern between these days
+GRAND = earn.LADDER.index(earn.TAVERN)  # the tavern's place in the ladder
 WAGE_SHARE = 0.60  # every profile and preset
 SMALL_FAST_BY_DAY = 91  # the small profile at fast: the whole ladder within three months
 
@@ -290,11 +293,11 @@ def check(results: list[dict]) -> list[tuple[bool, str]]:
 
     t = by.get(("typical", "normal"))
     if t:
-        full = t["items"][-1] if len(t["items"]) == len(earn.LADDER) else None
+        grand = t["items"][GRAND] if len(t["items"]) > GRAND else None
         out.append(
             (
-                full is not None and GRAND_DAYS[0] <= full <= GRAND_DAYS[1],
-                f"typical normal: grandest item on day {full or '-'}, "
+                grand is not None and GRAND_DAYS[0] <= grand <= GRAND_DAYS[1],
+                f"typical normal: grandest purchase, the tavern, on day {grand or '-'}, "
                 f"wanted {GRAND_DAYS[0]} to {GRAND_DAYS[1]}",
             )
         )
@@ -323,6 +326,17 @@ def check(results: list[dict]) -> list[tuple[bool, str]]:
             )
         )
     return out
+
+
+def notes(results: list[dict]) -> list[str]:
+    """What --check reports beside the targets, with no target of its own: the typical household's
+    last item at normal."""
+    t = next((r for r in results if (r["profile"], r["preset"]) == ("typical", "normal")), None)
+    if t is None:
+        return []
+    full = t["items"][-1] if len(t["items"]) == len(earn.LADDER) else None
+    when = f"on day {full}" if full is not None else f"not within the {t['days']} days"
+    return [f"typical normal: the last item, {earn.LADDER[-1]:,} crowns, {when}"]
 
 
 # The replay ----------------------------------------------------------------------------------
@@ -456,6 +470,8 @@ def main(argv: list[str] | None = None) -> int:
     print("\ntargets:")
     for ok, what in found:
         print(f"  {'pass' if ok else 'MISS'}  {what}")
+    for what in notes(results):
+        print(f"  note  {what}")
     missed = sum(1 for ok, _ in found if not ok)
     print(f"check: {len(found) - missed} of {len(found)} targets held")
     return 1 if missed else 0

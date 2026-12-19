@@ -758,20 +758,22 @@ section of `facts` and `sources` the quiet line comes from is shown:
     stays in the file for pages of 0.7, and no later page reads it.
   - `renown`: `score`, ten for each full day on watch and one for each fault fixed, never spent,
     with its two counts, `days` and `fixes`.
-  - `owned`: the long names of every item bought, `"<pack>/<id>"`, in the order bought.
+  - `owned`: the long names of every item bought, `"<pack>/<id>"`, in the order bought: the
+    decorations and the home upgrades alike, such as `kw.medieval/home.palisade`.
   - `knight`: where the knight placed what it bought, by world (`medieval`, or a world's long
     name), then scene, then decor place: `{ "medieval": { "camp": { "decor2":
     "kw.medieval/tankard" } } }`. The owner's own placements on the Decorate page, in the shared
     settings' `keep`, come first; the page draws the knight's where the owner has placed nothing.
   - `wish`: the item the knight is saving for, `{ "item": "<pack>/<id>", "price": 600 }`, the
-    head of the wish list with its price; `null` when the list is empty, `knight_shops` is off or
-    everything is open.
+    head of the wish list with its price, a decoration or an upgrade; `null` when the list is
+    empty, `knight_shops` is off or everything is open.
   - `today`: the crowns earned this local day, `crowns`, and the wages among them, `wages`.
   - `orders`: the answers to the owner's last orders from a wall, newest first, at most eight,
     each `{ "id": "<32 hex>", "result": ... }`. `result` is `bought`; `short`, the purse did not
-    cover it; `owned`, it was owned already; `unknown`, no loaded pack sells it; `open`, everything
-    is free to place and nothing is bought; or `off`, the realm was off when the order came. The
-    server drops an order from its file once it is answered here.
+    cover it; `owned`, it was owned already; `unknown`, no loaded pack sells it; `needs`, an upgrade
+    that waits on another not owned yet (its `after`, or the upgrade that opens its scene); `open`,
+    everything is free to place and nothing is bought; or `off`, the realm was off when the order
+    came. The server drops an order from its file once it is answered here.
   - `admin`: the answer to the admin page's last restore or reset of the realm, or `null` when
     none has been applied since the file was started. `{ "id": "<32 hex>", "ok": true }` once the
     action of that id is applied, or `{ "id": ..., "ok": false, "reason": "..." }`, the reason in

@@ -7,17 +7,20 @@ At each poll, with the realm on:
    bestiary.step takes in the creatures met and the milestones earned
    (collector/realm/bestiary.py);
 2. each order of the bundled server's orders.json not answered yet is applied, oldest first
-   (collector/orders.py), and answered: bought, short, owned, unknown or open. An item the owner
-   buys goes to the stores;
+   (collector/orders.py), and answered: bought, short, owned, unknown, needs or open. An item the
+   owner buys goes to the stores;
 3. the knight's placements the owner has taken over are dropped, their items to the stores
    (collector/realm/place.py);
 4. the knight shops, unless everything is open, the household's `knight_shops` is off or a
    condition at warning or critical is active: it buys the head of the wish list once the purse
    covers it, at most one item a poll, and places it in the world in use, or puts it in the stores.
+   An upgrade is bought in the same way and never placed: owning it is what draws it.
 
-The wish list is every item the shop sells (collector/realm/catalogue.py) that is not owned and not
-struck (the shared settings' `wishes.off`): first those of `wishes.order`, in that order, then the
-rest by price, then by long name. A name in either list that the shop does not sell is skipped.
+The wish list is every item the shop sells (collector/realm/catalogue.py) that is not owned, not
+struck (the shared settings' `wishes.off`) and not waiting on an upgrade that is not owned yet (an
+upgrade's `after`, or the upgrade that opens its scene): first those of `wishes.order`, in that
+order, then the rest by price, then by long name. A name in either list that the shop does not sell
+is skipped. An order for an upgrade that waits so is answered `needs`.
 
 The rates are the household's: the shared settings' `economy` (settings.json in the bundled server's
 folder), over config.toml's [economy], over the schema's page defaults, so the collector earns at
@@ -46,7 +49,7 @@ import datetime as dt
 import json
 import logging
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -206,11 +209,22 @@ def owned_items(realm: Mapping[str, Any]) -> list[str]:
     return [o["item"] for o in realm.get("owned", ())]
 
 
+def waiting(item: str, owned: Collection[str], needs: Mapping[str, Sequence[str]] | None) -> bool:
+    """Whether item waits on an upgrade not owned yet (catalogue.Catalogue.needs)."""
+    return any(n not in owned for n in (needs or {}).get(item, ()))
+
+
 def wish_list(
-    prices: Mapping[str, int], owned: Sequence[str], order: Sequence[str], off: Sequence[str]
+    prices: Mapping[str, int],
+    owned: Sequence[str],
+    order: Sequence[str],
+    off: Sequence[str],
+    needs: Mapping[str, Sequence[str]] | None = None,
 ) -> list[str]:
-    """The items the knight would buy, in the order it would buy them."""
-    skip = set(owned) | set(off)
+    """The items the knight would buy, in the order it would buy them; needs says what each
+    upgrade waits on, and one waiting on what is not owned is passed over."""
+    have = set(owned)
+    skip = have | set(off) | {d for d in (needs or {}) if waiting(d, have, needs)}
     first = [d for d in dict.fromkeys(order) if d in prices and d not in skip]
     rest = sorted(
         (d for d in prices if d not in skip and d not in first), key=lambda d: (prices[d], d)
@@ -231,16 +245,24 @@ def buy(
 
 
 def answer(
-    realm: Mapping[str, Any], item: str, prices: Mapping[str, int], is_open: bool, at: dt.datetime
+    realm: Mapping[str, Any],
+    item: str,
+    prices: Mapping[str, int],
+    is_open: bool,
+    at: dt.datetime,
+    needs: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[dict[str, Any], str]:
     """The realm after an order for item from the owner, and the result (docs/state.md,
     realm.orders). The realm off is the caller's: its orders never reach a realm."""
     if is_open:
         return dict(realm), "open"
-    if item in owned_items(realm):
+    owned = owned_items(realm)
+    if item in owned:
         return dict(realm), "owned"
     if item not in prices:
         return dict(realm), "unknown"
+    if waiting(item, owned, needs):
+        return dict(realm), "needs"
     if realm["purse"]["crowns"] < prices[item]:
         return dict(realm), "short"
     return buy(realm, item, prices[item], "owner", at), "bought"
@@ -277,12 +299,13 @@ def section(
     book: Mapping[str, Any],
     reached: Mapping[str, bool],
     admin: dict[str, Any] | None = None,
+    needs: Mapping[str, Sequence[str]] | None = None,
 ) -> dict[str, Any]:
     """The `realm` section of state.json for a realm in use, with book its bestiary."""
     purse = realm["purse"]["crowns"]
     rate = whole_rate(earn.hourly(r, conditions, devices))
     shops = not is_open and r.get("knight_shops", True)
-    wishes = wish_list(prices, owned_items(realm), order, off) if shops else []
+    wishes = wish_list(prices, owned_items(realm), order, off, needs) if shops else []
     today = realm.get("today") or {}
     crowns = today.get("crowns") or {}
     renown = realm.get("renown") or {"days": 0, "fixes": 0}
@@ -660,6 +683,7 @@ class Keeper:
             self.realm.get("bestiary") or bestiary.start(now),
             reach(config),
             self.admin_answer,
+            self.catalogue.needs,
         )
 
     def _earn(self, state, now, config, home: Household, r, prices, is_open: bool) -> None:
@@ -683,7 +707,7 @@ class Keeper:
         for order in self._read_orders():
             if order["id"] in done:
                 continue
-            realm, result = answer(realm, order["buy"], prices, is_open, now)
+            realm, result = answer(realm, order["buy"], prices, is_open, now, self.catalogue.needs)
             realm = answered(realm, order["id"], result, now)
             done.add(order["id"])
             changed = True
@@ -704,15 +728,26 @@ class Keeper:
 
         # The knight's shopping.
         if not is_open and r.get("knight_shops", True) and not earn.alert(poll.conditions):
-            wishes = wish_list(prices, owned_items(realm), home.order, home.off)
+            wishes = wish_list(
+                prices, owned_items(realm), home.order, home.off, self.catalogue.needs
+            )
             if wishes and realm["purse"]["crowns"] >= prices[wishes[0]]:
                 item = wishes[0]
                 realm = buy(realm, item, prices[item], "knight", now)
                 changed = True
                 world_name = home.world or config.defaults.get("look", {}).get("world")
                 world_name = world_name or catalogue_mod.BASE_WORLD
-                where = self._place(realm, world_name, item, home, config)
-                if where is None:
+                upgrade = self.catalogue.upgrades.get(item)
+                # an upgrade is never placed: owning it is what draws it
+                where = None if upgrade else self._place(realm, world_name, item, home, config)
+                if upgrade is not None:
+                    log.info(
+                        "realm: the knight bought %s for %d; up in %s",
+                        item,
+                        prices[item],
+                        upgrade.scene,
+                    )
+                elif where is None:
                     log.info(
                         "realm: the knight bought %s for %d; to the stores", item, prices[item]
                     )
@@ -761,4 +796,6 @@ class Keeper:
             given = config.defaults.get("quiet", {}).get("scenes")
             rotation = tuple(given) if given else None
         knight = realm.get("knight", {}).get(world_name, {})
-        return place.place(world, dec, home.keep.get(world_name), knight, rotation)
+        return place.place(
+            world, dec, home.keep.get(world_name), knight, rotation, owned_items(realm)
+        )

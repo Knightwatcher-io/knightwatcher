@@ -73,7 +73,7 @@ REALM_KEYS = {
 }  # fmt: skip
 # What the off form has beside `on` and `orders`, the three together or not at all.
 REALM_KEPT = {"owned", "knight", "trophies"}
-REALM_RESULTS = ("bought", "short", "owned", "unknown", "off", "open")
+REALM_RESULTS = ("bought", "short", "owned", "unknown", "needs", "off", "open")
 REALM_ORDERS_MAX = 8
 REALM_LONG_MAX = 80
 # The ledger's total, as text.short_count writes it, at most five characters: 412, 9,999, 48.1k,
