@@ -1193,7 +1193,7 @@ seasons of a preset, a season's id, a season the page does not lay, and the yard
 open lent places kept and three refused while four still ones are kept.
 
 `tests/web/fire.test.js` checks format 1.2. On the library: the test world's copy of 1.2 is its
-generator's and reads on `dev` terms; formats 1.0 to 1.10 read and 1.11 is refused at the format;
+generator's and reads on `dev` terms; formats 1.0 to 1.11 read and 1.12 is refused at the format;
 each field 1.2 adds on a `main` item, and a foe's `fires` and `aim`, is refused at `fields` in a
 pack of 1.0 or 1.1; each rule of `use` (what a weapon that fires or is both must give, what a swung
 one may not, the muzzle on the barrel), each field's range and kind, a stowed view's anchors, a foe

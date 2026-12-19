@@ -8,7 +8,7 @@ The words these pages use most, as [Design](design.md#terms) defines them:
 |---|---|
 | Knight | The figure in the middle of the scene that acts out what the homelab is doing. Design calls any world's figure the watcher, and the medieval world's watcher is the knight. |
 | Condition | Something the collector judges true, such as `attack` or `disk_full`, reported by id in priority order. |
-| Scene | Where the knight acts out a condition: the battlement, the camp, the house, the training yard, the cellar, the smithy or the royal court. |
+| Scene | Where the knight acts out a condition: the battlement, the camp, the house, the training yard, the cellar, the smithy or the royal court, and the tavern once the household has bought it. |
 | Source | One thing the collector reads, such as this host's CPU, a DNS server or a service, set in a `[sources.<name>]` table of `config.toml`. |
 | Provider | A TOML file that says how to read one service: the requests to make, the login, and where in the replies each value is ([Providers](providers.md)). |
 | Device | A machine you list to watch, such as a NAS or a camera. It stands in the scene as a medieval thing and breaks when it goes down. |

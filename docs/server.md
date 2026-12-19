@@ -92,7 +92,7 @@ the part keys among them, the `items` and `devices` tables as objects inside `lo
 the household's decorations, which the displays' Decorate page sets and `config.toml` has no table
 for: an entry for each world decorated, `medieval` or a preset's long name, holding `placed`, the
 long name of the decoration in each place of each scene the owner has filled, and `away`, the
-world's default items the owner has put in the stores
+world's default items the owner has put in the stores and the home upgrades the owner has put away
 ([display.md](./display.md#the-settings-screen)). The seventh, `wishes`, is the realm's wish list,
 which `config.toml` has no table for either: `order`, the items the owner has moved up, which the
 knight buys first and in that order, and `off`, those he never buys, which the owner can still buy

@@ -136,7 +136,7 @@ README.md  LICENSE  compose.yaml  Dockerfile  config.example.toml  .env.example 
   `node tools/pack-carrier.js` and commit both; a test fails while they differ. See
   [library.md](./library.md#carriers).
 - **A change to the medieval art is made in both copies, in the same commit.** A scene the medieval
-  world's pack holds (today every scene) is drawn from the pack and, as the fallback, from its code in
+  world's pack holds (today every scene but the tavern, which is bought) is drawn from the pack and, as the fallback, from its code in
   `web/js/scenes/`. Change both, write the carrier, and `node --test 'tests/web/**/*.test.js'` holds the two to the
   same call records. See [world-loading.md](./world-loading.md#two-copies-held-equal). The sky set
   `sky.medieval` has two copies in the same way, in `web/js/sky.js` and in the pack, which

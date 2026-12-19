@@ -29,10 +29,10 @@ Format 1.9 adds the cast role `creature`, a scene's `stages`, trophies with thei
 lectern ([Trophies in format 1.9](#trophies-in-format-19), [Format 1.9](./worlds.md#format-19)).
 Format 1.10 adds the seasons: a lent decoration, a lent decor place and its still mark, and a
 preset's `seasons` ([Lent decorations in format 1.10](#lent-decorations-in-format-110),
-[Format 1.10](./worlds.md#format-110)), and the medieval world's pack is of it. Format 1.11 adds the
+[Format 1.10](./worlds.md#format-110)). Format 1.11 adds the
 upgrades: a pack's section of what is for sale to change a scene, and the predicate `own:<upgrade>`
 a layer of the scene waits on ([Upgrades in format 1.11](#upgrades-in-format-111),
-[Format 1.11](./worlds.md#format-111)).
+[Format 1.11](./worlds.md#format-111)), and the medieval world's pack is of it.
 
 `web/js/pack.js` is the library that reads packs. It checks a pack's text whole and either returns
 the pack or refuses it with the step and the field at fault, turns a look into flat lists of
