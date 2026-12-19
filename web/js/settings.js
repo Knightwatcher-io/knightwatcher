@@ -1591,7 +1591,10 @@
     const why = f => (f.step === 'draw' ? cap(f.reason) : f.reason);
     const lost = { sky: ': drawn without its sky. ', decor: ': drawn without a decoration. ', stage: ': plays no creature for a condition. ',
       tally: ': drawn without its tally. ', lectern: ': drawn without its lectern. ' };
-    for (const f of st.faults || []) out.push([SCENE_NAMES[f.scene] || f.scene, has(lost, f.step) ? lost[f.step] + cap(f.reason) : ': drawn from code. ' + why(f)]);
+    // a scene with no code copy, such as one that is bought (format 1.11), is left out rather than
+    // drawn from code: it is then in no entry of KW.scenes (world.js, Where the scenes are drawn from)
+    const leftOut = f => isObj(KW.scenes) && !has(KW.scenes, f.scene);
+    for (const f of st.faults || []) out.push([SCENE_NAMES[f.scene] || f.scene, has(lost, f.step) ? lost[f.step] + cap(f.reason) : (leftOut(f) ? ': left out. ' : ': drawn from code. ') + why(f)]);
     for (const f of (W.props || {}).faults || []) out.push([f.kind, ': drawn from code. ' + why(f)]);
     for (const f of (W.devices || {}).faults || []) out.push([f.kind, ': the base world\'s drawing, not ' + f.set + '\'s: ' + f.reason + '.']);
     for (const f of (W.cast || {}).faults || []) out.push([f.member, ': drawn from code. ' + why(f)]);
@@ -2047,6 +2050,8 @@
     // the same two where the owner has chosen trophies, which go back as well
     everyAskWon: 'Every scene back, and the trophies as earned?',
     everyWon: 'Every scene is as the world sets it, and the trophies are as earned.',
+    // the same two where upgrades owned are put away, which come back up: names, their names
+    everyAskUp: (won, names) => (won ? 'Every scene back, the trophies as earned, and ' : 'Every scene back to the world\'s layout, and ') + listed(names.map(n => 'the ' + n.toLowerCase())) + ' back up?',
     every: 'Every scene is as the world sets it, with what the knight has put up.',
     unsaved: 'That could not be saved.',
     back: 'Put back as it was.',
@@ -2256,8 +2261,10 @@
     };
     /* What the tally and the lectern show, as text for a picture's key: '' with the realm off. */
     const tallyKey = () => { const R = KW.world && KW.world.realm; return R && R.shown ? '|r:' + R.shown.total + ':' + R.shown.rate + (R.met === null ? '' : '|b:' + R.met) : ''; };
+    /* The upgrades up in a picture of a scene (KW.world.upgrades.up), which a picture's key holds. */
+    const upNow = () => { const u = KW.world && KW.world.upgrades; return u && Array.isArray(u.up) ? u.up.slice() : []; };
     function scenePicture(name, helmetIndoors) {
-      return picture('scene|' + name + placedKey(name) + tallyKey(), () => {
+      return picture('scene|' + name + placedKey(name) + '|u:' + upNow().join(',') + tallyKey(), () => {
         const sc = KW.scenes[name], o2 = K.pose('idle', 2300);
         o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = helmetIndoors ? true : sc.helmet !== false; if (sc.sword === false) o2.sword = false;
         const s = sceneState(sc, o2, { id: 'a', skin: null, hair: null, robe: null });
@@ -2796,6 +2803,8 @@
     function decorAsk() {
       const w = decorWorld(), was = entryOf(w.world);
       dc.pick = null; dc.from = 'dc|every'; dc.askWon = ownTrophies(w);
+      // the upgrades owned and put away in this world, which the reset brings back up
+      dc.askUp = upgrades().filter(u => ownsUp(u) && was && Array.isArray(was.away) && was.away.includes(u.long)).map(u => u.name);
       if (keepHook ? same(was, everyEntry(w)) : !was) dropNote(decorLines.everySame); else { dropNote(''); dc.ask = w.world; }
       render();
       // the safe answer takes the keyboard
@@ -2804,20 +2813,47 @@
     const decorEvery = () => { const w = decorWorld(); decorReset(keepHook ? everyEntry(w) : null, ownTrophies(w) ? decorLines.everyWon : decorLines.every); };
     /* The line for the item d in hand from the stores: where it may go, or why it may not. */
     const decorHand = (dec, title, places, lay) => { const room = decorRoom(places, lay, p => KW.pack.fitsPlace(dec, places[p])); return room === 'free' ? decorLines.chosen(dec) : decorLines.room(room, dec, title); };
-    /* The scene without its decorations, as the Scenes page draws it, painted once and kept. */
+    /* The scene without its decorations, as the Scenes page draws it, with the upgrades up in a
+       picture (KW.world.upgrades.up: owned, or the realm open, and not put away), painted once for
+       each mix of them and kept. */
     function barePicture(name, helmetIndoors) {
-      return picture('bare|' + name + '|' + helmetIndoors + tallyKey(), () => KW.world.withoutDecor(() => {
+      const up = upNow();
+      return picture('bare|' + name + '|' + helmetIndoors + '|u:' + up.join(',') + tallyKey(), () => KW.world.withoutDecor(() => {
         const sc = KW.scenes[name], o2 = K.pose('idle', 2300);
         o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = helmetIndoors ? true : sc.helmet !== false; if (sc.sword === false) o2.sword = false;
         const s = sceneState(sc, o2, { id: 'a', skin: null, hair: null, robe: null });
         if (sc.paint) sc.paint(s); sc.draw(2300, s); K.draw(o2);
-      }));
+      }, up));
+    }
+    /* The scenes that are bought the Decorate page lists beside the rest: each open in a picture
+       (KW.world.opened), and the one on screen while it is owned and put away, so that its switch
+       stays under the finger that pressed it. */
+    function boughtShown() {
+      const W = KW.world, open = W && typeof W.opened === 'function' ? W.opened() : [];
+      const here = upgrades().find(u => u.opens && u.scene === dc.scene && ownsUp(u) && has(KW.scenes, u.scene));
+      return here && !open.includes(here.scene) ? open.concat([here.scene]) : open;
+    }
+    /* A switch for the upgrade u, owned: "Four-poster bed: up" or "put away", or for a scene that is
+       bought, "Tavern: open" or "put away". It writes the world's away (setUp), and the picture over
+       it changes with it. */
+    function upSwitch(u, cls, title) {
+      const on = !awayNow().has(u.long), b = el('button', 'kws-btn kdc-up ' + cls + (on ? ' on' : ''), u.name + ': ' + (on ? (u.opens ? 'open' : 'up') : 'put away'));
+      b.type = 'button'; b.dataset.focus = 'dc|up.' + u.long;
+      b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(on));
+      b.addEventListener('click', () => {
+        const line = on ? u.name + ' is put away.' : u.opens ? u.name + ' is open.' : u.name + ' is up ' + onIn(u.scene) + lowerFirst(title) + '.';
+        let kept = true;
+        dc.pick = null; dropNote(line);
+        thenRender(() => { kept = setUp(u.long, !on); });
+        if (!kept) { dropNote(decorLines.unsaved); render(); }
+      });
+      return b;
     }
     function buildDecorate(box, _prev, r, head) {
       const W = KW.world;
       dc.P = null;
       if (!W || !W.status || !W.status.pack || !W.keep || typeof W.decorPlaces !== 'function') { box.appendChild(el('p', 'kws-line', decorLines.code)); return; }
-      const scenes = decorScenes(Object.keys(KW.scenes), n => W.decorPlaces(n)), walled = hasWall();
+      const scenes = decorScenes(Object.keys(KW.scenes).concat(boughtShown()), n => W.decorPlaces(n)), walled = hasWall();
       // the trophy wall: the scene's trophy places closer to, with the trophies alone in the tray
       if (!walled) leaveWall();
       const wall = dc.wall, BP = KW.bestiaryPage, won = wall || walled ? W.keep.trophies : null;
@@ -2865,6 +2901,15 @@
       // a tap on the picture itself, not on a place, may be on an item of the season (lentTap)
       cv.addEventListener('click', lentTap);
       pic.appendChild(cv); stage.appendChild(pic); box.appendChild(stage);
+      // the upgrades owned in the scene, each with its switch: over the tray, and for a scene that is
+      // bought, its own on its picture
+      const ups = wall ? [] : upgrades().filter(u => u.scene === scene && ownsUp(u));
+      for (const u of ups.filter(x => x.opens)) pic.appendChild(upSwitch(u, 'kdc-upon', title));
+      if (ups.some(x => !x.opens)) {
+        const upRowEl = el('div', 'kdc-ups');
+        for (const u of ups.filter(x => !x.opens)) upRowEl.appendChild(upSwitch(u, '', title));
+        box.appendChild(upRowEl);
+      }
       // the bar: the scene's name between the arrows, the two resets under them, the tray beside
       const bar = el('div', 'kdc-bar' + (wall ? ' kbs-wallbar' : '')), step = el('div', 'kdc-step'), row = el('div', 'kdc-steprow');
       const button = (cls, text, focus, label) => { const b = el('button', cls, text); b.type = 'button'; b.dataset.focus = 'dc|' + focus; if (label) b.setAttribute('aria-label', label); return b; };
@@ -2970,9 +3015,10 @@
       fitScene(P); P.chip = traySizes().chip; dc.press.x = null;
       if (dc.drag) dragTo(dc.drag.x, dc.drag.y);
     }
-    /* What the keep in use gives the Decorate page, as text: it is built again when that changes by
-       something other than the keep's own writes, such as a trophy earned. */
-    const keepNow = () => { const k = KW.world && KW.world.keep; return k ? JSON.stringify([k.world, k.placed, k.stores, k.trophies, k.lent || null]) : ''; };
+    /* What the keep in use gives the Decorate page, as text, with the upgrades up: it is built again
+       when that changes by something other than the keep's own writes, such as a trophy earned or an
+       upgrade bought. */
+    const keepNow = () => { const k = KW.world && KW.world.keep; return k ? JSON.stringify([k.world, k.placed, k.stores, k.trophies, k.lent || null, upNow(), upgrades().filter(ownsUp).map(u => u.long)]) : ''; };
     /* Whether the world in use has a trophy wall to show: places for them, and a household that has a
        bestiary or has earned one. */
     const hasWall = () => {
@@ -3176,7 +3222,7 @@
        With none of those, what the season has put up in the scene, if anything, unboxed. */
     function sayDecor() {
       const P = dc.P;
-      const note = dc.ask ? (dc.askWon ? decorLines.everyAskWon : decorLines.everyAsk) : dc.note && (dc.pick || performance.now() - dc.noteAt < NOTE_MS) ? dc.note : '', u = note || dc.drag ? null : undoOf(keepKey(P.world)), said = note || (u ? u.text : '');
+      const note = dc.ask ? (dc.askUp && dc.askUp.length ? decorLines.everyAskUp(dc.askWon, dc.askUp) : dc.askWon ? decorLines.everyAskWon : decorLines.everyAsk) : dc.note && (dc.pick || performance.now() - dc.noteAt < NOTE_MS) ? dc.note : '', u = note || dc.drag ? null : undoOf(keepKey(P.world)), said = note || (u ? u.text : '');
       const text = said || (dc.drag ? '' : P.season);
       if (P.said.textContent !== text) { P.said.textContent = text; P.note.classList.toggle('on', !!said); }
       if (P.undoB.hidden !== !u) {
@@ -3259,15 +3305,47 @@
     /* The money's name: the word set's currency, or "gold" where it gives none. */
     const money = n => { const w = KW.world && KW.world.words, c = w && w.currency ? w.currency : { one: 'gold', many: 'gold' }; return commaOf(n) + ' ' + (n === 1 ? c.one : c.many); };
     const moneyMany = () => { const w = KW.world && KW.world.words; return w && w.currency ? w.currency.many : 'gold'; };
-    /* What the shop sells: each priced decoration of the packs loaded, { long, name, price }. */
-    const forSale = () => (KW.world && typeof KW.world.priced === 'function' ? KW.world.priced() : []).map(d => { const x = decOf(d); return x ? { long: d, name: x.name, price: x.price } : null; }).filter(Boolean);
+    /* The home upgrades the packs loaded sell (format 1.11, KW.world.upgradeList): each { long, name,
+       scene, price, view, after, opens }, and the one a long name names, or null. */
+    const upgrades = () => (KW.world && typeof KW.world.upgradeList === 'function' ? KW.world.upgradeList() : []);
+    const upOf = d => upgrades().find(u => u.long === d) || null;
+    /* What the shop sells: each priced decoration of the packs loaded, then each upgrade, { long,
+       name, price }, an upgrade's with up, the upgrade itself. */
+    const forSale = () => (KW.world && typeof KW.world.priced === 'function' ? KW.world.priced() : []).map(d => { const x = decOf(d); return x ? { long: d, name: x.name, price: x.price } : null; }).filter(Boolean)
+      .concat(upgrades().map(u => ({ long: u.long, name: u.name, price: u.price, up: u })));
     const saleOf = d => forSale().find(x => x.long === d) || null;
+    /* An upgrade is up while the realm owns it, or is on and open, and the world in use's entry of the
+       keep has not put it away: its long name in away, as KW.world.useKeep reads it. The switches of
+       the Decorate page and of the Quiet scenes page write that away, one write of the keep each, as
+       PUT AWAY does for a decoration; the page then draws it, or not, with no moment. */
+    const keepWorld = () => (KW.world && KW.world.keep ? KW.world.keep.world : BASE_WORLD);
+    const ownsUp = u => { const R = realmIn(); return !!R && ((R.on !== false && R.open === true) || (Array.isArray(R.owned) && R.owned.includes(u.long))); };
+    const awayNow = () => { const e = entryOf(keepWorld()); return new Set(e && Array.isArray(e.away) ? e.away : []); };
+    /* The upgrade long put up (up true) or away in the world in use's entry; whether it was kept. An
+       entry left with nothing in it is removed, as EVERY SCENE removes it. */
+    function setUp(long, up) {
+      const world = keepWorld(), e = entryOf(world) || {}, placed = isObj(e.placed) ? JSON.parse(JSON.stringify(e.placed)) : {};
+      const away = (Array.isArray(e.away) ? e.away : []).filter(d => d !== long).concat(up ? [] : [long]);
+      if (keepHook) { keepHook.set(world, { placed, away }); return true; }
+      return store.setKeep(world, away.length || Object.keys(placed).length ? { placed, away } : null) !== false;
+    }
+    /* What an upgrade waits on, as the collector works it out (collector/realm/catalogue.py, _needs):
+       its after, and the upgrade that opens its scene when that is another, as long names. */
+    const needsOf = u => {
+      const out = u.after ? [u.after] : [], opener = upgrades().find(x => x.opens && x.scene === u.scene && x.long !== u.long);
+      if (opener && !out.includes(opener.long)) out.push(opener.long);
+      return out;
+    };
+    /* The first upgrade the item x for sale waits on that is not owned yet, or null: while there is
+       one the knight passes x over, and the Shop stands it under that one. */
+    const waitOn = (x, owned) => (x && x.up ? needsOf(x.up).find(n => !owned.has(n)) || null : null);
+    const waits = (x, owned) => !!waitOn(x, owned);
     /* The wish list, as the collector keeps it (collector/realm/shop.py, wish_list): every item for
-       sale not owned and not struck off, those the order names first in its order, then the rest
-       by price, then by long name. */
+       sale not owned, not struck off and not waiting on an upgrade, those the order names first in
+       its order, then the rest by price, then by long name. */
     function wishList(R, wishes) {
       const owned = new Set(R && Array.isArray(R.owned) ? R.owned : []), off = new Set(wishes.off || []);
-      const left = forSale().filter(x => !owned.has(x.long) && !off.has(x.long)), by = new Map(left.map(x => [x.long, x]));
+      const left = forSale().filter(x => !owned.has(x.long) && !off.has(x.long) && !waits(x, owned)), by = new Map(left.map(x => [x.long, x]));
       const up = (wishes.order || []).filter(d => by.has(d)).map(d => by.get(d));
       const rest = left.filter(x => !up.includes(x)).sort((a, b) => a.price - b.price || (a.long < b.long ? -1 : a.long > b.long ? 1 : 0));
       return up.concat(rest);
@@ -3299,6 +3377,56 @@
       try { onGrid(cv.getContext('2d'), () => drawItem(dec, w / 2, 0, 0)); } catch (e) { /* drawn as far as it went */ }
       return cv;
     }
+    /* An upgrade and what it waits on, in turn, as long names: the upgrades its picture draws up. */
+    const upChain = u => { const out = []; for (let x = u; x && !out.includes(x.long); x = x.after ? upOf(x.after) : null) out.push(x.long); return out; };
+    /* An upgrade's picture in the Shop: its view of its scene with the upgrade drawn, and what it
+       waits on, and no other, whatever is owned or put away; without the knight, the devices or the
+       decorations (KW.world.withoutDecor, given the upgrades to draw); shrunk to 144 by 96. It is
+       drawn once and kept with the other pictures, until the look changes. */
+    const UP_CHIP = [144, 96];
+    function upgradeChip(u) {
+      const key = 'up|' + u.long + tallyKey(), [cw, ch] = UP_CHIP;
+      if (!pics.has(key)) {
+        const small = document.createElement('canvas'), sc = KW.scenes[u.scene];
+        small.width = cw; small.height = ch;
+        if (sc && KW.world && typeof KW.world.withoutDecor === 'function') {
+          const big = document.createElement('canvas');
+          big.width = V.HW; big.height = V.HH;
+          try {
+            onGrid(big.getContext('2d'), () => KW.world.withoutDecor(() => {
+              const o2 = K.pose('idle', 2300);
+              o2.x = sc.spot * U; o2.floor = V.HFL; o2.helmet = sc.helmet !== false;
+              const s = Object.assign(sceneState(sc, o2, { id: 'a', skin: null, hair: null, robe: null }), { devices: [] });
+              if (sc.paint) sc.paint(s);
+              sc.draw(2300, s);
+            }, upChain(u)));
+          } catch (e) { /* drawn as far as it went: a scene that throws is the wall's to report */ }
+          const [vx, vy, vw, vh] = u.view, k = Math.min(cw / vw, ch / vh), dw = Math.round(vw * k), dh = Math.round(vh * k), c = small.getContext('2d');
+          c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+          c.drawImage(big, vx, vy, vw, vh, Math.round((cw - dw) / 2), Math.round((ch - dh) / 2), dw, dh);
+        }
+        pics.set(key, small);
+      }
+      const cv = document.createElement('canvas');
+      cv.width = cw; cv.height = ch; cv.dataset.upgrade = u.long;
+      cv.getContext('2d').drawImage(pics.get(key), 0, 0);
+      return cv;
+    }
+    /* The chip of a row of the Shop: an upgrade's picture, or the decoration drawn. */
+    function shopChip(d) {
+      const u = upOf(d), chip = el('span', u ? 'chip up' : 'chip');
+      chip.appendChild(u ? upgradeChip(u) : drawnItem(d));
+      return chip;
+    }
+    /* Where an upgrade goes, after its name in the Shop: "for the house", or for one that opens its
+       scene, "a scene of its own". */
+    const upFor = u => (u.opens ? 'a scene of its own' : 'for ' + lowerFirst(upScene(u)));
+    /* The title of an upgrade's scene: the page's own, or for a scene that is bought and named by none,
+       the name of the upgrade that opens it, "The tavern". */
+    const upScene = u => {
+      const t = sceneTitle(u.scene, store.catalogue()), opener = upgrades().find(x => x.opens && x.scene === u.scene);
+      return t === u.scene && opener ? 'The ' + lowerFirst(opener.name) : t;
+    };
     const realmLines = {
       disk: 'Buying needs the bundled server. The list still reorders here.',
       old: 'The collector does not keep a purse yet; update it to the release with the realm.',
@@ -3307,12 +3435,18 @@
       none: 'Everything on the list is bought.',
       renown: 'Renown is ten for each full day on watch and one for each fault fixed. It is never spent.'
     };
-    /* The answer to the last purchase as a line: { text, kind, place }. */
+    /* The answer to the last purchase as a line: { text, kind, place }. calm() says whether nothing at
+       warning or above shows, from the last state file, so that a purchase goes up once the screen is
+       shut (docs/page.md, Something new going up). */
     const LATE_MS = 120000;
+    const calm = () => { const i = typeof o.info === 'function' ? o.info() : null, act = i && i.view && Array.isArray(i.view.active) ? i.view.active : []; return !act.some(c => c && (c.level === 'warning' || c.level === 'critical')); };
     function answerLine(a) {
       const x = saleOf(a.item), nm = x ? x.name.toLowerCase() : a.item, R = realmIn();
       if (a.state === 'buying') return performance.now() - a.at > LATE_MS ? { text: 'The collector has not answered. The order may still go through.', kind: 'poor' } : { text: 'Buying the ' + nm + '…', kind: 'buying' };
+      // an upgrade is never placed: it goes up on the wall once the screen is shut and all is calm
+      if (a.state === 'bought' && x && x.up) return { text: calm() ? 'Bought. Close this screen to see it go up.' : 'Bought. It goes up when the wall is calm.', kind: 'bought' };
       if (a.state === 'bought') return { text: 'Bought. It is in the stores.', kind: 'bought', place: true };
+      if (a.state === 'needs') { const R2 = realmIn(), w2 = waitOn(x, new Set(R2 && Array.isArray(R2.owned) ? R2.owned : [])), n = w2 ? saleOf(w2) : null; return { text: 'The ' + nm + ' waits for the ' + (n ? n.name.toLowerCase() : 'upgrade before it') + '. Nothing was spent.', kind: 'poor' }; }
       if (a.state === 'short') return { text: 'Not enough ' + moneyMany() + ': ' + commaOf(x ? x.price : 0) + ' needed, ' + commaOf(R && Number.isInteger(R.purse) ? R.purse : 0) + ' in the purse.', kind: 'poor' };
       if (a.state === 'owned') return { text: 'The ' + nm + ' is owned already.', kind: 'buying' };
       if (a.state === 'open') return { text: realmLines.open, kind: 'buying' };
@@ -3320,6 +3454,16 @@
       if (a.state === 'off') return { text: 'The realm is off. Nothing was spent.', kind: 'poor' };
       if (a.state === 'busy') return { text: 'The server is not taking orders just now. Nothing was spent.', kind: 'poor' };
       return { text: 'The order did not reach the server. Nothing was spent.', kind: 'poor' };
+    }
+    /* An upgrade bought again after a reset is up once bought: when its order is answered bought, its
+       name leaves every world's away (docs/display.md, The realm), or with the address's dc= the
+       world in use's entry it sets, as setUp writes. */
+    function clearAway(d) {
+      const off = e => ({ placed: isObj(e.placed) ? e.placed : {}, away: e.away.filter(x => x !== d) });
+      const has2 = e => isObj(e) && Array.isArray(e.away) && e.away.includes(d);
+      if (keepHook) { const world = keepWorld(), e = keepHook.entry(world); if (has2(e)) keepHook.set(world, off(e)); return; }
+      const keep = store.now().keep || {};
+      for (const world of Object.keys(keep)) if (has2(keep[world])) { const next = off(keep[world]); store.setKeep(world, next.away.length || Object.keys(next.placed).length ? next : null); }
     }
     /* A purchase: the order posted with an id of its own, the collector's answer from the state file. */
     async function buyItem(d) {
@@ -3340,7 +3484,7 @@
       const a = rl.answer, R = realmIn();
       if (a && a.state === 'buying' && R && Array.isArray(R.orders)) {
         const got = R.orders.find(x => x.id === a.id);
-        if (got) a.state = got.result;
+        if (got) { a.state = got.result; if (a.state === 'bought' && upOf(a.item)) clearAway(a.item); }
       }
       if (!st.open || st.page !== 'decorate') return;
       // only when what the page shows has changed, and never under a finger
@@ -3374,6 +3518,24 @@
       }
       box.appendChild(bar);
     }
+    /* An upgrade owned, under Owned: up in its scene or put away, with SEE IT. */
+    function upRow(u, away) {
+      const row = el('div', 'krl-item own'), info = el('div', 'krl-info'), acts = el('div', 'krl-acts'), b = el('button', 'kws-btn', 'SEE IT');
+      const where = onIn(u.scene) + lowerFirst(upScene(u));
+      info.append(el('div', 'name', u.name), el('div', 'price', away ? 'Put away.' : u.opens ? 'In the rotation.' : where.charAt(0).toUpperCase() + where.slice(1) + '.'));
+      b.type = 'button'; b.dataset.focus = 'see|' + u.long; b.setAttribute('aria-label', 'See the ' + u.name.toLowerCase());
+      b.addEventListener('click', () => seeUp(u));
+      acts.appendChild(b); row.append(shopChip(u.long), info, acts);
+      return row;
+    }
+    /* SEE IT: the Decorate page on the upgrade's scene, where its switch is; for a scene that is
+       bought and put away, which the Decorate page does not list, the Quiet scenes page. */
+    function seeUp(u) {
+      const open = KW.world && typeof KW.world.opened === 'function' ? KW.world.opened() : [];
+      if (u.opens && !open.includes(u.scene)) { st.page = 'quiet'; st.notes = {}; render(); focusFirst(['scene|' + u.scene]); return; }
+      dc.hooks = { scene: u.scene, pick: null, drag: null }; rl.tab = 'decorate'; dc.wall = false; dc.pick = null; dc.page = 0; dc.note = ''; render();
+      focusFirst(['dc|up.' + u.long]);
+    }
     function buildShop(list, r) {
       const R = realmIn(), w = r.wishes || {}, wishes = wishList(R, w), served = typeof o.served === 'function' && o.served();
       if (!R || R.purse === null || !Number.isInteger(R.purse)) { list.appendChild(el('p', 'kws-line', R && R.problem ? R.problem : realmLines.old)); return; }
@@ -3397,15 +3559,29 @@
         }
         list.appendChild(box);
       }
+      // an upgrade that waits on another not owned yet stands under it, with no BUY, in the wish list
+      // or under Struck off, until that one is owned: "Stone wall, 4,000 crowns. Once the palisade is
+      // up." The knight passes it over (wishList)
+      const have = new Set(Array.isArray(R.owned) ? R.owned : []), waiting = forSale().filter(x => !have.has(x.long) && waits(x, have)), stood = new Set();
+      const under = (box, d) => {
+        for (const x of waiting.filter(y => waitOn(y, have) === d && !stood.has(y.long))) {
+          const row = el('div', 'krl-item own wait'), info = el('div', 'krl-info'), n = saleOf(d);
+          stood.add(x.long);
+          info.append(el('div', 'name', x.name), el('div', 'price', money(x.price) + '. Once the ' + (n ? n.name.toLowerCase() : 'one before it') + (n && n.up && n.up.opens ? ' is open.' : ' is up.')));
+          row.append(shopChip(x.long), info);
+          box.appendChild(row);
+          under(box, x.long);
+        }
+      };
       // the wish list
       list.appendChild(el('p', 'krl-h', 'The wish list'));
       list.appendChild(el('p', 'krl-note', 'The knight saves for the first and buys it once the purse covers it, never while a warning is up. Move an item up, or strike it off.' + (served && !R.open ? ' BUY shows on each item the purse covers.' : '')));
       const rows = el('div', 'krl-wishes'), buying = !!(rl.answer && rl.answer.state === 'buying' && performance.now() - rl.answer.at <= LATE_MS);
       wishes.forEach((x, i) => {
-        const first = i === 0 && shops && !R.open, row = el('div', 'krl-item' + (first ? ' head' : '')), grip = el('span', 'krl-grip', '≡'), chip = el('span', 'chip'), info = el('div', 'krl-info'), acts = el('div', 'krl-acts');
+        const first = i === 0 && shops && !R.open, row = el('div', 'krl-item' + (first ? ' head' : '')), grip = el('span', 'krl-grip', '≡'), chip = shopChip(x.long), info = el('div', 'krl-info'), acts = el('div', 'krl-acts');
         grip.setAttribute('aria-hidden', 'true');
-        chip.appendChild(drawnItem(x.long));
-        const nm = el('div', 'name', x.name), low = x.name.toLowerCase();
+        // an upgrade says where it goes: "Four-poster bed, for the house"
+        const nm = el('div', 'name', x.up ? x.name + ', ' + upFor(x.up) : x.name), low = x.name.toLowerCase();
         if (first) nm.appendChild(el('small', '', 'SAVING FOR'));
         const far = !R.open && x.price > R.purse;
         info.append(nm, el('div', 'price' + (far ? ' far' : ''), money(x.price) + (far ? ', ' + commaOf(x.price - R.purse) + ' to go' : '')));
@@ -3445,15 +3621,19 @@
         grip.addEventListener('lostpointercapture', () => { const h = rl.held; setTimeout(() => { if (h && rl.held === h) letRow(); }, 0); });
         row.append(grip, chip, info, acts);
         rows.appendChild(row);
+        under(rows, x.long);
       });
       if (!wishes.length) rows.appendChild(el('p', 'kws-line', 'Nothing left to buy.'));
       list.appendChild(rows);
-      // what is owned, newest first, and where it stands; a season's item never is (decorWorld)
-      const owned = (R.open ? [] : R.owned.slice().reverse()).filter(d => decOf(d) && !decOf(d).lent);
+      // what is owned, newest first, and where it stands; a season's item never is (decorWorld). An
+      // upgrade is up in its scene, or put away, with SEE IT
+      const owned = (R.open ? [] : R.owned.slice().reverse()).filter(d => (decOf(d) && !decOf(d).lent) || upOf(d)), away = awayNow();
       if (owned.length) {
         list.appendChild(el('p', 'krl-h', 'Owned'));
         const own = el('div', 'krl-owned'), K = KW.world && KW.world.keep ? KW.world.keep.placed : {};
         for (const d of owned) {
+          const u = upOf(d);
+          if (u) { own.appendChild(upRow(u, away.has(d))); continue; }
           const row = el('div', 'krl-item own'), chip = el('span', 'chip'), info = el('div', 'krl-info'), dec = decOf(d);
           let at = null;
           for (const s of Object.keys(K || {})) for (const p of Object.keys(K[s])) if (K[s][p] === d) at = sceneTitle(s, store.catalogue());
@@ -3471,18 +3651,18 @@
         list.appendChild(own);
       }
       // struck off
-      const off = (w.off || []).map(saleOf).filter(Boolean);
+      const off = (w.off || []).map(saleOf).filter(x => x && !waiting.some(y => y.long === x.long));
       if (off.length) {
         list.appendChild(el('p', 'krl-h', 'Struck off'));
         const box = el('div', 'krl-owned');
         for (const x of off) {
-          const row = el('div', 'krl-item own struck'), chip = el('span', 'chip'), info = el('div', 'krl-info'), acts = el('div', 'krl-acts');
-          chip.appendChild(drawnItem(x.long));
+          const row = el('div', 'krl-item own struck'), chip = shopChip(x.long), info = el('div', 'krl-info'), acts = el('div', 'krl-acts');
           info.append(el('div', 'name', x.name), el('div', 'price', money(x.price) + '. The knight won\'t buy it. Put it back to buy it yourself.'));
           const b = el('button', 'kws-btn', 'PUT BACK'); b.type = 'button'; b.dataset.focus = 'back|' + x.long; b.setAttribute('aria-label', 'Put the ' + x.name.toLowerCase() + ' back on the list');
           b.addEventListener('click', () => putBack(x.long));
           acts.appendChild(b); row.append(chip, info, acts);
           box.appendChild(row);
+          under(box, x.long);
         }
         list.appendChild(box);
       }
@@ -3503,7 +3683,7 @@
        the first scene, in the page's order, that has one; with none free, on the scene shown. */
     function placeIt(d) {
       const W = KW.world, placed = W && W.keep ? W.keep.placed : {}, w = W && W.keep ? decorWorld() : null;
-      const scenes = W && typeof W.decorPlaces === 'function' ? decorScenes(Object.keys(KW.scenes), n => W.decorPlaces(n)) : [];
+      const scenes = W && typeof W.decorPlaces === 'function' ? decorScenes(Object.keys(KW.scenes).concat(boughtShown()), n => W.decorPlaces(n)) : [];
       const shown = KW.engine && KW.engine.scene ? KW.engine.scene() : '';
       // a place that holds the season's item is free (buildDecorate)
       const lent = W && W.keep && isObj(W.keep.lent) ? W.keep.lent.placed : {};
@@ -3936,12 +4116,30 @@
       seasons: { label: 'Seasons', build: buildSeasons },
       quiet: { label: 'Quiet scenes', build(list, prev, r) {
         const on = r.values.quiet.scenes, mins = r.values.quiet.minutes, cat = store.catalogue(), groups = quietGroups(r, cat), sn = k => named('scenes', '', k);
+        // a scene that is bought and owned (format 1.11) stands after the base world's scenes, with a
+        // switch that puts it away or brings it back: the world's away, which the Decorate page's
+        // switch writes too. It is no part of the rotation the settings give; the page adds it at the
+        // end while it is open (docs/page.md, The engine's input), so the one scene that must stay is
+        // one of the settings' own
+        const bought = upgrades().filter(u => u.opens && ownsUp(u) && has(KW.scenes, u.scene)), away = awayNow(), alsoUp = bought.some(u => !away.has(u.long));
+        const home = groups.find(g => g.scenes.includes(SCENES[0])) || groups[0] || null;
+        const boughtRows = () => {
+          for (const u of bought) {
+            const up = !away.has(u.long), row2 = el('div', 'kws-scene' + (up ? '' : ' out')), cv = el('canvas'); cv.dataset.scene = u.scene;
+            const nm = el('div', 'sname', u.name); nm.appendChild(el('small', '', up ? 'In the rotation, after the rest' : 'Put away'));
+            row2.append(cv, nm, toggle(u.name + ' in the rotation', up, () => {
+              st.notes.quiet = setUp(u.long, !up) ? '' : 'That could not be saved.';
+              render();
+            }, 'scene|' + u.scene));
+            list.appendChild(row2);
+          }
+        };
         for (const g of groups) {
           // the scenes under their world's name once another world gives quiet scenes
           if (groups.length > 1) list.appendChild(el('p', 'kws-intro kws-head2', g.name));
           for (const k of g.scenes) {
             const inIt = on.includes(k), row2 = el('div', 'kws-scene' + (inIt ? '' : ' out')), cv = el('canvas'); cv.dataset.scene = k;
-            const nm = el('div', 'sname', sn(k)); nm.appendChild(el('small', '', inIt ? (on.length === 1 ? 'The only scene: it stays on screen' : 'In the rotation') : 'Left out'));
+            const nm = el('div', 'sname', sn(k)); nm.appendChild(el('small', '', inIt ? (on.length === 1 && !alsoUp ? 'The only scene: it stays on screen' : 'In the rotation') : 'Left out'));
             row2.appendChild(cv); row2.appendChild(nm);
             row2.appendChild(toggle(sn(k) + ' in the rotation', inIt, () => {
               // the rotation as it is now: another display may have changed it under this press
@@ -3953,7 +4151,9 @@
             }, 'scene|' + k));
             list.appendChild(row2);
           }
+          if (g === home) boughtRows();
         }
+        if (!home) boughtRows();
         const ownQ = store.parts(r.values.look.world).quiet.scenes;
         if (!same(on, ownQ)) list.appendChild(el('div', 'kws-note kws-differs kws-wide', 'Changed from the ' + worldNamed(r.values.look.world) + ' world\'s own: ' + lower(named('quiet', 'scenes', ownQ)) + '.'));
         if (st.notes.quiet) list.appendChild(el('div', 'kws-note kws-wide', st.notes.quiet));

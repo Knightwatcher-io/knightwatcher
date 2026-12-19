@@ -908,12 +908,13 @@ window) with the page's line, the realm's tabs to its left while the realm is on
 covers the scene, and on a window up to 900 wide it has a row of its own under the tabs. Under it
 the scene at the largest size the room allows, `min(W / 960, H / 600)` of the room above the bar
 (0.46 at 960 by 600, 0.87 on the tablet's 1480 by 924, 1.13 at 1920 by 1080, 0.59 at 800 by 1280),
-drawn as the screen's frozen picture of the scene with nothing placed (`KW.world.withoutDecor`), and
+drawn as the screen's frozen picture of the scene with nothing placed and the home upgrades up in it
+(`KW.world.withoutDecor`, given `KW.world.upgrades.up`), and
 over it every decoration placed there, drawn each frame by `KW.pack.drawDecoration`, so the
 lantern's flame flickers as on the wall, and a season's at half its alpha (below). Under it a bar,
 132 pixels tall (110 in a small window): on the left the scene's name, on two lines at most, between two arrows, which step through the scenes
 with decor places (the battlement, the camp, the house, the yard, the cellar, the smithy and the
-court, then another pack's), starting from the scene on the wall, `1 of 2 free` under it, and under
+court, then another pack's, then a scene that is bought while it is open), starting from the scene on the wall, `1 of 2 free` under it, and under
 that the two resets, AS THE WORLD SETS IT and the smaller EVERY SCENE; on the right the tray, the
 world's stores (the items it owns that are placed nowhere), under `IN THE STORES` and the count, a
 tile each with the item drawn whole, at one grid pixel to the CSS pixel or smaller to fit its chip
@@ -1026,6 +1027,21 @@ NO and is gone when the page, the tab or the world changes. A reset the store re
 worlds or items in the stores) says "That could not be saved." and keeps no UNDO. Either shows
 UNDO beside its line, for the world it was made in alone ([Reset](#the-settings-screen), below).
 
+**Home upgrades** ([The realm](#the-realm)). On the scene an upgrade changes, a row over the tray
+holds one switch for each upgrade owned there, while the realm owns it or is on and open, with the
+realm on or off: "Four-poster bed: up", or "Four-poster bed: put away". A press writes the upgrade's
+long name into the world's `away` in the keep, or takes it out, as PUT AWAY does for a decoration,
+and the line says "Four-poster bed is put away." or "Four-poster bed is up in the house."; the
+picture above changes with it, and the wall draws it, or not, at its next poll with no moment. With
+both the palisade and the stone wall up the wall shows; put the wall away and the palisade is back.
+A scene that is bought, such as the tavern, is on the page's list only while it is open, owned and
+not put away (`KW.world.opened()`), with its switch on its picture, "Tavern: open" or "Tavern: put
+away". Put away, it stays on screen until the page leaves it, and the Quiet scenes page then has its
+switch. AS THE WORLD SETS IT leaves the upgrades as they are. EVERY SCENE removes the world's whole
+entry, so what was put away comes back up, and while an upgrade owned is put away its question says
+so: "Every scene back to the world's layout, and the four-poster bed back up?", or "Every scene back,
+the trophies as earned, and the four-poster bed back up?"
+
 Where a world's scenes draw no decorations, a line takes the place of the scene and the bar: "The
 medieval pack could not be used, so the scenes have no decorations (see Status).", or "This world's
 scenes have no places for decorations." for a world whose pack is before format 1.6 or whose scenes
@@ -1048,8 +1064,10 @@ earns, such as `+14/h`. It takes the scene's light, and the knight, the devices 
 are drawn over it. The figures change at most once a minute, with nothing that moves, and hold while
 a warning or a critical condition shows ([world-loading.md](./world-loading.md#the-tally)). The realm
 off takes the tally, the lectern and the other three tabs away and leaves what was bought: each item stays
-where the knight or the owner put it, and the Decorate page still lists and moves it. While the
-realm is on and open, every priced item of the packs loaded is in the stores, free to place; one
+where the knight or the owner put it, and the Decorate page still lists and moves it; an upgrade
+bought stays up, with its switch. While the
+realm is on and open, every priced item of the packs loaded is in the stores, free to place, and
+every upgrade is up and the tavern in the rotation, each with its switch; one
 that was never bought comes down once the realm is off or no longer open. The money's
 name is the word set's `currency`, crowns in the medieval world, or gold where the words give none
 ([worlds.md](./worlds.md#format-17)). The shop sells the priced items of the packs shipped with the
@@ -1081,7 +1099,10 @@ while the realm is open, "The knight does not shop: buy from the list yourself."
 all of it a line saying what renown is: "Renown is ten for each full day on watch and one for each
 fault fixed. It is never spent." ([collector.md](./collector.md)). Then the wish list, everything
 for sale that is not owned and not struck off: first the owner's order, then the rest by price,
-cheapest first, as the collector works it out ([collector.md](./collector.md)). The first is marked
+cheapest first, as the collector works it out ([collector.md](./collector.md)). An upgrade waits on
+its `after`, the stone wall on the palisade, and on the upgrade that opens its scene when that is
+another, as the collector works it out ([collector.md](./collector.md)); while any of those is not
+owned it is left out of the list, whatever the order says. The first is marked
 SAVING FOR while the knight shops. Each row shows the item drawn, its name and its price, with ▲ and
 ▼ to move it and STRIKE to take it off the list; a row also moves by its grip, ≡, dragged by touch
 or mouse, and stays under the pointer when the window is turned meanwhile. Escape lets go of a held row
@@ -1099,12 +1120,32 @@ cage…" until the state file's `realm.orders` answers that id, then "Bought. It
 with PLACE IT, which opens the Decorate tab with the item in hand, on the scene shown when a free
 place there takes it, or else on the first scene that has one; "Not enough crowns: 300 needed, 248
 in the purse."; "The songbird cage is owned already."; "No pack the collector reads sells the
-songbird cage."; or "The realm is off. Nothing was spent." A `503` says "The server is not taking
+songbird cage."; "The stone wall waits for the palisade. Nothing was spent." for an upgrade ordered
+while one it waits on is not owned (`needs`), naming the first such; or "The realm is off. Nothing was spent." A `503` says "The server is not taking
 orders just now. Nothing was spent.", no answer at all "The order did not reach the server. Nothing
 was spent.", and an order the collector has not answered in two minutes "The collector has not
 answered. The order may still go through." From disk, or in the demo, there is no BUY, and the line
 "Buying needs the bundled server. The list still reorders here." Under the list, Owned: each item
-bought, placed in a scene or in the stores with PLACE IT; and Struck off, each with PUT BACK. The
+bought, placed in a scene or in the stores with PLACE IT; and Struck off, each with PUT BACK.
+
+**Home upgrades** (format 1.11, [world-loading.md](./world-loading.md#upgrades)) are sold beside the
+decorations, in the same list and through the same BUY and orders. A row's words are "Four-poster
+bed, for the house" and "3,000 crowns, 412 to go", or for one that opens a scene of its own, "Tavern,
+a scene of its own". Its picture is the upgrade's `view` of its scene, with the upgrade drawn, and
+what it waits on, and no other upgrade, whatever is owned or put away, without the knight, the
+devices or the decorations (`KW.world.withoutDecor` given the upgrades to draw), shrunk to 144 by 96,
+drawn once and kept, and painted again when the tally's figures change. An upgrade that waits stands
+under the row of the first upgrade it waits on that is not owned, with no button: "Stone wall, 4,000
+crowns. Once the palisade is up.", or for one in the tavern, "Once the tavern is open." It stays
+there with that one struck off, under its row in Struck off, until it is owned. Bought by hand, the
+line says "Bought. Close this screen to see it go up.", with no PLACE IT, or while a warning or worse
+shows, "Bought. It goes up when the wall is calm." ([page.md](./page.md#something-new-going-up)). Once
+the order is answered `bought`, the display that bought it takes the upgrade's long name out of every
+world's `away` in the keep, or with the address's `dc=` out of the entry it sets, so that one bought
+again after a reset is not put away; any other answer leaves `away` as it was. Under Owned an upgrade says "In the house." or "Put away.", or for a
+scene that is bought "In the rotation.", with SEE IT, which opens the Decorate page on that scene at
+its switch; a scene that is bought and put away is on no Decorate page, and SEE IT opens the Quiet
+scenes page there. From disk the Shop lists them with no BUY, as it lists the decorations. The
 line under the screen's title says "Prices are the packs'. Bought is owned for good, in every
 world." A collector from before the realm says "The collector does not keep a purse yet; update it
 to the release with the realm."
@@ -1295,6 +1336,16 @@ the rotation."; a scene switched back on joins the end of the rotation. One leng
 5, 10, 15, 30 or 60 minutes, and a length set elsewhere outside those shows as a choice of its own.
 In the demo, while nothing sets the length, a line says the demo shows each scene for a minute.
 
+A scene that is bought ([Home upgrades](#the-realm)), such as the tavern, stands after the base
+world's scenes while the realm owns it or is on and open, with its picture and a switch: "In the
+rotation, after the rest", or "Put away". It is no part of the settings' rotation: the page adds it
+at the end of whatever rotation the settings give while it is open ([page.md](./page.md#the-engines-input)),
+so it shows in a household's own list too, and its switch writes the world's `away` in the keep,
+as the Decorate page's switch does, so there is one answer to whether it shows. "One scene at least
+stays in the rotation" goes on counting the settings' own scenes, so a household cannot have the
+tavern alone, and a scene left alone in the settings' list is "In the rotation", not the only scene,
+while the tavern is open.
+
 **Scenes.** A line saying what the page is for, then one row for each condition offered, named as
 its headline reads (Under attack, Disk full, Backup overdue, Pi silent, Under strain), with a small
 picture of each scene that can act it, drawn by the scene's own code as on the quiet scenes page,
@@ -1377,7 +1428,8 @@ the demo.". A failing source is listed under the sources, as any other is. The w
   act it. Shown in the cellar, the world's own."; a part of the world the page has not loaded
   (`faults`); a scene, a kind of device or a member of the cast drawn from code, because it failed
   to compile or because it threw while drawing ("Camp: drawn from code. The scene camp threw while
-  drawing: ..."), a kind of device drawn from the base world's set, the word set given way to the
+  drawing: ..."), or a scene with no code copy left out for the same reasons, a scene that is bought
+  among them ("tavern: left out. The scene tavern threw while drawing: ..."), a kind of device drawn from the base world's set, the word set given way to the
   collector's words, a part of another world not drawn because it failed to compile or threw
   ("test.orbit/deck: not drawn, so the base world's is used. The scene test.orbit/deck threw while
   drawing: ..."), a scene drawn without its sky or without a decoration, because that one threw
