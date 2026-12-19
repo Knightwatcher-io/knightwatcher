@@ -190,6 +190,12 @@ test('an upgrade that must be owned first costs less than the one that needs it'
   ok(p => { p.upgrades['home.stonewall'].price = 801; });
 });
 
+test('an upgrade that opens its scene needs nothing first', () => {
+  const sign = p => { p.upgrades['home.sign'] = upgrade('tavern', 600); p.scenes.tavern.moving.push({ when: ['own:home.sign'], shapes: [rect(0, 0, 4, 4)] }); };
+  ok(sign);
+  refused(p => { sign(p); p.upgrades['home.tavern'].after = 'home.sign'; }, 'rules', U('home.tavern') + '.after: may not be given to an upgrade that opens its scene, which every other upgrade of that scene waits on');
+});
+
 test('a layer of its scene waits on every upgrade but the one that opens a scene', () => {
   refused(p => { p.upgrades['home.hood'] = upgrade('smithy', 1200); }, 'rules', U('home.hood') + ': no layer of smithy waits on it');
   // a layer that waits on it not being owned waits on it too

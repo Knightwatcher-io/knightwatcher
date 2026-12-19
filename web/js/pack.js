@@ -3555,6 +3555,7 @@
       const v = U[u], p = key(up, u), vp = key(p, 'view'), [x, y, w, h] = v.view;
       if (w * R[1] !== h * R[0]) fail(vp, 'must be ' + R[0] + ' to ' + R[1] + ', width to height, not ' + w + ' by ' + h);
       if (x + w > 960 || y + h > 600) fail(vp, 'lies outside the grid');
+      if (v.opens && has(v, 'after')) fail(key(p, 'after'), 'may not be given to an upgrade that opens its scene, which every other upgrade of that scene waits on');
       if (has(v, 'after') && !(U[v.after].price < v.price)) fail(key(p, 'after'), 'must cost less than the upgrade that needs it');
       if (v.opens) {
         if (!pack.scenes[v.scene].quiet) fail(key(p, 'opens'), 'opens ' + quote(v.scene) + ', a scene that is not quiet');

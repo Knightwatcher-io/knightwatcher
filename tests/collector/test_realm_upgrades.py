@@ -87,6 +87,9 @@ class CatalogueTest(unittest.TestCase):
              {"a"}),
             ("two that open one scene",
              {"a": {**good, "opens": True}, "b": {**good, "opens": True}}, {"a"}),
+            ("one that opens its scene and names an after",
+             {"a": {**good, "opens": True, "after": "b"}, "b": {**good, "price": 600}},
+             {"a", "b"}),
         ):  # fmt: skip
             with self.subTest(name):
                 cat, said = catalogue.from_packs([pack(**ups)])

@@ -883,7 +883,7 @@ never the pack's.
 | `scene` | required | a scene of this pack, by its local id |
 | `price` | required | a whole number from 1 to 999,999, as a decoration's |
 | `view` | required | `[x, y, w, h]`, whole numbers on the 960 by 600 grid, `w` from 144 to 900 and `w` to `h` as 3 to 2: the part of the scene the Shop shows |
-| `after` | optional | another upgrade of the same scene, cheaper than this one, which must be owned first |
+| `after` | optional | another upgrade of the same scene, cheaper than this one, which must be owned first; never on an upgrade that opens its scene, since every other upgrade of that scene waits on it |
 | `opens` | optional | `true` alone: the scene itself is what is bought |
 
 - A pack has at most 16 upgrades (`LIMITS.upgrades`), each under a local id. An id is never both an
@@ -913,6 +913,7 @@ every field ([library.md](./library.md#the-library)). The checks and reasons:
 | `references` | no id is both an upgrade's and a decoration's | `pack.upgrades["home.flag"]: is the name of a decoration too` |
 | `rules` | `view` is 3 to 2 and on the grid | `pack.upgrades["home.flag"].view: must be 3 to 2, width to height, not 420 by 281` |
 | `rules` | `after` costs less | `pack.upgrades["home.stonewall"].after: must cost less than the upgrade that needs it` |
+| `rules` | no `after` on an upgrade that opens its scene | `pack.upgrades["home.tavern"].after: may not be given to an upgrade that opens its scene, which every other upgrade of that scene waits on` |
 | `rules` | a layer that waits on an upgrade holds no mark | `pack.scenes.house.moving[4]: waits on an upgrade and holds the mark "things"` |
 | `rules` | nor declares a group of the bed, the screen or the target | `pack.scenes.house.moving[5].groups: "blanket" is the bed's, and may not wait on an upgrade` |
 | `rules` | nor names `cond:wan_down` | `pack.scenes.battlement.still[4]: waits on an upgrade and names "cond:wan_down", which lets the scene act it` |
