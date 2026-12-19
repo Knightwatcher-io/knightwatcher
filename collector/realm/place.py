@@ -4,8 +4,11 @@ The knight places in the world in use, at the moment it buys, in the first free 
 
 1. the scenes in the order the wall shows them most: the world's quiet scenes in the order they
    take turns (the shared settings' `quiet.scenes`, else config.toml's, else the world's own), then
-   the rest in the Decorate page's order (battlement, camp, house, yard, cellar, smithy, court,
-   then any other in the pack's order);
+   each scene that is bought and open, in the pack's order, then the rest in the Decorate page's
+   order (battlement, camp, house, yard, cellar, smithy, court, then any other in the pack's
+   order). A scene that is bought (an upgrade's `opens`, format 1.11) is open while its upgrade is
+   owned and not put away in the world's keep (`away`); a scene that is not open is left out, so
+   the knight never places in a scene nobody sees;
 2. in each scene, its decor places in the scene's own order;
 3. a place is free when the owner has placed nothing there (the keep's `placed`), the world's own
    layout puts nothing there or what it puts is put away or placed elsewhere by the owner, and the
@@ -40,15 +43,27 @@ def fits(dec: Decoration, place: Place) -> bool:
     return place.kind in dec.fits and dec.box[0] <= place.w and dec.box[1] <= place.h
 
 
-def scene_order(world: World, rotation: Iterable[str] | None = None) -> list[str]:
+def scene_order(
+    world: World,
+    rotation: Iterable[str] | None = None,
+    owned: Iterable[str] = (),
+    away: Iterable[str] = (),
+) -> list[str]:
     """The scenes of the world with decor places, in the order the knight tries them: the quiet
     scenes in rotation's order (the world's own when rotation is None or names none of them), then
-    the rest in the Decorate page's order."""
-    have = [s for s, places in world.places.items() if places]
-    chosen = [s for s in (rotation or ()) if s in have and s in world.quiet_scenes]
+    the bought scenes that are open, their upgrade in owned and not in away, then the rest in the
+    Decorate page's order. A bought scene that is not open is left out."""
+    have_owned, put_away = set(owned), set(away)
+    opened = [s for s, up in world.bought.items() if up in have_owned and up not in put_away]
+    have = [
+        s for s, places in world.places.items() if places and (s not in world.bought or s in opened)
+    ]
+    plain = [s for s in have if s not in world.bought]
+    chosen = [s for s in (rotation or ()) if s in plain and s in world.quiet_scenes]
     if not chosen:
-        chosen = [s for s in world.rotation if s in have]
+        chosen = [s for s in world.rotation if s in plain]
     chosen = list(dict.fromkeys(chosen))
+    chosen += [s for s in have if s in world.bought]
     rest = [s for s in DECOR_ORDER if s in have and s not in chosen]
     rest += [s for s in have if s not in chosen and s not in rest]
     return chosen + rest
@@ -90,10 +105,11 @@ def place(
     entry: Mapping[str, Any] | None,
     knight: Mapping[str, Mapping[str, str]],
     rotation: Iterable[str] | None = None,
+    owned: Iterable[str] = (),
 ) -> tuple[str, str] | None:
     """The first free place of the world that the decoration fits, (scene, place), or None for
-    the stores."""
-    for scene in scene_order(world, rotation):
+    the stores; owned is what the household owns, which says which bought scenes are open."""
+    for scene in scene_order(world, rotation, owned, _away(entry)):
         for name, p in world.places[scene].items():
             if fits(dec, p) and is_free(world, scene, name, entry, knight):
                 return scene, name

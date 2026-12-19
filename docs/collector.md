@@ -795,8 +795,8 @@ has read. Only a collector killed without the chance leaves its session to expir
 
 ## The realm
 
-The knight earns crowns for keeping watch, keeps them in a purse, and buys decorations for the
-scenes with them (`collector/realm/`). It is on by default; `[realm] enabled = false` in
+The knight earns crowns for keeping watch, keeps them in a purse, and buys decorations and home
+upgrades for the scenes with them (`collector/realm/`). It is on by default; `[realm] enabled = false` in
 `config.toml`, or the admin page, turns it off ([configuration.md](./configuration.md#realm)).
 Only the loop of `python -m collector` earns, answers and buys: `--once` writes the `realm`
 section from the file as it stands and writes no realm file, and `--probe`, `--check-config` and
@@ -875,24 +875,40 @@ is over its own limit ([packs.md](./packs.md#limits)), and an item bought from i
 stores, owned but not drawn, until a pack that gives it loads. Both kinds are read once, as the
 collector starts, so a new image or a pack added to or taken from `out/packs/` takes effect at the
 collector's next start. A decoration that fits a `trophy` place is a trophy: it is earned, and never
-sold whatever its pack says. The wish list is the shop less what is owned and what is struck
-(`wishes.off` of the shared settings): first the items of `wishes.order`, in that order, then the
-rest by price and then by name. At each poll, after earning:
+sold whatever its pack says.
+
+**Home upgrades** are sold too, from a pack of format 1.11 or later: each entry of its `upgrades`,
+by its long name, such as `kw.medieval/home.palisade`, at its `price`. An upgrade is more drawing in
+the scene it names, or with `opens` a scene of its own that is bought, such as the tavern. One whose
+`after` names another upgrade waits until that one is owned, and so does one in a scene that another
+upgrade opens, until that one is owned. A pack before 1.11 sells none, and an upgrade the collector
+cannot read (no scene of its pack, no price, an `after` that names no upgrade of its scene, an id a
+decoration has too, a second that opens one scene) is left out with a warning. A pack with more
+than 16 sells none of them.
+
+The wish list is the shop less what is owned, what is struck (`wishes.off` of the shared settings)
+and the upgrades that wait on one not owned yet: first the items of `wishes.order`, in that order,
+then the rest by price and then by name. At each poll, after earning:
 
 1. each order in the bundled server's `orders.json` that has not been answered is applied, oldest
    first (`collector/orders.py`), and answered in `realm.orders`: `bought`, `short` when the purse
-   does not cover it, `owned`, `unknown` when no pack sells it, or `open` while everything is
-   open. An item the owner buys goes to the stores, for the owner to place;
+   does not cover it, `owned`, `unknown` when no pack sells it, `needs` for an upgrade that waits on
+   one not owned yet, or `open` while everything is open. An item the owner buys goes to the
+   stores, for the owner to place;
 2. a placement of the knight's that the owner has taken over on the Decorate page (the place used,
    the item moved or put away) is dropped, and the item goes to the stores for good;
 3. the knight buys the head of the wish list once the purse covers it, at most one item a poll,
    unless everything is open, `knight_shops` is off, or a condition at warning or critical is
    active. It places the item in the world in use: the first free place that fits, in the quiet
-   scenes in the order they take turns, then battlement, camp, house, yard, cellar, smithy and
-   court, the same fit as the page's (`collector/realm/place.py`). A place the owner has used, or
-   that the world's own layout fills, is not free, and a place for trophies takes nothing bought,
-   nor does a place lent to the seasons (see [Seasons](#seasons)). With no place free the item goes
-   to the stores.
+   scenes in the order they take turns, then a scene that is bought and open, then battlement,
+   camp, house, yard, cellar, smithy and court, the same fit as the page's
+   (`collector/realm/place.py`). A place the owner has used, or that the world's own layout fills,
+   is not free, and a place for trophies takes nothing bought, nor does a place lent to the seasons
+   (see [Seasons](#seasons)). A bought scene is open while its upgrade is owned and not put away in
+   the keep's `away` of the world in use; one that is not open takes nothing, so the knight never
+   places in a scene nobody sees. With no place free the item goes to the stores. An upgrade is
+   bought in the same way, one a poll and never during a fault, and is never placed: owning it is
+   what draws it.
 
 ### The bestiary
 
@@ -1007,6 +1023,7 @@ realm: watching conditions=container_unhealthy:warning devices=4 streams=1
 realm: events ip_banned 1, ad_blocked 3
 realm: order 6f1c0b9e2d4a47e88a3e1c5d7b9f0a12 for kw.medieval/birdcage: bought
 realm: the knight bought kw.medieval/tankard for 40; placed in camp decor2
+realm: the knight bought kw.medieval/home.palisade for 800; up in yard
 realm: kw.medieval/tankard in camp decor2 taken by the owner; to the stores
 realm: a new day, 2026-12-24; renown 33
 realm: the clock went back; the day is now 2026-12-23

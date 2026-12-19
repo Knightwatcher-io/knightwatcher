@@ -270,7 +270,7 @@ The id is 32 lowercase hexadecimal characters and `buy` the item's long name, `"
 at most 80 characters; the body holds the two alone and is at most 256 bytes. The server checks
 that form and nothing else: not the price, not the purse, not whether any pack sells the item. The
 collector decides, at its next poll, and answers in the state file's `realm.orders`
-([state.md](./state.md#fields)): `bought`, `short`, `owned`, `unknown`, `off` or `open`. The same
+([state.md](./state.md#fields)): `bought`, `short`, `owned`, `unknown`, `needs`, `off` or `open`. The same
 order posted again while it waits is kept once.
 
 Anyone on the LAN can post, as anyone can change the look, so the answers are short and nothing

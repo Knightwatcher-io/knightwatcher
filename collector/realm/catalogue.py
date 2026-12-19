@@ -23,6 +23,16 @@ preset's keep (`free` and `layout`) and quiet scenes. This is a second reader of
 format beside web/js/pack.js, held to its answers by tests/collector/test_realm_place.py. A file
 that cannot be read, or a part that is not of its form, is left out, never fatal.
 
+An upgrade (format 1.11) is more drawing in a scene, or a scene of its own, that the household buys
+as it buys a decoration: an entry of the pack's `upgrades`, keyed by its id, whose long name
+"<pack>/<id>" is what is sold, owned and put away. Its `price` joins the shop's prices; its
+`scene` says which scene it changes, `after` names an upgrade of the same pack that must be owned
+first, and `opens`, true, says that the scene itself is what is bought, and is in no rotation until
+it is owned. Its name and its view are the page's, and not read. An upgrade is never placed. An
+upgrade in a scene that another opens waits on that one too, as if its `after` named it. A pack
+before 1.11 sells no upgrade, its `upgrades` left unread; an upgrade that is not of this form, or
+whose id is a decoration's too, is left out.
+
 The seasons (format 1.10) are the page's alone. A decor place with `"lent": true` takes a season's
 lent decorations and nothing else, so it is left out here and the knight never places in it. A
 preset's `seasons` is not read, so a decoration place that a season fills on the page is free to
@@ -49,9 +59,12 @@ PACKS = os.path.join(ROOT, "web", "packs")
 MEDIEVAL = "kw.medieval"
 BASE_WORLD = "medieval"
 BASE_PRESET = "world.medieval"
-# The first format with decor places, and the first with prices.
+# The first format with decor places, the first with prices, and the first with upgrades.
 DECOR_FORMAT = (1, 6)
 PRICE_FORMAT = (1, 7)
+UPGRADE_FORMAT = (1, 11)
+# The most upgrades a pack may give (web/js/pack.js); a pack with more sells none of them.
+UPGRADES_MAX = 16
 # The page's json step takes no number of a million or more, so no pack can price higher.
 PRICE_MAX = 999_999
 # The most of a pack file that is read: a downloaded pack may be 1 MiB, and a shipped file is read
@@ -88,9 +101,20 @@ class Decoration:
 
 
 @dataclass(frozen=True)
+class Upgrade:
+    """An upgrade: the scene it changes, named as the keep names it, the long name of the upgrade
+    that must be owned first, if any, and whether it opens the scene."""
+
+    scene: str
+    after: str | None = None
+    opens: bool = False
+
+
+@dataclass(frozen=True)
 class World:
     """A world preset: its pack, its scenes' decor places in each scene's own order, which of its
-    scenes are quiet, its quiet scenes in the order they take turns, and its keep."""
+    scenes are quiet, its quiet scenes in the order they take turns, its keep, and the scenes of
+    its pack that are bought, each with the long name of the upgrade that opens it."""
 
     pack: str
     places: dict[str, dict[str, Place]]
@@ -98,15 +122,20 @@ class World:
     rotation: tuple[str, ...]
     free: tuple[str, ...]
     layout: dict[str, dict[str, str]]
+    bought: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class Catalogue:
-    """The shop's prices, every decoration of the shipped packs, and their worlds."""
+    """The shop's prices, every decoration and upgrade of the packs read, their worlds, and what
+    each upgrade waits on: the long names that must be owned before it is sold, its `after` and
+    the upgrade that opens its scene, for each upgrade that waits on any."""
 
     prices: dict[str, int] = field(default_factory=dict)
     decorations: dict[str, Decoration] = field(default_factory=dict)
     worlds: dict[str, World] = field(default_factory=dict)
+    upgrades: dict[str, Upgrade] = field(default_factory=dict)
+    needs: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def world(self, name: str) -> World | None:
         """The world name names, or None when no shipped pack gives it."""
@@ -161,12 +190,82 @@ def _places(scene: Any) -> dict[str, Place]:
     return out
 
 
+def _upgrades(
+    pid: str, pack: dict, decorations: Any, scenes: dict
+) -> tuple[dict[str, tuple[Upgrade, int]], list[str]]:
+    """The upgrades of a pack of format 1.11 or later, by long name, each with its price; and a
+    line for each left out."""
+    given = pack.get("upgrades")
+    if given is None:
+        return {}, []
+    if not isinstance(given, dict):
+        return {}, [f"{pid}: upgrades is not an object, so none is sold"]
+    if len(given) > UPGRADES_MAX:
+        return {}, [f"{pid}: more than {UPGRADES_MAX} upgrades, so none is sold"]
+    said: list[str] = []
+    found: dict[str, dict] = {}
+    for uid, u in given.items():
+        long = f"{pid}/{uid}"
+        if isinstance(decorations, dict) and uid in decorations:
+            said.append(f"{long}: is a decoration's id too, so not sold")
+        elif not (
+            isinstance(u, dict)
+            and isinstance(u.get("scene"), str)
+            and u["scene"] in scenes
+            and _whole(u.get("price"), 1, PRICE_MAX)
+            and (u.get("after") is None or isinstance(u.get("after"), str))
+            and u.get("opens") in (None, True)
+        ):
+            said.append(f"{long}: not an upgrade of a scene of its pack, a price, after and opens")
+        else:
+            found[uid] = u
+    opener: dict[str, str] = {}
+    for uid, u in found.items():
+        if u.get("opens"):
+            if u["scene"] in opener:
+                said.append(f"{pid}/{uid}: opens a scene another upgrade opens, so not sold")
+                continue
+            opener[u["scene"]] = uid
+    out: dict[str, tuple[Upgrade, int]] = {}
+    for uid, u in found.items():
+        after = u.get("after")
+        if u.get("opens") and opener.get(u["scene"]) != uid:
+            continue
+        if after is not None and (
+            after == uid or after not in found or found[after]["scene"] != u["scene"]
+        ):
+            said.append(f"{pid}/{uid}: after names no other upgrade of its scene, so not sold")
+            continue
+        up = Upgrade(
+            _scene_name(pid, u["scene"]),
+            f"{pid}/{after}" if after is not None else None,
+            bool(u.get("opens")),
+        )
+        out[f"{pid}/{uid}"] = (up, u["price"])
+    return out, said
+
+
+def _needs(upgrades: dict[str, Upgrade]) -> dict[str, tuple[str, ...]]:
+    """What each upgrade waits on: its `after`, and the upgrade that opens its scene when that is
+    another, for each that waits on any."""
+    opens = {u.scene: name for name, u in upgrades.items() if u.opens}
+    out: dict[str, tuple[str, ...]] = {}
+    for name, u in upgrades.items():
+        wait = [u.after] if u.after else []
+        if u.scene in opens and opens[u.scene] != name and opens[u.scene] not in wait:
+            wait.append(opens[u.scene])
+        if wait:
+            out[name] = tuple(wait)
+    return out
+
+
 def from_packs(packs: list[dict]) -> tuple[Catalogue, list[str]]:
     """The catalogue of the packs given, each the `pack` object of a pack file; and a line for each
     part left out."""
     prices: dict[str, int] = {}
     decorations: dict[str, Decoration] = {}
     worlds: dict[str, World] = {}
+    upgrades: dict[str, Upgrade] = {}
     said: list[str] = []
     for pack in packs:
         pid = pack.get("id")
@@ -202,6 +301,15 @@ def from_packs(packs: list[dict]) -> tuple[Catalogue, list[str]]:
             else:
                 prices[long] = price
         scenes = pack.get("scenes") if isinstance(pack.get("scenes"), dict) else {}
+        bought: dict[str, str] = {}
+        if fmt >= UPGRADE_FORMAT:
+            ups, lines = _upgrades(pid, pack, pack.get("decorations"), scenes)
+            said += lines
+            for long, (up, price) in ups.items():
+                upgrades[long] = up
+                prices[long] = price
+                if up.opens:
+                    bought[up.scene] = long
         places = {_scene_name(pid, s): _places(sc) for s, sc in scenes.items()}
         quiet = tuple(
             _scene_name(pid, s)
@@ -225,8 +333,10 @@ def from_packs(packs: list[dict]) -> tuple[Catalogue, list[str]]:
                 for s in given_scenes.get("quiet", [])
                 if isinstance(s, str)
             )
-            worlds[_world_name(pid, preset)] = World(pid, places, quiet, rotation, free, layout)
-    return Catalogue(prices, decorations, worlds), said
+            worlds[_world_name(pid, preset)] = World(
+                pid, places, quiet, rotation, free, layout, dict(bought)
+            )
+    return Catalogue(prices, decorations, worlds, upgrades, _needs(upgrades)), said
 
 
 def _read_file(path: str, most: int, follow: bool = True) -> bytes:

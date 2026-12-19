@@ -53,9 +53,10 @@ MICRO = 1_000_000
 
 # The rates at the normal preset, and the preset: the page's own defaults of the [economy] table of
 # collector/settings-schema.json, the one place they are written down (knight_shops, which is
-# not a rate, left out). These, CAPS, RENOWN_DAY, RENOWN_FIX and LADDER are the numbers
+# not a rate, left out). These, CAPS, RENOWN_DAY, RENOWN_FIX, LADDER and TAVERN are the numbers
 # tools/realm-sim.py tunes against the pace: a first purchase on the first evening, the grandest
-# item after about three months, wages the bulk of income. The schema is read once, at import.
+# purchase, the tavern, after about three months, wages the bulk of income. The schema is read
+# once, at import.
 DEFAULTS: dict[str, Any] = {
     s["key"]: s["page_default"] for s in schema.settings("economy") if s["key"] != "knight_shops"
 }
@@ -79,8 +80,16 @@ FLIES_EVENT_MAX = 8
 RENOWN_DAY = 10
 RENOWN_FIX = 1
 
-# The price ladder the first shop is priced from, cheapest first: the simulator shops against it.
-LADDER = (40, 80, 150, 300, 600, 1200, 2500, 5000, 10000, 20000)
+# The price ladder the shop is priced from, cheapest first: the simulator shops against it. The
+# shop's ten decorations, 40 to 20,000, and between them the seven home upgrades of format 1.11:
+# the great banner 200, the striped pavilion 400, the palisade 800, the copper hood 1,500, the
+# four-poster bed 3,000, the stone wall 4,000 and the tavern 12,000. 61,770 crowns in all.
+LADDER = (
+    40, 80, 150, 200, 300, 400, 600, 800, 1200, 1500, 2500, 3000, 4000, 5000, 10000, 12000, 20000,
+)  # fmt: skip
+# The tavern's price, the grandest purchase: the one the simulator's target of about three months
+# is on. The Royal crown, the last of the ladder, comes some weeks after it.
+TAVERN = 12000
 
 # A poll's wage counts at most this many intervals, and a day on watch breaks at a gap longer than
 # the larger of GAP_MIN_S and this many intervals.

@@ -75,7 +75,7 @@ ANSWERED_MAX = 64
 # Who bought an item.
 BUYERS = ("knight", "owner")
 # What an order was answered (docs/state.md, realm.orders).
-RESULTS = ("bought", "short", "owned", "unknown", "off", "open")
+RESULTS = ("bought", "short", "owned", "unknown", "needs", "off", "open")
 # An order's id: 32 lowercase hexadecimal characters, drawn by the page.
 ORDER_ID = re.compile(r"^[0-9a-f]{32}$")
 # A long name may be at most this long where the realm keeps one.
