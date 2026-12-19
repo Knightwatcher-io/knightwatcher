@@ -54,7 +54,7 @@ adds the sets of ten more occasions, 26 lent decorations and a layout for each
 ([The ten occasions' sets](#the-ten-occasions-sets)); it was signed on 18 December. Version 0.18.0, of
 format 1.11, adds six home upgrades for the quiet scenes ([The home upgrades](#the-home-upgrades)); it
 was signed on 19 December. Version 0.19.0, of the same format, adds the tavern, a sixth quiet scene
-that the household buys ([The tavern](#the-tavern)).
+that the household buys ([The tavern](#the-tavern)); it was signed on 19 December.
 Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
 alone.
 
@@ -1695,7 +1695,7 @@ Version 0.18.0, of format `[1, 11]`, adds the six home upgrades, their layers in
 scenes, the stamp `stake`, and the yard's still layer split after its sky; it was signed on 19
 December. Version 0.19.0, of the same format, adds the tavern: the scene `tavern`, the upgrade
 `home.tavern` that opens it, its line in each of the eleven seasons' layouts and the cat's spot
-there. A
+there; it was signed on 19 December. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own captions and server line, and keeps `display.css`'s
