@@ -8,7 +8,7 @@ The engine draws a pack's shapes with the primitives of `draw.js` (`Rh`, `Rv`, `
 This page is for anyone making a pack. It describes format 1.0 as the library implements it: the
 file, the pack's fields, colours, builds, the rig the items hang on, the slots, items and
 decorations; then the checks every pack passes and how a pack is signed, which hold for formats
-1.1 to 1.10 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
+1.1 to 1.11 too. The world sections that format 1.1 adds are in [worlds.md](./worlds.md), with the
 scenes in [scenes.md](./scenes.md) and the cast and the devices in [cast.md](./cast.md). The fields
 format 1.2 adds to a weapon are in [Weapons that fire](#weapons-that-fire), and what else 1.2 adds
 in [Format 1.2](./worlds.md#format-12). Format 1.3 adds a scene's quench and bellows
@@ -29,7 +29,10 @@ Format 1.9 adds the cast role `creature`, a scene's `stages`, trophies with thei
 lectern ([Trophies in format 1.9](#trophies-in-format-19), [Format 1.9](./worlds.md#format-19)).
 Format 1.10 adds the seasons: a lent decoration, a lent decor place and its still mark, and a
 preset's `seasons` ([Lent decorations in format 1.10](#lent-decorations-in-format-110),
-[Format 1.10](./worlds.md#format-110)), and the medieval world's pack is of it.
+[Format 1.10](./worlds.md#format-110)), and the medieval world's pack is of it. Format 1.11 adds the
+upgrades: a pack's section of what is for sale to change a scene, and the predicate `own:<upgrade>`
+a layer of the scene waits on ([Upgrades in format 1.11](#upgrades-in-format-111),
+[Format 1.11](./worlds.md#format-111)).
 
 `web/js/pack.js` is the library that reads packs. It checks a pack's text whole and either returns
 the pack or refuses it with the step and the field at fault, turns a look into flat lists of
@@ -74,9 +77,9 @@ A pack file is UTF-8 JSON holding an envelope:
 | `id` | string | `^[a-z][a-z0-9-]{1,31}(\.[a-z0-9-]{1,31}){0,3}$`, such as `kw.base` |
 | `name` | string | 1 to 48 characters, one line |
 | `version` | string | `major.minor.patch`, each 0 to 999, no leading zeros |
-| `format` | `[1, minor]` | the minor no higher than the engine's, which is 10: `[1, 0]` to `[1, 10]`, the minor compared as a number, so 10 comes after 9 |
+| `format` | `[1, minor]` | the minor no higher than the engine's, which is 11: `[1, 0]` to `[1, 11]`, the minor compared as a number, so 10 comes after 9 |
 | `licence` | string | 1 to 200 characters, one line |
-| `provides` | array | each of `builds`, `items`, `palettes`, `swatches`, `decorations` (and in 1.1 `scenes`, `cast`, `props`, `words`, `overlays`, `worlds`, `sounds`, `stamps`, and in 1.5 `skies`) at most once: exactly the sections that are present and not empty |
+| `provides` | array | each of `builds`, `items`, `palettes`, `swatches`, `decorations` (and in 1.1 `scenes`, `cast`, `props`, `words`, `overlays`, `worlds`, `sounds`, `stamps`, in 1.5 `skies` and in 1.11 `upgrades`) at most once: exactly the sections that are present and not empty |
 | `palettes` | object | the pack's own colour sets |
 | `swatches` | object | choices for the user's colour sets |
 | `builds` | object | body shapes; the base pack only in 1.0, any pack in 1.1 |
@@ -86,6 +89,7 @@ A pack file is UTF-8 JSON holding an envelope:
 | `companions` | object | reserved: checked to be an object, signed, never read |
 | `ext` | object | for experiments: checked to be an object, signed, never read |
 | the 1.1 sections | object | format 1.1 only; see [Format 1.1](./worlds.md#format-11) |
+| `upgrades` | object | format 1.11 only: what is for sale to change a scene; see [Upgrades in format 1.11](#upgrades-in-format-111) |
 
 Any other key is refused, and so is a 1.1 section in a pack of format `[1, 0]`. A section may be absent or empty; an empty one is not listed in
 `provides`. Characters are counted as Unicode code points, and "one line" means no control
@@ -853,6 +857,81 @@ Each lent place keeps its own room in the scene's counts, in place of a decor pl
 (`pack.format: is 1.10, newer than this engine's 1.9`), and a pack of 1.9 or before reads here exactly
 as before, with no lent item, no lent place and no season.
 
+### Upgrades in format 1.11
+
+An upgrade is more drawing in a scene the pack already has, for sale in the Shop as a decoration is.
+The pack lists what it sells in `upgrades`, and a layer of the scene waits on one being owned with the
+predicate `own:<upgrade>` ([scenes.md](./scenes.md#layers-that-wait-on-an-upgrade)). Nothing else of
+the scene changes with one: its places, its marks, its parts and its counts are the same whatever is
+owned. One upgrade may instead open its scene, so that the scene itself is what is bought
+([A scene that is bought](./scenes.md#a-scene-that-is-bought)). Which upgrades a household owns is
+never the pack's.
+
+```json
+"upgrades": {
+  "home.palisade":  { "name": "Palisade",   "scene": "yard",   "price": 800,   "view": [300, 110, 420, 280] },
+  "home.stonewall": { "name": "Stone wall", "scene": "yard",   "price": 4000,  "view": [300, 60, 480, 320],
+                      "after": "home.palisade" },
+  "home.tavern":    { "name": "Tavern",     "scene": "tavern", "price": 12000, "view": [0, 0, 900, 600],
+                      "opens": true }
+}
+```
+
+| Field | | Rule |
+|---|---|---|
+| `name` | required | 1 to 48 characters, one line |
+| `scene` | required | a scene of this pack, by its local id |
+| `price` | required | a whole number from 1 to 999,999, as a decoration's |
+| `view` | required | `[x, y, w, h]`, whole numbers on the 960 by 600 grid, `w` from 144 to 900 and `w` to `h` as 3 to 2: the part of the scene the Shop shows |
+| `after` | optional | another upgrade of the same scene, cheaper than this one, which must be owned first |
+| `opens` | optional | `true` alone: the scene itself is what is bought |
+
+- A pack has at most 16 upgrades (`LIMITS.upgrades`), each under a local id. An id is never both an
+  upgrade's and a decoration's, so a long name, `kw.medieval/home.palisade`, means one thing to the
+  wish list, the purchase and the keep.
+- `upgrades` is listed in `provides` when it holds anything, as every section is.
+- A layer of the upgrade's scene waits on every upgrade that does not open a scene, and no layer waits
+  on one that does.
+- An upgrade has no limit on its size: it is part of the scenery, and the scene's own counts hold it.
+
+The counts step adds up every layer of a scene whatever its `when` says, as it always has, so the
+figures it holds to the limits, still and in a frame, are those of the scene with every upgrade drawn
+at once. Any mix a household owns costs less, and no rule is added for upgrades
+([Costs and limits](./worlds.md#costs-and-limits)).
+
+`compile` gives each upgrade in the loaded pack's `upgrades`, by its local id, with its long name and
+every field ([library.md](./library.md#the-library)). The checks and reasons:
+
+| Step | Rule | A reason |
+|---|---|---|
+| `fields` | `upgrades` is a section of 1.11 | `pack.upgrades: is not a field here` (a pack before 1.11) |
+| `fields` | `own:` is a predicate of 1.11 | `pack.scenes.yard.still[1].when[0]: "own:home.flag" is a predicate of format 1.11, and this pack is of format 1.10` |
+| `fields` | each field to its table, at most 16 upgrades | `pack.upgrades: must hold 0 to 16 upgrades, not 17` |
+| `references` | the scene is the pack's own | `pack.upgrades["home.flag"].scene: names a scene, "garden", that the pack does not have` |
+| `references` | `after` and each `own:` name an upgrade of the pack and of the same scene | `pack.scenes.yard.still[1].when[0]: names the upgrade "home.flag", which is the battlement's` |
+| `references` | no layer waits on the upgrade that opens its scene | `pack.scenes.tavern.still[1].when[0]: names the upgrade "home.tavern", which opens the scene` |
+| `references` | no id is both an upgrade's and a decoration's | `pack.upgrades["home.flag"]: is the name of a decoration too` |
+| `rules` | `view` is 3 to 2 and on the grid | `pack.upgrades["home.flag"].view: must be 3 to 2, width to height, not 420 by 281` |
+| `rules` | `after` costs less | `pack.upgrades["home.stonewall"].after: must cost less than the upgrade that needs it` |
+| `rules` | a layer that waits on an upgrade holds no mark | `pack.scenes.house.moving[4]: waits on an upgrade and holds the mark "things"` |
+| `rules` | nor declares a group of the bed, the screen or the target | `pack.scenes.house.moving[5].groups: "blanket" is the bed's, and may not wait on an upgrade` |
+| `rules` | nor names `cond:wan_down` | `pack.scenes.battlement.still[4]: waits on an upgrade and names "cond:wan_down", which lets the scene act it` |
+| `rules` | a layer of its scene waits on every upgrade that does not open one | `pack.upgrades["home.hood"]: no layer of smithy waits on it` |
+| `rules` | an upgrade that opens a scene opens a quiet one, and one upgrade alone opens it | `pack.upgrades["home.inn"].opens: opens "tavern", which "home.tavern" opens already` |
+| `rules` | no preset names a scene that is bought in `scenes.quiet`, `scenes.for` or its keep's `layout` | `pack.worlds["world.medieval"].scenes.quiet[5]: names "tavern", which is bought` |
+
+A view outside the grid is refused as `lies outside the grid`, and a scene that is not quiet as
+`opens "cellar", a scene that is not quiet`. An upgrade names no `after` of another scene
+(`names the upgrade "home.flag", which is the battlement's`) and none the pack lacks (`names an
+upgrade, "home.gate", that the pack does not have`).
+
+A page of 1.10 or before refuses a pack of 1.11 at `format` (`pack.format: is 1.11, newer than this
+engine's 1.10`), and a pack of 1.10 or before reads here exactly as before and sells no upgrade: its
+loaded pack has no `upgrades`. No pack that ships is of 1.11 yet. The page does not take `own:` yet:
+`world.js` compiles no layer that waits on an upgrade, so a scene with one fails to compile and is
+handled as any scene that does ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)),
+and the collector sells no upgrade.
+
 ## The checks
 
 `read()` checks a pack fully, in this order, and stops at the first failure. A pack that fails is
@@ -865,10 +944,10 @@ sections, as [Format 1.1](./worlds.md#format-11) sets out, and `compile` compile
 | `json` | nesting no deeper than 12 and no key twice in one object, checked on the raw text before parsing; then `JSON.parse`; then every number finite, below 1,000,000 in size and with at most 3 decimals, every string and key free of unpaired surrogates, and no key `__proto__`, `constructor` or `prototype` anywhere, `ext` and `companions` included |
 | `envelope` | the file holds a JSON object; `kwpack` is 1 and `pack` an object, both present; `sig`, when present, is an object; no other key |
 | `signature` | the signature, against the key named by `kid` |
-| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]`, `[1, 7]`, `[1, 8]`, `[1, 9]` or `[1, 10]` |
+| `format` | `format` is `[1, 0]`, `[1, 1]`, `[1, 2]`, `[1, 3]`, `[1, 4]`, `[1, 5]`, `[1, 6]`, `[1, 7]`, `[1, 8]`, `[1, 9]`, `[1, 10]` or `[1, 11]` |
 | `fields` | every field against its table, with no unknown keys outside `ext` and `companions`: types, ranges, multiples of 1/8, id patterns, text lengths, rising band fractions, and the counts the tables give |
 | `references` | every `@set.entry` exists and is the right kind, every anchor is one the slot allows (a stowed view's one of `neck`, `hipL`, `hipR` and `hip`), every named value is on the list and allowed where it is, `dir: "frame"` appears only in a part of a `main` item, every `g` is a declared group, every palette track names a hex entry of the pack's own palettes, each build's head item exists with slot `head`, every default exists, and a decoration of format 1.6 names no colour of the user's sets |
-| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing; and in format 1.6 each decoration's box is of an even width, holds every pixel its shapes paint and has its moving shapes last, at most 16 of them costing at most 400 ([Decorations in format 1.6](#decorations-in-format-16)); and in format 1.7 the counting corner on the grid and clear of the decor places, its drawings inside their boxes, and no priced decoration given away ([The realm in format 1.7](#the-realm-in-format-17)); and in format 1.8 the same of the tally and its drawing ([The tally in format 1.8](#the-tally-in-format-18)); and in format 1.9 the trophies and their places ([Trophies in format 1.9](#trophies-in-format-19)), the stages' keys ([scenes.md](./scenes.md#stages)), a creature's feet in its sprite, and the lectern and its drawings as the tally's; and in format 1.10 the lent decorations, the lent places and a preset's seasons ([Lent decorations in format 1.10](#lent-decorations-in-format-110)) |
+| `rules` | `provides` matches the sections, each build's torso (`height` less `leg`) is 46 to 74, `arms` and `gauntlets` have one part for each side, each helmet passes the face check, each grip has as many stations as its kind, each blade's and barrel's `from` is below its `to`, each weapon gives what its `use` asks and its muzzle lies on its barrel, every scalar stays in its range at both ends (folded where something is folded in), each polygon is convex with no point repeated, each decoration's box is at most 240 by 240, no two tracks drive one thing; and in format 1.6 each decoration's box is of an even width, holds every pixel its shapes paint and has its moving shapes last, at most 16 of them costing at most 400 ([Decorations in format 1.6](#decorations-in-format-16)); and in format 1.7 the counting corner on the grid and clear of the decor places, its drawings inside their boxes, and no priced decoration given away ([The realm in format 1.7](#the-realm-in-format-17)); and in format 1.8 the same of the tally and its drawing ([The tally in format 1.8](#the-tally-in-format-18)); and in format 1.9 the trophies and their places ([Trophies in format 1.9](#trophies-in-format-19)), the stages' keys ([scenes.md](./scenes.md#stages)), a creature's feet in its sprite, and the lectern and its drawings as the tally's; and in format 1.10 the lent decorations, the lent places and a preset's seasons ([Lent decorations in format 1.10](#lent-decorations-in-format-110)); and in format 1.11 the upgrades, the layers that wait on them and a scene that is bought ([Upgrades in format 1.11](#upgrades-in-format-111)) |
 | `counts` | the per-pack counts and costs below, a lent decoration's at most 3000 (format 1.10); that the base pack's default look, with each of its builds, draws at most 1200 shapes and costs at most 40 000; and that its default plume fits its default helmet |
 | `compile` | every item and decoration compiles |
 
@@ -910,6 +989,7 @@ text, and a page must show it as text, never as markup.
 | a lent decoration's cost, from format 1.10 | 3000, its moving part as any decoration's, 16 shapes and 400 |
 | lent places, from format 1.10 | 4 a scene, within its 16 decor places |
 | a preset's seasons, from format 1.10 | 16, each under an id of 1 to 24 lowercase letters; a season's layout 32 scenes of 16 places each, as a keep's |
+| upgrades, from format 1.11 | 16 per pack; an upgrade's price as a decoration's; its view from 144 by 96 to 900 by 600, 3 to 2 |
 | keyframe period | 0.2 to 600 seconds |
 | rest view | 64 shapes, a box of 240 by 240 |
 | one frame of the knight | 1200 shapes, counted when a look is compiled |

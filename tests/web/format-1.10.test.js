@@ -39,7 +39,7 @@ const W = 'pack.worlds["world.medieval"]', LAY = W + '.seasons.midwinter.layout'
 test('a pack of 1.10 with every addition reads clean, and keeps what it lends as data', () => {
   const r = read(JSON.parse(WHOLE));
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual([plain(r.data.format), plain(PK.FORMAT)], [[1, 10], [1, 10]]);
+  assert.deepEqual([plain(r.data.format), plain(PK.FORMAT)], [[1, 10], [1, 11]]);
   assert.deepEqual(plain(PK.SEASONS), ['midwinter', 'halloween', 'anniversary', 'household', 'valentine', 'stpatrick', 'blossom', 'pride', 'solstice', 'harvest', 'bonfire']);
   assert.ok(Object.isFrozen(PK.SEASONS));
   // a compiled lent decoration says so, and nothing else does
@@ -64,7 +64,7 @@ test('each addition is refused by name in a pack of 1.9', () => {
 });
 
 test('a library of 1.9 refuses a pack of 1.10 at format, and this one reads the shipped pack as before and a copy of it at 1.10 alike', () => {
-  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 10]);', 'const FORMAT = Object.freeze([1, 9]);');
+  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 11]);', 'const FORMAT = Object.freeze([1, 9]);');
   assert.notEqual(old, src);
   const box = vm.createContext({ window: {} });
   vm.runInContext(old, box);

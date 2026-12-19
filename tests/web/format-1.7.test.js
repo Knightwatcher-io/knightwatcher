@@ -102,7 +102,7 @@ test('a prop set gives the ledger and the coffer together, each within its box a
 
 test('older packs and older pages: a pack of 1.6 has none of it, and a library of 1.6 refuses a pack of 1.7 at format', () => {
   refused17(p => { p.format = [1, 6]; for (const d of Object.values(p.decorations)) delete d.price; }, 'fields', 'pack.scenes.battlement.realm: is not a field here');
-  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 10]);', 'const FORMAT = Object.freeze([1, 6]);');
+  const src = fs.readFileSync(path.join(WEB, 'js/pack.js'), 'utf8'), old = src.replace('const FORMAT = Object.freeze([1, 11]);', 'const FORMAT = Object.freeze([1, 6]);');
   assert.notEqual(old, src);
   const box = vm.createContext({ window: {} });
   vm.runInContext(old, box);
