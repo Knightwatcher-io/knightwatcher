@@ -558,7 +558,7 @@ the words: on the 12-hour clock the hour after midnight is `12:05 AM` and the ha
 
 ### Worlds
 
-The knight lives in the medieval world: its seven scenes, the monarchs, the goblin, the flies and
+The knight lives in the medieval world: its seven scenes and the tavern it may buy, the monarchs, the goblin, the flies and
 the cat, the devices drawn as medieval things, and the words and colours of the text over the
 scene. Choosing a world sets all of that at once, and the settings screen can still mix single
 parts across worlds, a monarch from one world on another's throne, say
@@ -1355,7 +1355,10 @@ reset (its own, or the one `config.toml` sets) is marked Default. A scene a leve
 cannot act the condition is named in amber with the scene shown instead ("config.toml asks for the
 bridge, from Orbit, which cannot act it. Shown in the training yard."), and so is an attack's scene
 with no room for a foe. A choice applies at once, and the scene behind changes if that condition is
-showing.
+showing. A scene that is bought, the tavern, is offered last, for the Pi falling silent and an
+overdue backup, only while it is open (owned and not put away, `KW.world.opened()`). A choice of it
+is kept when it closes, and the condition then plays in its own scene, which the row says in amber:
+"The tavern is not open, so this plays in the house until it is."
 
 **Status**, read only: first, **Active now**, every condition of the last valid state file the
 page knows, in the file's order, which is highest first (the headline shows the first, and "+N
@@ -1415,7 +1418,8 @@ the demo.". A failing source is listed under the sources, as any other is. The w
   is chosen ("Nothing chooses a world, so the page uses its own.", "Set in config.toml.", "Chosen on
   this screen, for every display.", or by the address).
 - **Parts**: where each part comes from, a line each: the knight with the base pack's id and
-  version (or why it is drawn from code), the monarch, the scenes, the cast (the goblin, the fly and
+  version (or why it is drawn from code), the monarch, the scenes ("all seven", and "all eight" while
+  the tavern is open), the cast (the goblin, the fly and
   the cat in its coat), the devices (with any
   kind drawn from another set) and the words with the overlay. A part of another world names that
   world's pack and version in place of the medieval world's: the knight on another pack's body or
@@ -1429,7 +1433,7 @@ the demo.". A failing source is listed under the sources, as any other is. The w
   (`faults`); a scene, a kind of device or a member of the cast drawn from code, because it failed
   to compile or because it threw while drawing ("Camp: drawn from code. The scene camp threw while
   drawing: ..."), or a scene with no code copy left out for the same reasons, a scene that is bought
-  among them ("tavern: left out. The scene tavern threw while drawing: ..."), a kind of device drawn from the base world's set, the word set given way to the
+  among them ("Tavern: left out. The scene tavern threw while drawing: ..."), a kind of device drawn from the base world's set, the word set given way to the
   collector's words, a part of another world not drawn because it failed to compile or threw
   ("test.orbit/deck: not drawn, so the base world's is used. The scene test.orbit/deck threw while
   drawing: ..."), a scene drawn without its sky or without a decoration, because that one threw

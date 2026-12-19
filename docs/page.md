@@ -826,7 +826,9 @@ of the hearth (895, 590), hunting over the rug, and the foot of the bed (312, 40
 is in bed; the cellar's lower shelf among the jars (352, 380); the smithy's forge ledge (884, 318);
 and the court's lowest dais step (620, 512), its catch at (532, 420), where it steps back for room
 in front of the throne's left post before it pounces. They are the spots of the scenes' redesign
-of 17 November 2026. On the battlement the cat faces right, elsewhere left.
+of 17 November 2026. The tavern, a scene that is bought (format 1.11), adds its own: the floor
+before its hearth (80, 530), its catch at (392, 420), between the window and the knight. On the
+battlement and in the tavern the cat faces right, elsewhere left.
 
 The review bar's note on the flies says `the cat is hunting` while one of the cat's flies is up,
 the pet named by the label the world's words give it (`pet`, "The cat"), after the knight's note

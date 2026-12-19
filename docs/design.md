@@ -204,8 +204,8 @@ A mouser cat lives in the knight's world, the first pet. It catches the flies th
 caught rather than left buzzing. It is always present, resting at a spot of its own in every
 scene: on the battlement's left merlon, the bough over the camp's fire, the top of the yard's
 curtain wall, the house's floor in front of the hearth (at the foot of the bed while the knight is
-in bed), the cellar's lower shelf among the jars, the smithy's forge ledge and the court's lowest
-dais step. Each spot is clear of the knight's walk and swing, of every place for a device and of
+in bed), the cellar's lower shelf among the jars, the smithy's forge ledge, the court's lowest
+dais step and, once it is bought, the tavern's floor before the hearth. Each spot is clear of the knight's walk and swing, of every place for a device and of
 every question mark.
 
 A fly of the cat's buzzes round the knight for 10 to 20 seconds. In the last 2.5 seconds of its
@@ -460,7 +460,8 @@ describes the screen and the levels in full.
 
 ## Art
 
-All seven scenes (battlement, camp, house, training yard, cellar, smithy and court), the knight,
+All seven scenes (battlement, camp, house, training yard, cellar, smithy and court), the tavern the
+household may buy, the knight,
 the cat and the props are drawn on one grid of 960 by 600 with the ground at 530, in whole pixels,
 scaled by a whole number of device pixels where the screen allows (three on the target tablet).
 The still part of a scene is painted once and kept. Only what moves is drawn each frame. The sky,

@@ -195,7 +195,11 @@
   /* The world the settings are checked against and resolved in: what the page has loaded. In the
      page it comes from the loaded scenes, KW.state and KW.world (see pageWorld); under Node a test
      gives its own. Every field may be left out:
-       can     each scene's list of the conditions it can act, by its short name (its can field)
+       can     each scene's list of the conditions it can act, by its short name (its can field),
+               a scene that is bought (format 1.11) among them whether it is open or not
+       shut    the scenes of can that are bought and not open now (owned and not put away,
+               KW.world.opened()): offered for no condition, though a choice of one is kept, and
+               the engine then plays the condition in its own scene (main.js)
        homes   each condition's own scene in the base world, or null for one that plays in the quiet
                scene of the moment: the medieval preset's scenes.for, or KW.state.CONDITIONS
                without it
@@ -231,8 +235,9 @@
   function worldOf(w) {
     const src = isObj(w) ? w : {};
     if (src.normal === true) return src;
-    const out = { normal: true, can: {}, homes: {}, quiet: SCENES.slice(), scenes: {}, names: {}, worlds: {}, sets: {}, items: {}, builds: {}, swatches: {}, titles: {}, coats: {}, binds: {}, gear: {}, hosts: {} };
+    const out = { normal: true, can: {}, shut: [], homes: {}, quiet: SCENES.slice(), scenes: {}, names: {}, worlds: {}, sets: {}, items: {}, builds: {}, swatches: {}, titles: {}, coats: {}, binds: {}, gear: {}, hosts: {} };
     if (isObj(src.can)) for (const k of ALL_SCENES) if (Array.isArray(src.can[k])) out.can[k] = src.can[k].filter(c => typeof c === 'string');
+    if (Array.isArray(src.shut)) out.shut = src.shut.filter(k => has(out.can, k));
     if (isObj(src.homes)) for (const c of Object.keys(src.homes)) out.homes[c] = typeof src.homes[c] === 'string' ? src.homes[c] : null;
     if (Array.isArray(src.quiet) && src.quiet.some(s => typeof s === 'string')) out.quiet = src.quiet.filter(s => typeof s === 'string');
     if (isObj(src.scenes)) for (const n of Object.keys(src.scenes)) {
@@ -307,7 +312,8 @@
     return out;
   }
   /* The conditions whose scene may be chosen, in the order of homes (the conditions' priority),
-     each with the scenes that can act it, in the order of ALL_SCENES. A condition takes part when
+     each with the scenes that can act it, in the order of ALL_SCENES, a scene that is bought only
+     while it is open (shut, in worldOf). A condition takes part when
      it has a scene of its own and more than one scene can act it; night never does, since only the
      house has the bed and the knight sleeps where the bed is. These are the base world's, which
      the page's own level holds a scene for (builtIn); with all set to true, the scenes of every
@@ -317,7 +323,7 @@
     const W = worldOf(w), out = {}, more = all ? Object.keys(W.scenes).filter(n => W.names.scene[n] === n) : [];
     for (const c of Object.keys(W.homes)) {
       if (c === 'night' || !W.homes[c]) continue;
-      const list = ALL_SCENES.filter(k => W.can[k] && W.can[k].includes(c)).concat(more.filter(n => W.scenes[n].can.includes(c)));
+      const list = ALL_SCENES.filter(k => W.can[k] && W.can[k].includes(c) && !W.shut.includes(k)).concat(more.filter(n => W.scenes[n].can.includes(c)));
       if (list.length > 1 && list.includes(W.homes[c])) out[c] = list;
     }
     return out;
@@ -602,7 +608,9 @@
         // a scene of another world may be given any condition with a scene of its own, offered or not
         else if (!has(offer, k) && !(other && W.homes[k])) no(k, v, 'the page offers no choice of scene for it');
         else if (s === null) no(k, v, unknown(v, 'that scene'));
-        else if (!((has(offer, k) && offer[k].includes(s)) || (has(W.scenes, s) && W.scenes[s].can.includes(k)))) no(k, v, 'that scene cannot act it');
+        // a scene that is bought and not open now keeps its choice, which plays in the condition's own
+        // scene until it opens (main.js)
+        else if (!((has(offer, k) && offer[k].includes(s)) || (has(W.scenes, s) && W.scenes[s].can.includes(k)) || (W.shut.includes(s) && W.can[s].includes(k)))) no(k, v, 'that scene cannot act it');
         else out[k] = s;
       }
       return out;
@@ -1391,14 +1399,21 @@
 
   /* What the page has loaded (see worldOf): each loaded scene's can and hosts, and each condition's own scene
      from KW.state.CONDITIONS; over them what KW.world has loaded (KW.world.catalogue), the base
-     world's homes and quiet scenes among it when kw.medieval gives its preset. Empty under Node,
-     where KW holds none of them. */
+     world's homes and quiet scenes among it when kw.medieval gives its preset. A scene that is bought
+     (format 1.11) is in no list of KW.scenes: each the base world sells is added by its name, and
+     those of them not open now (KW.world.opened(), owned and not put away) are shut. Empty under
+     Node, where KW holds none of them. */
   function pageWorld() {
     const can = {}, hosts = {}, homes = {}, sc = isObj(KW.scenes) ? KW.scenes : {}, cond = isObj(KW.state) && isObj(KW.state.CONDITIONS) ? KW.state.CONDITIONS : {};
-    for (const k of Object.keys(sc)) if (isObj(sc[k]) && Array.isArray(sc[k].can)) { can[k] = sc[k].can; if (Array.isArray(sc[k].hosts)) hosts[k] = sc[k].hosts; }
+    const take = k => { if (isObj(sc[k]) && Array.isArray(sc[k].can)) { can[k] = sc[k].can; if (Array.isArray(sc[k].hosts)) hosts[k] = sc[k].hosts; } };
+    for (const k of Object.keys(sc)) take(k);
+    const W = isObj(KW.world) ? KW.world : {}, open = typeof W.opened === 'function' ? W.opened() : [];
+    const bought = typeof W.upgradeList === 'function' ? W.upgradeList().filter(u => u.opens && u.scene.indexOf('/') < 0 && has(sc, u.scene)).map(u => u.scene) : [];
+    for (const k of bought) take(k);
+    const shut = bought.filter(k => !(Array.isArray(open) && open.includes(k)));
     for (const c of Object.keys(cond)) homes[c] = cond[c].scene;
-    const cat = isObj(KW.world) && typeof KW.world.catalogue === 'function' ? KW.world.catalogue() : {};
-    return Object.assign({ can, hosts, homes }, cat);
+    const cat = typeof W.catalogue === 'function' ? W.catalogue() : {};
+    return Object.assign({ can, hosts, homes, shut }, cat);
   }
 
   const api = { SCHEMA, KEY, SHARED_KEY, VERSION, SOURCE, SCENES, ALL_SCENES, ONE_OF, KEYS, LOOK_PAGES, DISPLAY_PAGES, SEASON_IDS, SECTIONS, LEVEL_SECTIONS, KEEP, WISHES, DATES, BUILT_IN, MINUTES, WEAPONS, ONE_HANDED, WEAPON_CHIPS, ITEMS, TABLES, KINDS, BASE_WORLD, LONG,
@@ -1752,6 +1767,7 @@
       const warn = [], ig = (r.ignored || []).find(f => f.section === 'scenes' && f.key === c);
       const sn = x => lowerFirst(valueName('scenes', c, x, pack, C)) + (isLong(x) ? ', from ' + worldTitle(worldOfValue(x, C), C) + ',' : '');
       if (ig) warn.push((ASKS[ig.where] || ig.where) + ' asks for the ' + sn(ig.value).replace(/,$/, '') + (ig.why === 'that scene cannot act it' ? ', which cannot act it' : ', which is ignored: ' + ig.why) + '. Shown in the ' + lowerFirst(valueName('scenes', c, cur, pack, C)) + '.');
+      if (worldOf(C).shut.includes(cur)) warn.push('The ' + lowerFirst(valueName('scenes', c, cur, pack, C)) + ' is not open, so this plays in the ' + lowerFirst(valueName('scenes', c, r.world.homes[c], pack, C)) + ' until it is.');
       if (c === 'attack' && !hostsFoe(worldOf(C), cur)) warn.push('The ' + lowerFirst(valueName('scenes', c, cur, pack, C)) + ' has no room for a foe, so none comes and the caption shows alone.');
       const row = partRow({ key: 'scene:' + c, sec: 'scenes', k: c, label: CONDITION_NAMES[c] || c,
         choices: offer[c].map(k => ({ id: k, name: valueName('scenes', c, k, pack, C), sub: k === dflt[c] ? 'Default' : '', kind: 'scene' })), cur, own: mine }, C, r, pack);
@@ -4255,7 +4271,10 @@
             ' in config.toml ' + (masked.length === 1 ? 'gives' : 'give') + ' way to the world chosen ' + (r.world.from === 'hook' ? 'by the address.' : 'here.'));
           const cast = WK.cast && WK.cast.source === 'pack' ? packTxt(med) : 'code';
           part(pageLabel('monarch'), srcOf([r.values.look.monarch], cast), ', ' + lower(named('look', 'monarch', r.values.look.monarch)) + changed(mine(d => d.sec === 'look' && /^monarch/.test(d.k))));
-          const sc = WK.status ? WK.status.scenes : {}, fromCode = Object.keys(sc).filter(k => sc[k] === 'code'), n = Object.keys(sc).length;
+          // a scene that is bought counts only while it is open on the wall
+          const sc0 = WK.status ? WK.status.scenes : {}, sc = {};
+          for (const k of Object.keys(sc0)) if (!(typeof WK.closed === 'function' && WK.closed(k) === true)) sc[k] = sc0[k];
+          const fromCode = Object.keys(sc).filter(k => sc[k] === 'code'), n = Object.keys(sc).length;
           const NUM = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
           const inUse = r.values.quiet.scenes.concat(Object.values(r.world.homes || {}), Object.values(r.values.scenes || {}));
           part('Scenes', srcOf(inUse, WK.status && WK.status.source === 'pack' ? packTxt(med) : 'code'), (fromCode.length ? ', ' + listed(fromCode.map(k => 'the ' + lower(SCENE_NAMES[k] || k))) + ' from code' : ', all ' + (NUM[n] || n)) +
