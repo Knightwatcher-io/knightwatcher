@@ -1594,9 +1594,13 @@ test('the Shop with 2 crowns: each price in grey with what is missing, no BUY, a
   const given = { now: { on: true, open: false, purse: 2, owned: [], knight: {}, orders: [], renown: { score: 0 }, ledger: { rate: '+12/h' }, today: { crowns: 2, wages: 2 } } }, m = mounted(given);
   m.screen.open('shop');
   assert.equal(m.main.querySelector('.krl-fame').textContent, 'Renown is ten for each full day on watch and one for each fault fixed. It is never spent.');
-  const far = m.main.querySelectorAll('.price').map(e => [e.classes.includes('far'), e.textContent]);
+  // every item on the list has its price in grey with what is missing; an upgrade that waits on another
+  // (the stone wall on the palisade) stands under it saying so, with no price to make up
+  const rows = m.main.querySelectorAll('.krl-item'), on = rows.filter(r => !r.classes.includes('wait'));
+  const far = on.map(r => r.querySelector('.price')).map(e => [e.classes.includes('far'), e.textContent]);
   assert.deepEqual(far[0], [true, '40 crowns, 38 to go']);
   assert.ok(far.every(x => x[0]));
+  assert.ok(rows.filter(r => r.classes.includes('wait')).every(r => / Once the [a-z -]+ is (up|open)\.$/.test(r.querySelector('.price').textContent)));
   assert.deepEqual(m.main.querySelectorAll('button').filter(b => b.textContent === 'BUY').length, 0);
   given.now.purse = 40; m.screen.open('shop');
   assert.deepEqual(m.main.querySelectorAll('button').filter(b => b.textContent === 'BUY').length, 1);
