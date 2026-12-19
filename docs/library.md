@@ -454,7 +454,7 @@ base pack's items falls back on any build.
 ### The medieval world's pack
 
 `web/packs/medieval.pack.json` is the second pack the page ships with: id `kw.medieval`, format
-`[1, 11]`, version 0.18.0, which adds the six home upgrades. Versions 0.1.0 (the cellar alone) to 0.7.0, which adds the mouser cat and
+`[1, 11]`, version 0.19.0, which adds the six home upgrades and the tavern. Versions 0.1.0 (the cellar alone) to 0.7.0, which adds the mouser cat and
 the redesigned scenes and devices, and version 0.7.1, which changes only the
 licence line, are signed with `kw1`; version 0.8.0, which gives the smithy its three acts (format
 1.3's bellows and quench) and makes it a quiet scene of the preset, is signed with `kw1` too.
@@ -477,7 +477,8 @@ on 16 December. Version 0.16.0, which moves it to format `[1, 10]` for the seaso
 set: seven lent decorations, eleven lent places across the seven scenes and the preset's `seasons`
 with Midwinter's layout; it was signed on 18 December. Version 0.17.0, of the same format, adds the sets of
 ten more occasions: 26 lent decorations, sixteen colours and a layout for each; it was signed on 18 December. Version
-0.18.0, of format 1.11, sells six home upgrades; it was signed on 19 December. The pack holds every scene as data, its sky, light
+0.18.0, of format 1.11, sells six home upgrades; it was signed on 19 December. Version 0.19.0
+opens the tavern; it was signed on 19 December. The pack holds every scene as data, its sky, light
 and ground among it, the sky set `sky.medieval`, the three
 monarchs, the goblin, the fly and the mouser cat as its cast, the devices and the television as the
 prop set `props.medieval`, the word set `words.medieval`, the overlay `overlay.phosphor`, the preset
