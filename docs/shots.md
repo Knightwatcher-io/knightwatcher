@@ -10,7 +10,7 @@ two sets:
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
-| `site` | writes the website's pictures, `site/img/`, from the 29 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
+| `site` | writes the website's pictures, `site/img/`, from the 31 shots of `SITE_SHOTS` ([The website's pictures](#the-websites-pictures)) |
 
 `take`, `worlds` and `site` need `CHROME`, the path of a headless Chromium, and `PAGE` names another
 copy of the page for `take` to shoot, such as one kept outside the repository; `take` shoots a copy of
@@ -682,7 +682,7 @@ machine can leave some frames behind the page, so every frame of a frozen scene 
 same pixels: with `t=` the shadow pass blits no figure, and the engine draws each itself in every frame
 ([page.md](./page.md#the-draw-order), step 7). So the same tree gives the same bytes on every run, the clock included, and a run
 after a change that does not alter how the page looks leaves `git status` clean. Only once every
-shot is written does the step touch `site/img/`: it writes the 29 pictures there and removes any
+shot is written does the step touch `site/img/`: it writes the 31 pictures there and removes any
 other PNG, so a picture dropped from `SITE_SHOTS` goes from the folder too.
 `tests/tools/shot-scale.test.js` checks that `site/img/` holds exactly the pictures of
 `SITE_SHOTS`, each at its size.
@@ -719,6 +719,8 @@ of the house in `settings`, which draws it whatever the devices.
 | `decor-yard` | the yard with two decorations of the starter set placed by the address: the banner over the weapon rack and the wall hanging right of the dummy | `t=2300&is=yard&dc=yard.decor1:banner,yard.decor2:hanging&rg=1` | a camera and a router |
 | `midwinter-house` | the house at night with Midwinter's set: the garland on the mantel, the Yule log in the hearth and the candles on the sill | `t=2300&is=house&sn=midwinter&rg=1` | a camera and a router |
 | `halloween-house` | the house at night with Halloween's set: the string of bats on the mantel and the carved pumpkin on the sill | `t=2300&is=house&sn=halloween&rg=1` | a NAS and a VM |
+| `upgrade-house` | the house at night with the four-poster bed up, alone among the upgrades | `t=2300&is=house&ro=home.fourposter&rg=1` | a camera and a router |
+| `tavern` | the tavern at night, open by `ro=home.tavern`, kept on the wall by `is=tavern` | `t=2300&is=tavern&ro=home.tavern&rg=1` | a camera and a router |
 | `readings` | the camp at noon in the rain with a breeze: `7°` under the clock, `LIGHT RAIN UNTIL 14:00 · RAIN 18:00` and `THU 3 DEC · SUNSET 15:53 · 212W · 68% tank` | `t=2300&is=camp&tod=2026-12-03T12:00&wx=rain&wn=breezy&tc=7&rn=rain:11:00-14:00,rain:18:00-20:00&rd=212W,68%25%20tank` | a camera and a VM |
 | `realm-camp` | the camp at noon in clear weather, the tally on the right-hand tree with the demo's purse, 412 crowns and `+14/h` | `t=2300&is=camp&tod=2026-12-03T12:00&wx=clear&wn=calm` | a camera, a NAS and a VM |
 | `realm-shop` | the Realm entry's Shop tab over the camp, at 1280 by 800: the purse, 412 crowns, renown 31, and the wish list headed by the pennant, which the knight is saving for | `t=2300&is=camp&set=shop` | the demo's own |
