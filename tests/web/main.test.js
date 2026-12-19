@@ -48,7 +48,8 @@ const FROZEN = new Date(2026, 11, 3, 22).getTime();
    stands in for KW.demo beside anything(); o.opened() says whether the settings screen has been
    opened on this display (KW.settings.wasOpened); o.visitors gives the page the website's
    kw-visitors meta tag, o.style stands in for getComputedStyle and o.engine gives KW.engine
-   properties of its own. rec.perf is performance.now(), rec.reloads
+   properties of its own, o.settings KW.settings, and o.covered() says whether the settings screen is
+   open. rec.perf is performance.now(), rec.reloads
    counts the page's reloads, rec.poll() runs the next fetch of the state file and rec.second() the
    page's once-a-second interval. */
 function run(href, version = 'dev', o = {}) {
@@ -57,7 +58,7 @@ function run(href, version = 'dev', o = {}) {
   class Clock extends Date { static now() { return rec.wall; } }
   const engine = withOwn(Object.assign({ input: {} }, o.engine || {}));
   const location = { protocol: u.protocol, search: u.search, pathname: u.pathname, hash: u.hash, reload() { rec.reloads += 1; } };
-  const screen = { open: page => rec.opened.push(page), isOpen: () => false, note() {}, cue() {} };
+  const screen = { open: page => rec.opened.push(page), isOpen: () => !!(o.covered && o.covered()), note() {}, cue() {} };
   const own = o.display ? withOwn({ now: () => withOwn(Object.assign({ values: withOwn({ display: withOwn(o.display) }) }, o.store || {})) }) : null;
   const KW = {
     view: anything(), engine, demo: o.demo ? withOwn(o.demo) : anything(), world: o.world ? withOwn(o.world) : anything(), draw: anything(), sky: { frozenClock: () => FROZEN }, pack: PACK,
@@ -67,7 +68,8 @@ function run(href, version = 'dev', o = {}) {
       ...(o.opened ? { wasOpened: () => o.opened() } : {}),
       mount: mo => { rec.mounted = mo; return screen; },
       create: so => { rec.hooks = so.hooks; return own || anything(); },
-      connect: o => { rec.connected += 1; return { poll: () => o.request('GET') }; }
+      connect: o => { rec.connected += 1; return { poll: () => o.request('GET') }; },
+      ...(o.settings || {})
     })
   };
   rec.KW = KW;
@@ -1003,4 +1005,156 @@ test('sn= answers to the season\'s own switch as to the one over them all, and g
   assert.equal(at('pride', { season_pride: true })[0], 'pride');
   // both days are the page's own, and no name is known
   for (const id of ['household', 'anniversary']) assert.deepEqual(at(id, {}), [id, '2026-12-03', '2026-12-03'], id);
+});
+
+// ---- The moment something new goes up ----------------------------------------------------------------
+
+const { once } = require('./fixtures/once.js');
+const { upgradePack } = require('./fixtures/upgrade-pack.js');
+const UPGRADED = upgradePack();
+const WORLD_SCRIPTS = ['js/draw.js', 'js/sprites.js', 'js/effects.js', 'js/props.js', 'js/cat.js', 'js/knight.js', 'js/scenes/battlement.js', 'js/scenes/camp.js', 'js/scenes/house.js',
+  'js/scenes/yard.js', 'js/scenes/cellar.js', 'js/scenes/smithy.js', 'js/scenes/court.js', 'js/ed25519.js', 'js/pack.js', 'js/world.js', 'packs/base.pack.js', 'js/state.js'];
+const [FLAG, CANOPY, TAVERN, PALISADE] = ['home.flag', 'home.canopy', 'home.tavern', 'home.palisade'].map(d => 'kw.medieval/' + d);
+const TURNS = ['battlement', 'camp', 'house', 'yard', 'smithy'];
+/* The real KW.world, in a sandbox of its own, started from the pack of 1.11 with upgrades
+   (fixtures/upgrade-pack.js). Its KW is returned. */
+function realWorld() {
+  const box = vm.createContext({ window: {}, console: { info() {}, warn() {} }, document: { createElement: () => ({ width: 0, height: 0, getContext: () => anything() }) } });
+  for (const f of WORLD_SCRIPTS) { if (box.window.KW) box.KW = box.window.KW; vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), box, { filename: f }); }
+  const KW = once(box.window.KW);
+  KW.knight.start([], false); KW.world.start([UPGRADED], true);
+  return KW;
+}
+/* main.js at href with the real world (realWorld) under it, but for the words, which are WORLD's,
+   and with nothing started again; an engine that records each turn and each E.invalidate() in
+   calls; settings whose rotation is the five quiet scenes and whose scenes for the conditions are
+   scenes; and, served, the docs' state file at wall with the conditions given, which buy() changes
+   to own more and serves at the next poll. */
+async function momentPage(href, o = {}) {
+  const KWW = realWorld(), W = KWW.world, calls = [], wall = Date.UTC(2026, 11, 3, 14, 5), state = liveState(wall, o.conditions || [], PARTS);
+  state.realm.owned = state.realm.owned.concat(o.owned || []);
+  // upgradeDue() counted, to see the moment read the queue only once nothing holds it
+  const due = { n: 0 };
+  const world = Object.assign(Object.create(W), WORLD([]), { start() {}, useKinds() {}, useWords() {}, useOverlay() {}, useSky() {}, upgradeDue() { due.n++; return W.upgradeDue(); } });
+  const { els } = wallEls();
+  els.cap = { textContent: '', classList: { add() {}, remove() {} } };
+  const engine = { input: {}, turnTo: n => { calls.push(['turn', n]); return true; }, invalidate: () => calls.push(['invalidate']), scene: () => '' };
+  const settings = { engineInput: () => ({ turns: TURNS.slice(), turnMs: 600000, scenes: Object.assign({}, o.scenes), homes: {}, kinds: {}, words: 'medieval', overlay: 'medieval' }) };
+  const rec = run(href, 'dev', Object.assign({ now: wall, state, els, world, engine, settings, display: { clock: 24 }, store: { world: { id: 'medieval' } } }, o.run));
+  await settled();
+  const page = { rec, W, KWW, els, calls, state, due,
+    // the next state file, with more owned and the conditions given
+    async poll(more, conditions) {
+      rec.wall += 5000; state.generated_at = new Date(rec.wall).toISOString().slice(0, 19) + 'Z';
+      if (more) state.realm.owned = state.realm.owned.concat(more);
+      if (conditions) state.conditions = conditions;
+      rec.poll(); await settled();
+    },
+    // the page's once-a-second interval, ms after the last
+    second(ms = 1000) { rec.perf += ms; rec.second(); },
+    turns: () => calls.filter(c => c[0] === 'turn').map(c => c[1]),
+    shown: () => JSON.parse(JSON.stringify([W.upgrades.wall, W.upgrades.held])) };
+  return page;
+}
+const cond = (id, level, extra) => [Object.assign({ id, level, since: '2026-12-03T13:00:00Z', headline: id.toUpperCase(), detail: 'detail of ' + id }, extra)];
+
+test('the moment: none for what is owned at load; a purchase turns the wall to its scene and says the line for 20 seconds, with no E.invalidate()', async () => {
+  const p = await momentPage('http://192.0.2.5:8080/', { owned: [PALISADE] });
+  assert.deepEqual([p.turns(), p.els.cap.textContent, p.shown()], [[], '', [[PALISADE], []]]);
+  const was = p.calls.length;
+  await p.poll([FLAG]);
+  assert.deepEqual([p.turns(), p.els.cap.textContent, p.shown()], [['battlement'], 'NEW ON THE BATTLEMENT · GREAT BANNER', [[PALISADE, FLAG], []]]);
+  assert.deepEqual(p.calls.slice(was).filter(c => c[0] === 'invalidate'), []);
+  // the caption is taken down 20 seconds on
+  assert.ok(p.rec.timers.some(([, ms]) => ms === 20000));
+  // the same file again: nothing more
+  await p.poll(); p.second();
+  assert.deepEqual(p.turns(), ['battlement']);
+});
+
+test('the moment: several bought together go up one after another, oldest first, 20 seconds each; the tavern then joins the end of the rotation', async () => {
+  const p = await momentPage('http://192.0.2.5:8080/', { scenes: { attack: 'tavern' } });
+  const input = () => p.rec.KW.engine.input;
+  assert.deepEqual([JSON.parse(JSON.stringify(input().turns)), input().scenes.attack], [TURNS, undefined]);
+  await p.poll([CANOPY, TAVERN]);
+  assert.deepEqual([p.turns(), p.els.cap.textContent, p.shown()[1]], [['house'], 'NEW IN THE HOUSE · FOUR-POSTER', [TAVERN]]);
+  // the tavern waits: out of the rotation, and the condition that chose it plays in its own
+  assert.deepEqual([JSON.parse(JSON.stringify(input().turns)), input().scenes.attack], [TURNS, undefined]);
+  p.second(1000); p.second(18000);
+  assert.deepEqual(p.turns(), ['house']);
+  p.second(1000);
+  assert.deepEqual([p.turns(), p.els.cap.textContent, p.shown()[1]], [['house', 'tavern'], 'THE TAVERN IS OPEN', []]);
+  assert.deepEqual([JSON.parse(JSON.stringify(input().turns)), input().scenes.attack], [TURNS.concat('tavern'), 'tavern']);
+  // a reset closes it again at the next file
+  p.state.realm.owned = []; p.state.realm.admin = { id: 'a'.repeat(32), ok: true };
+  await p.poll();
+  assert.deepEqual([JSON.parse(JSON.stringify(input().turns)), input().scenes.attack], [TURNS, undefined]);
+});
+
+test('the moment waits while a warning shows, while the knight sleeps for the night and while the settings screen is open; the wall does not turn while a stream plays', async () => {
+  for (const [says, conditions] of [['a warning', cond('disk_full', 'warning')], ['a critical', cond('wan_down', 'critical')], ['the night', cond('night', 'sleep')],
+    ['a stream at night', cond('streaming', 'quiet').concat(cond('night', 'sleep'))]]) {
+    const p = await momentPage('http://192.0.2.5:8080/', { conditions });
+    await p.poll([FLAG]); p.second(); p.second(30000);
+    assert.deepEqual([p.turns(), p.els.cap.textContent, p.shown()], [[], '', [[], [FLAG]]], says);
+    // the queue is not read while something holds the moment
+    assert.equal(p.due.n, 0, says);
+    // calm again: at the next second, not at the file, which changes nothing that is owned
+    await p.poll(null, []);
+    assert.deepEqual(p.shown()[1], [FLAG], says);
+    p.second();
+    assert.deepEqual([p.turns(), p.els.cap.textContent, p.shown()], [['battlement'], 'NEW ON THE BATTLEMENT · GREAT BANNER', [[FLAG], []]], says);
+  }
+  let open = true;
+  const s = await momentPage('http://192.0.2.5:8080/', { run: { covered: () => open } });
+  await s.poll([FLAG]);
+  assert.deepEqual([s.turns(), s.shown()[1]], [[], [FLAG]]);
+  open = false; s.second();
+  assert.deepEqual([s.turns(), s.shown()[1]], [['battlement'], []]);
+  // while something streams, an update runs or a shell is open: drawn and said, with no turn
+  for (const c of [cond('streaming', 'quiet'), cond('updating', 'work'), cond('ssh_session', 'work')]) {
+    const p = await momentPage('http://192.0.2.5:8080/', { conditions: c });
+    await p.poll([FLAG]);
+    assert.deepEqual([p.turns(), p.els.cap.textContent, p.shown()], [[], 'NEW ON THE BATTLEMENT · GREAT BANNER', [[FLAG], []]], c[0].id);
+  }
+});
+
+test('the moment: none with time frozen, the upgrade drawn at once; is= plays a bought scene only while it is open', async () => {
+  const p = await momentPage('http://192.0.2.5:8080/#t=0');
+  p.KWW.hooks = { frozen: true };
+  await p.poll([FLAG]); p.second();
+  assert.deepEqual([p.turns(), p.els.cap.textContent, p.shown()], [[], '', [[FLAG], []]]);
+  // is= in the demo: the tavern while ro= owns it, the turns otherwise
+  const demo = { realm: () => null, seasons: () => [], sky: () => ({ tod: null }) };
+  const is = async hash => (await momentPage('file:///srv/kw/web/index.html' + hash, { run: { demo } })).rec.KW.opts.is;
+  assert.equal(await is('#is=tavern&ro=home.tavern'), 'tavern');
+  assert.equal(await is('#is=tavern&ro=kw.medieval/home.tavern,home.palisade'), 'tavern');
+  assert.equal(await is('#is=tavern'), 'auto');
+  assert.equal(await is('#is=court'), 'auto');
+  assert.equal(await is('#is=yard'), 'yard');
+  // a bought scene the engine is held to that is closed, or could not be drawn, gives way to the turns
+  const live = await momentPage('http://192.0.2.5:8080/');
+  live.rec.KW.engine.input.is = 'tavern'; live.rec.frame(1000);
+  assert.equal(live.rec.KW.engine.input.is, 'auto');
+  live.rec.KW.engine.input.is = 'yard'; live.rec.frame(2000);
+  assert.equal(live.rec.KW.engine.input.is, 'yard');
+});
+
+test('the rotation follows what is open: a bought scene put away on a dc= display leaves it, and so does one that throws while drawing, at the next second', async () => {
+  const input = () => JSON.parse(JSON.stringify(p.rec.KW.engine.input.turns));
+  let p = await momentPage('http://192.0.2.5:8080/#dc=none', { owned: [TAVERN] });
+  assert.deepEqual(input(), TURNS.concat('tavern'));
+  p.rec.mounted.keep.set('medieval', { placed: {}, away: [TAVERN] });
+  assert.deepEqual(input(), TURNS);
+  p.rec.mounted.keep.set('medieval', { placed: {} });
+  assert.deepEqual(input(), TURNS.concat('tavern'));
+  // the tavern throws as it paints: it is left out, and the next second takes it out of the turns
+  p = await momentPage('http://192.0.2.5:8080/', { owned: [TAVERN] });
+  assert.deepEqual(input(), TURNS.concat('tavern'));
+  const K = p.KWW, sc = K.scenes.tavern;
+  K.draw.setCtx(new Proxy({}, { set(_, k) { if (k === 'fillStyle') throw new Error('trap'); return true; }, get: () => () => {} }));
+  sc.paint({ w: K.state.IDLE, devices: [], places: sc.places, tv: false, o: K.knight.pose('idle', 0, false), phase: 'night', fair: true, patron: { id: 'a' } });
+  assert.equal(K.scenes.tavern, undefined);
+  p.second();
+  assert.deepEqual(input(), TURNS);
 });

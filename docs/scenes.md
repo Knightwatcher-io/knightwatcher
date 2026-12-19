@@ -809,9 +809,8 @@ fades into the next each of the two backdrops is painted by its own. `fair` hold
 is `clear` or `cloud` and the wind is not `strong`. With no weather the phase is night and the
 weather fair, so a scene looks as it does on a clear, calm night. In a pack before 1.5, `night`
 always holds and `day` never does, whatever the sky, so an older pack looks as it always did. The
-compiler does not take format 1.11's `own:<upgrade>` yet: a layer that waits on an upgrade is not
-built, so its scene fails to compile and is handled as any scene that does
-([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The
+compiler takes format 1.11's `own:<upgrade>`: a layer that waits on an upgrade is drawn while that
+upgrade is up ([world-loading.md](./world-loading.md#upgrades)). The
 medieval world's layers say: the battlement's torch, the yard's sconce and the house's candle
 `!day`, the far keep's lit windows `!day` and their dark copies `day`, and the camp's fireflies
 `!day`, `!dawn` and `fair`. The backdrop's key is worked out

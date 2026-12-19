@@ -928,10 +928,9 @@ upgrade, "home.gate", that the pack does not have`).
 
 A page of 1.10 or before refuses a pack of 1.11 at `format` (`pack.format: is 1.11, newer than this
 engine's 1.10`), and a pack of 1.10 or before reads here exactly as before and sells no upgrade: its
-loaded pack has no `upgrades`. No pack that ships is of 1.11 yet. The page does not take `own:` yet:
-`world.js` compiles no layer that waits on an upgrade, so a scene with one fails to compile and is
-handled as any scene that does ([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)),
-and the collector sells no upgrade.
+loaded pack has no `upgrades`. No pack that ships is of 1.11 yet. The page draws a layer that waits
+on an upgrade while that upgrade is up ([world-loading.md](./world-loading.md#upgrades)), and the
+collector sells them ([collector.md](./collector.md)).
 
 ## The checks
 

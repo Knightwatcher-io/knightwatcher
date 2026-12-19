@@ -669,12 +669,13 @@
     sky: skyAsked,
     /* The realm the demo keeps, as KW.state.realmOf gives a state file's (docs/collector.md, The
        realm), invented: a purse of 412 crowns earning 14 an hour, two items bought on the knight's
-       first evenings and placed nowhere by it, and the pennant saved for; and four creatures met and
-       seven trophies, of which the house has room for six. The address's rp=, ro=, rk=, bm= and bt=
-       change it (main.js), the last two through bestiary() and trophies(). */
+       first evenings and placed nowhere by it, two home upgrades, the great banner and the
+       palisade, drawn once the pack sells them (format 1.11), and the pennant saved for; and four
+       creatures met and seven trophies, of which the house has room for six. The address's rp=,
+       ro=, rk=, bm= and bt= change it (main.js), the last two through bestiary() and trophies(). */
     realm() {
       return { on: true, open: false, purse: 412, earned: 1460, rate: 14, ledger: { rate: '+14/h' },
-        renown: { score: 31, days: 3, fixes: 1 }, owned: ['kw.medieval/tankard', 'kw.medieval/horseshoe'], knight: {},
+        renown: { score: 31, days: 3, fixes: 1 }, owned: ['kw.medieval/tankard', 'kw.medieval/horseshoe', 'kw.medieval/home.banner', 'kw.medieval/home.palisade'], knight: {},
         wish: { item: 'kw.medieval/pennant', price: 150 }, today: { crowns: 252, wages: 196 }, orders: [], admin: null, problem: null, bestiary: bestiaryFor(4, 7), trophies: trophiesFor(7) };
     },
     /* state.json's realm.bestiary with the first met creatures met and the first earned milestones

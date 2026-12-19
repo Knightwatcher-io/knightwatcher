@@ -679,8 +679,7 @@ figure, so a scene with upgrades has its rain thinned as if all of them were dra
 As before, a pack of an older format that gives either addition is refused at `fields`
 (`pack.upgrades: is not a field here`; `"own:home.flag" is a predicate of format 1.11, and this pack
 is of format 1.10`). A pack of 1.1 to 1.10 reads exactly as before and sells no upgrade, and a page
-of 1.10 refuses a pack of 1.11 at the `format` step. No pack that ships is of 1.11 yet, and the page
-draws no layer that waits on an upgrade yet. `tests/web/format-1.11.test.js` checks every rule of the
+of 1.10 refuses a pack of 1.11 at the `format` step. No pack that ships is of 1.11 yet. `tests/web/format-1.11.test.js` checks every rule of the
 format.
 
 ## Words and the overlay

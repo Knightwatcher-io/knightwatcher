@@ -326,8 +326,11 @@ test('the engine plays a condition in the world\'s own scene for it, when that s
   assert.equal(at('cpu_hot', { cpu_hot: 'kw.gone/lab' }), 'yard', 'and so does one not loaded');
   assert.equal(at('cpu_hot', { cpu_hot: 'camp' }, { cpu_hot: 'house' }), 'house', 'a choice beats the world\'s own');
   assert.equal(at('device_down', { device_down: 'house' }), 'battlement', 'a condition with no scene of its own follows the quiet scenes');
-  // the quiet turns skip a list naming a scene the page has not loaded
-  E.input = { w: KW.state.IDLE, is: 'auto', devices: [], tv: false, helmet: 'auto', turnMs: 1000, turns: ['camp', 'kw.gone/park'] }; E.restartTurns(0); E.draw(0);
+  // the quiet turns leave out a scene the page has not loaded and keep the rest of the list, and take
+  // the five only when none is left
+  E.input = { w: KW.state.IDLE, is: 'auto', devices: [], tv: false, helmet: 'auto', turnMs: 1000, turns: ['kw.gone/park', 'camp'] }; E.restartTurns(0); E.draw(0);
+  assert.equal(E.scene(), 'camp');
+  E.input = { w: KW.state.IDLE, is: 'auto', devices: [], tv: false, helmet: 'auto', turnMs: 1000, turns: ['kw.gone/park'] }; E.restartTurns(0); E.draw(0);
   assert.equal(E.scene(), 'battlement');
 });
 
