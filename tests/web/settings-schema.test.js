@@ -82,10 +82,18 @@ test('the page\'s conditions and their own scenes are the schema\'s, in its orde
   for (const c of SCHEMA.conditions) assert.equal(ST.CONDITIONS[c.id].scene, c.scene, c.id);
 });
 
-test('the conditions the page offers, and the scenes that can act each, are the schema\'s [scenes]', () => {
-  const KW = page(), offered = SET.offered(KW.settings.pageWorld()), want = {};
-  for (const s of settings('scenes')) want[s.key] = s.acts;
-  assert.deepEqual(plain(offered), want);
+test('the conditions the page offers, and the scenes that can act each, are the schema\'s [scenes], the tavern among them only while it is open', () => {
+  const KW = page(), want = {}, shut = {};
+  for (const s of settings('scenes')) { want[s.key] = s.acts; shut[s.key] = s.acts.filter(n => n !== 'tavern'); }
+  // the medieval world's pack, with the tavern owned and open, and then put away (format 1.11)
+  KW.world.start([require('../../tools/sign-pack.js').withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'))], true);
+  const realm = { on: true, open: false, owned: ['kw.medieval/home.tavern'] };
+  KW.world.useKeep('medieval', null, false, realm);
+  assert.deepEqual(plain(SET.offered(KW.settings.pageWorld())), want);
+  KW.world.useKeep('medieval', { placed: {}, away: ['kw.medieval/home.tavern'] }, false, realm);
+  assert.deepEqual(plain(SET.offered(KW.settings.pageWorld())), shut);
+  KW.world.useKeep('medieval', null, false, { on: true, open: false, owned: [] });
+  assert.deepEqual(plain(SET.offered(KW.settings.pageWorld())), shut);
   for (const s of settings('scenes')) assert.deepEqual(s.values, SET.ALL_SCENES, s.key + ': the collector takes any scene');
 });
 

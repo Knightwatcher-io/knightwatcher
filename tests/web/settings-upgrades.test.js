@@ -423,7 +423,47 @@ test('every upgrade is up and the tavern in the rotation while the realm is open
   assert.equal(n.focus('scene|tavern'), null);
 });
 
+// ---- The Scenes page -----------------------------------------------------------------------------
+
+test('the Scenes page offers the tavern only while it is open, and a choice of it is kept when it closes, played in the condition\'s own scene', () => {
+  const choicesOf = (m, c) => m.store.offered()[c] || [];
+  // not owned: no choice of the tavern
+  const none = mounted({ now: ON(0, []) });
+  assert.equal(choicesOf(none, 'pi_silent').includes('tavern'), false);
+  none.screen.open('scenes');
+  assert.equal(none.focus('scene:pi_silent=tavern'), null);
+  // owned and open: the tavern is offered last for each condition it can act, and may be chosen
+  const m = mounted({ now: ON(0, [TAVERN]) });
+  assert.equal(choicesOf(m, 'pi_silent').slice(-1)[0], 'tavern');
+  assert.equal(choicesOf(m, 'backup_overdue').slice(-1)[0], 'tavern');
+  m.screen.open('scenes');
+  m.press('scene:pi_silent=tavern');
+  assert.deepEqual([m.store.now().values.scenes.pi_silent, m.store.now().from.scenes.pi_silent], ['tavern', 'saved']);
+  assert.equal(m.KW.settings.engineInput(m.store.now(), m.KW.knight.basePack(), 0).scenes.pi_silent, 'tavern');
+  // put away, it is offered no more, but the choice is kept and the page says where the condition plays
+  m.store.setKeep('medieval', { placed: {}, away: [TAVERN] });
+  assert.deepEqual(plain(m.W.opened()), []);
+  assert.equal(choicesOf(m, 'pi_silent').includes('tavern'), false);
+  assert.equal(m.store.now().values.scenes.pi_silent, 'tavern');
+  m.screen.open('scenes');
+  assert.equal(m.focus('scene:pi_silent=tavern'), null);
+  assert.ok(m.texts('kws-note').includes('The tavern is not open, so this plays in the house until it is.'), plain(m.texts('kws-note')));
+  // open again, the choice is the tavern once more
+  m.store.setKeep('medieval', null);
+  m.screen.open('scenes');
+  assert.equal(m.focus('scene:pi_silent=tavern').attrs['aria-pressed'], 'true');
+});
+
 // ---- The Status page -----------------------------------------------------------------------------
+
+test('the Status page counts the tavern among the scenes only while it is open', () => {
+  const scenes = m => { m.screen.open('status'); return m.main.querySelectorAll('.kws-part').map(e => e.textContent).find(t => t.startsWith('Scenes: ')); };
+  assert.match(scenes(mounted({ now: ON(0, []) })), /, all seven\.?$/);
+  const m = mounted({ now: ON(0, [TAVERN]) });
+  assert.match(scenes(m), /, all eight\.?$/);
+  m.store.setKeep('medieval', { placed: {}, away: [TAVERN] });
+  assert.match(scenes(m), /, all seven\.?$/);
+});
 
 test('the Status page says a scene with no code copy is left out, and one with a code copy is drawn from code', () => {
   // the shipped pack of 1.10 has no tavern, which is then in no entry of KW.scenes, as one left out is

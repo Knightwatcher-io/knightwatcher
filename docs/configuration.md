@@ -763,8 +763,8 @@ Where the knight acts out each condition that more than one scene can play, for 
 |---|---|---|---|---|
 | `attack` | any scene, or a long name, `"<pack>/<id>"`; the page acts it in `"battlement"`, `"camp"` or `"yard"` | none; the page's own is `"battlement"` | display | Where the knight acts out an attack. |
 | `disk_full` | any scene, or a long name, `"<pack>/<id>"`; the page acts it in `"yard"` or `"cellar"` | none; the page's own is `"cellar"` | display | Where the knight acts out a full disk. |
-| `backup_overdue` | any scene, or a long name, `"<pack>/<id>"`; the page acts it in `"battlement"`, `"camp"`, `"house"`, `"yard"` or `"cellar"` | none; the page's own is `"house"` | display | Where the knight acts out an overdue backup. |
-| `pi_silent` | any scene, or a long name, `"<pack>/<id>"`; the page acts it in `"battlement"`, `"camp"` or `"house"` | none; the page's own is `"house"` | display | Where the knight acts out a silent Pi. |
+| `backup_overdue` | any scene, or a long name, `"<pack>/<id>"`; the page acts it in `"battlement"`, `"camp"`, `"house"`, `"yard"`, `"cellar"` or `"tavern"` | none; the page's own is `"house"` | display | Where the knight acts out an overdue backup. |
+| `pi_silent` | any scene, or a long name, `"<pack>/<id>"`; the page acts it in `"battlement"`, `"camp"`, `"house"` or `"tavern"` | none; the page's own is `"house"` | display | Where the knight acts out a silent Pi. |
 | `cpu_hot` | any scene, or a long name, `"<pack>/<id>"`; the page acts it in `"battlement"`, `"camp"`, `"house"`, `"yard"`, `"cellar"` or `"smithy"` | none; the page's own is `"yard"` | display | Where the knight acts out a machine under strain: its CPU or its memory, on any watched machine. The knight trains, and is bloated as well while a machine is short of memory. |
 
 ### [economy]
