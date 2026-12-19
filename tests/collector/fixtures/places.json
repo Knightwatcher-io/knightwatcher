@@ -99,6 +99,23 @@
     "w": 64,
     "h": 80
    }
+  },
+  "tavern": {
+   "decor1": {
+    "kind": "hang",
+    "w": 64,
+    "h": 80
+   },
+   "decor2": {
+    "kind": "hang",
+    "w": 64,
+    "h": 80
+   },
+   "decor3": {
+    "kind": "surface",
+    "w": 48,
+    "h": 56
+   }
   }
  },
  "decorations": {
@@ -372,6 +389,36 @@
     "kw.medieval/herbs",
     "kw.medieval/hanging",
     "kw.test/wide-hang",
+    "kw.test/any-small"
+   ]
+  },
+  "tavern": {
+   "decor1": [
+    "kw.medieval/shield",
+    "kw.medieval/banner",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.medieval/hanging",
+    "kw.test/wide-hang",
+    "kw.test/any-small"
+   ],
+   "decor2": [
+    "kw.medieval/shield",
+    "kw.medieval/banner",
+    "kw.medieval/horn",
+    "kw.medieval/lantern",
+    "kw.medieval/herbs",
+    "kw.medieval/hanging",
+    "kw.test/wide-hang",
+    "kw.test/any-small"
+   ],
+   "decor3": [
+    "kw.medieval/lantern",
+    "kw.medieval/candle",
+    "kw.medieval/cask",
+    "kw.test/shelf-cup",
+    "kw.test/exact-shelf",
     "kw.test/any-small"
    ]
   }

@@ -521,7 +521,10 @@ test('each scene declares the conditions it can act, every condition can be acte
   // memory_tight, retired, is still listed by the scenes that could act it, and is no condition of
   // the page's: it is acted as Under strain
   for (const list of Object.values(w.can)) for (const c of list) assert.ok(c in ST.CONDITIONS || c in ST.RETIRED, c + ' is a condition');
-  assert.deepEqual(Object.keys(w.can).sort(), SET.ALL_SCENES.slice().sort(), 'every scene declares');
+  // every scene declares, but the tavern, a scene that is bought (format 1.11): it is drawn from the
+  // medieval world's pack alone, which this page does not load, and is no quiet scene of the settings'
+  assert.deepEqual(Object.keys(w.can).sort(), SET.ALL_SCENES.filter(n => n !== 'tavern').sort(), 'every scene declares');
+  assert.deepEqual([SET.ALL_SCENES.includes('tavern'), SET.SCENES.includes('tavern')], [true, false]);
   assert.deepEqual(SET.offered(w), OFFERED);
   // night is never offered, whatever can act it; nor is a condition with no scene of its own
   const more = plain(w); more.can.camp.push('night');

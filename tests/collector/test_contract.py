@@ -329,7 +329,7 @@ class DefaultsContractTest(unittest.TestCase):
                 'teal or sable, or a long name, "<pack>/<id>"',
                 "defaults.scenes.cpu: unknown condition",
                 'defaults.scenes.attack: unknown value "moon"; use battlement, camp, house, yard, '
-                'cellar, smithy or court, or a long name, "<pack>/<id>"',
+                'cellar, smithy, court or tavern, or a long name, "<pack>/<id>"',
             ],
         )
         # the world, the parts and their tables, by long names checked for their form alone

@@ -91,7 +91,7 @@
       day_bonus: { min: 0, max: 10000, page: 50 },
       knight_shops: { values: [true, false], page: true }
     },
-    scenes: ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court']
+    scenes: ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court', 'tavern']
   };
   // settings-schema:end
   /* KEY holds this browser's own choices when no server keeps them; SHARED_KEY a copy of the last
@@ -1421,7 +1421,7 @@
      cancels. The screen closes after IDLE_S seconds without a touch, counting down the last WARN_S. */
   const HOLD_MS = 2000, CUE_AFTER_MS = 250, TAP_MS = 500, MOVE_PX = 24, IDLE_S = 60, WARN_S = 10, BLOCKS = 10;
   const MINUTE_CHOICES = [5, 10, 15, 30, 60];
-  const SCENE_NAMES = { battlement: 'Battlement', camp: 'Camp', house: 'House', yard: 'Training yard', cellar: 'Cellar', smithy: 'Smithy', court: 'Court' };
+  const SCENE_NAMES = { battlement: 'Battlement', camp: 'Camp', house: 'House', yard: 'Training yard', cellar: 'Cellar', smithy: 'Smithy', court: 'Court', tavern: 'Tavern' };
   /* Each condition by a plain name, after the headline the page shows for it. */
   const CONDITION_NAMES = { attack: 'Under attack', wan_down: 'WAN down', container_unhealthy: 'Unwell', disk_full: 'Disk full', backup_overdue: 'Backup overdue',
     pi_silent: 'Pi silent', cpu_hot: 'Under strain', ssh_session: 'At court', updating: 'Updating', streaming: 'Now showing', night: 'Night watch' };
@@ -1780,7 +1780,7 @@
      are, and trophies(entry) gives those that hang by themselves with the entry, { <scene>: { <place>:
      <long name> } } (KW.world.trophiesHung). A trophy place takes trophies alone and a trophy no other
      place, so the two kinds never touch. */
-  const DECOR_ORDER = ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court'];
+  const DECOR_ORDER = ['battlement', 'camp', 'house', 'yard', 'cellar', 'smithy', 'court', 'tavern'];
   /* What stands in each place with the entry over the world's layout, as KW.world.useKeep works it
      out: { <scene>: { <place>: <long name> } }. The entry's placements first, each decoration once
      and only one the world owns and the place takes; then the knight's, but for a decoration the
@@ -1957,8 +1957,8 @@
     return takes.some(p => !lay[p]) ? 'free' : !takes.length ? 'none' : ids.every(p => lay[p]) ? 'full' : 'taken';
   }
   /* The scenes the Decorate page steps through: those of names that placesOf(scene) gives places
-     for, trophy places aside, the seven of the base world in the order battlement, camp, house, yard, cellar, smithy,
-     court, then any other in the order given. */
+     for, trophy places aside, the base world's in the order battlement, camp, house, yard, cellar, smithy,
+     court and tavern (a scene that is bought, while it is open), then any other in the order given. */
   function decorScenes(names, placesOf) {
     const all = Array.isArray(names) ? names : [];
     const order = DECOR_ORDER.filter(s => all.includes(s)).concat(all.filter(s => !DECOR_ORDER.includes(s)));

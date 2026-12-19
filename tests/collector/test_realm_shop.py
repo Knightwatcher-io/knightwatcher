@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CAT, _ = catalogue.read(os.path.join(HERE, "fixtures", "realm"))
 PRICES = CAT.prices
 # What the shipped packs sell: the realm fixture's decorations, and from format 1.11 the medieval
-# world's six home upgrades.
+# world's seven home upgrades, the tavern last.
 SHIPPED_PRICES = {
     **PRICES,
     "kw.medieval/home.banner": 200,
@@ -35,6 +35,7 @@ SHIPPED_PRICES = {
     "kw.medieval/home.hood": 1500,
     "kw.medieval/home.fourposter": 3000,
     "kw.medieval/home.stonewall": 4000,
+    "kw.medieval/home.tavern": 12000,
 }
 T0 = dt.datetime(2026, 12, 23, 18, 0, 0, tzinfo=dt.UTC)
 TANKARD, HORSESHOE, PENNANT = "kw.medieval/tankard", "kw.medieval/horseshoe", "kw.medieval/pennant"

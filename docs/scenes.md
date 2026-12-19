@@ -547,10 +547,11 @@ stronger. There the foe standing on the floor and the devices in front also get 
 shadow, as the watcher and the pet always do. Indoors, a room or a window's, the open sky throws
 nothing. The shadows lie under the figures, so the watcher is never darkened.
 
-The medieval world's battlement, camp and yard are outdoors, the house shows the sky through its
-window, and the cellar, the smithy and the court give a `light` alone, `indoor`, so they show their
-own lights' shadows and no weather. Each code scene in `web/js/scenes/` carries the same three
-parts as the pack's, held equal by the tests ([world-loading.md](./world-loading.md#two-copies-held-equal)).
+The medieval world's battlement, camp and yard are outdoors, the house and the tavern show the sky
+through their windows, and the cellar, the smithy and the court give a `light` alone, `indoor`, so
+they show their own lights' shadows and no weather. Each code scene in `web/js/scenes/` carries the
+same three parts as the pack's, held equal by the tests ([world-loading.md](./world-loading.md#two-copies-held-equal));
+the tavern, a scene that is bought, has no code copy.
 
 ## The effects
 
@@ -577,9 +578,9 @@ the shipped packs does ([page.md](./page.md#the-acts-with-a-weapon-that-fires)).
 | Effect | Fields (default) | Cost, at most | Drawn by |
 |---|---|---|---|
 | `sky` | `p`, `w`, `h`, `of` (1 to 8) | one fill a band, the dither between bands, one fill below | no medieval scene: a scene's `sky` and the world's sky set paint its sky |
-| `stars` | `p`, `w`, `h`, `n` (190), `seed` (1), `of` (three colours) | 3 a star | the sky, through a scene's `sky.stars`: the battlement, the camp, the yard and the house's window |
+| `stars` | `p`, `w`, `h`, `n` (190), `seed` (1), `of` (three colours) | 3 a star | the sky, through a scene's `sky.stars`: the battlement, the camp, the yard and the windows of the house and the tavern |
 | `ridge` | `p`, `w`, `amp`, `step`, `seed` (0), `colour` | one fill a pixel of `w` | battlement |
-| `bricks` | `p`, `w`, `h`, `size`, `of` (1 to 16), `mortar`, `seed` (0), `lit` (0.06) | 3 a block, one more than fit in a course, and the mortar | battlement (`lit` 0.07), house, yard, cellar, smithy, court, and `bricksHD` |
+| `bricks` | `p`, `w`, `h`, `size`, `of` (1 to 16), `mortar`, `seed` (0), `lit` (0.06) | 3 a block, one more than fit in a course, and the mortar | battlement (`lit` 0.07), house, yard, cellar, smithy, court, the tavern's hearth (`lit` 0.07) and its fire's mouth, and `bricksHD` |
 | `pines` | `p`, `w`, `step` (120), `phase` (0), `off` ([40, 50]), `tall` ([240, 130]), `seed` (5), `colour` | each pine's tiers at its tallest, times the pines across `w` | camp, two rows |
 | `tree` | `p`, `bark`, `leaves`, `light` (the camp's) | its trunk, streaks, roots and twelve leaves at their largest | camp |
 | `arch` | `p`, `rx`, `ry`, `n` (11), `of`, `outline` (K), `step` (0), `phase` (0), `past` (0) | two strips a stone, for each arch: one, or with a `step` as many as fit from a step before the left edge to `past` beyond the right | cellar: one arch at a time from code, the row from the medieval world's pack |
@@ -590,14 +591,14 @@ the shipped packs does ([page.md](./page.md#the-acts-with-a-weapon-that-fires)).
 | `horseshoe` | `p`, `r` ([18, 22]), `of` (three colours: the outline, the iron and the shine) | each of its three strokes: a strip a segment and an ell a point | the smithy as data, its two horseshoes; `smithy.js` keeps its own loop |
 | `hood` | `p`, `w`, `neck`, `foot`, `flare`, `colour` (K) | one fill a row from its highest point to its lowest | the smithy as data, its forge's hood; `smithy.js` keeps its own polygon |
 | `planks` | `y`, `h`, `step` (36), `seed` (3), `of` (1 to 8, the house's four browns), `lit` (0.04), `grain` (0.28), `knots` (two colours) | for each plank across the screen, the plank, its light, three streaks and a knot | the house as data; `house.js` keeps its own loop |
-| `rafters` | `y`, `top`, `step` (120), `lean` (90), `past` (120), `hw` ([7, 5]), `of` (two colours) | two strips a rafter, from a step before the left edge to `past` beyond the right | the house as data; `house.js` keeps its own loop |
+| `rafters` | `y`, `top`, `step` (120), `lean` (90), `past` (120), `hw` ([7, 5]), `of` (two colours) | two strips a rafter, from a step before the left edge to `past` beyond the right | the house as data, and the tavern; `house.js` keeps its own loop |
 | `flame` | `p`, `size` (1), `dt` (0) | three tongues, each an ell and a triangle at their largest | every scene |
-| `candle` | `p`, `sway` ([190, 1.5]), `of` (two colours) | two ells and a triangle | the house as data, the candle's flame; `house.js` keeps its own drawing |
+| `candle` | `p`, `sway` ([190, 1.5]), `of` (two colours) | two ells and a triangle | the house as data, the candle's flame; the tavern's lantern; `house.js` keeps its own drawing |
 | `twinkle` | `p`, `w`, `h`, `n` (14), `seed` (41), `ms` (1100), `gap` (0.7), `cycle` (6), `lit` (0.9), `size` (3), `colour` | 1 a point | the sky, through the battlement's `sky.twinkle` |
 | `drift` | `p`, `n` (4), `gap` (6), `period` (2300), `sway` ([5, 14]), `rise` (130), `size` (3), `colour` | 1 a particle | camp, the embers; smithy, the embers up the chimney while the bellows work |
 | `wander` | `p`, `w`, `h`, `n` (7), `seed` (31), `ms` (900), `gap` (1.3), `cycle` (4), `lit` (1.4), `sway`, `bob`, `glow` ([9, 0.18]), `size` (3), `colour` | a glow and a fill a light, one glow each | camp, the fireflies |
 | `coals` | `p`, `n` (9), `gap` (14), `seed` (61), `ms` (170), `part` (`bed` or `sparks`), `of` | an ell of 15 rows a coal, or 1 a spark | smithy, the bed and the sparks over its flames |
-| `steam` | `p`, `n` (3), `gap` (14), `period` (1800), `sway` ([7, 5]), `rise` (46), `r` ([4, 7]), `a` (0.8), `colour` | an ell a puff | the pie, while up |
+| `steam` | `p`, `n` (3), `gap` (14), `period` (1800), `sway` ([7, 5]), `rise` (46), `r` ([4, 7]), `a` (0.8), `colour` | an ell a puff | the pie, while up; the stew over the tavern's hearth |
 | `flutes` | `p`, `n` (6), `top` (5.3), `bottom` (4.5), `h` (18), `hw` (0.6), `of` (1 to 33, one a groove from the left) | a strip a groove | the pie's dish, up and down: the grooves stand at fractions of a pixel a pack's eighths cannot give |
 | `crust` | `p`, `rim` ([38, 9]), `dome` ([32, 21]), `crimp` (35), `crust` (four colours), `filling` (three), `colour` (K) | a fill a pixel of its top, painted in one pass, and three a crimp | the pie's top, while up: 83 pixels across, wider than a pix shape may be |
 | `flicker` | `p`, `r`, `colour`, `a`, `amp`, `div`, `ph` (0) | a glow | the court as data, each torch's light: a glow's alpha in a pack takes a wave of a fixed phase alone, and the court's torches each flicker from their pillar's x; `court.js` keeps its own loop. The house's light of the television at night |

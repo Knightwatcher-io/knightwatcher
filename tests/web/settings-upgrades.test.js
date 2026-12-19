@@ -342,11 +342,11 @@ test('the tavern is on the Decorate page\'s list only while it is open, with its
   const scenes = m => { const seen = []; for (let i = 0; i < 9; i++) { seen.push(m.main.querySelector('.kdc-name').children[0].textContent); m.press('dc|after'); } return [...new Set(seen)]; };
   const none = mounted({ now: ON(0, []) });
   none.screen.open('decorate');
-  assert.equal(scenes(none).includes('TAVERN'), false);
+  assert.equal(scenes(none).includes('THE TAVERN'), false);
   const m = mounted({ now: ON(0, [TAVERN]) });
   m.screen.open('decorate');
-  assert.equal(scenes(m).slice(-1)[0], 'TAVERN');
-  steps(m, 'TAVERN');
+  assert.equal(scenes(m).slice(-1)[0], 'THE TAVERN');
+  steps(m, 'THE TAVERN');
   const sw = m.focus('dc|up.' + TAVERN);
   assert.equal(sw.textContent, 'Tavern: open');
   assert.equal(sw.parent, m.main.querySelector('.kdc-pic'));
@@ -357,7 +357,7 @@ test('the tavern is on the Decorate page\'s list only while it is open, with its
   assert.deepEqual(plain(m.W.opened()), []);
   assert.equal(m.focus('dc|up.' + TAVERN).textContent, 'Tavern: put away');
   m.press('dc|after');
-  assert.equal(scenes(m).includes('TAVERN'), false);
+  assert.equal(scenes(m).includes('THE TAVERN'), false);
 });
 
 test('AS THE WORLD SETS IT leaves what is put away; EVERY SCENE asks whether to bring it back up, and does', () => {
@@ -392,7 +392,7 @@ test('the Quiet scenes page has the tavern\'s switch, which writes the same away
   assert.equal(row().querySelector('.sname').textContent, 'TavernPut away');
   assert.deepEqual(plain(m.W.opened()), []);
   // the Decorate page's switch reads it
-  m.store.setKeep('medieval', null); m.screen.open('decorate'); steps(m, 'TAVERN');
+  m.store.setKeep('medieval', null); m.screen.open('decorate'); steps(m, 'THE TAVERN');
   assert.equal(m.focus('dc|up.' + TAVERN).textContent, 'Tavern: open');
   m.press('dc|up.' + TAVERN);
   m.screen.open('quiet');
@@ -414,7 +414,7 @@ test('every upgrade is up and the tavern in the rotation while the realm is open
   m.screen.open('quiet');
   assert.ok(m.focus('scene|tavern'));
   m.screen.open('decorate');
-  for (const [scene, ups] of [['THE BATTLEMENT', [FLAG]], ['THE HOUSE', [CANOPY]], ['THE TRAINING YARD', [PALISADE, WALL]], ['TAVERN', [TAVERN]]]) {
+  for (const [scene, ups] of [['THE BATTLEMENT', [FLAG]], ['THE HOUSE', [CANOPY]], ['THE TRAINING YARD', [PALISADE, WALL]], ['THE TAVERN', [TAVERN]]]) {
     steps(m, scene);
     for (const u of ups) assert.equal(m.focus('dc|up.' + u).attrs['aria-checked'], 'true', u);
   }
@@ -430,5 +430,5 @@ test('the Status page says a scene with no code copy is left out, and one with a
   const m = mounted({ now: null, text: SHIPPED });
   const S = m.KW.settings.screen, r = m.store.now();
   const faults = [{ scene: 'tavern', reason: 'The scene tavern threw while drawing: no', step: 'draw' }, { scene: 'camp', reason: 'The scene camp threw while drawing: no', step: 'draw' }];
-  assert.deepEqual(plain(S.fallbackLines(r, { status: { faults } }, null)), [['tavern', ': left out. The scene tavern threw while drawing: no'], ['Camp', ': drawn from code. The scene camp threw while drawing: no']]);
+  assert.deepEqual(plain(S.fallbackLines(r, { status: { faults } }, null)), [['Tavern', ': left out. The scene tavern threw while drawing: no'], ['Camp', ': drawn from code. The scene camp threw while drawing: no']]);
 });

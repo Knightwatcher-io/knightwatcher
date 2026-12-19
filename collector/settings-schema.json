@@ -23,7 +23,8 @@
     { "id": "yard", "name": "Training yard", "quiet": true },
     { "id": "cellar", "name": "Cellar", "quiet": false },
     { "id": "smithy", "name": "Smithy", "quiet": true },
-    { "id": "court", "name": "Court", "quiet": false }
+    { "id": "court", "name": "Court", "quiet": false },
+    { "id": "tavern", "name": "Tavern", "quiet": false }
   ],
   "tables": [
     {
@@ -869,19 +870,19 @@
       "keys": "condition",
       "help": "Where the knight acts out each condition that more than one scene can play, for every display. A condition left out plays in its own scene. In config.toml each key is a condition and each value a scene, by its short name or a scene of a loaded pack by its long name, `\"<pack>/<scene>\"`; a scene that cannot act its condition is ignored, and the condition plays in its own.",
       "settings": [
-        { "key": "attack", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court"], "long": true, "acts": ["battlement", "camp", "yard"], "page_default": "battlement", "scope": "display",
+        { "key": "attack", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court", "tavern"], "long": true, "acts": ["battlement", "camp", "yard"], "page_default": "battlement", "scope": "display",
           "gui": { "admin": { "section": "Scenes", "label": "Under attack" }, "wall": { "section": "Scenes", "label": "Under attack" } }, "editable": true,
           "help": "Where the knight acts out an attack." },
-        { "key": "disk_full", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court"], "long": true, "acts": ["yard", "cellar"], "page_default": "cellar", "scope": "display",
+        { "key": "disk_full", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court", "tavern"], "long": true, "acts": ["yard", "cellar"], "page_default": "cellar", "scope": "display",
           "gui": { "admin": { "section": "Scenes", "label": "Disk full" }, "wall": { "section": "Scenes", "label": "Disk full" } }, "editable": true,
           "help": "Where the knight acts out a full disk." },
-        { "key": "backup_overdue", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court"], "long": true, "acts": ["battlement", "camp", "house", "yard", "cellar"], "page_default": "house", "scope": "display",
+        { "key": "backup_overdue", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court", "tavern"], "long": true, "acts": ["battlement", "camp", "house", "yard", "cellar"], "page_default": "house", "scope": "display",
           "gui": { "admin": { "section": "Scenes", "label": "Backup overdue" }, "wall": { "section": "Scenes", "label": "Backup overdue" } }, "editable": true,
           "help": "Where the knight acts out an overdue backup." },
-        { "key": "pi_silent", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court"], "long": true, "acts": ["battlement", "camp", "house"], "page_default": "house", "scope": "display",
+        { "key": "pi_silent", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court", "tavern"], "long": true, "acts": ["battlement", "camp", "house"], "page_default": "house", "scope": "display",
           "gui": { "admin": { "section": "Scenes", "label": "Pi silent" }, "wall": { "section": "Scenes", "label": "Pi silent" } }, "editable": true,
           "help": "Where the knight acts out a silent Pi." },
-        { "key": "cpu_hot", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court"], "long": true, "acts": ["battlement", "camp", "house", "yard", "cellar", "smithy"], "page_default": "yard", "scope": "display",
+        { "key": "cpu_hot", "type": "string", "default": null, "values": ["battlement", "camp", "house", "yard", "cellar", "smithy", "court", "tavern"], "long": true, "acts": ["battlement", "camp", "house", "yard", "cellar", "smithy"], "page_default": "yard", "scope": "display",
           "gui": { "admin": { "section": "Scenes", "label": "Under strain" }, "wall": { "section": "Scenes", "label": "Under strain" } }, "editable": true,
           "help": "Where the knight acts out a machine under strain: its CPU or its memory, on any watched machine. The knight trains, and is bloated as well while a machine is short of memory." }
       ]

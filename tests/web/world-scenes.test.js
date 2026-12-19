@@ -41,8 +41,12 @@ const { off, off11, before19 } = require('./fixtures/before-1.9.js');
    reads it unsigned, so they hold whether or not it has had its signing run. */
 const MEDIEVAL = SIGN.withoutSig(fs.readFileSync(path.join(WEB, 'packs/medieval.pack.json'), 'utf8'));
 const READ = PK.read(MEDIEVAL, { allowUnsigned: true });
-/* The scenes the pack gives, and of them those that host a foe. */
-const GIVEN = READ.ok ? Object.keys(READ.data.scenes) : [];
+/* The scenes the pack gives with a copy in code, which these tests hold the pack's to, and of them those
+   that host a foe. A scene that is bought (format 1.11), the tavern, has no code copy, and they pass over
+   it: what is drawn of it is world.test.js's and the places' tests', its decor places are DECOR's below,
+   and what it plays is the engine's by its own hosts. */
+const BOUGHT = READ.ok ? Object.values(READ.upgrades).filter(u => u.opens).map(u => u.scene) : [];
+const GIVEN = READ.ok ? Object.keys(READ.data.scenes).filter(n => !BOUGHT.includes(n)) : [];
 const FOES = GIVEN.filter(n => READ.data.scenes[n].hosts.includes('foe'));
 const plain = o => JSON.parse(JSON.stringify(o));
 
@@ -67,7 +71,7 @@ function disagreements(KW, scenes) {
   const E = KW.engine, order = PK.WORLD_LISTS.HOSTS, out = [];
   for (const n of Object.keys(scenes)) {
     const sc = scenes[n], code = KW.scenes[n];
-    if (!code) continue;
+    if (!code || BOUGHT.includes(n)) continue;
     const quiet = [E.TURNS.includes(n), SET.SCENES.includes(n)];
     if (quiet[0] !== sc.quiet) out.push(`${n}: quiet is ${sc.quiet}, but the engine's TURNS ${quiet[0] ? 'lists' : 'does not list'} it`);
     if (quiet[1] !== sc.quiet) out.push(`${n}: quiet is ${sc.quiet}, but the settings' quiet scenes ${quiet[1] ? 'list' : 'do not list'} it`);
@@ -90,6 +94,11 @@ test('each scene the pack gives is quiet and hosts the events exactly as the eng
   // from the code scenes: the compiled ones give outdoors as the code ones do
   KW.world.start([MEDIEVAL], true);
   for (const n of GIVEN) assert.equal(!!KW.scenes[n].outdoors, KW.engine.EVENTS.crate.where.includes(n), n);
+  // the tavern, a scene that is bought, is quiet and in neither list: the page adds it to the end of the
+  // rotation once it is open (main.js); it hosts the feast alone, which the engine plays there by its hosts
+  assert.deepEqual(BOUGHT, ['tavern']);
+  assert.deepEqual([READ.data.scenes.tavern.quiet, KW.engine.TURNS.includes('tavern'), SET.SCENES.includes('tavern')], [true, false, false]);
+  assert.deepEqual(Object.keys(KW.engine.EVENTS).filter(e => KW.engine.hosts('tavern', e)), ['feast']);
   // and the check finds a scene that says otherwise
   const wrong = JSON.parse(JSON.stringify(READ.data.scenes));
   wrong.camp.quiet = false; wrong.camp.hosts = wrong.camp.hosts.filter(h => h !== 'feast');
@@ -437,7 +446,9 @@ const DECOR = {
   smithy: { decor1: { kind: 'hang', x: 536, y: 168, w: 64, h: 80 } },
   house: { decor1: { kind: 'hang', x: 140, y: 194, w: 48, h: 48 },
     ...Object.fromEntries([[699, 152], [738, 152], [777, 152], [706, 260], [742, 260], [778, 260]].map(([x, y], i) => ['trophy' + (i + 1), { kind: 'trophy', x, y, w: 32, h: 40 }])) },
-  court: { decor1: { kind: 'hang', x: 227, y: 352, w: 64, h: 80 }, decor2: { kind: 'hang', x: 75, y: 349, w: 64, h: 80 } }
+  court: { decor1: { kind: 'hang', x: 227, y: 352, w: 64, h: 80 }, decor2: { kind: 'hang', x: 75, y: 349, w: 64, h: 80 } },
+  // the tavern, a scene that is bought (format 1.11)
+  tavern: { decor1: { kind: 'hang', x: 596, y: 192, w: 64, h: 80 }, decor2: { kind: 'hang', x: 362, y: 192, w: 64, h: 80 }, decor3: { kind: 'surface', x: 650, y: 424, w: 48, h: 56 } }
 };
 /* And the seasons' lent places (format 1.10), after each scene's decoration places, six of them still. */
 const lent = (kind, x, y, w, h, still) => Object.assign({ kind, x, y, w, h, lent: true }, still ? { still: true } : {});
@@ -448,6 +459,7 @@ Object.assign(DECOR.cellar, { season1: lent('hang', 797, 168, 64, 72, true) });
 Object.assign(DECOR.smithy, { season1: lent('hang', 848, 168, 64, 72) });
 Object.assign(DECOR.house, { season1: lent('floor', 899, 548, 96, 34), season2: lent('hang', 890, 322, 136, 54), season3: lent('surface', 336, 316, 48, 48) });
 Object.assign(DECOR.court, { season1: lent('hang', 920, 190, 72, 88, true) });
+Object.assign(DECOR.tavern, { season1: lent('hang', 72, 214, 64, 84, true), season2: lent('surface', 252, 318, 48, 48) });
 const M = d => 'kw.medieval/' + d;
 /* The world's default layout, one item in each quiet scene, and the full set the shot sheet places. */
 const DEFAULT = { battlement: { decor1: M('lantern') }, camp: { decor1: M('horn') }, yard: { decor1: M('banner') }, house: { decor1: M('shield') }, smithy: { decor1: M('herbs') } };
@@ -508,7 +520,7 @@ const RUNS_DECOR = [['idle', 0], ['idle', 650], ['night', 2300], ['streaming', 1
 const label = (n, id, t) => n + ', ' + id + ' at ' + t;
 
 test('the pack\'s decor places are the ones listed here, and its world owns the eight items, one placed in each quiet scene by default', () => {
-  assert.deepEqual(plain(Object.fromEntries(GIVEN.map(n => [n, READ.data.scenes[n].decor]))), DECOR);
+  assert.deepEqual(plain(Object.fromEntries(GIVEN.concat(BOUGHT).map(n => [n, READ.data.scenes[n].decor]))), DECOR);
   assert.deepEqual(plain(READ.data.worlds['world.medieval'].keep), {
     free: ['banner', 'shield', 'horn', 'lantern', 'herbs', 'candle', 'cask', 'hanging'],
     layout: { battlement: { decor1: 'lantern' }, camp: { decor1: 'horn' }, yard: { decor1: 'banner' }, house: { decor1: 'shield' }, smithy: { decor1: 'herbs' } } });
@@ -516,7 +528,7 @@ test('the pack\'s decor places are the ones listed here, and its world owns the 
   const m = loadDecor();
   // the compiled scenes give their places, frozen; a code scene, an unknown name and a scene of
   // kw.medieval by its long name give none
-  for (const n of GIVEN) { assert.deepEqual(plain(m.W.decorPlaces(n)), DECOR[n], n); assert.ok(Object.isFrozen(m.W.decorPlaces(n)), n); }
+  for (const n of GIVEN.concat(BOUGHT)) { assert.deepEqual(plain(m.W.decorPlaces(n)), DECOR[n], n); assert.ok(Object.isFrozen(m.W.decorPlaces(n)), n); }
   for (const n of ['kw.medieval/camp', 'nowhere', null]) assert.equal(m.W.decorPlaces(n), null, String(n));
   assert.equal(loadDecor([]).W.decorPlaces('camp'), null);
   assert.equal(loadDecor([before16()]).W.decorPlaces('camp'), null);

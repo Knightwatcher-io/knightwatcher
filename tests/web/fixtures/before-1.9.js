@@ -1,7 +1,9 @@
 /* The medieval world's pack as it would be without what formats 1.9 to 1.11 added, for the tests that
    hold an older format to its rules by a pack made from the shipped one. off11(p) takes the upgrades
    off the pack p (1.11): the section, its entry in provides, every layer that waits on one, the stamps
-   only those layers use, and the yard's still layer split after its sky joined again, and returns it.
+   only those layers use, the yard's still layer split after its sky joined again, and each scene an
+   upgrade opens, the tavern, with its line in each season's layout and the pet's spot there, and
+   returns it.
    off(p) takes those off too, and the seasons' lent decorations, their palette set, the lent places and
    the preset's seasons (1.10), and the creatures, the stages, the trophies with their places and the
    lectern (1.9), and returns it; before19(text) is a pack file's text with them taken off, at format
@@ -11,6 +13,12 @@
 const UPGRADE_STAMPS = ['stake'];
 function off11(p) {
   if (!p.upgrades) return p;
+  // a scene that is bought, wherever it is named
+  for (const n of Object.values(p.upgrades).filter(u => u.opens).map(u => u.scene)) {
+    delete p.scenes[n];
+    for (const w of Object.values(p.worlds || {})) for (const o of Object.values(w.seasons || {})) delete o.layout[n];
+    for (const m of Object.values(p.cast || {})) if (m.spots) delete m.spots[n];
+  }
   delete p.upgrades;
   p.provides = p.provides.filter(k => k !== 'upgrades');
   const waits = l => (l.when || []).some(w => w.replace(/^!/, '').startsWith('own:'));

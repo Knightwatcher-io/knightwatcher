@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 556 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 563 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -541,7 +541,7 @@ does but what the reference's version names.
 
 ### The home upgrades
 
-The 14 `upgrade-` shots, after `realm-off`, show the six home upgrades of the medieval world's pack
+The 21 `upgrade-` shots, after `realm-off`, show the seven home upgrades of the medieval world's pack
 ([worlds.md](./worlds.md#the-home-upgrades)), each owned alone by the address's `ro=`, so that the shot
 shows it whatever the demo owns. With time frozen an upgrade owned is drawn at once, with no moment
 ([page.md](./page.md#something-new-going-up)):
@@ -552,7 +552,16 @@ shows it whatever the demo owns. With time frozen an upgrade owned is drawn at o
   (`ro=home.palisade,home.stonewall`), as a household must, and shows the wall in its place, 6 shots;
 - the same six at noon (`tod=12:00`, `-day`), the turret's window dark, 6 shots;
 - `upgrade-fourposter-asleep` and `upgrade-fourposter-ill`: the knight asleep in the four-poster
-  (`on=night`) and ill under its canopy with the ghost over the stool (`on=sick`), 2 shots.
+  (`on=night`) and ill under its canopy with the ghost over the stool (`on=sick`), 2 shots;
+- the tavern ([worlds.md](./worlds.md#the-tavern)), open by `ro=home.tavern` and kept on the wall by
+  `is=tavern`: `upgrade-tavern` by night and `upgrade-tavern-day` at noon, every place for a device
+  full (`FULL`); `upgrade-tavern-streaming`, the knight watching the television at noon (`on=plex`);
+  `upgrade-tavern-device`, the machine at `g1` gone and alerting under NAS DOWN (`on=device`); and
+  `upgrade-tavern-midwinter`, Midwinter's wreath over the hearth, its candles on the sill and its
+  sprig in `decor1`, 5 shots;
+- `upgrade-tavern-shop`, the Shop at the tablet's size with everything cheaper owned, so that the
+  tavern heads the wish list with its chip, the whole scene shrunk, and `upgrade-tavern-decorate`,
+  the Decorate page on the tavern with its switch on its picture, "Tavern: open", 2 shots.
 
 The demo's realm owns the great banner and the palisade (`realm()` in `web/js/demo.js`), so
 every other shot of the battlement or the yard shows them, and so does every settings shot over the
@@ -569,6 +578,11 @@ tools/shots.sh compare /tmp/kw-ref /tmp/kw-plain
 
 The `upgrade-` shots keep their own `ro=`, which comes first, and every other shot matches the
 reference but the two status shots.
+
+The demo owns no tavern, so against a reference from before version 0.19.0 the seven `upgrade-tavern`
+shots are new and only `settings-status` and `settings-status-world` differ, which name the pack's
+version and count the scenes it draws, eight with the tavern. The Shop's own shots end above the
+tavern's row, and match.
 
 ### The creatures
 
@@ -613,7 +627,7 @@ No shot is known to vary between takes, so a single DIFF is a real difference.
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.18.0 are
+from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.19.0 are
 signed. A page of either kind refuses a pack whose signature fails, so a pack changed after
 signing draws the medieval world from code, with no decorations and no tally, until its next signing
 run. To shoot a changed pack before it is signed, copy `web/` outside the repository, take the signature off the copy's medieval pack with

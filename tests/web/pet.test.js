@@ -86,7 +86,7 @@ test('the cat from the pack gives the code\'s interface and measures, and each p
   assert.equal(B.pose('calico', 'roll'), B.pose('calico', 'rest'));
   // the two coats differ, and every spot is on the grid, the house's with a spot by the bed
   assert.notDeepEqual(B.pose('calico', 'rest')[LOG], B.pose('ginger', 'rest')[LOG]);
-  assert.deepEqual(Object.keys(B.spots), ['battlement', 'camp', 'yard', 'house', 'cellar', 'smithy', 'court']);
+  assert.deepEqual(Object.keys(B.spots), ['battlement', 'camp', 'yard', 'house', 'cellar', 'smithy', 'court', 'tavern']);
   assert.deepEqual(plain(B.spots.house.bed.rest), [312, 405]);
 });
 
@@ -129,6 +129,13 @@ test('a fly belongs to whoever can take it when it comes: the cat indoors and wh
   for (const [id, scene] of [['updating', 'smithy'], ['ssh_session', 'court'], ['streaming', 'house'], ['night', 'house']]) {
     engine(KW, { w: COND(KW, id) }); at(KW, 0); E.addFly(0);
     assert.deepEqual([E.scene(), E.pet.catches().length, E.pet.flies().length], [scene, 1, 0], id);
+  }
+  // the tavern, a scene that is bought (format 1.11), is indoors and hosts no flies of the knight's: the
+  // cat takes each from its rest before the hearth, quiet or streaming
+  for (const id of ['idle', 'streaming']) {
+    engine(KW, { is: 'tavern', w: id === 'idle' ? KW.state.IDLE : COND(KW, id) }); at(KW, 0); E.addFly(0);
+    assert.deepEqual([E.scene(), E.pet.catches().length, E.pet.flies().length], ['tavern', 1, 0], 'the tavern, ' + id);
+    assert.equal(E.pet.catches()[0].sp, PACK.cast.pets.cat.spots.tavern);
   }
 });
 

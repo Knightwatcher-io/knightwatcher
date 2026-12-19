@@ -72,8 +72,12 @@ function sources(read) {
   try { medieval = read('packs/medieval.pack.json'); } catch (e) { medieval = null; }
   return { scripts: compile(code), packScripts: medieval ? compile(pack) : null, pack: JSON.parse(read('packs/base.pack.json')).pack, medieval };
 }
-/* The scenes kw.medieval gives that are code scenes too, by name, and whether it gives a cast. */
-const fromPack = src => (src.medieval ? Object.keys(JSON.parse(src.medieval).pack.scenes || {}) : []);
+/* The scenes kw.medieval gives that are code scenes too, by name: all but a scene that is bought (format
+   1.11), the tavern, which has no code copy and so no stored record; and whether it gives a cast. */
+const fromPack = src => {
+  const p = src.medieval ? JSON.parse(src.medieval).pack : null, bought = p ? Object.values(p.upgrades || {}).filter(u => u.opens).map(u => u.scene) : [];
+  return p ? Object.keys(p.scenes || {}).filter(n => !bought.includes(n)) : [];
+};
 const castFromPack = src => !!(src.medieval && JSON.parse(src.medieval).pack.cast);
 /* Whether it gives the court's patrons, which the court, a code scene still, then draws. */
 const patronsFromPack = src => castFromPack(src) && ['a', 'b', 'c'].every(id => !!JSON.parse(src.medieval).pack.cast['patron.' + id]);
@@ -488,7 +492,11 @@ if (MODE === 'write') {
     const p = JSON.parse(SRC.medieval).pack, waits = n => ['still', 'moving', 'over'].some(k => (p.scenes[n][k] || []).some(l => (l.when || []).some(w => w.includes('own:'))));
     // the five scenes that change with format 1.11's upgrades, each drawn from the pack above
     assert.deepEqual(fromPack(SRC).filter(waits), ['battlement', 'camp', 'yard', 'smithy', 'house']);
-    assert.deepEqual([...new Set(Object.values(p.upgrades || {}).map(u => u.scene))].sort(), ['battlement', 'camp', 'house', 'smithy', 'yard']);
+    // and the tavern, which is bought whole: a scene with no code copy, so no stored record, and no layer
+    // of it waits on an upgrade
+    assert.deepEqual([...new Set(Object.values(p.upgrades || {}).map(u => u.scene))].sort(), ['battlement', 'camp', 'house', 'smithy', 'tavern', 'yard']);
+    assert.deepEqual(Object.keys(p.upgrades).filter(u => p.upgrades[u].opens).map(u => p.upgrades[u].scene), ['tavern']);
+    assert.equal(waits('tavern'), false);
     // no realm is heard while the records are drawn, so nothing is owned and no upgrade is up
     assert.deepEqual(plain(load(SRC, undefined, 'pack').KW.world.upgrades), { up: [], wall: [], held: [], open: [], openWall: [] });
   });

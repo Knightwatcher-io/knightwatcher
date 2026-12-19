@@ -890,7 +890,8 @@ FULL_LOOK = {
 EMPTY = {"look": {}, "display": {}, "quiet": {}, "scenes": {}, "economy": {}}
 QUIET_ALLOWED = 'use battlement, camp, house, yard or smithy, or a long name, "<pack>/<id>"'
 SCENES_ALLOWED = (
-    'use battlement, camp, house, yard, cellar, smithy or court, or a long name, "<pack>/<id>"'
+    "use battlement, camp, house, yard, cellar, smithy, court or tavern, "
+    'or a long name, "<pack>/<id>"'
 )
 
 

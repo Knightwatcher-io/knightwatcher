@@ -700,6 +700,17 @@ SHOTS=(
   "upgrade-fourposter-day|bar=0&t=2300&is=house&tod=12:00&ro=home.fourposter"
   "upgrade-fourposter-asleep|bar=0&t=2300&on=night&ro=home.fourposter"
   "upgrade-fourposter-ill|bar=0&t=2300&on=sick&ro=home.fourposter"
+  # the tavern (the pack's 0.19.0), the scene that is bought, open by ro= and kept on the wall by is=:
+  # by night and at noon with every place full, with a stream on, with a device gone and alerting, and
+  # in Midwinter; then the Shop with everything cheaper owned, the tavern at the head of the wish list
+  # with its chip, and the Decorate page on it, its switch on its picture
+  "upgrade-tavern|bar=0&t=2300&is=tavern&ro=home.tavern&$FULL"
+  "upgrade-tavern-day|bar=0&t=2300&is=tavern&tod=12:00&ro=home.tavern&$FULL"
+  "upgrade-tavern-streaming|bar=0&t=2300&is=tavern&tod=12:00&ro=home.tavern&on=plex&pt=3000&$PI_MIX"
+  "upgrade-tavern-device|bar=0&t=2300&is=tavern&tod=12:00&ro=home.tavern&on=device&dv=pi,camera,camera,camera,machine!,vm,box"
+  "upgrade-tavern-midwinter|bar=0&t=2300&is=tavern&ro=home.tavern&$PI_MIX&sn=midwinter"
+  "upgrade-tavern-shop|bar=0&t=2300&is=camp&set=shop&ro=tankard,horseshoe,pennant,birdcage,hourglass,antlers,swords,candelabrum,dragon,home.banner,home.pavilion,home.palisade,home.hood,home.fourposter,home.stonewall|1480,924"
+  "upgrade-tavern-decorate|bar=0&t=2300&is=battlement&set=decorate&ds=tavern&ro=home.tavern|1480,924"
   # the creatures (format 1.9), each stage at the start of its loop but for the shots that name a
   # moment by cp=: the cellar's rats by how full the disk is (rl=), the house's ghost, the
   # battlement's troll at its gate, at the blow and with a stream on, and its crow, by night and by

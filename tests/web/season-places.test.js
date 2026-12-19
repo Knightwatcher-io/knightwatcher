@@ -33,10 +33,11 @@ const LAYOUTS = Object.fromEntries(Object.entries(PACK.worlds['world.medieval'].
 /* The lent places each season leaves empty, on purpose. The house's season1 is before the hearth, whose
    flames burn in front of whatever lies there: the Yule log is a thing to burn, and any other item would
    look as if it were on fire. St Patrick's Day and Pride Month have nothing that stands, Bonfire Night's
-   wheel does not hang on the tent's canvas, and a string of bunting does not fit the bough over the fire. */
+   wheel does not hang on the tent's canvas, and a string of bunting does not fit the bough over the fire.
+   The tavern's sill takes nothing of the two months with nothing that stands. */
 const HEARTH = 'house.season1';
 const EMPTY = {
-  midwinter: [], valentine: [HEARTH], stpatrick: ['battlement.season2', HEARTH, 'house.season3'], blossom: [HEARTH], pride: ['battlement.season2', HEARTH, 'house.season3'],
+  midwinter: [], valentine: [HEARTH], stpatrick: ['battlement.season2', HEARTH, 'house.season3', 'tavern.season2'], blossom: [HEARTH], pride: ['battlement.season2', HEARTH, 'house.season3', 'tavern.season2'],
   solstice: [HEARTH], harvest: [HEARTH], halloween: [HEARTH], bonfire: ['camp.season1', HEARTH, 'house.season3'], household: ['camp.season2', HEARTH], anniversary: ['camp.season2', HEARTH]
 };
 /* Without the sky a scene is drawn as by a clear night, when every light of it burns. */
@@ -59,7 +60,11 @@ const WALLS = {
   'house.season3': { on: ['0.17 rect'], behind: ['0.8 rrect', '0.10 rect', '0.11 rect', '0.16 rrect', '0.7 rrect'] },
   'smithy.season1': { on: ['0.59 bricks'], behind: [], least: 100 },
   'cellar.season1': { on: ['0.10 tile'], behind: ['0.0 bricks'], least: 50 },
-  'court.season1': { on: ['0.0 bricks'], behind: [], least: 100 }
+  'court.season1': { on: ['0.0 bricks'], behind: [], least: 100 },
+  // the tavern, a scene that is bought: the stone breast over the hearth, and the window's sill before its
+  // frame, its lead and the plaster
+  'tavern.season1': { on: ['0.8 rect', '0.9 bricks'], behind: [], least: 100 },
+  'tavern.season2': { on: ['0.47 rrect', '0.48 rect'], behind: ['0.34 rrect', '0.35 rrect', '0.37 rect', '0.38 rect', '0.39 rect', '0.40 rect', '0.41 rect', '0.42 rect', '0.43 rect', '0.44 rect', '0.45 rect', '0.46 rect', '0.2 rect'] }
 };
 /* What else one item alone may have behind it: a thread of the cellar's cobweb shows past one end of the
    bunting, which is wider than the pillar it hangs on. */

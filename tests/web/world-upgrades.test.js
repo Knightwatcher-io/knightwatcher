@@ -165,7 +165,7 @@ test('withoutDecor() draws the plain scene: no upgrade and no decoration, whatev
 
 test('a scene that is bought is compiled from the pack alone, and is in no list until its upgrade is owned and not put away', () => {
   const m = load(), K = m.KW, W = m.W;
-  assert.equal(m.lines.pop(), 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house, court and tavern are drawn from the pack kw.medieval 0.18.0, unsigned');
+  assert.equal(m.lines.pop(), 'knightwatcher: the scenes battlement, camp, yard, cellar, smithy, house, court and tavern are drawn from the pack kw.medieval 0.19.0, unsigned');
   assert.equal(W.status.scenes.tavern, 'pack');
   // by its name and its long name, neither of them listed
   assert.ok(K.scenes.tavern && K.scenes.tavern === K.scenes['kw.medieval/tavern']);

@@ -90,12 +90,12 @@ test('a library of 1.10 refuses a pack of 1.11 at format, and this one reads the
   assert.deepEqual(plain(b.world), plain(a.world));
   assert.deepEqual(plain(b.upgrades), {});
   // and both packs that ship read, their signatures checked: the base pack, of 1.10 or before, gives no
-  // upgrades, and the medieval world's, of 1.11, its six home upgrades
+  // upgrades, and the medieval world's, of 1.11, its seven home upgrades, the tavern last
   for (const f of ['medieval', 'base']) {
     const s = PK.read(fs.readFileSync(path.join(WEB, 'packs', f + '.pack.json'), 'utf8'), { verify: ED.verify });
     assert.equal(s.ok, true, f + ': ' + s.reason);
     if (f === 'base') assert.deepEqual([s.signed, s.data.format[1] <= 10, 'upgrades' in s], [true, true, false], f);
-    else assert.deepEqual([s.signed, plain(s.data.format), Object.keys(s.upgrades)], [true, [1, 11], ['home.banner', 'home.pavilion', 'home.palisade', 'home.hood', 'home.fourposter', 'home.stonewall']], f);
+    else assert.deepEqual([s.signed, plain(s.data.format), Object.keys(s.upgrades)], [true, [1, 11], ['home.banner', 'home.pavilion', 'home.palisade', 'home.hood', 'home.fourposter', 'home.stonewall', 'home.tavern']], f);
   }
 });
 

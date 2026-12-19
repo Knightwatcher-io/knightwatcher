@@ -274,7 +274,7 @@ tiles. The tool also writes the member `pet.cat`:
 |---|---|
 | `sprite` | `{ size: [200, 150], feet: [100, 132] }` |
 | `coats` | `calico` and `ginger`, each `{ name, poses }`, `poses` naming the stamp of each pose |
-| `spots` | by scene: `rest` and `face`, where the cat rests and the way it faces; `floors`, the surfaces it walks near its spot, `[x0, x1, y]`, and `lane`, the floor elsewhere; `fly`, the catch point; and in the house `bed`, the same while the knight is in bed |
+| `spots` | by scene: `rest` and `face`, where the cat rests and the way it faces; `floors`, the surfaces it walks near its spot, `[x0, x1, y]`, and `lane`, the floor elsewhere; `fly`, the catch point; and in the house `bed`, the same while the knight is in bed. Eight scenes, the tavern's among them (format 1.11, a scene that is bought): the floor before its hearth, `rest` at 80, 530 facing the room, the `lane` at 530 and the catch at 392, 420, between the window and the knight. `SPOTS` in `cat.js` gives it with the others, and it is used once the tavern is open |
 | `paw` | `[57.25, -67.625]`, where the paw that meets the fly is at the top of the leap, from the ground under the cat's middle, facing right |
 | `take`, `land`, `lift` | 52, 46.75 and 39: how far behind the top of the leap the cat takes off, how far past it the cat comes down, and the least height of the leap |
 
