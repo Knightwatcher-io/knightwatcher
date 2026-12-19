@@ -231,6 +231,10 @@ def _upgrades(
         after = u.get("after")
         if u.get("opens") and opener.get(u["scene"]) != uid:
             continue
+        if u.get("opens") and after is not None:
+            # every other upgrade of its scene waits on it, so it can wait on none of them
+            said.append(f"{pid}/{uid}: opens its scene, so its after is not read")
+            after = None
         if after is not None and (
             after == uid or after not in found or found[after]["scene"] != u["scene"]
         ):
