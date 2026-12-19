@@ -2845,9 +2845,8 @@
        (KW.world.opened), and the one on screen while it is owned and put away, so that its switch
        stays under the finger that pressed it. */
     function boughtShown() {
-      const W = KW.world, open = W && typeof W.opened === 'function' ? W.opened() : [];
-      const here = upgrades().find(u => u.opens && u.scene === dc.scene && ownsUp(u) && has(KW.scenes, u.scene));
-      return here && !open.includes(here.scene) ? open.concat([here.scene]) : open;
+      const open = openedNow(), here = openerOf(dc.scene);
+      return here && ownsUp(here) && has(KW.scenes, here.scene) && !open.includes(here.scene) ? open.concat([here.scene]) : open;
     }
     /* A switch for the upgrade u, owned: "Four-poster bed: up" or "put away", or for a scene that is
        bought, "Tavern: open" or "put away". It writes the world's away (setUp), and the picture over
@@ -3325,6 +3324,10 @@
        scene, price, view, after, opens }, and the one a long name names, or null. */
     const upgrades = () => (KW.world && typeof KW.world.upgradeList === 'function' ? KW.world.upgradeList() : []);
     const upOf = d => upgrades().find(u => u.long === d) || null;
+    /* The upgrade that opens the scene, or null; a pack has at most one for each scene. */
+    const openerOf = scene => upgrades().find(u => u.opens && u.scene === scene) || null;
+    /* The bought scenes open in a picture (KW.world.opened). */
+    const openedNow = () => (KW.world && typeof KW.world.opened === 'function' ? KW.world.opened() : []);
     /* What the shop sells: each priced decoration of the packs loaded, then each upgrade, { long,
        name, price }, an upgrade's with up, the upgrade itself. */
     const forSale = () => (KW.world && typeof KW.world.priced === 'function' ? KW.world.priced() : []).map(d => { const x = decOf(d); return x ? { long: d, name: x.name, price: x.price } : null; }).filter(Boolean)
@@ -3336,6 +3339,8 @@
        PUT AWAY does for a decoration; the page then draws it, or not, with no moment. */
     const keepWorld = () => (KW.world && KW.world.keep ? KW.world.keep.world : BASE_WORLD);
     const ownsUp = u => { const R = realmIn(); return !!R && ((R.on !== false && R.open === true) || (Array.isArray(R.owned) && R.owned.includes(u.long))); };
+    /* What the realm R owns, as a set of long names. */
+    const ownedOf = R => new Set(R && Array.isArray(R.owned) ? R.owned : []);
     const awayNow = () => { const e = entryOf(keepWorld()); return new Set(e && Array.isArray(e.away) ? e.away : []); };
     /* The upgrade long put up (up true) or away in the world in use's entry; whether it was kept. An
        entry left with nothing in it is removed, as EVERY SCENE removes it. */
@@ -3348,20 +3353,19 @@
     /* What an upgrade waits on, as the collector works it out (collector/realm/catalogue.py, _needs):
        its after, and the upgrade that opens its scene when that is another, as long names. */
     const needsOf = u => {
-      const out = u.after ? [u.after] : [], opener = upgrades().find(x => x.opens && x.scene === u.scene && x.long !== u.long);
-      if (opener && !out.includes(opener.long)) out.push(opener.long);
+      const out = u.after ? [u.after] : [], opener = openerOf(u.scene);
+      if (opener && opener.long !== u.long && !out.includes(opener.long)) out.push(opener.long);
       return out;
     };
     /* The first upgrade the item x for sale waits on that is not owned yet, or null: while there is
        one the knight passes x over, and the Shop stands it under that one. */
     const waitOn = (x, owned) => (x && x.up ? needsOf(x.up).find(n => !owned.has(n)) || null : null);
-    const waits = (x, owned) => !!waitOn(x, owned);
     /* The wish list, as the collector keeps it (collector/realm/shop.py, wish_list): every item for
        sale not owned, not struck off and not waiting on an upgrade, those the order names first in
        its order, then the rest by price, then by long name. */
     function wishList(R, wishes) {
-      const owned = new Set(R && Array.isArray(R.owned) ? R.owned : []), off = new Set(wishes.off || []);
-      const left = forSale().filter(x => !owned.has(x.long) && !off.has(x.long) && !waits(x, owned)), by = new Map(left.map(x => [x.long, x]));
+      const owned = ownedOf(R), off = new Set(wishes.off || []);
+      const left = forSale().filter(x => !owned.has(x.long) && !off.has(x.long) && !waitOn(x, owned)), by = new Map(left.map(x => [x.long, x]));
       const up = (wishes.order || []).filter(d => by.has(d)).map(d => by.get(d));
       const rest = left.filter(x => !up.includes(x)).sort((a, b) => a.price - b.price || (a.long < b.long ? -1 : a.long > b.long ? 1 : 0));
       return up.concat(rest);
@@ -3440,7 +3444,7 @@
     /* The title of an upgrade's scene: the page's own, or for a scene that is bought and named by none,
        the name of the upgrade that opens it, "The tavern". */
     const upScene = u => {
-      const t = sceneTitle(u.scene, store.catalogue()), opener = upgrades().find(x => x.opens && x.scene === u.scene);
+      const t = sceneTitle(u.scene, store.catalogue()), opener = openerOf(u.scene);
       return t === u.scene && opener ? 'The ' + lowerFirst(opener.name) : t;
     };
     const realmLines = {
@@ -3462,7 +3466,7 @@
       // an upgrade is never placed: it goes up on the wall once the screen is shut and all is calm
       if (a.state === 'bought' && x && x.up) return { text: calm() ? 'Bought. Close this screen to see it go up.' : 'Bought. It goes up when the wall is calm.', kind: 'bought' };
       if (a.state === 'bought') return { text: 'Bought. It is in the stores.', kind: 'bought', place: true };
-      if (a.state === 'needs') { const R2 = realmIn(), w2 = waitOn(x, new Set(R2 && Array.isArray(R2.owned) ? R2.owned : [])), n = w2 ? saleOf(w2) : null; return { text: 'The ' + nm + ' waits for the ' + (n ? n.name.toLowerCase() : 'upgrade before it') + '. Nothing was spent.', kind: 'poor' }; }
+      if (a.state === 'needs') { const w2 = waitOn(x, ownedOf(R)), n = w2 ? saleOf(w2) : null; return { text: 'The ' + nm + ' waits for the ' + (n ? n.name.toLowerCase() : 'upgrade before it') + '. Nothing was spent.', kind: 'poor' }; }
       if (a.state === 'short') return { text: 'Not enough ' + moneyMany() + ': ' + commaOf(x ? x.price : 0) + ' needed, ' + commaOf(R && Number.isInteger(R.purse) ? R.purse : 0) + ' in the purse.', kind: 'poor' };
       if (a.state === 'owned') return { text: 'The ' + nm + ' is owned already.', kind: 'buying' };
       if (a.state === 'open') return { text: realmLines.open, kind: 'buying' };
@@ -3547,8 +3551,7 @@
     /* SEE IT: the Decorate page on the upgrade's scene, where its switch is; for a scene that is
        bought and put away, which the Decorate page does not list, the Quiet scenes page. */
     function seeUp(u) {
-      const open = KW.world && typeof KW.world.opened === 'function' ? KW.world.opened() : [];
-      if (u.opens && !open.includes(u.scene)) { st.page = 'quiet'; st.notes = {}; render(); focusFirst(['scene|' + u.scene]); return; }
+      if (u.opens && !openedNow().includes(u.scene)) { st.page = 'quiet'; st.notes = {}; render(); focusFirst(['scene|' + u.scene]); return; }
       dc.hooks = { scene: u.scene, pick: null, drag: null }; rl.tab = 'decorate'; dc.wall = false; dc.pick = null; dc.page = 0; dc.note = ''; render();
       focusFirst(['dc|up.' + u.long]);
     }
@@ -3578,7 +3581,7 @@
       // an upgrade that waits on another not owned yet stands under it, with no BUY, in the wish list
       // or under Struck off, until that one is owned: "Stone wall, 4,000 crowns. Once the palisade is
       // up." The knight passes it over (wishList)
-      const have = new Set(Array.isArray(R.owned) ? R.owned : []), waiting = forSale().filter(x => !have.has(x.long) && waits(x, have)), stood = new Set();
+      const have = ownedOf(R), waiting = forSale().filter(x => !have.has(x.long) && waitOn(x, have)), stood = new Set();
       const under = (box, d) => {
         for (const x of waiting.filter(y => waitOn(y, have) === d && !stood.has(y.long))) {
           const row = el('div', 'krl-item own wait'), info = el('div', 'krl-info'), n = saleOf(d);
