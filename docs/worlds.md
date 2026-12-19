@@ -11,8 +11,9 @@ which adds the patrol and the television; format 1.5, which adds the sky, the we
 light and the shadows; format 1.6, which draws decorations in a scene's decor places and adds
 a preset's `keep`; format 1.7, which adds the realm's part, prices and the money's name; format
 1.8, which adds the tally, where each scene shows the purse; format 1.9, which adds creatures,
-stages, trophies and the lectern; and format 1.10, which adds the seasons: lent decorations, the
-places kept for them and where each season puts them. Format 1.0, the checks and signing, which hold for every pack, are
+stages, trophies and the lectern; format 1.10, which adds the seasons: lent decorations, the
+places kept for them and where each season puts them; and format 1.11, which adds the upgrades, more
+drawing in a scene for sale, and a scene that is bought. Format 1.0, the checks and signing, which hold for every pack, are
 in [packs.md](./packs.md).
 
 | Part | Section | Described in |
@@ -29,6 +30,7 @@ in [packs.md](./packs.md).
 | the tally, which shows the purse in each scene | a scene's `realm`, a prop set's `tally` | [below](#format-18), [scenes.md](./scenes.md#the-tally), [cast.md](./cast.md#the-tallys-drawing) |
 | creatures and what they do while a scene acts a condition, trophies, and the lectern | `cast`, a scene's `stages`, a decoration's `milestone`, a scene's `realm`, a prop set's `lectern` | [below](#format-19), [scenes.md](./scenes.md#stages), [packs.md](./packs.md#trophies-in-format-19) |
 | the decorations a season lends, the places kept for them and where each season puts them | a decoration's `lent`, a decor place's `lent` and `still`, a preset's `seasons` | [below](#format-110), [packs.md](./packs.md#lent-decorations-in-format-110) |
+| what is for sale to change a scene, the layers that wait on it, and a scene that is bought | `upgrades`, a layer's `own:<upgrade>` | [below](#format-111), [packs.md](./packs.md#upgrades-in-format-111), [scenes.md](./scenes.md#layers-that-wait-on-an-upgrade) |
 | the watcher's body, outfit and colours | `builds`, `items`, `swatches` | [packs.md](./packs.md) |
 
 The page ships one world, the medieval world, in its own pack, `kw.medieval`, beside the base pack
@@ -66,8 +68,9 @@ Format 1.1 adds the sections a world needs: the scenes, the supporting cast, the
 devices, shared shape groups, flavour words, the overlay's look and presets that name one of each.
 The library reads `[1, 1]` beside `[1, 0]`, [`[1, 2]`](#format-12), [`[1, 3]`](#format-13),
 [`[1, 4]`](#format-14), [`[1, 5]`](#format-15), [`[1, 6]`](#format-16), [`[1, 7]`](#format-17),
-[`[1, 8]`](#format-18), [`[1, 9]`](#format-19) and [`[1, 10]`](#format-110), and refuses `[1, 11]` and
-anything newer at the `format` step (`pack.format: is 1.11, newer than this engine's 1.10`). The minor
+[`[1, 8]`](#format-18), [`[1, 9]`](#format-19), [`[1, 10]`](#format-110) and [`[1, 11]`](#format-111),
+and refuses `[1, 12]` and anything newer at the `format` step (`pack.format: is 1.12, newer than this
+engine's 1.11`). The minor
 is compared as a number, so 10 comes after 9. It checks
 every new section by the same steps as the rest, in the same order, and keeps it as data in the
 loaded pack's `data`.
@@ -648,6 +651,37 @@ weather and its decor places' reserve and the tally's, more than 16000`). The lo
 `world.scenes` gives the lent places within `decor`, whose `places`, `still` and `frame` count them
 with the rest, and as their own part of it, `decor.lent: { places, still: { n, cost }, frame: { n,
 cost } }`, in a pack of 1.10.
+
+## Format 1.11
+
+Format 1.11 adds the upgrades: more drawing in a scene the pack already has, for sale in the Shop as
+a decoration is, and a scene that is itself bought. What it adds:
+
+- **A pack's `upgrades`**, at most 16: for each, its name, the scene it changes, its price, the part of
+  the scene the Shop shows, and optionally the upgrade that must be owned first and whether it opens
+  its scene ([packs.md](./packs.md#upgrades-in-format-111)). No id is both an upgrade's and a
+  decoration's.
+- **The predicate `own:<upgrade>`**, with its negation `!own:<upgrade>`, which a still, moving or over
+  layer of the upgrade's scene may wait on beside any other ([scenes.md](./scenes.md#layers-that-wait-on-an-upgrade)).
+  Such a layer holds drawing alone: no mark, no group of the bed, the screen or the target, and it is
+  not the layer that lets the scene act `wan_down`. So every place, every part and every act of a
+  scene is the same with any mix of upgrades owned.
+- **A scene that is bought**, the scene of an upgrade with `"opens": true`: quiet, opened by one
+  upgrade alone, and named in no preset's `scenes.quiet`, `scenes.for` or `keep.layout`, so a wall
+  without it never looks for it. A preset's `seasons` may lay it out, and that layout lies unused
+  until the scene is open ([scenes.md](./scenes.md#a-scene-that-is-bought)).
+
+The counts are unchanged. The counts step adds up every layer of a scene whatever its `when`, as
+it always has ([Costs and limits](#costs-and-limits)), so a scene that passes holds with every
+upgrade drawn at once and costs less with any real mix. The weather's thinning takes the same
+figure, so a scene with upgrades has its rain thinned as if all of them were drawn.
+
+As before, a pack of an older format that gives either addition is refused at `fields`
+(`pack.upgrades: is not a field here`; `"own:home.flag" is a predicate of format 1.11, and this pack
+is of format 1.10`). A pack of 1.1 to 1.10 reads exactly as before and sells no upgrade, and a page
+of 1.10 refuses a pack of 1.11 at the `format` step. No pack that ships is of 1.11 yet, and the page
+draws no layer that waits on an upgrade yet. `tests/web/format-1.11.test.js` checks every rule of the
+format.
 
 ## Words and the overlay
 

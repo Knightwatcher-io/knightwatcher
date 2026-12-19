@@ -23,6 +23,7 @@ wrapper out.
 | `tests/web/format-1.1.test.js` | the world sections of format 1.1: one refused copy of the world fixture for each rule |
 | `tests/web/format-1.5.test.js` | format 1.5: the sky sets, a preset's sky, a scene's sky, light and ground, the sky mark and the predicates, refused by name before 1.5; one refused copy of its fixture for each rule, each count at its edge, and the weather's costs ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.10.test.js` | format 1.10: a lent decoration, a lent place and its still mark, and a preset's seasons, each read clean in one invented pack, refused with its reason for each rule, and refused by name in a pack of 1.9; `fitsPlace`'s two rules; a pack's lent decorations counted apart from the rest, a lent decoration's cost, a scene's lent places, a preset's seasons and a season's layout at each limit and one past it; a season's id, and one the page does not lay held to every rule and kept; the reserve of a lent place, still and not; and a library of 1.9 refusing 1.10 ([The pack library's tests](#the-pack-librarys-tests)) |
+| `tests/web/format-1.11.test.js` | format 1.11: the upgrades and the predicate `own:<upgrade>`, read clean in a pack of 1.11 (`fixtures/upgrade-pack.js`) and refused by name in a pack of 1.10; each upgrade's fields, its view's shape, `after` costing less, `opens` and the scene it opens, an upgrade that is also a decoration, and every layer that waits on an upgrade holding no mark, no moved group and no `cond:wan_down`, each with its reason; a scene that is bought kept out of every preset; and every layer counted whatever its `when` |
 | `tests/web/format-1.9.test.js` | format 1.9: a creature, the stages with their players, keys and the pet's part, the trophies and their places, and the lectern, each read clean in one invented pack, refused with its reason for each rule, and refused by name in a pack of 1.8; what each keeps room for in a scene's counts; the milestones against the collector's list; and a library of 1.8 refusing 1.9 ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.8.test.js` | format 1.8: the tally's nail on the grid and clear of the decor places; its drawing within its box and caps; 1.7's corner refused in 1.8 and the tally in 1.7; the room it keeps in a scene's counts; a library of 1.7 refusing 1.8; a scene with the realm off and on; the board under the decorations; the figures' widths, their minute, their hold through an alert and the frozen shot; the figures' font, its zero apart from its 8; a tally that throws; and the contrast of the total and the rate in each phase and weather ([The pack library's tests](#the-pack-librarys-tests)) |
 | `tests/web/format-1.7.test.js` | format 1.7: the shipped pack's realm part read clean; a price's range and never on an item its own world gives away; the currency's words; a pack of 1.7 with a counting corner read by 1.7's rules and drawn without it; the ledger and the coffer together within their boxes and caps; older packs and pages; the knight's placements under the owner's; and what was bought still drawn with the realm off ([The pack library's tests](#the-pack-librarys-tests)) |
@@ -150,7 +151,7 @@ query is answered by the whole of it, query included. The fixtures are in
 full record of one pose, idle at 2 300 ms, compared call by call), the scenes'
 (`scenes/<scene>.json`, one for each of the seven scenes, and `scenes/cast.json`), the test world
 (`worlds/`), the world pack of format 1.5 (`world-1.5.json`), the weather's section of the state
-file (`weather-facts.json`), the seasons on each date (`seasons.json`), shared with the collector's tests, the shipped pack at format 1.9, with the seasons' sets taken off, and the pack of format 1.10 with a season made in memory from it (`season-pack.js`), and the shipped pack with what formats 1.9 and 1.10 add taken off, for the older formats' tests (`before-1.9.js`), and the packs and states listed in [development.md](./development.md#layout).
+file (`weather-facts.json`), the seasons on each date (`seasons.json`), shared with the collector's tests, the shipped pack at format 1.9, with the seasons' sets taken off, and the pack of format 1.10 with a season made in memory from it (`season-pack.js`), the shipped pack at format 1.11 with five upgrades and a scene that is bought (`upgrade-pack.js`), and the shipped pack with what formats 1.9 and 1.10 add taken off, for the older formats' tests (`before-1.9.js`), and the packs and states listed in [development.md](./development.md#layout).
 
 ## The port proof
 
@@ -1087,8 +1088,8 @@ exact reason it expects; accepts each limit at its edge; checks the costs the co
 against figures worked by hand; signs a 1.1 pack with a key made for the run and checks that the
 signature holds over a pretty-printed, minified or reordered copy and breaks at a changed value in
 any new section; checks that a `[1, 0]` pack still refuses every new section, that its world
-fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 10]` and that
-`[1, 11]` and `[1, 12]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
+fixture reads the same at `[1, 2]` and `[1, 3]`, that the library reads `[1, 0]` to `[1, 11]` and that
+`[1, 12]` and `[1, 13]` are refused at the format; checks the closed lists by name, the conditions against `state.js`; and feeds
 the reader mangled copies and values of the wrong type, none of which may throw. It checks too that
 the world's pack changes no look: `resolve()` gives the same with it loaded as without.
 
@@ -1097,7 +1098,7 @@ the world's pack changes no look: `resolve()` gives the same with it loaded as w
 code's `sky.medieval`; a preset that names it and takes every other part from another pack; an
 outdoor scene with a sky, a light and a ground, the sky mark and the phase's predicates; a scene
 that sees its sky through a window; and a cellar with a light alone. The test reads it clean, with
-the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 10]` and refuses `[1, 11]` at the
+the weather's costs beside each scene's own; reads `[1, 0]` to `[1, 11]` and refuses `[1, 12]` at the
 format, and a pack of 1.1 to 1.4 as before; refuses the new fields, the sky mark and the new
 predicates by name in 1.1 to 1.4; checks the closed lists against the sky library's; reads a scene
 with a sky or a light by its own costs alone where the sky library cannot be had; refuses one copy

@@ -9,7 +9,7 @@
 
   /* ---- The format's constants -------------------------------------------------------------- */
 
-  /* The newest format this library reads. It reads [1, 0] to [1, 10]: 1.1 adds the world sections
+  /* The newest format this library reads. It reads [1, 0] to [1, 11]: 1.1 adds the world sections
      (docs/worlds.md, Format 1.1), which are checked and kept as data; the scene compiler, world.js,
      draws from them. 1.2 adds the fields of a weapon that fires, on a main item, and of a foe that
      fires (docs/packs.md, Weapons that fire). 1.3 adds a scene's quench and bellows, and the named
@@ -32,8 +32,11 @@
      the trophies and draws the lectern. 1.10 adds the seasons: a lent decoration, which is never sold,
      owned or earned and goes only where a season puts it; a lent decor place, which takes lent
      decorations alone, and its still mark; and a preset's seasons, the layout of each season's items
-     (docs/packs.md, Lent decorations in format 1.10). */
-  const FORMAT = Object.freeze([1, 10]);
+     (docs/packs.md, Lent decorations in format 1.10). 1.11 adds the upgrades: a pack's section of what
+     is for sale to change a scene, and the predicate own:<upgrade>, which lets a layer of a scene wait
+     on one being owned (docs/packs.md, Upgrades in format 1.11). Which are owned is the page's to say:
+     nothing here evaluates a predicate. */
+  const FORMAT = Object.freeze([1, 11]);
   /* Signed ahead of the pack's canonical form, so that a signature made for anything else cannot
      pass as a pack's. */
   const PREFIX = 'knightwatcher pack v1\n';
@@ -44,7 +47,7 @@
     polyPoints: 16, pixSide: 64, pixShape: 4096, pixPack: 160000, pixKeys: 24, sets: 16, setEntries: 32,
     swatches: 32, bands: 8, builds: 4, decorations: 64, lentDecorations: 48, decorShapes: 64, groups: 8, tracks: 16, keys: 32,
     restShapes: 64, box: 240, lookShapes: 1200, itemCost: 8000, lookCost: 40000, decorCost: 8000, lentCost: 3000, seasons: 16,
-    reason: 300, quote: 40 });
+    upgrades: 16, reason: 300, quote: 40 });
   /* Format 1.6's limits on a decoration and a preset's keep: the moving part of a decoration, its
      shapes and its cost in fills, which is what it adds to each frame; the decor places of a scene;
      and the scenes a keep's layout may name, which a season's layout of 1.10 may name too. From 1.10
@@ -95,6 +98,9 @@
      collector's alone. */
   const SEASONS = Object.freeze(['midwinter', 'halloween', 'anniversary', 'household', 'valentine', 'stpatrick', 'blossom',
     'pride', 'solstice', 'harvest', 'bonfire']);
+  /* Format 1.11's upgrade: view, the part of its scene the Shop shows, [x, y, w, h] on the grid, w
+     from 144 to 900 and w to h as 3 to 2. LIMITS.upgrades is the most a pack may have. */
+  const UPGRADE_VIEW = Object.freeze({ w: Object.freeze([144, 900]), ratio: Object.freeze([3, 2]) });
   /* The farthest apart two anchors of one frame may lie, which the cost of a shape spanning two
      anchors assumes. The rig in knight.js keeps them within 273 of each other in every pose. */
   const ANCHOR_SPAN = 400;
@@ -686,7 +692,9 @@
   const PACK_KEYS_11 = PACK_KEYS.concat(WORLD_SECTIONS), PROVIDES_11 = PROVIDES.concat(WORLD_SECTIONS);
   /* Format 1.5's section, the sky sets, listed in provides as the others are. */
   const PACK_KEYS_15 = PACK_KEYS_11.concat(['skies']), PROVIDES_15 = PROVIDES_11.concat(['skies']);
-  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 10]. */
+  /* Format 1.11's section, the upgrades, listed in provides as the others are. */
+  const PACK_KEYS_111 = PACK_KEYS_15.concat(['upgrades']), PROVIDES_111 = PROVIDES_15.concat(['upgrades']);
+  /* Whether a pack is of format 1.1 or later, which the format step has already held to [1, 0] to [1, 11]. */
   const is11 = pack => pack.format[1] >= 1;
   /* Whether a pack is of format 1.2 or later, which adds the fields of weapons and foes that fire. */
   const is12 = pack => pack.format[1] >= 2;
@@ -712,11 +720,13 @@
   /* Whether a pack is of format 1.10, which adds a lent decoration, a lent decor place and its still
      mark, and a preset's seasons. */
   const is110 = pack => pack.format[1] >= 10;
+  /* Whether a pack is of format 1.11, which adds the upgrades and the predicate own:<upgrade>. */
+  const is111 = pack => pack.format[1] >= 11;
   /* The sections a pack may provide, by its format. */
-  const providable = pack => (is15(pack) ? PROVIDES_15 : is11(pack) ? PROVIDES_11 : PROVIDES);
+  const providable = pack => (is111(pack) ? PROVIDES_111 : is15(pack) ? PROVIDES_15 : is11(pack) ? PROVIDES_11 : PROVIDES);
   function fields(pack) {
     const P = 'pack', m1 = is11(pack), PV = providable(pack);
-    obj(pack, P, is15(pack) ? PACK_KEYS_15 : m1 ? PACK_KEYS_11 : PACK_KEYS, ['id', 'name', 'version', 'format', 'licence', 'provides']);
+    obj(pack, P, is111(pack) ? PACK_KEYS_111 : is15(pack) ? PACK_KEYS_15 : m1 ? PACK_KEYS_11 : PACK_KEYS, ['id', 'name', 'version', 'format', 'licence', 'provides']);
     id(pack.id, key(P, 'id'), PACK_ID);
     text(pack.name, key(P, 'name'), 1, 48);
     if (typeof pack.version !== 'string' || !VERSION.test(pack.version)) fail(key(P, 'version'), 'must be major.minor.patch, each 0 to 999');
@@ -784,6 +794,25 @@
     if (has(pack, 'companions') && !isObj(pack.companions)) fail(key(P, 'companions'), 'must be an object');
     if (has(pack, 'ext') && !isObj(pack.ext)) fail(key(P, 'ext'), 'must be an object');
     if (m1) worldFields(pack);
+    if (has(pack, 'upgrades')) {
+      const up = key(P, 'upgrades');
+      for (const u of table(pack.upgrades, up, LOCAL_ID, 0, LIMITS.upgrades, 'upgrades')) upgrade(pack.upgrades[u], key(up, u));
+    }
+  }
+  /* An upgrade (format 1.11): its name, the scene it changes, its price as a decoration's, the part of
+     the scene the Shop shows, and optionally the upgrade that must be owned first and whether the
+     scene itself is what is bought. Whether view is 3 to 2 and on the grid is held at rules. */
+  function upgrade(v, path) {
+    obj(v, path, ['name', 'scene', 'price', 'view', 'after', 'opens'], ['name', 'scene', 'price', 'view']);
+    text(v.name, key(path, 'name'), 1, 48);
+    id(v.scene, key(path, 'scene'), LOCAL_ID);
+    int(v.price, key(path, 'price'), REALM.price[0], REALM.price[1]);
+    const vp = key(path, 'view'), W = UPGRADE_VIEW.w, R = UPGRADE_VIEW.ratio;
+    if (!Array.isArray(v.view) || v.view.length !== 4) fail(vp, 'must be [x, y, w, h]');
+    int(v.view[0], idx(vp, 0), 0, 960); int(v.view[1], idx(vp, 1), 0, 600);
+    int(v.view[2], idx(vp, 2), W[0], W[1]); int(v.view[3], idx(vp, 3), W[0] * R[1] / R[0], W[1] * R[1] / R[0]);
+    if (has(v, 'after')) id(v.after, key(path, 'after'), LOCAL_ID);
+    if (has(v, 'opens')) trueMark(v.opens, key(path, 'opens'));
   }
 
   /* ---- Walking what step 5 has passed ----------------------------------------------------------- */
@@ -941,6 +970,7 @@
         }
       });
     }
+    if (is111(pack)) upgradeRefs(pack);
     if (is11(pack)) worldReferences(pack);
   }
 
@@ -1159,6 +1189,7 @@
     if (is110(pack)) lentRules(pack);
     if (is19(pack)) trophyRules(pack);
     if (is11(pack)) worldRules(pack);
+    if (is111(pack)) upgradeRules(pack);
   }
 
   /* ---- Step 8: counts, and what a shape costs -------------------------------------------------- */
@@ -1786,14 +1817,22 @@
   function shapeList(v, path, min, max, ctx) {
     arr(v, path, min, max).forEach((s, i) => wshape(s, idx(path, i), ctx));
   }
-  /* A predicate a layer waits on: cond:<id>, or one of PREDICATES, either after a "!". minor is the
-     pack's minor format: before 1.5 dawn, dusk and fair are refused by name. */
+  /* A predicate a layer waits on: cond:<id>, or one of PREDICATES, either after a "!", and from
+     format 1.11 own:<upgrade>, which holds while the upgrade of that local id is owned. minor is the
+     pack's minor format: before 1.5 dawn, dusk and fair are refused by name, and before 1.11 own:. */
   function predicate(v, path, minor) {
     const name = typeof v === 'string' ? v.replace(/^!/, '') : '', list = minor >= 5 ? PREDICATES : PREDICATES_14;
     if (!list.includes(name) && PREDICATES.includes(name)) fail(path, quote(name) + ' is a predicate of format 1.5, and this pack is of format 1.' + minor);
-    if (!(list.includes(name) || (name.startsWith('cond:') && CONDITIONS.includes(name.slice(5))))) fail(path, 'must be a predicate: cond:<condition>, ' + list.map(quote).join(', ') + ', each after an optional "!"');
+    const own = ownOf(name);
+    if (own && minor < 11) fail(path, quote(name) + ' is a predicate of format 1.11, and this pack is of format 1.' + minor);
+    if (!(own || list.includes(name) || (name.startsWith('cond:') && CONDITIONS.includes(name.slice(5))))) {
+      fail(path, 'must be a predicate: cond:<condition>, ' + (minor >= 11 ? 'own:<upgrade>, ' : '') + list.map(quote).join(', ') + ', each after an optional "!"');
+    }
     return name;
   }
+  /* The upgrade a predicate's name (its "!" taken off) waits on, own:<upgrade> of format 1.11, or ''
+     for any other predicate. */
+  const ownOf = name => (typeof name === 'string' && name.startsWith('own:') && LOCAL_ID.test(name.slice(4)) ? name.slice(4) : '');
   function wanim(a, path) {
     obj(a, path, ['period', 'loop', 'phase', 'tracks', 'ms', 'trigger'], ['period', 'loop', 'tracks']);
     if (has(a, 'ms')) bool(a.ms, key(path, 'ms'));
@@ -2843,7 +2882,12 @@
       const needs = { tv: 'screen', inBed: 'bed', strike: 'anvil' };
       for (const k of LAYERED) v[k].forEach((l, i) => {
         const lp = idx(key(sp, k), i);
-        if (l.when) l.when.forEach((w, j) => { const nm = w.replace(/^!/, ''); if (has(needs, nm) && !has(v, needs[nm])) fail(idx(key(lp, 'when'), j), quote(nm) + ' needs the scene\'s ' + needs[nm]); });
+        if (l.when) l.when.forEach((w, j) => {
+          const nm = w.replace(/^!/, ''), wp = idx(key(lp, 'when'), j), u = ownOf(nm);
+          if (has(needs, nm) && !has(v, needs[nm])) fail(wp, quote(nm) + ' needs the scene\'s ' + needs[nm]);
+          // own:<upgrade> (format 1.11) names an upgrade of this scene, and not the one that opens it
+          if (u) { upgradeRef(pack, u, wp, n); if (pack.upgrades[u].opens) fail(wp, 'names the upgrade ' + quote(u) + ', which opens the scene'); }
+        });
         if (!l.anim) return;
         const ap = key(lp, 'anim');
         if (l.anim.trigger) { const want = l.anim.trigger === 'hit' ? 'target' : 'anvil'; if (!has(v, want)) fail(key(ap, 'trigger'), quote(l.anim.trigger) + ' needs the scene\'s ' + want); }
@@ -2908,6 +2952,25 @@
       });
     }
     for (const n of Object.keys(pack.worlds || {})) presetRefs(pack, pack.worlds[n], key(key(P, 'worlds'), n));
+  }
+  /* An upgrade named by a layer's own:<upgrade> or an upgrade's after, at path, in a scene of the pack:
+     one of the pack's upgrades, and one of that scene's (format 1.11). */
+  function upgradeRef(pack, u, path, scene) {
+    if (!(pack.upgrades && has(pack.upgrades, u))) fail(path, 'names an upgrade, ' + quote(u) + ', that the pack does not have');
+    const of = pack.upgrades[u].scene;
+    if (of !== scene) fail(path, 'names the upgrade ' + quote(u) + ', which is the ' + cut(of, LIMITS.quote) + '\'s');
+  }
+  /* The upgrades (format 1.11): each changes a scene of the pack; one that must be owned first is
+     another of the same scene's; and no id is both an upgrade's and a decoration's, so that a long
+     name means one thing to the wish list, the purchase and the keep. */
+  function upgradeRefs(pack) {
+    const up = key('pack', 'upgrades');
+    for (const u of Object.keys(pack.upgrades || {})) {
+      const v = pack.upgrades[u], p = key(up, u);
+      if (!(pack.scenes && has(pack.scenes, v.scene))) fail(key(p, 'scene'), 'names a scene, ' + quote(v.scene) + ', that the pack does not have');
+      if (has(v, 'after')) upgradeRef(pack, v.after, key(p, 'after'), v.scene);
+      if (pack.decorations && has(pack.decorations, u)) fail(p, 'is the name of a decoration too');
+    }
   }
   /* A preset's name, resolved in this pack when it is local or names this pack: the local id, or
      null when it names another pack. */
@@ -3462,6 +3525,52 @@
     for (const n of Object.keys(pack.worlds || {})) presetRules(pack, pack.worlds[n], key(key(P, 'worlds'), n));
   }
 
+  /* The upgrades (format 1.11). An upgrade changes the drawing of its scene and nothing else, so a
+     layer that waits on one declares no group that the scene's bed, screen or target moves, holds no
+     mark, and is not the layer that lets the scene act wan_down: the sky, the devices, the gear at rest,
+     the sleeper, the monarch and the parts the acts move are drawn in every mix of upgrades. Each
+     upgrade's view is 3 to 2 and on the grid; one that must be owned first costs less; one that opens
+     its scene opens a quiet one, alone, and no preset lists that scene among its quiet ones, for a
+     condition or in its keep's layout; and a layer of its scene waits on every other. A preset's
+     seasons may lay out a scene that is bought, and its layout lies unused until the scene is open. */
+  function upgradeRules(pack) {
+    const P = 'pack', up = key(P, 'upgrades'), U = pack.upgrades || {}, waited = new Set(), opener = {};
+    for (const n of Object.keys(pack.scenes || {})) {
+      const sc = pack.scenes[n], sp = key(key(P, 'scenes'), n), moved = {};
+      if (sc.bed) moved[sc.bed.blanket] = 'the bed\'s';
+      if (sc.screen) moved[sc.screen.group] = 'the screen\'s';
+      if (sc.target) moved[sc.target.group] = 'the target\'s';
+      for (const k of LAYERED) sc[k].forEach((l, i) => {
+        const owns = (l.when || []).map(w => ownOf(w.replace(/^!/, ''))).filter(u => u);
+        if (!owns.length) return;
+        const lp = idx(key(sp, k), i);
+        for (const u of owns) waited.add(u);
+        for (const g of Object.keys(l.groups || {})) if (has(moved, g)) fail(key(lp, 'groups'), quote(g) + ' is ' + moved[g] + ', and may not wait on an upgrade');
+        for (const s of l.shapes) if (MARKS.includes(s.k)) fail(lp, 'waits on an upgrade and holds the mark ' + quote(s.k));
+        if (l.when.includes('cond:wan_down')) fail(lp, 'waits on an upgrade and names "cond:wan_down", which lets the scene act it');
+      });
+    }
+    const R = UPGRADE_VIEW.ratio;
+    for (const u of Object.keys(U)) {
+      const v = U[u], p = key(up, u), vp = key(p, 'view'), [x, y, w, h] = v.view;
+      if (w * R[1] !== h * R[0]) fail(vp, 'must be ' + R[0] + ' to ' + R[1] + ', width to height, not ' + w + ' by ' + h);
+      if (x + w > 960 || y + h > 600) fail(vp, 'lies outside the grid');
+      if (has(v, 'after') && !(U[v.after].price < v.price)) fail(key(p, 'after'), 'must cost less than the upgrade that needs it');
+      if (v.opens) {
+        if (!pack.scenes[v.scene].quiet) fail(key(p, 'opens'), 'opens ' + quote(v.scene) + ', a scene that is not quiet');
+        if (has(opener, v.scene)) fail(key(p, 'opens'), 'opens ' + quote(v.scene) + ', which ' + quote(opener[v.scene]) + ' opens already');
+        opener[v.scene] = u;
+      } else if (!waited.has(u)) fail(p, 'no layer of ' + cut(v.scene, LIMITS.quote) + ' waits on it');
+    }
+    for (const w of Object.keys(pack.worlds || {})) {
+      const v = pack.worlds[w], wp = key(key(P, 'worlds'), w), sp = key(wp, 'scenes');
+      const no = (name, p) => { const l = localOf(pack, name); if (l !== null && has(opener, l)) fail(p, 'names ' + quote(name) + ', which is bought'); };
+      v.scenes.quiet.forEach((n, i) => no(n, idx(key(sp, 'quiet'), i)));
+      for (const c of Object.keys(v.scenes.for)) no(v.scenes.for[c], key(key(sp, 'for'), c));
+      if (v.keep && v.keep.layout) for (const s of Object.keys(v.keep.layout)) no(s, key(key(key(wp, 'keep'), 'layout'), s));
+    }
+  }
+
   /* ---- Step 8 for 1.1: counts and costs ---- */
 
   /* How many bands a world fill paints a row in: a pick, a mix and the down lamp are one colour,
@@ -3922,6 +4031,18 @@
     if (v.rest) { cshapes(v.rest.shapes, at0, env, out); if (v.rest.mounts) mount(v.rest.mounts.plume, env); }
     return out;
   }
+  /* The upgrades of a pack of format 1.11: { <id>: { long, name, scene, price, view, after, opens } },
+     long the long name "<pack id>/<id>", scene the scene's local id, after the local id of the upgrade
+     that must be owned first or null, and opens true for the upgrade that opens its scene, else false. */
+  function compileUpgrades(pack) {
+    const out = {};
+    for (const u of Object.keys(pack.upgrades || {})) {
+      const v = pack.upgrades[u];
+      out[u] = { long: pack.id + '/' + u, name: v.name, scene: v.scene, price: v.price, view: v.view.slice(),
+        after: has(v, 'after') ? v.after : null, opens: v.opens === true };
+    }
+    return out;
+  }
   function load(pack, signed, c) {
     const own = ownPalettes(pack), items = pack.items || {}, pal = Object.assign({ own }, NEUTRAL);
     for (const i of live(items)) compileItem(items[i], pal);
@@ -3941,6 +4062,9 @@
     // a 1.1 pack's world sections are kept as data, in data, with what the counts step found; nothing
     // of them is compiled yet
     if (c.world) out.world = c.world;
+    // a 1.11 pack's upgrades, by local id, each with its long name and every field given, for the Shop
+    // and the page; the layers that wait on one stay in data, as every layer does
+    if (is111(pack)) out.upgrades = compileUpgrades(pack);
     return freeze(out);
   }
 
@@ -4445,6 +4569,8 @@
     // a lent place keeps in its scene's counts (LIMITS.lentCost, LIMITS.lentDecorations, LIMITS.seasons
     // and DECOR_LIMITS.lent are its limits)
     SEASONS, SEASON_ID, LENT_RESERVE,
+    // format 1.11's: the shape of an upgrade's view (LIMITS.upgrades is the most a pack may have)
+    UPGRADE_VIEW,
     // the box a scene's shape paints, [x0, y0, x1, y1], at the ends of its values: for a pack's data
     // and a shape of it (the scene compiler takes the middle of a target's group from it)
     shapeBox: wextent };

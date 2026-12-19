@@ -74,8 +74,9 @@ tests/
                      before format 1.1 (base-read.json), a state file with the settings'
                      defaults (state-defaults.json), crossbow.js, the trial crossbow of
                      format 1.2 that the tests of weapons that fire make in memory, the seasons
-                     on each date (seasons.json), shared with the collector's tests, and
-                     season-pack.js, the shipped pack made 1.10 with a season in memory
+                     on each date (seasons.json), shared with the collector's tests,
+                     season-pack.js, the shipped pack made 1.10 with a season in memory, and
+                     upgrade-pack.js, the shipped pack made 1.11 with upgrades
   tools/             node tests for tools/capped.sh, tools/check.sh, tools/deploy.sh,
                      tools/pack-carrier.js, tools/sign-pack.js, tools/settings-schema.js,
                      tools/cat-stamps.js, tools/check-private.sh and tools/shot-scale.js

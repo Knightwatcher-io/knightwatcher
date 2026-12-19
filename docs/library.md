@@ -144,7 +144,8 @@ speech bubble twice each, the gear at rest, and the house and the smithy); see
 `kid` to 32-byte `Uint8Array`, in place of `KEYS`) and `verify` (in place of `KW.ed25519.verify`).
 
 A loaded pack is frozen: `{ ok: true, id, version, name, licence, format, provides, signed, data,
-own, swatches, decorations, sums }`, with `world` after them for a pack of format 1.1, where `data` is the pack as read, `own` its palettes resolved,
+own, swatches, decorations, sums }`, with `world` after them for a pack of format 1.1 and `upgrades`
+after that for a pack of format 1.11, where `data` is the pack as read, `own` its palettes resolved,
 `swatches` its swatches resolved, `decorations` each decoration's groups, compiled keyframes and
 `cost` (`KW.world.decorationOf` gives one by its long name), with, for a pack of format 1.6, its shapes compiled as two lists of records, `still` and
 `moving`, and `movingCost`, the moving part's cost, and `price` (format 1.7), `milestone` (1.9) and
@@ -152,6 +153,15 @@ own, swatches, decorations, sums }`, with `world` after them for a pack of forma
 `stowed` after them for a weapon that has a stowed view (format 1.2).
 `world` holds what the counts step found for the world sections: `{ scenes, cast, props, stamps }`
 (see [Costs and limits](./worlds.md#costs-and-limits)); the sections themselves are in `data`.
+`upgrades` holds the pack's upgrades by their local ids, as `decorations` holds its decorations, each
+`{ long, name, scene, price, view, after, opens }`: `long` its long name, `"<pack id>/<id>"`, which the
+wish list, the purchase and the keep hold; `scene` the local id of the scene it changes; `price` and
+`name` as the pack gives them; `view` a copy of `[x, y, w, h]`; `after` the local id of the upgrade of
+the same scene that must be owned first, or `null`; and `opens` `true` for the upgrade that opens its
+scene, otherwise `false` ([packs.md](./packs.md#upgrades-in-format-111)). It is `{}` for a pack of 1.11
+that sells none, and absent before 1.11. The layers that wait on an upgrade, `own:<upgrade>` in their
+`when`, stay in `data.scenes` as every layer does: the library checks the predicate and evaluates no
+predicate itself.
 
 `gather` keeps the higher `version` of two packs with one id (the first of two equal ones) and at
 most 32 packs, refusing the rest with step `counts`. The base pack is always among the 32: it is
@@ -171,7 +181,7 @@ before. The lists are the same for either: no list holds the stowed view yet.
 `animate(decoration, t)` takes a `t` that is not a finite number, or is negative, as 0, and returns
 finite values and well-formed colours for every `t`.
 
-Constants: `FORMAT` (`[1, 10]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
+Constants: `FORMAT` (`[1, 11]`), `PREFIX`, `BASE_ID`, `LIMITS`, `ANCHOR_SPAN`, `RANGE`, `STEPS`, `SLOTS`,
 `ANCHORS`, `ANCHOR`, `FRAME_SX`, `FRAME_SY`, `FRAME_FL`, `VALUES`, `VALUE`, `MEASURES`, `TORSO`, `BASE`, `KEYS`,
 `ORDERS`, for format 1.1 `WORLD_LIMITS`, `WORLD_LISTS` (the closed lists: conditions, round acts,
 hosts, predicates, marks, triggers, effects, roles, exits, foe poses, fonts, device kinds and their
@@ -200,7 +210,8 @@ lent place keeps in its scene's counts: 64 shapes and 3000 fills in the still la
 and 400 fills in a frame unless the place is still), with `LIMITS.lentCost` (a lent decoration's
 cost, at most 3000), `LIMITS.lentDecorations` (48 lent decorations in a pack, beside the 64 of
 `LIMITS.decorations`), `LIMITS.seasons` (16 seasons in a preset) and `DECOR_LIMITS.lent` (4 lent
-places in a scene).
+places in a scene), and for format 1.11 `UPGRADE_VIEW` (an upgrade's view: `w` from 144 to 900, and
+`w` to `h` as 3 to 2) with `LIMITS.upgrades` (16 upgrades in a pack).
 
 ### One read of each text
 

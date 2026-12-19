@@ -139,10 +139,13 @@ list it in their quiet scenes, and a new pack may list it too.
 **Layers.** `{ when, groups, anim, shapes }`, only `shapes` required: 1 to 2000 shapes in a still
 layer, 1 to 400 in a moving or over one. A still layer takes `when` and `shapes` alone. `when` holds
 1 to 8 predicates, each named once whether or not it carries a `!`, so `tv` and `!tv` cannot share a
-layer: `cond:<condition>`, `tv`, `inBed`, `helmOff`, `strike`, `day` and `night`, and from format
-1.5 `dawn`, `dusk` and `fair`, each after an optional `!`. A pack before 1.5 that names `dawn`,
-`dusk` or `fair` is refused at `fields` by name (`"fair" is a predicate of format 1.5, and this
-pack is of format 1.4`). `tv` needs the scene's `screen`, `inBed` its
+layer: `cond:<condition>`, `tv`, `inBed`, `helmOff`, `strike`, `day` and `night`, from format
+1.5 `dawn`, `dusk` and `fair`, and from format 1.11 `own:<upgrade>`, each after an optional `!`. A
+pack before 1.5 that names `dawn`, `dusk` or `fair` is refused at `fields` by name (`"fair" is a
+predicate of format 1.5, and this pack is of format 1.4`), and one before 1.11 that names
+`own:<upgrade>` likewise (`"own:home.flag" is a predicate of format 1.11, and this pack is of format
+1.10`); `own:` waits on an upgrade ([Layers that wait on an upgrade](#layers-that-wait-on-an-upgrade)).
+`tv` needs the scene's `screen`, `inBed` its
 `bed` and `strike` its `anvil`. `groups` is as a decoration's, pivots within 2048, and a group's name
 is declared in one layer of a scene only. The compiler uses a group to say which shapes a track
 moves, and does not read its pivot.
@@ -238,6 +241,57 @@ scene's counts than a decor place, and a still one none in a frame
 ([worlds.md](./worlds.md#what-a-scene-of-110-keeps-room-for)). A decor place that is not lent takes a
 lent decoration that fits it as it takes any other, so a season may fill a decoration place the
 household leaves empty.
+
+### Layers that wait on an upgrade
+
+From format 1.11 a layer may wait on an upgrade of its scene being owned, `own:<upgrade>`, or not
+being owned, `!own:<upgrade>`, beside any other predicate. The upgrade is one of the pack's
+`upgrades` ([packs.md](./packs.md#upgrades-in-format-111)) whose `scene` is this scene. Where the
+layer stands in the list is its depth, as for any layer, so a palisade that rises behind the yard's
+wall splits the wall's still layer after the sky:
+
+```json
+"still": [
+  { "shapes": [ { "k": "sky" } ] },
+  { "when": ["own:home.palisade", "!own:home.stonewall"], "shapes": [ ... ] },
+  { "when": ["own:home.stonewall"], "shapes": [ ... ] },
+  { "shapes": [ ... the wall and all the rest ... ] }
+]
+```
+
+An upgrade changes the scene's drawing and nothing else: its places, rests, parts, acts, sky, light and
+ground are the same whatever is owned. So a layer that waits on an upgrade:
+
+- holds no mark (`pack.scenes.house.moving[4]: waits on an upgrade and holds the mark "things"`), so
+  the sky, the devices, the gear at rest, the sleeper and the monarch are drawn in every mix;
+- declares no group that the scene's `bed`, `screen` or `target` names
+  (`pack.scenes.house.moving[5].groups: "blanket" is the bed's, and may not wait on an upgrade`);
+- does not name `cond:wan_down`, since that layer lets the scene act it
+  (`pack.scenes.battlement.still[4]: waits on an upgrade and names "cond:wan_down", which lets the
+  scene act it`).
+
+At `references` an `own:` that names an upgrade of another scene is refused
+(`pack.scenes.yard.still[1].when[0]: names the upgrade "home.flag", which is the battlement's`), and
+so is one the pack does not have. At `rules` every upgrade that does not open its scene must have a
+layer of the scene that waits on it (`pack.upgrades["home.hood"]: no layer of smithy waits on it`).
+A colour of the user's is refused in such a still layer as in any other. The counts add up every layer
+whatever its `when`, so the scene's figures are those with every upgrade drawn
+([worlds.md](./worlds.md#format-111)).
+
+### A scene that is bought
+
+From format 1.11 an upgrade with `"opens": true` opens its scene: the scene itself is what is bought,
+and a wall without it must never look for it. Its rules:
+
+- it is quiet, and one upgrade alone opens it (`pack.upgrades["home.inn"].opens: opens "tavern",
+  which "home.tavern" opens already`);
+- no preset names it in `scenes.quiet` or `scenes.for`, or in its keep's `layout`
+  (`pack.worlds["world.medieval"].scenes.quiet[5]: names "tavern", which is bought`). A preset's
+  `seasons` may lay it out;
+- no layer of it waits on the upgrade that opens it (`pack.scenes.tavern.still[1].when[0]: names the
+  upgrade "home.tavern", which opens the scene`). Other upgrades of the scene may change it.
+
+Otherwise it is a scene like any other, held to every rule above.
 
 ### The tally
 
@@ -755,6 +809,9 @@ fades into the next each of the two backdrops is painted by its own. `fair` hold
 is `clear` or `cloud` and the wind is not `strong`. With no weather the phase is night and the
 weather fair, so a scene looks as it does on a clear, calm night. In a pack before 1.5, `night`
 always holds and `day` never does, whatever the sky, so an older pack looks as it always did. The
+compiler does not take format 1.11's `own:<upgrade>` yet: a layer that waits on an upgrade is not
+built, so its scene fails to compile and is handled as any scene that does
+([world-loading.md](./world-loading.md#where-the-scenes-are-drawn-from)). The
 medieval world's layers say: the battlement's torch, the yard's sconce and the house's candle
 `!day`, the far keep's lit windows `!day` and their dark copies `day`, and the camp's fireflies
 `!day`, `!dawn` and `fair`. The backdrop's key is worked out
