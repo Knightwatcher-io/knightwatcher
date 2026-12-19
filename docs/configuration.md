@@ -752,7 +752,7 @@ The scenes that take turns while all is quiet, for every display. A choice made 
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `scenes` | one or more quiet scenes, each once: `"battlement"`, `"camp"`, `"house"`, `"yard"` or `"smithy"`, or long names, `"<pack>/<id>"` | none; the page's own is `["battlement", "camp", "house", "yard", "smithy"]` | display | The quiet scenes, in the order they take turns: the five the page ships with, or quiet scenes of a loaded pack by their long names, `"<pack>/<scene>"`. |
+| `scenes` | one or more quiet scenes, each once: `"battlement"`, `"camp"`, `"house"`, `"yard"` or `"smithy"`, or long names, `"<pack>/<id>"` | none; the page's own is `["battlement", "camp", "house", "yard", "smithy"]` | display | The quiet scenes, in the order they take turns: the five the page ships with, or quiet scenes of a loaded pack by their long names, `"<pack>/<scene>"`. A scene that is bought, such as the tavern, is not named here: the page adds it at the end once it is open. |
 | `minutes` | a whole number of minutes, from 1 to 240 | none; the page's own is `10` | display | How long each quiet scene shows. The demo shows each for a minute while nothing sets it. |
 
 ### [scenes]
