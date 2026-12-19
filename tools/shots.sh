@@ -682,6 +682,24 @@ SHOTS=(
   "realm-figures-1400000|bar=0&t=2300&is=camp&tod=12:00&rp=1400000"
   "realm-knight|bar=0&t=2300&is=camp&tod=12:00&rp=4812&ro=birdcage,pennant&rk=camp:decor2:birdcage,yard:decor2:pennant&dc=yard.decor2:pennant"
   "realm-off|bar=0&t=2300&is=camp&$CAMS&rp=off"
+  # the home upgrades (format 1.11), each owned alone by ro=, by night and at noon: the great banner on
+  # the battlement, the striped pavilion at the camp, the palisade in the yard and the stone wall that
+  # takes its place, the copper hood in the smithy and the four-poster in the house; then the knight
+  # asleep in the four-poster and ill under its canopy
+  "upgrade-banner|bar=0&t=2300&is=battlement&ro=home.banner"
+  "upgrade-banner-day|bar=0&t=2300&is=battlement&tod=12:00&ro=home.banner"
+  "upgrade-pavilion|bar=0&t=2300&is=camp&ro=home.pavilion"
+  "upgrade-pavilion-day|bar=0&t=2300&is=camp&tod=12:00&ro=home.pavilion"
+  "upgrade-palisade|bar=0&t=2300&is=yard&ro=home.palisade"
+  "upgrade-palisade-day|bar=0&t=2300&is=yard&tod=12:00&ro=home.palisade"
+  "upgrade-stonewall|bar=0&t=2300&is=yard&ro=home.palisade,home.stonewall"
+  "upgrade-stonewall-day|bar=0&t=2300&is=yard&tod=12:00&ro=home.palisade,home.stonewall"
+  "upgrade-hood|bar=0&t=2300&is=smithy&ro=home.hood"
+  "upgrade-hood-day|bar=0&t=2300&is=smithy&tod=12:00&ro=home.hood"
+  "upgrade-fourposter|bar=0&t=2300&is=house&ro=home.fourposter"
+  "upgrade-fourposter-day|bar=0&t=2300&is=house&tod=12:00&ro=home.fourposter"
+  "upgrade-fourposter-asleep|bar=0&t=2300&on=night&ro=home.fourposter"
+  "upgrade-fourposter-ill|bar=0&t=2300&on=sick&ro=home.fourposter"
   # the creatures (format 1.9), each stage at the start of its loop but for the shots that name a
   # moment by cp=: the cellar's rats by how full the disk is (rl=), the house's ghost, the
   # battlement's troll at its gate, at the blow and with a stream on, and its crow, by night and by

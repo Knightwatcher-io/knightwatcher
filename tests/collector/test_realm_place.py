@@ -76,10 +76,11 @@ class TrophyTest(unittest.TestCase):
         self.assertIsNone(place.place(world, mug, None, {}), "to the stores")
 
     def test_the_shipped_pack_reads_without_a_word_and_nothing_bought_goes_on_the_trophy_wall(self):
-        # The pack as it ships, of format 1.10 with its creatures, stages, trophies and season.
+        # The pack as it ships, of format 1.11 with its creatures, stages, trophies, seasons and
+        # upgrades.
         with open(os.path.join(catalogue.PACKS, "medieval.pack.json"), encoding="utf-8") as fh:
             pack = json.load(fh)["pack"]
-        self.assertEqual(pack["format"], [1, 10])
+        self.assertEqual(pack["format"], [1, 11])
         self.assertTrue(any(m["role"] == "creature" for m in pack["cast"].values()))
         trophies = {f"kw.medieval/{n}" for n, d in pack["decorations"].items() if "milestone" in d}
         self.assertEqual(len(trophies), 13)
@@ -89,9 +90,12 @@ class TrophyTest(unittest.TestCase):
         world = cat.world("medieval")
         walls = [n for n, p in world.places["house"].items() if p.kind == "trophy"]
         self.assertEqual(len(walls), 6)
-        # everything for sale bought in turn, then small items of every kind until nothing is free
+        # everything for sale bought in turn, but the home upgrades (format 1.11), which are drawn
+        # in their scenes and never placed, then small items of every kind until nothing is free
+        self.assertEqual(len(cat.upgrades), 6)
+        self.assertEqual(set(cat.upgrades) & set(cat.decorations), set())
         knight: dict = {}
-        queue = [(n, cat.decorations[n]) for n in sorted(cat.prices)]
+        queue = [(n, cat.decorations[n]) for n in sorted(cat.prices) if n not in cat.upgrades]
         queue += [(f"kw.test/small-{n}", SMALL) for n in range(40)]
         up = 0
         for name, item in queue:

@@ -9,11 +9,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const SIGN = require('../../../tools/sign-pack.js');
+const { off11 } = require('./before-1.9.js');
 
-/* The shipped pack as it was at format 1.9: the seasons' sets, the shipped pack's own 1.10 additions, taken
-   off, so that the additions here are the only ones. */
+/* The shipped pack as it was at format 1.9: the seasons' sets, the shipped pack's own 1.10 additions, and
+   its upgrades of 1.11 (before-1.9.js) taken off, so that the additions here are the only ones. */
 const SHIPPED = (() => {
-  const env = JSON.parse(SIGN.withoutSig(fs.readFileSync(path.join(__dirname, '../../../web/packs/medieval.pack.json'), 'utf8'))), p = env.pack;
+  const env = JSON.parse(SIGN.withoutSig(fs.readFileSync(path.join(__dirname, '../../../web/packs/medieval.pack.json'), 'utf8'))), p = off11(env.pack);
   for (const d of Object.keys(p.decorations)) if (p.decorations[d].lent) delete p.decorations[d];
   delete p.palettes.season;
   for (const w of Object.values(p.worlds)) delete w.seasons;

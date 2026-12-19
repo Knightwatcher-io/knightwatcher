@@ -4,8 +4,8 @@
 // of 1.10 reads as before; the loaded pack gives each upgrade with its long name; and the counts add up
 // every layer of a scene whatever its when, as they did. Run with:
 // node --test tests/web/format-1.11.test.js
-// The pack is the shipped medieval world's, of format 1.10, made a pack of 1.11 by the additions of
-// fixtures/upgrade-pack.js; every refusal test changes one thing in a copy of it and reads it back.
+// The pack is the shipped medieval world's with its own upgrades taken off, at format 1.10, made a pack of
+// 1.11 by the additions of fixtures/upgrade-pack.js; every refusal test changes one thing in a copy of it and reads it back.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -89,11 +89,13 @@ test('a library of 1.10 refuses a pack of 1.11 at format, and this one reads the
   assert.deepEqual(plain(b.decorations), plain(a.decorations));
   assert.deepEqual(plain(b.world), plain(a.world));
   assert.deepEqual(plain(b.upgrades), {});
-  // and both packs that ship read, their signatures checked, and give no upgrades
+  // and both packs that ship read, their signatures checked: the base pack, of 1.10 or before, gives no
+  // upgrades, and the medieval world's, of 1.11, its six home upgrades
   for (const f of ['medieval', 'base']) {
     const s = PK.read(fs.readFileSync(path.join(WEB, 'packs', f + '.pack.json'), 'utf8'), { verify: ED.verify });
     assert.equal(s.ok, true, f + ': ' + s.reason);
-    assert.deepEqual([s.signed, s.data.format[1] <= 10, 'upgrades' in s], [true, true, false], f);
+    if (f === 'base') assert.deepEqual([s.signed, s.data.format[1] <= 10, 'upgrades' in s], [true, true, false], f);
+    else assert.deepEqual([s.signed, plain(s.data.format), Object.keys(s.upgrades)], [true, [1, 11], ['home.banner', 'home.pavilion', 'home.palisade', 'home.hood', 'home.fourposter', 'home.stonewall']], f);
   }
 });
 

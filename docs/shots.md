@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 542 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 556 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -539,6 +539,37 @@ The 32 realm shots are missing from the reference, being new. The nine `settings
 shots differ, since the demo's bought items stay in the stores with the realm off, and nothing else
 does but what the reference's version names.
 
+### The home upgrades
+
+The 14 `upgrade-` shots, after `realm-off`, show the six home upgrades of the medieval world's pack
+([worlds.md](./worlds.md#the-home-upgrades)), each owned alone by the address's `ro=`, so that the shot
+shows it whatever the demo owns. With time frozen an upgrade owned is drawn at once, with no moment
+([page.md](./page.md#something-new-going-up)):
+
+- `upgrade-banner`, `upgrade-pavilion`, `upgrade-palisade`, `upgrade-stonewall`, `upgrade-hood` and
+  `upgrade-fourposter`: the battlement, the camp, the yard, the yard again, the smithy and the house by
+  night, the frozen clock's 22:46, each by `is=`. The stone wall's shot owns the palisade too
+  (`ro=home.palisade,home.stonewall`), as a household must, and shows the wall in its place, 6 shots;
+- the same six at noon (`tod=12:00`, `-day`), the turret's window dark, 6 shots;
+- `upgrade-fourposter-asleep` and `upgrade-fourposter-ill`: the knight asleep in the four-poster
+  (`on=night`) and ill under its canopy with the ghost over the stool (`on=sick`), 2 shots.
+
+The demo's realm owns the great banner and the palisade (`realm()` in `web/js/demo.js`), so
+every other shot of the battlement or the yard shows them, and so does every settings shot over the
+battlement or with a picture of either scene. Against a reference from before version 0.18.0 those
+differ, 256 of them, and the 14 `upgrade-` shots are new; nothing else differs but
+`settings-status` and `settings-status-world`, which name the pack's version and whether it is
+signed. To check that the upgrades alter nothing with none owned, take the set with the demo's two
+upgrades left out and compare it with such a reference:
+
+```bash
+CHROME=/path/to/chrome-headless-shell HASH_EXTRA='&ro=tankard,horseshoe' tools/shots.sh take /tmp/kw-plain
+tools/shots.sh compare /tmp/kw-ref /tmp/kw-plain
+```
+
+The `upgrade-` shots keep their own `ro=`, which comes first, and every other shot matches the
+reference but the two status shots.
+
 ### The creatures
 
 The 27 `bestiary-` shots, before the settings screen's shots of the realm, show the creatures, the
@@ -582,7 +613,7 @@ No shot is known to vary between takes, so a single DIFF is a real difference.
 The repository's page is a `dev` page, so the screenshots show the knight drawn from the base pack
 and every scene, device and member of the cast drawn from the medieval world's pack, with its words
 and its overlay, signed or not. A deployed copy draws from each pack while it ships signed, and
-from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.17.0 are
+from code otherwise: today the base pack 1.6.0 and the medieval world's pack 0.18.0 are
 signed. A page of either kind refuses a pack whose signature fails, so a pack changed after
 signing draws the medieval world from code, with no decorations and no tally, until its next signing
 run. To shoot a changed pack before it is signed, copy `web/` outside the repository, take the signature off the copy's medieval pack with

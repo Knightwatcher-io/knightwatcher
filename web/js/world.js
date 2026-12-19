@@ -899,24 +899,32 @@
     const frameAt = (t, s) => (acted ? acted.frame(named(t, s), t) : named(t, s));
     const lists = {};
     for (const k of ['still', 'moving', 'over']) lists[k] = freeze(v[k].map((l, i) => layer(l, idx(at(path, k), i), Object.assign({}, env, { where: k }))));
-    // the backdrop's key: each predicate the still layers wait on, once, in the order first named;
-    // then, when they show gear at rest, the spot's x (rounded) if any of its rests counts from the
-    // spot, and the name of each slot's equipped item, KW.knight.rest.key(slot), once
+    // the backdrop's key: each predicate the still layers wait on, once, in the order first named,
+    // but a layer that waits on an upgrade (own:, format 1.11) counts as a whole, holding or not, so
+    // that the predicates of a layer that is not drawn cannot part what is painted alike; then, when
+    // they show gear at rest, the spot's x (rounded) if any of its rests counts from the spot, and
+    // the name of each slot's equipped item, KW.knight.rest.key(slot), once
     const keyed = [], seen = new Set(), slots = [];
     let bySpot = false, seated = false;
+    const nameOf = p => (p.neg ? '!' : '') + p.n + (p.id ? ':' + p.id : '');
     for (const l of lists.still) {
-      for (const p of l.when) { const n = (p.neg ? '!' : '') + p.n + (p.id ? ':' + p.id : ''); if (!seen.has(n)) { seen.add(n); keyed.push(p); } }
+      if (l.when.some(p => p.n === 'own')) {
+        const n = l.when.map(nameOf).join('&');
+        if (!seen.has(n)) { seen.add(n); const all = l.when; keyed.push({ all }); }
+      } else for (const p of l.when) { const n = nameOf(p); if (!seen.has(n)) { seen.add(n); keyed.push(p); } }
       for (const c of l.shapes) if (c.k === 'rest') { if (!slots.includes(c.r.slot)) slots.push(c.r.slot); if (c.r.at.spot) bySpot = true; }
       if (l.shapes.some(c => c.k === 'patron')) seated = true;
     }
     freeze(keyed); freeze(slots);
+    // a predicate of the key holds as holds() says, and a whole layer's when while each of it holds
+    const held = (p, s) => (p.all ? p.all.every(q => holds(q, s)) : holds(p, s));
     // the gear at rest the still layers paint, and the patron they seat, with its look
     const gear = s => outside(() => (bySpot ? '|' + Math.round(spotOf(s)) : '') + slots.map(n => '|' + KW.knight.rest.key(n)).join('') + (seated ? '|' + patronKey(s) : ''));
     const places = {};
     for (const n of Object.keys(v.things)) places[n] = Object.assign({}, v.things[n]);
     const sc = {
       spot: v.spot, places, can: v.can.slice(), hosts: v.hosts.slice(),
-      key: slots.length || seated ? s => keyed.map(p => (holds(p, s) ? '1' : '0')).join('') + gear(s) : s => keyed.map(p => (holds(p, s) ? '1' : '0')).join(''),
+      key: slots.length || seated ? s => keyed.map(p => (held(p, s) ? '1' : '0')).join('') + gear(s) : s => keyed.map(p => (held(p, s) ? '1' : '0')).join(''),
       draw(t, s) { drawLayers(lists.moving, frameAt(t, s)); if (env.seat) seatTalk(env.seat, t, s); }
     };
     // the seat's act holds the watcher at the patron, so a scene with a seat gives no rounds to patrol

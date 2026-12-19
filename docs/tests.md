@@ -153,7 +153,7 @@ query is answered by the whole of it, query included. The fixtures are in
 full record of one pose, idle at 2 300 ms, compared call by call), the scenes'
 (`scenes/<scene>.json`, one for each of the seven scenes, and `scenes/cast.json`), the test world
 (`worlds/`), the world pack of format 1.5 (`world-1.5.json`), the weather's section of the state
-file (`weather-facts.json`), the seasons on each date (`seasons.json`), shared with the collector's tests, the shipped pack at format 1.9, with the seasons' sets taken off, and the pack of format 1.10 with a season made in memory from it (`season-pack.js`), the shipped pack at format 1.11 with five upgrades and a scene that is bought (`upgrade-pack.js`), and the shipped pack with what formats 1.9 and 1.10 add taken off, for the older formats' tests (`before-1.9.js`), and the packs and states listed in [development.md](./development.md#layout).
+file (`weather-facts.json`), the seasons on each date (`seasons.json`), shared with the collector's tests, the shipped pack at format 1.9, with the seasons' sets taken off, and the pack of format 1.10 with a season made in memory from it (`season-pack.js`), the shipped pack with its own upgrades taken off and five of the fixture's put on, with a scene that is bought (`upgrade-pack.js`), and the shipped pack with what formats 1.9 and 1.10 add taken off, for the older formats' tests (`before-1.9.js`), and the packs and states listed in [development.md](./development.md#layout).
 
 ## The port proof
 
@@ -1020,7 +1020,7 @@ rings before the devices), the bed and the screen, the keyframes' tracks, the re
 and the pegs, format 1.3's quench, bellows and `pump` (read in 1.3 alone, refused by name in 1.1
 and 1.2, `pump` only in a moving or over layer of a scene with bellows, its coefficient on eighths),
 and that what the compiler does not build yet is refused by name. It holds the pack to version
-0.17.0 at format 1.10 and under nine tenths of 1 MiB, with the costs of its starter set and of
+0.18.0 at format 1.11 and under nine tenths of 1 MiB, with its six upgrades and the layers that wait on each, with the costs of its starter set and of
 the seasons' 33 lent decorations, a set for each season the page lays, the preset's `keep`, owning all eight, and each scene's decor
 places, lent places, trophy places, tally and lectern with their
 reserve in its counts.

@@ -51,9 +51,9 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const WALLS = {
   'battlement.season1': { on: ['3.3 tile', '3.0 bricks', '3.1 rect', '3.2 rect'], behind: [], least: 100 },
   'battlement.season2': { on: ['3.2 rect'], behind: ['0.1 ridge', '0.2 ridge'] },
-  'camp.season1': { on: ['0.13 poly', '0.14 poly', '0.15 strip', '0.16 strip', '0.17 poly', '0.18 poly', '0.19 rect', '0.20 rect'], behind: ['0.1 pines', '0.2 pines'], least: 70 },
+  'camp.season1': { on: ['0.13 poly', '0.14 poly', '0.15 strip', '0.16 strip', '0.17 poly', '0.18 poly', '0.19 rect', '0.20 rect', '1.0 poly', '1.5 strip', '1.6 strip', '1.9 poly', '1.10 poly'], behind: ['0.1 pines', '0.2 pines'], least: 70 },
   'camp.season2': { on: ['0.26 strip', '0.27 strip'], behind: ['0.1 pines', '0.2 pines'], least: 1 },
-  'yard.season1': { on: ['0.2 bricks'], behind: [], least: 100 },
+  'yard.season1': { on: ['5.1 bricks'], behind: [], least: 100 },
   'house.season1': { on: ['0.40 rect', '0.43 tile'], behind: ['0.41 rect', '0.20 bricks', '0.23 rrect', '0.24 rrect', '0.26 strip', '0.27 strip', '0.28 ell', '0.32 rect'], floor: true },
   'house.season2': { on: ['0.33 rrect', '0.34 rect'], behind: ['0.20 bricks', '0.21 rect', '0.2 rect', '0.3 planks'], least: 15 },
   'house.season3': { on: ['0.17 rect'], behind: ['0.8 rrect', '0.10 rect', '0.11 rect', '0.16 rrect', '0.7 rrect'] },

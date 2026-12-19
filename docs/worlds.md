@@ -51,7 +51,9 @@ Version 0.15.1, which words a finished backup's caption `BACKUP SAFE`, was signe
 Version 0.16.0, of format 1.10, adds Midwinter's set: seven lent decorations, eleven lent places and
 the season's layout ([Midwinter's set](#midwinters-set)); it was signed on 18 December. Version 0.17.0
 adds the sets of ten more occasions, 26 lent decorations and a layout for each
-([The ten occasions' sets](#the-ten-occasions-sets)); it was signed on 18 December. Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
+([The ten occasions' sets](#the-ten-occasions-sets)); it was signed on 18 December. Version 0.18.0, of
+format 1.11, adds six home upgrades for the quiet scenes ([The home upgrades](#the-home-upgrades)).
+Signed, the pack is drawn from by a deployed page and a `dev` page alike; unsigned, by a `dev` page
 alone.
 
 Any other world pack the page loads, shipped beside it or downloaded into `data/packs/`, reaches
@@ -679,8 +681,9 @@ figure, so a scene with upgrades has its rain thinned as if all of them were dra
 As before, a pack of an older format that gives either addition is refused at `fields`
 (`pack.upgrades: is not a field here`; `"own:home.flag" is a predicate of format 1.11, and this pack
 is of format 1.10`). A pack of 1.1 to 1.10 reads exactly as before and sells no upgrade, and a page
-of 1.10 refuses a pack of 1.11 at the `format` step. No pack that ships is of 1.11 yet. `tests/web/format-1.11.test.js` checks every rule of the
-format.
+of 1.10 refuses a pack of 1.11 at the `format` step. The medieval world's pack is of 1.11 from version
+0.18.0, with six home upgrades ([The home upgrades](#the-home-upgrades)). `tests/web/format-1.11.test.js`
+checks every rule of the format.
 
 ## Words and the overlay
 
@@ -914,8 +917,8 @@ preset is complete.
 
 ## The medieval world's pack
 
-`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 10]`,
-version 0.17.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
+`web/packs/medieval.pack.json` is the medieval world's pack: id `kw.medieval`, format `[1, 11]`,
+version 0.18.0, under CC BY-SA 4.0 ([legal/ART-LICENCE.md](../legal/ART-LICENCE.md)) as the base pack is. Its carrier, `web/packs/medieval.pack.js`, is written by
 `tools/pack-carrier.js` like the base pack's ([library.md](./library.md#carriers)), and `index.html`
 loads it after the base pack's. It holds:
 
@@ -923,11 +926,14 @@ loads it after the base pack's. It holds:
   still layer holds, in the code's order, the `sky` mark, the two ridges of hills and the far keep
   with its crenels; its second (`"when": ["!day"]`) the keep's lit windows, and its third (`["day"]`)
   the same windows dark; its fourth the parapet's bricks and coping, the merlons, the walkway and its
-  flagstones, and the torch's bracket. Its fifth, drawn while the WAN is down
+  flagstones, and the torch's bracket. Its fifth, while the great banner is owned
+  (`"when": ["own:home.banner"]`), holds the banner's pole on the merlon left of the knight, its foot
+  and its gold finial. Its sixth, drawn while the WAN is down
   (`"when": ["cond:wan_down"]`), holds the cut rope of the bell, its frayed end and the length of
   rope on the walkway. Its first moving layer (`["!day"]`) holds the torch's light and its flame;
-  its second the mark where the devices are drawn; its third, while the WAN is down, the three
-  sparks at the rope's end, which blink on a keyframe clock. Its `sky` gives the night's four
+  its second (`["own:home.banner"]`) the banner's blue and gold cloth, three drawings of it shown in
+  turn every 450 ms on a keyframe clock; its third the mark where the devices are drawn; its fourth,
+  while the WAN is down, the three sparks at the rope's end, which blink on a keyframe clock. Its `sky` gives the night's four
   bands, the stars, the stars that blink and the moon's place; its `light` the torch, the parapet
   and the merlons as casters; its `ground` the splashes' band, the merlons' and the walkway's ledges,
   four puddles and the torch's smoke. Its `stages` (format 1.9) are the siege troll at the keep's
@@ -937,11 +943,14 @@ loads it after the base pack's. It holds:
   the patrol), `tv` and `can` are the code scene's. It is quiet, hosts the flies, the crate, the feast and the foe, gives the foe
   the code scene's zone, left of the knight, and a wall, the merlons and the parapet between them,
   which the goblin climbs over, and gives the crate the stretch `[150, 384]`;
-- the scene `camp`, the camp of `web/js/scenes/camp.js` written as data. Its one still layer holds,
+- the scene `camp`, the camp of `web/js/scenes/camp.js` written as data. Its first still layer holds,
   in the code's order, the `sky` mark, the two rows of pines, the four broad trees, the ground
   and the worn patch round the fire, the tufts of grass, the tent with its pole and guy ropes, the
   stone the pie warms on, the eight stones of the fire ring, the two crossed logs and the bough of
-  the right-hand tree over the fire, where the cat rests. Its first moving layer holds the fire's
+  the right-hand tree over the fire, where the cat rests. Its second, while the striped pavilion is
+  owned (`["own:home.pavilion"]`), lays the pavilion over the tent, inside its outline: cream with
+  upright blue stripes, a plain middle panel, a gold edge and a gold ball where the pole meets the
+  ridge. Its first moving layer holds the fire's
   light, the three flames, the embers and the mark where the devices are drawn; its second
   (`["!day", "!dawn", "fair"]`) the fireflies. Its `light` is the fire, with the tent and the trees
   as casters, and its `ground` gives ledges for the snow on the ground, on a bough and on the tent's
@@ -949,8 +958,15 @@ loads it after the base pack's. It holds:
   scene's. It is quiet, hosts the flies, the crate, the feast and the foe, gives the foe the code scene's zone,
   left of the knight, with no wall, so the goblin digs out of the ground, and gives the crate the
   stretch `[298, 436]`;
-- the scene `yard`, the training yard of `web/js/scenes/yard.js` written as data. Its one still layer
-  holds, in the code's order, the `sky` mark, the merlons of the curtain wall as a tile, the
+- the scene `yard`, the training yard of `web/js/scenes/yard.js` written as data. Its first still layer
+  holds the `sky` mark alone, so that the two home upgrades of the yard rise between the sky and the
+  wall. Its second, while the palisade is owned and the stone wall is not
+  (`["own:home.palisade", "!own:home.stonewall"]`), holds the palisade: a tile of the stamp `stake`
+  three times a repeat, a stake every 28 pixels across the widest screen with the tips at three
+  heights, and two rails. Its third (`["own:home.stonewall"]`) holds the stone wall, its merlons and
+  its round turret from x 590 to 690, and its fourth and fifth the turret's window, lit
+  (`["own:home.stonewall", "!day"]`) and dark by day (`["own:home.stonewall", "day"]`). Its sixth
+  holds, in the code's order, the merlons of the curtain wall as a tile, the
   wall's bricks and coping, the two arrow slits, the door under its stone arch (the arch's rows
   clipped where the door begins), the sconce, the beaten earth, its pebbles (the effect `pebbles`)
   and tufts, the shadow under the dummy, the rack of spare arms, the tall barrel the pie stands on
@@ -972,13 +988,15 @@ loads it after the base pack's. It holds:
   a part for the cat. Its places, spot, rounds, `tv` (on a crate,
   never watched) and `can` are the code scene's, and it keeps the weapon away (`"weapon": "away"`)
   and the helmet on. Its `light`, `indoor`, is the sconce;
-- the scene `smithy`, the smithy of `web/js/scenes/smithy.js` written as data. Its one still layer
+- the scene `smithy`, the smithy of `web/js/scenes/smithy.js` written as data. Its first still layer
   holds, in the code's order, the wall's bricks and its beam, the tool board with the hammer, the
   tongs and the two horseshoes (the effect `horseshoe`), the quench barrel and the glint on its
   water, the workbench the pie stands on, the forge's hood and chimney (the effect `hood`), its bricks, the hearth
   (a tile of one repeat, below), the mouth of the fire, the floor of slabs and the ash, the anvil,
   and last the gear at rest: the shield on the wall and the weapon across the anvil, each through a
-  `rest` mark. Its first moving layer, unless the CPU runs hot (`"when": ["!cond:cpu_hot"]`), holds
+  `rest` mark. Its second, while the copper hood is owned (`["own:home.hood"]`), lays the copper hood
+  over the forge's dark skirt and lip, with a shine and eleven rivets. Its first moving layer, unless
+  the CPU runs hot (`"when": ["!cond:cpu_hot"]`), holds
   the calm fire: its light, the coals, the three flames and the sparks over them; its second, while
   the CPU runs hot, the flared fire: a wider light and a warmer one over the coals, both pulsing on
   a `wave` of `div` 100, which keeps time with the bellows, the coals, the flames half as large
@@ -1003,8 +1021,11 @@ loads it after the base pack's. It holds:
   plank wall (the effect `planks`) and its posts as a tile, the beam, the `sky` mark in the window's
   glass and the window, the weapon on its pegs and the shield beside them (`rest` marks), the
   hearth of stone with its logs, mantel, jug and cup, the floor of boards with its seams as tiles,
-  the rug, the bed, the stool and the table. Its second still layer, while the television is on
-  (`"when": ["tv"]`), holds the television on the table; its third (`"!tv"`) the candlestick. Its
+  the rug, the bed, the stool and the table. Its second still layer, while the four-poster bed is
+  owned (`"when": ["own:home.fourposter"]`), is painted over the plain bed: posts up to a red canopy
+  from x 8 to 416 under the beam, a red curtain tied back at the head and at the foot, so that the
+  window and its sill stay open between them, and a gold edge. Its third, while the television is on
+  (`["tv"]`), holds the television on the table; its fourth (`"!tv"`) the candlestick. Its
   moving layers hold, in order: the hearth's fire; while the television is on, its picture in the
   colour a palette track gives and, in a layer of its own, the figure crossing it on a `dx` track
   and the scan lines; while it is off, and not by day (`["!tv", "!day"]`), the candle's light and
@@ -1056,6 +1077,9 @@ loads it after the base pack's. It holds:
 - four stamps, `sconce`, `barrel`, `barrel.tall` and `peg`: the props `sconceHD` and `barrelHD` of
   `props.js`, the barrel at the 84 by 72 the cellar draws it and at the 84 by 96 the yard does, and
   one of the house's pegs, counted from where the weapon's frame puts it;
+- the stamp `stake`, the palisade's sharpened stake, its tip at its origin, which the yard's tile uses
+  three times a repeat. A stamp's points are plain, where a polygon's in a tile would nest one term
+  past the limit;
 - ten stamps for the devices' lamps of their own, the dark and the lit drawing of each, all up:
   the pie's (`pie.up.*`), the filling in the gaps of the lattice; the owl's (`owl.up.*`), its eyes;
   the crystal's (`crystal.up.*`), its ball; the flask's (`flask.up.*`), its potion; and the
@@ -1076,6 +1100,8 @@ loads it after the base pack's. It holds:
   the gradients the creatures, the trophies and the lectern share;
 - eight decorations, the starter set, and the realm's ten, below ([The decorations](#the-decorations));
 - thirteen trophies, one for each milestone, below ([The trophies](#the-trophies));
+- the six home upgrades of format 1.11, each drawn in a layer of its scene that waits on it, above,
+  and listed in `upgrades`, below ([The home upgrades](#the-home-upgrades));
 - the preset `world.medieval`, the medieval world whole: the base pack's Classic build and its
   default outfit, the quiet scenes `battlement`, `camp`, `house`, `yard` and `smithy`, the scene of each
   condition that has one (none for `streaming`, format 1.4), `patron.a`, `foe.goblin`, `critter.fly` and `pet.cat`, `props.medieval`, `overlay.phosphor`,
@@ -1086,16 +1112,18 @@ loads it after the base pack's. It holds:
   three winds and the slow changes, value for value the code's copy in `sky.js`, which
   `tests/web/sky.test.js` holds equal ([A sky set](#a-sky-set)).
 
-At the widest screen they assume, the checks find:
+At the widest screen they assume, the checks find, with every layer counted whatever its `when`, so
+that the five scenes with home upgrades are counted with every one of them drawn at once, the yard's
+palisade and stone wall together:
 
 | Scene | Still layers | One frame of the moving and over layers | The weather over it, at its worst |
 |---|---|---|---|
-| battlement | 342 shapes, 9 741 fills, and 1 080 of the weather's | 6 shapes, 171 fills, 1 glow | 13 330 fills, 1 glow; 64 blits; 3 149 821 pixel visits |
-| camp | 56 shapes, 41 210 fills, and 1 081 of the weather's | 7 shapes, 718 fills, 8 glows | 13 164 fills, 1 glow; 195 blits; 3 314 822 pixel visits |
-| yard | 297 shapes, 13 186 fills, and 1 115 of the weather's | 44 shapes, 2 086 fills, 1 glow | 11 926 fills, 1 glow; 64 blits; 2 176 740 pixel visits |
+| battlement | 348 shapes, 9 810 fills, and 1 080 of the weather's | 42 shapes, 1 050 fills, 1 glow | 13 330 fills, 1 glow; 64 blits; 3 149 821 pixel visits |
+| camp | 70 shapes, 42 535 fills, and 1 081 of the weather's | 7 shapes, 718 fills, 8 glows | 13 164 fills, 1 glow; 195 blits; 3 314 822 pixel visits |
+| yard | 895 shapes, 39 127 fills, and 1 115 of the weather's | 44 shapes, 2 086 fills, 1 glow | 11 926 fills, 1 glow; 64 blits; 2 176 740 pixel visits |
 | cellar | 440 shapes, 76 769 fills | 3 shapes, 120 fills, 1 glow | 33 blits |
-| smithy | 339 shapes, 15 300 fills | 54 shapes, 2 053 fills, 4 glows | 36 blits |
-| house | 358 shapes, 71 163 fills | 52 shapes, 2 146 fills, 9 glows | 1 474 fills, 2 glows; 47 blits; 1 076 109 pixel visits |
+| smithy | 361 shapes, 15 757 fills | 54 shapes, 2 053 fills, 4 glows | 36 blits |
+| house | 394 shapes, 75 065 fills | 52 shapes, 2 146 fills, 9 glows | 1 474 fills, 2 glows; 47 blits; 1 076 109 pixel visits |
 | court | 413 shapes, 50 743 fills | 19 shapes, 904 fills, 8 glows | 40 blits |
 
 against limits of 200 000 fills for the still layers, the weather's among them, 16 000 fills, 24
@@ -1146,12 +1174,13 @@ with the rests and the shadows in the still parts, and the television 590 still 
 121 for its picture, against limits of 4 000 fills for a still part and 600 for a moving part with its lamp. The engine's
 own lamp, which no medieval kind uses now, would count toward none of them. The monarchs' still parts cost 5 731 fills (A), 5 582 (B) and
 5 132 (C), against a limit of 16 000, and each mouth 1 fill shut and 16 open, against 400; the
-court counts none of them. The whole file weighs 786 527 bytes unsigned, 0.75 of the 1 MiB a
+court counts none of them. The whole file weighs 804 430 bytes unsigned, 0.77 of the 1 MiB a
 pack may; the cat's stamps are 106 KB of it, the lamps' 15 KB and the starter set's decorations
 26 KB, and the ten priced decorations and the tally add 36 KB. What format 1.9 adds is 212 KB, the
 five creatures the most of it, and Midwinter's set of 1.10 adds 39 KB, 37 KB of it the drawings.
-The ten occasions' sets add 78 KB, 71 KB of it the drawings. `tests/web/world.test.js` holds the file
-under nine tenths of the limit.
+The ten occasions' sets add 78 KB, 71 KB of it the drawings, and the six home upgrades of 1.11 add
+18 KB ([The home upgrades](#the-home-upgrades)). `tests/web/world.test.js` holds the file under nine
+tenths of the limit.
 The goblin's poses cost from 3 624 fills (`hit`) to 3 867
 (`taunt1`), against a limit of 8 000 for each, its parts included. The fly costs 24 fills in each
 frame and 1 for what falls, against a limit of 200 for each. The cat's poses cost from 621 fills
@@ -1259,18 +1288,21 @@ With its places' reserve ([The reserve](#the-reserve)), its lent places'
 
 | Scene | Places | Still layers, the weather's and the reserves | One frame, the weather's and the reserves | Left in a frame |
 |---|---|---|---|---|
-| battlement | 1, and 2 lent, 1 still | 698 shapes, 29 953 fills | 41 shapes, 14 301 fills | 1 699 |
-| camp | 2, and 2 lent, both still | 476 shapes, 69 423 fills | 39 shapes, 14 682 fills | 1 318 |
-| yard | 2, and 1 lent, still | 653 shapes, 38 433 fills | 76 shapes, 14 812 fills | 1 188 |
-| house | 1, 6 for trophies and 3 lent | 1 226 shapes, 143 295 fills | 117 shapes, 5 220 fills | 10 780 |
-| smithy | 1, and 1 lent | 631 shapes, 31 432 fills | 86 shapes, 2 853 fills | 13 147 |
+| battlement | 1, and 2 lent, 1 still | 704 shapes, 30 022 fills | 77 shapes, 15 180 fills | 820 |
+| camp | 2, and 2 lent, both still | 490 shapes, 70 748 fills | 39 shapes, 14 682 fills | 1 318 |
+| yard | 2, and 1 lent, still | 1 251 shapes, 64 374 fills | 76 shapes, 14 812 fills | 1 188 |
+| house | 1, 6 for trophies and 3 lent | 1 262 shapes, 147 197 fills | 117 shapes, 5 220 fills | 10 780 |
+| smithy | 1, and 1 lent | 653 shapes, 31 889 fills | 86 shapes, 2 853 fills | 13 147 |
 | cellar | 2, and 1 lent, still | 796 shapes, 100 901 fills | 40 shapes, 920 fills | 15 080 |
 | court | 2, and 1 lent, still | 769 shapes, 74 875 fills | 51 shapes, 1 704 fills | 14 296 |
 
 against the limits of 2 000 shapes and 200 000 fills for the still layers and 400 shapes and 16 000
-fills for a frame. The yard's frame is the closest: its lent place is still and keeps nothing there,
-so it has room for two more places that are not, and with a third it would cost 16 012 fills. The
-house's still layers are the fullest, at 1 226 of 2 000 shapes and 143 295 of 200 000 fills.
+fills for a frame, each with its home upgrades counted in. The battlement's frame is the closest,
+with the great banner's cloth, the one upgrade that moves, at 820 fills left. The yard's comes next:
+its lent place is still and keeps nothing there, so it has room for two more places that are not,
+and with a third it would cost 16 012 fills. The house's still layers are the fullest, at 1 262 of
+2 000 shapes and 147 197 of 200 000 fills, and the yard's next, at 1 251 shapes, most of them the
+palisade's stakes, a tile counted across the widest screen.
 `tests/web/world.test.js` holds these figures.
 
 ### Midwinter's set
@@ -1428,6 +1460,54 @@ the long way, just under the smallest, the Catherine wheel at 838 and the cloth 
 largest item in each scene keeps its own floor, 1 800 pixels and 64. `tests/web/decor-places.test.js`
 holds a lent item to the places a layout names for it, and every other decoration to each place it fits.
 
+### The home upgrades
+
+Version 0.18.0 sells six home upgrades in its `upgrades` (format 1.11, [packs.md](./packs.md#upgrades-in-format-111)),
+one for each quiet scene and two for the yard, each drawn in layers of its scene that wait on it
+(`own:<upgrade>`) and described with its scene above. None opens a scene: the tavern is not in the
+pack yet.
+
+| Upgrade | Name | Scene | Price | `view` | Where it shows, on the grid |
+|---|---|---|---|---|---|
+| `home.banner` | Great banner | battlement | 200 | `[184, 158, 150, 100]` | x 197 to 303, y 169 to 412: the pole on the merlon at x 296, the flag from x 197, y 184 to 244 |
+| `home.pavilion` | Striped pavilion | camp | 400 | `[40, 340, 300, 200]` | x 70 to 330, y 369 to 530, inside the plain tent's outline |
+| `home.palisade` | Palisade | yard | 800 | `[300, 100, 270, 180]` | the whole width, y 124 to 220, behind the merlons |
+| `home.hood` | Copper hood | smithy | 1 500 | `[672, 168, 288, 192]` | x 712 to 959, y 240 to 295, under the chimney's season place |
+| `home.fourposter` | Four-poster bed | house | 3 000 | `[0, 150, 450, 300]` | x 4 to 417, y 168 to 530, the canopy ending at 191, above the window's frame |
+| `home.stonewall` | Stone wall | yard | 4 000 | `[450, 50, 330, 220]` | the whole width, y 64 to 220, its turret from x 590 to 690 |
+
+The stone wall is `after` the palisade, which must be owned first, and its layers take the palisade's
+place: the palisade waits on `["own:home.palisade", "!own:home.stonewall"]`. Only the banner moves:
+its cloth is three drawings shown in turn. An upgrade changes drawing alone, so every place, rest,
+mark and act of its scene is the same whatever is owned, and with nothing owned each scene draws
+the calls it drew at 0.17.0, which `tests/web/scenes.test.js` holds to the stored records. The yard's
+one still layer is split after its `sky` mark for the palisade and the wall to rise between the two,
+which changes no call.
+
+What each adds, alone, against the caps of the plan it was drawn to (the counts are the checker's,
+the bytes as the pack writes them):
+
+| Upgrade | Still shapes and fills | One frame | Bytes |
+|---|---|---|---|
+| Great banner | 6 shapes, 69 fills | 36 shapes, 879 fills | 5 494 |
+| Striped pavilion | 14, 1 325 | none | 1 635 |
+| Palisade, with the stamp `stake` | 448, 23 980 | none | 1 267 |
+| Copper hood | 22, 457 | none | 2 165 |
+| Four-poster bed | 36, 3 902 | none | 3 840 |
+| Stone wall | 150, 1 961 | none | 2 725 |
+
+The section `upgrades` is 727 bytes and the yard's split 38, and with `"upgrades"` in `provides` the
+pack grows by 17 903 bytes unsigned. The palisade's stake is a stamp because a polygon's point
+inside a tile would nest its terms 13 deep, one past the limit, and a strip whose ends lean on the
+tile's x is costed as if it lay across the whole screen.
+
+What lies behind a place near an upgrade is held pixel by pixel: `tests/web/decor-places.test.js`
+and `tests/web/season-places.test.js` name the pavilion's cream base, its door and its gold sides
+among what `camp.season1` hangs on, as the tent's peak was, and the stakes, their lower rail and the
+stone among what `yard.decor1`, `yard.decor2` and the yard's tally have behind them, where they show
+in the merlons' gaps as the sky did. `tests/web/decor-places.test.js` holds the four-poster off the
+house window's panes, frame and sill.
+
 ### The creatures
 
 Five members of the cast have the role `creature`, and play only in the scenes' stages. They are
@@ -1532,7 +1612,9 @@ caption `BACKUP SAFE {at}`, which was `STORES SAFE {at}`; it was signed on 16 De
 0.16.0, of format `[1, 10]`, adds Midwinter's set: the palette set `season`, the seven lent
 decorations, the eleven lent places, six of them still, and the preset's `seasons` with Midwinter's
 layout; it was signed on 18 December. Version 0.17.0, of the same format, adds the ten occasions' sets:
-26 lent decorations, sixteen colours of `season` and ten layouts; it was signed on 18 December. A
+26 lent decorations, sixteen colours of `season` and ten layouts; it was signed on 18 December.
+Version 0.18.0, of format `[1, 11]`, adds the six home upgrades, their layers in the five quiet
+scenes, the stamp `stake`, and the yard's still layer split after its sky. A
 copy changed after signing is refused by a
 deployed page until its next run: that page draws every scene, every device and the cast, the cat
 included, from code, shows the collector's own captions and server line, and keeps `display.css`'s

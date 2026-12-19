@@ -1,5 +1,5 @@
-// A pack of format 1.11 with upgrades, for the tests: the shipped medieval world's pack, of format 1.10
-// (SHIPPED), made a pack of 1.11 in memory by additions invented here. Five upgrades: a banner over the
+// A pack of format 1.11 with upgrades, for the tests: the shipped medieval world's pack with its own
+// upgrades taken off, at format 1.10 (SHIPPED), made a pack of 1.11 in memory by additions invented here. Five upgrades: a banner over the
 // battlement, a palisade and then a stone wall rising behind the yard's wall, a canopy over the house's
 // bed, and a tavern, a sixth quiet scene that is bought, here the camp drawn again under another name.
 // The yard's one still layer is split after its sky, as the plan for the palisade has it, with the two
@@ -9,9 +9,15 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const SIGN = require('../../../tools/sign-pack.js');
+const { off11 } = require('./before-1.9.js');
 
-/* The shipped pack's text, unsigned, at format 1.10. */
-const SHIPPED = SIGN.withoutSig(fs.readFileSync(path.join(__dirname, '../../../web/packs/medieval.pack.json'), 'utf8'));
+/* The shipped pack's text, unsigned, as it was at format 1.10: its own upgrades, the shipped pack's 1.11
+   additions, taken off (before-1.9.js), so that the additions here are the only ones. */
+const SHIPPED = (() => {
+  const env = JSON.parse(SIGN.withoutSig(fs.readFileSync(path.join(__dirname, '../../../web/packs/medieval.pack.json'), 'utf8')));
+  off11(env.pack).format = [1, 10];
+  return JSON.stringify(env);
+})();
 const plain = v => JSON.parse(JSON.stringify(v));
 const rect = (x, y, w, h, fill) => ({ k: 'rect', p: [x, y], w, h, fill: fill || '@base.k' });
 
