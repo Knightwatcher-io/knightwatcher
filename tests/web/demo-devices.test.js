@@ -107,9 +107,11 @@ function start(o = {}) {
   // the sky's clock as main.js keeps it: tod= on the day of o.clock, noon on 3 December 2026 unless given
   const base = o.clock || new Date(2026, 11, 3, 12).getTime();
   KW.ui = { extras: () => ({}), show: t => shown.push(t), quietText() {}, pageDay: () => { const tod = KW.demo.sky().tod; return tod ? KW.state.todOf(tod, base) : base; } };
-  // rain on the way in the page's words (KW.world.rainWords), the first rain, snow or sleet part
+  // the readout's rain in words like the page's (KW.world.rainWords): the weather now with its end,
+  // rain likely, or the next spell, from the part KW.state.calmParts gives
+  const caps = k => k.replace(/^now_/, '').replace(/_/g, ' ').toUpperCase();
   KW.world = { join: () => 'ALL QUIET', QUIET_MAX: 52, quietLine: (p, t) => t, caption: (t, p, x) => x,
-    rainWords: parts => { const p = parts.find(q => ['rain', 'snow', 'sleet'].includes(q.k)); return p ? p.k.toUpperCase() + ' ' + p.at : ''; } };
+    rainWords: p => (!p ? '' : p.until ? caps(p.k) + ' UNTIL ' + p.until : p.at ? caps(p.k) + ' ' + p.at : caps(p.k)) };
   vm.runInContext(DEMO, ctx, { filename: 'demo.js' });
   const D = KW.demo;
   D.start();
@@ -119,8 +121,13 @@ function start(o = {}) {
     KW, D, doc, storage, sent, engine, $, key, hashes,
     placed: () => Array.from(engine.input.devices, d => d.place + ':' + d.kind + (d.ok ? '' : '!')),
     words: () => { const t = shown[shown.length - 1]; return [t.hl, t.sub]; },
-    // the readout's temperature and rain, and the quiet line's parts, as last shown
-    readings: () => { const t = shown[shown.length - 1]; return [t.temp, t.rain, t.quiet.parts.map(p => p.k).join(' ')]; },
+    // the readout's temperature and rain, and the quiet line's parts, as last shown: the rain as
+    // main.js's readOf works it out from the weather shown, at the sky's clock on the 24-hour clock
+    readings: () => {
+      const t = shown[shown.length - 1], now = KW.ui.pageDay();
+      const rain = t.weather ? KW.world.rainWords(KW.state.calmParts({ weather: t.weather(now), parts: null }, now, false).rain) : '';
+      return [t.temp, rain, t.quiet.parts.map(p => p.k).join(' ')];
+    },
     devs: () => doc.documentElement.all().find(e => e.id === 'devs'),
     stored: () => (storage.map && storage.map.has(KEY) ? JSON.parse(storage.map.get(KEY)) : null),
     names: () => Array.from(D.devices(), d => d.kind + ':' + d.name + (d.state === 'down' ? '!' : '')),
@@ -669,7 +676,7 @@ test('the Readings group shows invented readings by the sky\'s weather, stops th
   // by the weather chosen, at noon (the Sky row's Night, chosen with the first weather, puts the clock at 22:00); under a sky with
   // something falling the invented spell is under way, from the hour now until two hours on
   s.key('time:day').click();
-  for (const [wx, temp, rain] of [['clear', 9, 'RAIN 14:00'], ['fog', 4, 'RAIN 14:00'], ['thunder', 12, 'RAIN 12:00'], ['sleet', 1, 'SLEET 12:00'], ['snow', -2, 'SNOW 12:00']]) {
+  for (const [wx, temp, rain] of [['clear', 9, 'RAIN 14:00'], ['fog', 4, 'RAIN 14:00'], ['thunder', 12, 'THUNDERSTORM UNTIL 14:00'], ['sleet', 1, 'FREEZING RAIN UNTIL 14:00'], ['snow', -2, 'SNOW UNTIL 14:00']]) {
     s.key('wx:' + wx).click();
     assert.deepEqual(s.readings().slice(0, 2), [temp, rain], wx);
   }
@@ -681,15 +688,21 @@ test('the Readings group shows invented readings by the sky\'s weather, stops th
   assert.doesNotMatch(hash(), /rg=/);
   // the address's rg= and the readings' hooks: tc=, rn= and rd= set what they name, the group the rest
   const a = start({ hash: { rg: '1', wx: 'snow', tod: '12:00' } });
-  assert.deepEqual(a.readings(), [-2, 'SNOW 12:00', 'quiet snow reading reading backup up ads']);
+  assert.deepEqual(a.readings(), [-2, 'SNOW UNTIL 14:00', 'quiet snow reading reading backup up ads']);
   // the invented rain at 23:00 at the latest, and none once that hour has come
   for (const [tod, rain] of [['20:59', 'RAIN 22:00'], ['21:30', 'RAIN 23:00'], ['22:59', 'RAIN 23:00'], ['23:00', ''], ['23:40', '']]) {
     assert.deepEqual(start({ hash: { rg: '1', tod, wx: 'cloud' } }).readings().slice(0, 2), [8, rain], tod);
   }
   const b = start({ readings: { temp: -3.6, rain: null, texts: ['5W'], rg: null } });
   assert.deepEqual(b.readings(), [-3.6, '', 'quiet reading backup up ads']);
-  const c = start({ readings: { temp: null, rain: { k: 'sleet', at: '23:00' }, texts: null, rg: true }, hash: { rg: '1' } });
+  const c = start({ readings: { temp: null, rain: { k: 'sleet', at: '23:00' }, spells: [{ k: 'sleet', from: '23:00', until: null }], texts: null, rg: true }, hash: { rg: '1' } });
   assert.deepEqual(c.readings(), [7, 'SLEET 23:00', 'quiet sleet reading reading backup up ads']);
+  // rn='s spells at the sky's clock: a spell's start until it has started, then its end alone, as
+  // the calm screen's weather line words them (KW.state.calmParts), never a start that has passed
+  const rn = (tod, list, code) => start({ hash: { tod }, readings: { temp: 7, rain: { k: list[0].k, at: list[0].from }, spells: list, texts: null, rg: null, code } }).readings().slice(0, 2);
+  const night = [{ k: 'rain', from: '22:00', until: '00:00' }], two = [{ k: 'rain', from: '13:00', until: '16:00' }, { k: 'rain', from: '21:00', until: '23:00' }];
+  assert.deepEqual([rn('21:30', night, 3), rn('22:30', night, 53)], [[7, 'RAIN 22:00'], [7, 'DRIZZLE UNTIL 00:00']]);
+  assert.deepEqual([rn('14:00', two, 61), rn('17:00', two, 3), rn('14:00', two, 3)], [[7, 'LIGHT RAIN UNTIL 16:00'], [7, 'RAIN 21:00'], [7, 'RAIN LIKELY']]);
   // a press stops the loop, as the sky's do
   const d = start({ hash: { demo: '1' } });
   d.key('rg:1').click();
@@ -708,8 +721,8 @@ test('the demo loop shows four skies, each with its own time and weather, and th
       assert.deepEqual([s.D.weather().code, s.D.weather().sun, s.D.weather().kmh], [0, null, 4]);
     }
   }
-  assert.deepEqual(seen, [['battlement', '12:00', 'clear', null, 9, 'RAIN 14:00'], ['camp', '15:53', 'rain', 'breezy', 7, 'RAIN 15:00'], ['yard', '12:00', 'snow', null, -2, 'SNOW 12:00'],
-    ['battlement', '22:00', 'thunder', 'strong', 12, 'RAIN 22:00']]);
+  assert.deepEqual(seen, [['battlement', '12:00', 'clear', null, 9, 'RAIN 14:00'], ['camp', '15:53', 'rain', 'breezy', 7, 'LIGHT RAIN UNTIL 17:00'], ['yard', '12:00', 'snow', null, -2, 'SNOW UNTIL 14:00'],
+    ['battlement', '22:00', 'thunder', 'strong', 12, 'THUNDERSTORM UNTIL 00:00']]);
   // a press of the Sky row stops the loop and shows the row's own
   s.key('wn:breezy').click();
   assert.equal(s.KW.opts.demo, '0');

@@ -310,10 +310,13 @@
   }
   /* The readings the demo shows at the sky's clock, or null for none, as a wall with no weather
      source and no show: { temp, rain, texts, spells }, temp the temperature in degrees Celsius or
-     null, rain rain on the way as the quiet line's part ({ k, at }) or null, texts the household's
-     readings and spells the spells as KW.state.weatherOf reads them. The address's tc=, rn= and
-     rd= (KW.hooks.readings) turn them on and set what they name, rn= its part as given; the rest
-     are the Readings group's invented ones while it is on, and absent otherwise. */
+     null, rain rain on the way as the collector's quiet line part ({ k, at }, the first wet hour
+     not ended) or null, texts the household's readings and spells the spells as
+     KW.state.weatherOf reads them. The address's tc=, rn= and rd= (KW.hooks.readings) turn them on
+     and set what they name, rn= its part as given; the rest are the Readings group's invented ones
+     while it is on, and absent otherwise. rain goes only into the quiet line's parts, as a
+     collector's would: the calm lines and the readout under a headline are the page's own, from
+     the spells (weatherFor, and main.js's readOf). */
   function readingsNow(clock) {
     const h = readHooks(), group = groupOn();
     if (!readingsOn()) return null;
@@ -406,10 +409,11 @@
     if (w.id === 'device_down') w = Object.assign({}, w, downWords(list) || {}, { place: ST.lookPlace(downOf(list), placed.at) });
     E.input = Object.assign({ w, is: S.is, turnMs: DEMO_TURN_MS, devices: placed.devices, tv: isOn('streaming'), acting: act.map(c => c.id), helmet: S.h }, KW.ui.extras(DEMO_TURN_MS));
     const r = readingsNow(clockNow()), q = idleLine(), more = { n: others.length, crit: others.some(c => c.lv >= 4) };
-    // the night alone has no headline: the calm screen in its dim colours, as on a wall
+    // the night alone has no headline: the calm screen in its dim colours, as on a wall; the
+    // readout's rain is main.js's, from the same weather as the calm lines, at the sky's clock
     KW.ui.show({ st: w.st, hl: ST.calmNight(w, more) ? '' : w.hl, sub: w.sub, quiet: q, more,
       id: w.id, streams: ST.streamsOf(streams), behind: isOn('streaming') && w.id !== 'streaming',
-      temp: r ? r.temp : null, rain: r ? KW.world.rainWords(q.parts) : '' });
+      temp: r ? r.temp : null, weather: r ? q.weather : null });
     // the helmet and the headline size go into the address only when the address or this bar set
     // them, otherwise they are the settings' (KW.hooks.fixed); the sky's and the Readings group's
     // only while they are set
