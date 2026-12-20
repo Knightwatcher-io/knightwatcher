@@ -370,15 +370,15 @@
   /* The readings' hooks in the address, for the demo (docs/display.md): tc= the temperature now in
      degrees Celsius, a number from -60 to 60, decimals allowed; rn= rain on the way,
      <rain|snow|sleet>:<HH:MM> or <rain|snow|sleet>:<HH:MM>-<HH:MM>, a spell with its end, up to
-     four separated by commas; rd= up to two readings as the collector writes them, separated by
+     four separated by commas; rd= up to four readings as the collector writes them, separated by
      commas, each 1 to 20 characters; rg= the review bar's Readings group, 1 on or 0 off; and wc=
      the weather's WMO code, 0 to 99, for the calm screen's word. get and say as skyHooks's. Returns
      { temp, rain, spells, texts, rg, code }: temp a number, rain { k, at } as the quiet line's
      part, of rn='s first spell, spells rn='s spells, each { k, from, until } with the times as
-     given and until null without an end, texts a list of one or two, rg true or false, code a
+     given and until null without an end, texts a list of one to four, rg true or false, code a
      whole number, each null without the hook or with a value the page cannot read, which say(line)
      reports. */
-  const RN = /^(rain|snow|sleet):([01]\d|2[0-3]):([0-5]\d)(?:-([01]\d|2[0-3]):([0-5]\d))?$/, TC_MAX = 60, READ_MAX = 20, READINGS_MAX = 2;
+  const RN = /^(rain|snow|sleet):([01]\d|2[0-3]):([0-5]\d)(?:-([01]\d|2[0-3]):([0-5]\d))?$/, TC_MAX = 60, READ_MAX = 20, READINGS_MAX = 4;
   function readingsHooks(get, say) {
     const out = { temp: null, rain: null, spells: null, texts: null, rg: null, code: null };
     const no = (k, v, why) => say('knightwatcher: readings: ' + k + '= "' + String(v).slice(0, 40) + '" in the address is ignored: ' + why);
@@ -398,7 +398,7 @@
     if (rd !== undefined) {
       const list = String(rd).split(',').map(t => t.trim().split(/\s+/).join(' '));
       if (list.length <= READINGS_MAX && list.every(t => t && chars(t).length <= READ_MAX)) out.texts = list;
-      else no('rd', rd, 'not one or two readings of 1 to 20 characters');
+      else no('rd', rd, 'not one to four readings of 1 to 20 characters');
     }
     if (rg !== undefined) { if (rg === '1' || rg === '0') out.rg = rg === '1'; else no('rg', rg, 'not 1 or 0'); }
     return out;

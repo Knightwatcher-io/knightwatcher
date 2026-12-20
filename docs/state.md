@@ -460,7 +460,7 @@ section of `facts` and `sources` the quiet line comes from is shown:
     in few characters.
 
   `k` is one of those eight. `quiet` comes first; then at most one of `rain`, `snow` and `sleet`;
-  then up to two `reading`, in the order of their entries in `config.toml`; then `backup`, `up`
+  then up to four `reading`, in the order of their entries in `config.toml`; then `backup`, `up`
   and `ads`, each at most once. A kind with nothing to say is left out. A rain part is there
   exactly when `facts.weather.rain` is set, and is of its kind, which the contract checks when the
   file has both. A part is there whenever the collector has the reading behind it (the backup only
@@ -879,6 +879,14 @@ change of schema:
 |---|---|---|
 | with the readings | from before them | the sky as before, `temp_c` and `rain` ignored; a quiet line holding a part the page has no words for (`rain`, `snow`, `sleet` or `reading`) shown as the collector's `quiet_line`, readings included; otherwise the parts in their new order, `backup` before `up` |
 | from before them | any | no temperature, no rain on the way and no readings; `quiet_parts` in the old order, `up` before `backup`, joined as given |
+
+The most readings a file holds rose from two to four, again without a change of schema: every page
+reads up to 16 parts of `quiet_parts`, whatever their kinds, so a third or fourth `reading` is one
+more part. Today's page fits them on its readings line. A page of 0.12.0 to 0.13.0, whose day line
+holds the readings, shows the date, the sun and every reading when they all fit, and otherwise the
+date and the sun with the first reading alone, then the date with it. A page from before 0.12.0
+drops whole parts from the end of its quiet line, as it does with two. A file from a collector
+before the change holds two at most, which every page shows as before.
 
 ## The calm screen across versions
 

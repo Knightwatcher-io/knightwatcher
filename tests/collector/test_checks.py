@@ -203,15 +203,15 @@ class ConfigTest(unittest.TestCase):
                 self.assertEqual(self.problems(entry(show=show)), [problem])
         config(reading(show="{value}"), entry(show="{value} °C, the disk"))
 
-    def test_at_most_two_entries_show_a_reading(self):
-        three = [reading(name=n) for n in ("solar", "tank", "loft")]
+    def test_at_most_four_entries_show_a_reading(self):
+        five = [reading(name=n) for n in ("solar", "tank", "loft", "pv", "router")]
         self.assertEqual(
-            self.problems(*three),
-            ["sources.json[2].show: at most two checks show a reading; sources.json[0] and "
-             "sources.json[1] already do"],
+            self.problems(*five),
+            ["sources.json[4].show: at most four checks show a reading; sources.json[0], "
+             "sources.json[1], sources.json[2] and sources.json[3] already do"],
         )  # fmt: skip
         # One that is off is not counted, and a check that shows nothing is none of them.
-        config(three[0], reading(name="tank", enabled=False), three[2], entry())
+        config(*five[:3], reading(name="pv", enabled=False), five[4], entry())
 
     def test_the_address(self):
         cases = {
@@ -666,6 +666,35 @@ class LoopbackTest(unittest.TestCase):
         self.http.routes["/api/live"] = (200, {"power_w": 180.5})
         r.clock.advance(60)
         self.assertEqual(r.cycle()["quiet_line"], "ALL QUIET · 180.5W · disk 71 C")
+
+    def test_four_readings_in_the_quiet_line(self):
+        # Four readings, the most config.toml allows: each a part of quiet_parts, which the
+        # contract accepts, and the quiet line gives up whole readings from the end to fit.
+        four = (
+            ("solar", 212, "{value}W"),
+            ("tank", 68, "{value}% tank"),
+            ("loft", 21.53, "{value}°C loft"),
+            ("pv", 12345.6, "{value} kWh exported"),
+        )
+        for name, value, _ in four:
+            self.http.routes[f"/api/{name}"] = (200, {"value": value})
+        r = self.runner(
+            *(
+                reading(name=name, url=self.url(f"/api/{name}"), path="$.value", show=show)
+                for name, _, show in four
+            )
+        )
+        state = r.cycle()
+        self.assertEqual(contract.validate(state), [])
+        self.assertEqual(
+            state["quiet_parts"],
+            [{"k": "quiet"}]
+            + [
+                {"k": "reading", "text": t}
+                for t in ("212W", "68% tank", "21.53°C loft", "12345.6 kWh exported")
+            ],
+        )
+        self.assertEqual(state["quiet_line"], "ALL QUIET · 212W · 68% tank · 21.53°C loft")
 
     def test_a_change_of_show_keeps_the_check_and_adding_a_test_starts_one(self):
         r = self.runner(entry(url=self.url()))

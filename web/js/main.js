@@ -64,7 +64,7 @@
   // settle() on
   let todKey = null, todMs = null, todAt = 0;
   /* The readings' hooks, for the demo alone: tc= the temperature now in degrees Celsius, rn= rain
-     on the way (<rain|snow|sleet>:<HH:MM>), rd= up to two readings, separated by commas, and rg=
+     on the way (<rain|snow|sleet>:<HH:MM>), rd= up to four readings, separated by commas, and rg=
      the review bar's Readings group (1 or 0). KW.hooks.readings holds them as KW.state.readingsHooks
      reads them; live mode leaves them alone, since a wall's readings are its state file's. */
   KW.hooks.readings = ST.readingsHooks(rawHook, line => console.warn(line));

@@ -28,7 +28,7 @@ section's, and two enabled sources that read one provider at one address are ref
 from a JSON reply and tested, compiled into a provider of the check kind (collector/kinds/check.py)
 rather than naming one. It borrows the scene of a condition (`as`), which must be in the priority
 list, and its one header, if it has one, reads its value from KW_<SECRET>_HEADER. An entry may show
-its value in the quiet line instead of testing it, or as well (`show`), at most two of them.
+its value in the quiet line instead of testing it, or as well (`show`), at most four of them.
 Settings Under strain replaced (memory_tight's table, its place in the priority list and in a
 check's `as`) are read in today's terms by translate() before anything else is checked, each with
 a warning in the Config's `warnings`, which never stops the collector.
@@ -96,9 +96,9 @@ MACHINE_KEYS = tuple(MACHINES["item_keys"])
 CHECK_HEADLINE_MAX = 16
 CHECK_DETAIL_MAX = 60
 # The settings of a check's condition, which an entry that only shows a reading (show, no test)
-# does not take; and how many entries may show a reading in the quiet line, two.
+# does not take; and how many entries may show a reading in the quiet line, four.
 CHECK_ONLY = ("value", "headline", "detail", "as", "for_s")
-READINGS_MAX = 2
+READINGS_MAX = 4
 
 # Settings a source cannot run without.
 REQUIRED = {
@@ -1243,8 +1243,8 @@ def _check_entries(
         if "show" in merged:
             if len(showing) == READINGS_MAX:
                 problems.append(
-                    f"{w}.show: at most two checks show a reading; "
-                    f"{' and '.join(showing)} already do"
+                    f"{w}.show: at most four checks show a reading; "
+                    f"{', '.join(showing[:-1])} and {showing[-1]} already do"
                 )
             showing.append(w)
         out[f"json:{entry}"] = merged

@@ -182,7 +182,7 @@ to 20 characters with an ellipsis. There is no `shown` when the path found nothi
 object or a list; with `missing` the reading is shown while the path finds a value. An entry with
 `show` and no `test` is a reading alone: it fails its read as a check does (`nothing at
 $.power_w`, `an object at $.power_w, where a value is needed`), its entry in `sources` says so,
-and it raises no condition, since it has no tracker. At most two enabled entries show a reading,
+and it raises no condition, since it has no tracker. At most four enabled entries show a reading,
 which `config.toml` holds to.
 
 While the test holds, the check raises a condition of its own, `check:<name>`, through a tracker
@@ -486,12 +486,12 @@ appears.
 The quiet line is what a page from before the calm screen shows while all is quiet; today's page
 takes its parts for the calm screen instead, the readings for the readings line and the backup, the
 containers and the adverts for the third line with Server details on
-([display.md](./display.md#the-calm-screen)). It is made of up to seven parts, in this order:
+([display.md](./display.md#the-calm-screen)). It is made of up to nine parts, in this order:
 
 1. `ALL QUIET`;
 2. rain on the way (`RAIN 18:00`, `SNOW 16:00` or `SLEET 07:00`, the hour in the collector's time
    zone), while `facts.weather.rain` names one ([Rain on the way](#rain-on-the-way));
-3. the readings of `[[sources.json]]`, up to two, each as its `show` makes it (`212W`, `68%
+3. the readings of `[[sources.json]]`, up to four, each as its `show` makes it (`212W`, `68%
    tank`), in the order of `config.toml`, while its last read found a value to show;
 4. the last backup (`backup 03:12`, in the collector's time zone), once a completion is known;
 5. the running containers (`29 up`), when the containers source has a reading;
