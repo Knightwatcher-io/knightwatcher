@@ -113,8 +113,8 @@ so the readout gives the temperature alone, and `rn=rain:23:00` is still ahead, 
 | `read-quiet-12` | the 12-hour clock, with one reading: `THU 3 DEC` and `212W` |
 | `read-failed` | the battlement at 960 by 600, a key refused: `Sonarr: key refused` on the third line |
 | `read-failed-turn` | the camp, the second of two failed sources, whose turn it is at 10.3 seconds: `Stream server: service down` on the third line |
-| `read-snow-day` | the yard at noon in snow: `-2° · SNOW 16:00`, `THU 3 DEC · SUNSET 15:53` and `212W` |
-| `read-sleet-night` | the battlement at night in sleet: `1° · SLEET 23:00`, the date with the next sunrise, and the reading |
+| `read-snow-day` | the yard at noon in snow before the forecast's spell of 16:00: `-2° · SNOW`, what falls with no time and never the start, `THU 3 DEC · SUNSET 15:53` and `212W` |
+| `read-sleet-night` | the battlement at night in sleet before the forecast's spell of 23:00: `1° · SLEET`, the date with the next sunrise, and the reading |
 | `read-work-s`, `read-work-m`, `read-work-l-12` | at work under each size of headline, the large one with the 12-hour clock: `7° · RAIN 23:00`, and `7° · RAIN 11:00 PM` |
 | `read-work-spell` | the longest readout, during a spell of sleet under the large headline on the 12-hour clock: `1° · SLEET UNTIL 11:30 PM` beside `UPDATING`, which keeps its size |
 | `read-stream`, `read-day-stream` | streaming, a quiet-level condition, by night (`8° · SNOW 23:00`) and by day (`9° · RAIN 18:00`) |

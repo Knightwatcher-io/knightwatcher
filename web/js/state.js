@@ -279,7 +279,7 @@
      WET_OF is what falls for each WMO code Open-Meteo gives that is wet, as the collector's spells
      name it (collector/sources/weather.py), so that the end of a spell of the same kind can be
      given; DRY lists the codes with nothing falling, under which a spell over now is rain likely.
-     A code in neither, such as fog with something falling, gives no time for a spell over now. */
+     A code in neither, one Open-Meteo does not give, gives the readout no rain at all. */
   const WET_OF = {};
   for (const c of [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99]) WET_OF[c] = 'rain';
   for (const c of [56, 57, 66, 67]) WET_OF[c] = 'sleet';
@@ -305,16 +305,16 @@
      times of any reading, fresh or not. The readings line is the household's readings,
      { k: 'reading', text }, in the collector's order, and empty without them.
      rain is what the readout under the clock says of rain, snow or sleet (main.js), or null. It is
-     there while the reading is fresh, within WEATHER_STALE_MS of nowMs either way: with something
-     falling and a spell of its own kind over now whose end is given within a day, the spell by its
-     kind with its end, { k: 'now_<kind>', until } (RAIN UNTIL 00:00); with nothing falling and a
-     spell over now, { k: '<kind>_likely' }; and while no spell is over now, the first spell that
-     starts after nowMs and before the page's midnight, { k: <kind>, at } (from rain on the way
-     where the collector gives no spells, while its start is after nowMs). So the readout names
-     when rain, snow or sleet starts until it has started, and from then only when it ends, never
-     both: a start that has passed is never shown, and a later spell waits until the one over now
-     is over. With something falling and a spell over now whose end is not given within a day, or
-     which is of another kind, it is null: there is no time to give. */
+     there while the reading is fresh, within WEATHER_STALE_MS of nowMs either way, and code says
+     whether something falls now. Something falling: with a spell of its own kind over now whose
+     end is given within a day, the kind with that end, { k: 'now_<kind>', until } (RAIN UNTIL
+     00:00); otherwise the kind alone, { k: 'now_<kind>' } (RAIN), with no time, since none is
+     known. Nothing falling: with a spell over now, { k: '<kind>_likely' }; otherwise the first
+     spell that starts after nowMs and before the page's midnight, { k: <kind>, at } (from rain on
+     the way where the collector gives no spells, while its start is after nowMs). A code that is
+     neither gives null. So the readout names when rain, snow or sleet starts until it has started,
+     and from then only when it ends, never both: a start that has passed is never shown, and a
+     later spell waits until nothing falls and no spell is over now. */
   function calmParts(q, nowMs, twelve) {
     const wx = isObj(q) && isObj(q.weather) ? q.weather : null, at = ms => clockAt(ms, twelve);
     let rain = null;
@@ -322,12 +322,13 @@
       const wet = has(WET_OF, String(wx.code)) ? WET_OF[wx.code] : null, spells = Array.isArray(wx.spells) ? wx.spells : null;
       const over = spells ? spells.find(s => s.from <= nowMs && (s.until === null || nowMs < s.until)) : null;
       const end = midnightAfter(nowMs), later = x => x && x.from > nowMs && x.from < end;
-      if (over) {
-        if (wet && over.what === wet && over.until !== null && over.until - nowMs <= DAY_MS) rain = { k: 'now_' + wet, until: at(over.until) };
-        else if (DRY.includes(wx.code)) rain = { k: over.what + '_likely' };
-      } else {
-        const next = spells ? spells.find(later) : wx.rain && later({ from: wx.rain.at }) ? { what: wx.rain.what, from: wx.rain.at } : null;
-        if (next) rain = { k: next.what, at: at(next.from) };
+      if (wet) {
+        rain = { k: 'now_' + wet };
+        if (over && over.what === wet && over.until !== null && over.until - nowMs <= DAY_MS) rain.until = at(over.until);
+      } else if (DRY.includes(wx.code)) {
+        const next = over ? null : spells ? spells.find(later) : wx.rain && later({ from: wx.rain.at }) ? { what: wx.rain.what, from: wx.rain.at } : null;
+        if (over) rain = { k: over.what + '_likely' };
+        else if (next) rain = { k: next.what, at: at(next.from) };
       }
     }
     const d = new Date(nowMs), day = [{ k: 'date', day: DAYS3[d.getDay()], date: String(d.getDate()), month: MONTHS3[d.getMonth()] }];

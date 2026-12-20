@@ -1054,7 +1054,7 @@ test('the calm screen\'s day: the date by the display\'s clock, turning at its m
     [['00:05', '12:05 AM'], ['09:07', '9:07 AM'], ['12:00', '12:00 PM'], ['23:59', '11:59 PM']]);
 });
 
-test('the readout\'s rain, snow or sleet, at the page\'s clock: a spell\'s start until it has started, then its end alone, named by its kind', () => {
+test('the readout\'s rain, snow or sleet, at the page\'s clock: a spell\'s start until it has started, then its end alone, named by its kind, and what falls with no time known', () => {
   const local = (h, m = 0, d = 3) => new Date(2026, 11, d, h, m).getTime();
   const spell = (what, from, until) => ({ what, from, until });
   /* The readout's part at now, of a fresh reading of code with spells, or with rain alone (spells
@@ -1067,13 +1067,17 @@ test('the readout\'s rain, snow or sleet, at the page\'s clock: a spell\'s start
   assert.equal(at(local(21, 30), 3, night), 'rain 22:00');
   assert.equal(at(local(22, 30), 53, night), 'now_rain until 00:00');
   assert.equal(at(local(14), 61, two), 'now_rain until 16:00');
-  assert.equal(at(local(17), 61, two), 'rain 21:00');
+  assert.equal(at(local(17), 3, two), 'rain 21:00');
   assert.equal(at(local(14), 3, two), 'rain_likely');
-  // a spell over now with no end, or under another kind: no time, and no later spell either
-  assert.equal(at(local(14), 61, [spell('rain', local(13), null)]), null);
-  assert.equal(at(local(14), 73, two), null);
-  // a code that is neither wet nor dry, under a spell over now: no time
+  // something falling with no end known: a spell over now with no end, one of another kind, or
+  // none over now as the forecast has it: the kind alone, and no later spell while it falls
+  assert.equal(at(local(17), 61, two), 'now_rain');
+  assert.equal(at(local(14), 61, [spell('rain', local(13), null)]), 'now_rain');
+  assert.equal(at(local(14), 73, two), 'now_snow');
+  assert.equal(at(local(14), 66, []), 'now_sleet');
+  // a code that is neither wet nor dry: nothing, under a spell over now or before one
   assert.equal(at(local(14), 42, two), null);
+  assert.equal(at(local(17), 42, two), null);
   // the spell named by its kind, whatever falls now: snow and sleet as rain
   assert.equal(at(local(14), 75, [spell('snow', local(13), local(16))]), 'now_snow until 16:00');
   assert.equal(at(local(14), 56, [spell('sleet', local(13), local(16))]), 'now_sleet until 16:00');
@@ -1081,6 +1085,8 @@ test('the readout\'s rain, snow or sleet, at the page\'s clock: a spell\'s start
   for (const [now, want] of [[local(21, 30), 'rain 22:00'], [local(22), null], [local(22, 30), null]]) {
     assert.equal(at(now, 3, null, { what: 'rain', at: local(22) }), want, ST.clockAt(now, false));
   }
+  // and while something falls, the kind alone, never a start
+  assert.equal(at(local(21, 30), 61, null, { what: 'rain', at: local(22) }), 'now_rain');
 });
 
 test('the calm screen stays up through the night, by the file\'s own id and with no badge, and nothing is watched with the weather alone', () => {

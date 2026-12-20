@@ -606,9 +606,9 @@ section of `facts` and `sources` the quiet line comes from is shown:
     gives. Calm or under a headline the corner adds the rain, snow or sleet of the day, from
     `spells` (or `rain` from a collector before them) and `code`, which says whether something
     falls now, by the display's clock and in its words, never from `quiet_parts`
-    ([display.md](./display.md#the-calm-screen)): a spell's start until it has started, then its
-    end, rain likely with nothing falling under a spell, and a later spell only once the one over
-    now has ended.
+    ([display.md](./display.md#the-calm-screen)): with something falling, its kind with the end of
+    its spell when one is known, and with nothing falling rain likely under a spell, or the next
+    spell's start, so a start until it has started, then its end, never both.
     A `temp_c`, a `rain` or a `spells` that breaks its rule is set aside alone, as if it were absent:
     the sky is still drawn from the rest of the reading.
   - **The calm screen.** The page takes its day line's next sunrise or sunset from `sun`, fresh or
