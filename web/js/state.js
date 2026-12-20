@@ -327,10 +327,12 @@
      { k: 'gale' }. A code the page has no name for gives no first part. So the line names when
      rain, snow or sleet starts until it has started, and from then only when it ends, never both:
      a start that has passed is never shown, and a later spell waits until the one over now is over.
-     rain is the one part of the weather line that says this, for the readout under the clock
-     (main.js), or null: the weather now while it has until, rain likely, or the next spell. With
-     something falling and a spell over now whose end is not given within a day, or which is of
-     another kind, it is null: there is no time to give.
+     rain is what the readout under the clock says of this (main.js), the same as the weather line
+     at the same moment but short, or null: while the weather now has until, the spell's own kind
+     with it, { k: 'now_<kind>', until } (RAIN UNTIL 00:00 where the line has DRIZZLE UNTIL 00:00);
+     otherwise rain likely, or the next spell, the line's own parts. With something falling and a
+     spell over now whose end is not given within a day, or which is of another kind, it is null:
+     there is no time to give.
      The day line is always there: the date, { k: 'date', day, date, month }; the first sunrise or
      sunset after nowMs and within a day, { k: 'sunrise' or 'sunset', at }, from the sun times of
      any reading, fresh or not; and the readings, { k: 'reading', text }. */
@@ -342,7 +344,7 @@
       const over = spells ? spells.find(s => s.from <= nowMs && (s.until === null || nowMs < s.until)) : null;
       if (name) {
         const p = { k: 'now_' + name };
-        if (wet && over && over.what === wet && over.until !== null && over.until - nowMs <= DAY_MS) { p.until = at(over.until); rain = p; }
+        if (wet && over && over.what === wet && over.until !== null && over.until - nowMs <= DAY_MS) { p.until = at(over.until); rain = { k: 'now_' + wet, until: p.until }; }
         weather.push(p);
         if (DRY.includes(wx.code) && over) weather.push(rain = { k: over.what + '_likely' });
       }

@@ -1048,26 +1048,30 @@ test('the calm screen\'s day: the date by the display\'s clock, turning at its m
     [['00:05', '12:05 AM'], ['09:07', '9:07 AM'], ['12:00', '12:00 PM'], ['23:59', '11:59 PM']]);
 });
 
-test('the calm screen\'s rain, snow or sleet, at the page\'s clock: a spell\'s start until it has started, then its end alone, and the readout\'s part the same', () => {
+test('the calm screen\'s rain, snow or sleet, at the page\'s clock: a spell\'s start until it has started, then its end alone, and the readout\'s part the same but short', () => {
   const local = (h, m = 0, d = 3) => new Date(2026, 11, d, h, m).getTime();
   const spell = (what, from, until) => ({ what, from, until });
   /* The weather line's parts and the readout's at now, of a fresh reading of code with spells, or
      with rain alone (spells null) as a collector from before the spells gives. */
   const at = (now, code, spells, rain = null) => {
     const p = ST.calmParts({ weather: { at: now, code, kmh: 0, sun: null, spells, rain }, parts: null }, now, false);
-    return [p.weather.map(x => x.k + (x.until ? ' until ' + x.until : '') + (x.at ? ' ' + x.at : '')), p.rain && p.weather.includes(p.rain) ? p.rain.k : p.rain];
+    const said = x => x.k + (x.until ? ' until ' + x.until : '') + (x.at ? ' ' + x.at : '');
+    return [p.weather.map(said), p.rain && said(p.rain)];
   };
   const night = [spell('rain', local(22), local(0, 0, 4))], two = [spell('rain', local(13), local(16)), spell('rain', local(21), local(23))];
-  assert.deepEqual(at(local(21, 30), 3, night), [['now_cloudy', 'rain 22:00'], 'rain']);
-  assert.deepEqual(at(local(22, 30), 53, night), [['now_drizzle until 00:00'], 'now_drizzle']);
-  assert.deepEqual(at(local(14), 61, two), [['now_light_rain until 16:00'], 'now_light_rain']);
-  assert.deepEqual(at(local(17), 61, two), [['now_light_rain', 'rain 21:00'], 'rain']);
+  assert.deepEqual(at(local(21, 30), 3, night), [['now_cloudy', 'rain 22:00'], 'rain 22:00']);
+  assert.deepEqual(at(local(22, 30), 53, night), [['now_drizzle until 00:00'], 'now_rain until 00:00']);
+  assert.deepEqual(at(local(14), 61, two), [['now_light_rain until 16:00'], 'now_rain until 16:00']);
+  assert.deepEqual(at(local(17), 61, two), [['now_light_rain', 'rain 21:00'], 'rain 21:00']);
   assert.deepEqual(at(local(14), 3, two), [['now_cloudy', 'rain_likely'], 'rain_likely']);
   // a spell over now with no end, or under another kind: no time, and no later spell either
   assert.deepEqual(at(local(14), 61, [spell('rain', local(13), null)]), [['now_light_rain'], null]);
   assert.deepEqual(at(local(14), 73, two), [['now_snow'], null]);
+  // the readout names the spell by its kind, short beside a headline: snow and sleet as rain
+  assert.deepEqual(at(local(14), 75, [spell('snow', local(13), local(16))]), [['now_heavy_snow until 16:00'], 'now_snow until 16:00']);
+  assert.deepEqual(at(local(14), 56, [spell('sleet', local(13), local(16))]), [['now_freezing_drizzle until 16:00'], 'now_sleet until 16:00']);
   // a collector from before the spells: rain on the way while it starts after now, none once it has
-  for (const [now, want] of [[local(21, 30), [['now_cloudy', 'rain 22:00'], 'rain']], [local(22), [['now_cloudy'], null]], [local(22, 30), [['now_cloudy'], null]]]) {
+  for (const [now, want] of [[local(21, 30), [['now_cloudy', 'rain 22:00'], 'rain 22:00']], [local(22), [['now_cloudy'], null]], [local(22, 30), [['now_cloudy'], null]]]) {
     assert.deepEqual(at(now, 3, null, { what: 'rain', at: local(22) }), want, ST.clockAt(now, false));
   }
 });

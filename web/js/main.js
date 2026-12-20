@@ -392,9 +392,10 @@
   /* The readout under the clock for t, as KW.ui.show takes it (KW.state.readout): its temperature,
      and under a headline the rain, snow or sleet of the weather line at the page's clock (pageDay()),
      the rain KW.state.calmParts gives from t's weather (a reading, or a function of the page's
-     clock that gives one, as the demo's) in the weather line's words (KW.world.rainWords). So the
-     readout names a spell's start until it has started and then its end, as the weather line does,
-     and never a start that has passed. */
+     clock that gives one, as the demo's) in the page's words (KW.world.rainWords). So the readout
+     names a spell's start until it has started and then its end, as the weather line does, and
+     never a start that has passed; a spell under way is named by its kind, RAIN UNTIL 00:00, to
+     keep the corner short. */
   function readOf(t) {
     const now = pageDay(), wx = typeof t.weather === 'function' ? t.weather(now) : t.weather;
     const rain = t.hl && KW.world && wx ? KW.world.rainWords(ST.calmParts({ weather: wx, parts: null }, now, twelve).rain) : '';

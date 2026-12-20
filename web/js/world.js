@@ -1479,6 +1479,10 @@
   const PAGE_CALM = { rain_likely: ['RAIN LIKELY'], snow_likely: ['SNOW LIKELY'], sleet_likely: ['SLEET LIKELY'], windy: ['WINDY'], gale: ['GALE'],
     date: ['{day} {date} {month}'], sunrise: ['SUNRISE {at}'], sunset: ['SUNSET {at}'], nothing: ['NOTHING IS WATCHED'] };
   for (const k of Object.keys(NOW_WORDS)) PAGE_CALM['now_' + k] = [NOW_WORDS[k] + ' UNTIL {until}', NOW_WORDS[k]];
+  /* The readout's word for a spell of sleet over now (KW.state.calmParts' rain, which names a
+     spell by its kind: RAIN, SNOW or SLEET UNTIL 00:00). No code names the weather now sleet
+     (NOW_OF), so the weather line never has it. */
+  PAGE_CALM.now_sleet = ['SLEET UNTIL {until}', 'SLEET'];
   /* The templates of the page's own lines: its own words, under a word set's quiet templates. */
   const pageSets = () => Object.assign({}, PAGE_QUIET, PAGE_CALM, (api.words && api.words.quiet) || {});
   const limitOf = limit => (Number.isInteger(limit) && limit > 0 ? Math.min(limit, QUIET_MAX) : QUIET_MAX);
@@ -1527,10 +1531,10 @@
     if (first) own.splice(0, 1, first.text || PAGE_CALM.nothing[0]);
     return quietLine(parts, own.join(SEP), n);
   }
-  /* The readout's rain, snow or sleet under a headline, in the weather line's words: part is the
-     rain KW.state.calmParts gives (the weather now with its end, rain likely, or the next spell),
-     worded through join() as the weather line words it, DRIZZLE UNTIL 00:00, RAIN LIKELY or
-     RAIN 21:00, or '' for none. */
+  /* The readout's rain, snow or sleet under a headline, in the page's words: part is the rain
+     KW.state.calmParts gives (a spell over now by its kind with its end, rain likely, or the next
+     spell), worded through join() with the weather line's templates, RAIN UNTIL 00:00,
+     RAIN LIKELY or RAIN 21:00, or '' for none. */
   function rainWords(part) {
     return (isObj(part) && typeof part.k === 'string' && filled([part], pageSets(), QUIET_MAX)) || '';
   }
