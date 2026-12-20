@@ -92,8 +92,8 @@ body.nobar { cursor: none; }
 #hl { display: inline-block; font-size: calc(var(--hs) * 1cqh); line-height: 0.82; }
 #surface.quiet #hl { display: none; }
 #sub { font-size: 6.4cqh; line-height: 1; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.6cqh; }
-/* The calm screen's lines while nothing is wrong: the weather, the day and the third line
-   (#quiet), each its own box, with an empty one taking no room. */
+/* The calm screen's lines while nothing is wrong: the day (#day), the readings (#readings) and the
+   third line (#quiet), each its own box, with an empty one taking no room. */
 .calm { display: none; font-size: 5.6cqh; line-height: 1; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #surface.quiet .calm:not(:empty) { display: block; }
 #surface.quiet .calm:not(:empty) ~ .calm:not(:empty) { margin-top: 0.6cqh; }

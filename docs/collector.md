@@ -484,7 +484,7 @@ appears.
 ## The quiet line
 
 The quiet line is what a page from before the calm screen shows while all is quiet; today's page
-takes its parts for the calm screen instead, the readings for the day line and the backup, the
+takes its parts for the calm screen instead, the readings for the readings line and the backup, the
 containers and the adverts for the third line with Server details on
 ([display.md](./display.md#the-calm-screen)). It is made of up to seven parts, in this order:
 

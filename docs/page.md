@@ -542,8 +542,7 @@ headline (`KW.state.calmNight`), and `KW.state.nothingWatched(view)` says when t
 `NOTHING IS WATCHED`.
 
 `KW.ui.show` takes the calm screen's source as `{ parts, own, failed, weather, nothing }`, and
-`fitQuiet()` fits each of the three calm boxes to its box (`#weather`, which holds the day line,
-`#day`, which holds the readings, and `#quiet`): it writes the whole line, and
+`fitQuiet()` fits each of `#day`, `#readings` and `#quiet` to its box: it writes the whole line, and
 while the box overflows it builds the line again at one character fewer, from 51 down, writing each
 new text, so the words drop whole parts rather than the box cutting one. It measures the box rather
 than counting characters, since a world's overlay may name another font. It runs on each show,

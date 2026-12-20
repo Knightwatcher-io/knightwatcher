@@ -267,14 +267,13 @@ test('a forced demo with the sky\'s hooks still asks the display\'s server nothi
 // ---- The readout under the clock, the calm lines' fit and the readings' hooks -------------------------
 
 /* The page's elements the readout and the calm lines are written to: the surface, whose classes say
-   whether the calm lines show; #read; and index.html's three calm boxes in order, #weather (which
-   holds the day line), #day (the readings) and #quiet, each of which holds `room` characters before
-   it overflows, one character a pixel. */
+   whether the calm lines show; #read; and #day, #readings and #quiet, each of which holds `room`
+   characters before it overflows, one character a pixel. */
 function readEls(room = 100) {
   const surface = { className: '' }, read = { textContent: '', className: '' };
   surface.classList = { contains: c => surface.className.split(' ').includes(c) };
   const box = () => ({ textContent: '', clientWidth: room, get scrollWidth() { return [...this.textContent].length; } });
-  return { surface, read, weather: box(), day: box(), quiet: box() };
+  return { surface, read, day: box(), readings: box(), quiet: box() };
 }
 /* A stand-in for KW.world's calm lines: each part's words (its text, or its kind in capitals with its
    values), joined and the last dropped while the line is longer than limit, as join() drops them,
@@ -295,8 +294,8 @@ const WORLD = calls => ({
   },
   rainWords: p => (p ? wordOf(p) : '')
 });
-/* What the calm lines say, [day, readings, third], from the boxes in order. */
-const lines = els => [els.weather.textContent, els.day.textContent, els.quiet.textContent];
+/* What the calm lines say, [day, readings, third]. */
+const lines = els => [els.day.textContent, els.readings.textContent, els.quiet.textContent];
 /* A time of the display's clock, and its date as the day line writes it, in the zone the tests run in. */
 const hm = iso => ST.clockAt(Date.parse(iso), false);
 const dateOf = ms => { const p = ST.calmParts(null, ms, false).day[0]; return [p.day, p.date, p.month].join(' '); };
@@ -454,14 +453,14 @@ test('the calm lines are fitted each to its box when shown, again on a resize, a
   assert.deepEqual([fonts.ready.length, fonts.loading.length], [1, 1]);
   assert.ok(rec.listeners.resize[0] === fonts.ready[0] && fonts.ready[0] === fonts.loading[0], 'the same fit');
   // narrower boxes, as a resize or a wider font leaves them: whole parts dropped from the end, each line to its own box
-  for (const k of ['weather', 'day', 'quiet']) els[k].clientWidth = 12;
+  for (const k of ['day', 'readings', 'quiet']) els[k].clientWidth = 12;
   calls.length = 0;
   rec.listeners.resize[0]();
   assert.deepEqual(lines(els), [full[0].split(' · ')[0], '212W', '']);
   const day = calls.filter(c => c[0] === 'day').map(c => c[1]);
   assert.deepEqual(day.slice(0, 3), [undefined, 51, 50], 'the whole line first, then a character fewer each time');
   // the boxes wider again, when the font comes: the whole lines back
-  for (const k of ['weather', 'day', 'quiet']) els[k].clientWidth = 100;
+  for (const k of ['day', 'readings', 'quiet']) els[k].clientWidth = 100;
   fonts.loading[0]();
   assert.deepEqual(lines(els), full);
   // the source fits the lines on each show, and the headline against the whole corner
@@ -565,8 +564,7 @@ test('the calm lines are written again within a second of a change in their word
   await settled();
   assert.ok(lines(els)[0].startsWith(dateOf(wall)));
   const written = [];
-  // the first box, which holds the day line
-  const day = els.weather;
+  const day = els.day;
   let text = day.textContent;
   Object.defineProperty(day, 'textContent', { get: () => text, set: v => { written.push(v); text = v; } });
   rec.wall += 1000; rec.second();

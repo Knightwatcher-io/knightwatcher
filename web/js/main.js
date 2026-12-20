@@ -349,7 +349,7 @@
   /* ---- The words over the scene ------------------------------------------------------------- */
   const $ = id => document.getElementById(id);
   const cv = $('cv'), surface = $('surface'), hl = $('hl'), sub = $('sub'), more = $('more'), streamsEl = $('streams'), quiet = $('quiet'), cap = $('cap'), ov = $('ov'), clock = $('clock'),
-    corner = $('corner'), read = $('read'), dayEl = $('weather'), readingsEl = $('day');
+    corner = $('corner'), read = $('read'), dayEl = $('day'), readingsEl = $('readings');
   E.init(cv.getContext('2d'));
   /* The overlay's colours and font, as CSS custom properties that display.css reads, each a value
      KW.world has checked. With no overlay none is set, and display.css's own values stand. Set
@@ -363,12 +363,12 @@
   }
   overlay(); ovReady = true;
   /* The calm screen, while nothing is wrong, and an event's caption. The calm screen is three
-     lines, each in a box of its own, index.html's three .calm boxes in order: the day (the date
-     and the next sunrise or sunset, in #weather) and the household's readings (in #day), from the
-     parts KW.state.calmParts gives at the page's clock (pageDay(), the sky's clock), and the third
-     line (#quiet), with a source that has failed, NOTHING IS WATCHED, or with Server details on the
-     server's parts (KW.world.dayLine, readingsLine and serverLine). The weather is the readout's
-     under the clock (readOf). Its source is given as
+     lines, each in a box of its own: the day (#day, the date and the next sunrise or sunset) and
+     the household's readings (#readings), from the parts KW.state.calmParts gives at the page's
+     clock (pageDay(), the sky's clock), and the third line (#quiet), with a source that has
+     failed, NOTHING IS WATCHED, or with Server details on the server's parts (KW.world.dayLine,
+     readingsLine and serverLine). The weather is the readout's under the clock (readOf). Its
+     source is given as
      { parts, own, failed, weather, nothing }: the collector's parts and its own line, the sources
      that have failed (KW.state.failedSources), of which the one whose turn it is, failedAt, is
      named, the reading of the weather (KW.state.weatherOf's, or a function of the page's clock

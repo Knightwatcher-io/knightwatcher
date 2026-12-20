@@ -946,14 +946,14 @@ the sunrise and sunset of yesterday and the coming week, and rain on the way
 roughly where the house is from the sun times, to within some tens of kilometres, which is one more
 reason to keep the display on your own network ([security.md](./security.md#the-page)).
 
-**The weather on the wall.** While all is quiet, the calm screen's first line words the weather
-now, until when it lasts and the next rain, snow or sleet of the day: `LIGHT RAIN UNTIL 16:00 ·
-RAIN 21:00 · WINDY` ([display.md](./display.md#the-calm-screen)). Likely means the hour's forecast
-is for rain, snow or sleet and its chance is at least 50%, so a passing shower at a small chance is
-left out. The collector works out rain on the way and the spells of wet hours from the same
-request, with nothing more sent, and the line goes once the weather has not been read for two
-hours ([collector.md](./collector.md#rain-on-the-way)). Its times are each display's own clock,
-in its zone, beside the clock they stand by.
+**The weather on the wall.** The sky draws the weather, and the readout under the clock puts its
+rain, snow or sleet in words: before a spell its start, `7° · RAIN 21:00`, and once it has started
+only its end, `7° · RAIN UNTIL 23:00` ([display.md](./display.md#the-calm-screen)). Likely means
+the hour's forecast is for rain, snow or sleet and its chance is at least 50%, so a passing shower
+at a small chance is left out. The collector works out rain on the way and the spells of wet
+hours from the same request, with nothing more sent, and the rain goes from the readout once the
+weather has not been read for two hours ([collector.md](./collector.md#rain-on-the-way)). Its
+times are each display's own clock, in its zone, beside the clock they stand by.
 
 **Every key is set here alone.** `enabled`, the location, `every_s`, `url`, `verify_tls` and
 `secret` decide whether the location is sent and where, so the admin page shows them and cannot
@@ -979,13 +979,13 @@ anyone who can open the display can read every name and date
 off what they put up.
 
 **The temperature.** Each wall shows the temperature under its clock, as a whole number of degrees
-with no letter: `7°` while all is quiet and through the night, and `7° · RAIN 18:00` beside a
-headline that is not a warning. It is shown while the reading is no more than two hours old, and never under a warning or
+with no letter, followed by the rain of the day, `7° · RAIN 18:00`, while all is quiet, through
+the night and beside a headline that is not a warning. It is shown while the reading is no more than two hours old, and never under a warning or
 a critical condition. `temperature = "fahrenheit"` in `[display]` gives it in degrees Fahrenheit
 (`45°`) on every display that has not chosen for itself, and each wall may choose on its Display
 page. The setting converts the weather's temperature alone: the household's readings of
-`[[sources.json]]` are shown as their sources give them, and rain on the way beside a headline keeps
-the collector's 24-hour time on every display.
+`[[sources.json]]` are shown as their sources give them. The rain's times follow each display's
+own clock, 24 or 12-hour, in its zone.
 
 **Server details.** `server_details = true` in `[display]` keeps a third line on the calm screen
 of every display that has not chosen for itself, under the weather and the day: `ALL QUIET · backup
@@ -1138,7 +1138,7 @@ machine, by its place in `machines`, to tune a threshold by ([collector.md](./co
 `[[sources.json]]` watches anything that answers in JSON, without a provider: each entry reads one
 value at an address, tests it, and while the test holds raises a condition of its own,
 `check:<name>`. The display acts it as a condition you choose, in that condition's scene, with the
-check's own words. An entry may also show its value on the calm screen's day line while all is
+check's own words. An entry may also show its value on the calm screen's readings line while all is
 quiet, or only that, with no test: a reading alone, such as a solar inverter's output. Each entry is a table of
 its own, at most 16, and a source of its own, `json:<name>`:
 
@@ -1197,7 +1197,7 @@ show = "{value}W"                          # FRI 18 DEC · SUNSET 15:53 · 212W
   with its control characters made spaces and cut to fit, a number as the collector writes it
   (`71`, `71.5`) and `true` or `false` as themselves. For a list that `contains` the value it is
   the element found. `{value}` is refused with `missing`, and no other braces are allowed.
-- **`show`** puts the value on the calm screen's day line while all is quiet: 1 to 20 printable characters
+- **`show`** puts the value on the calm screen's readings line while all is quiet: 1 to 20 printable characters
   holding `{value}` once and no other braces, filled as `detail` fills it. A number is shown as
   the source gives it, with no rounding and no unit converted (`212` is `212W`, `212.0` is
   `212.0W`, `21.53` with `"{value}°C loft"` is `21.53°C loft`), text is cleaned, and the whole is
