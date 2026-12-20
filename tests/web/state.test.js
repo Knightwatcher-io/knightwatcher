@@ -764,10 +764,11 @@ test('the readings\' hooks: tc=, rn=, rd=, rg= and wc=, and a value the page can
   assert.equal(hooks({ rn: 'snow:00:00' }).rain.k, 'snow');
   assert.deepEqual(hooks({ rd: '21.53°C loft,  a   b ' }).texts, ['21.53°C loft', 'a b']);
   assert.deepEqual(hooks({ rd: 'x'.repeat(20) }).texts, ['x'.repeat(20)]);
+  assert.deepEqual(hooks({ rd: '212W,68% tank,21°C loft,PV 1kW' }).texts, ['212W', '68% tank', '21°C loft', 'PV 1kW'], 'up to four, as the collector sends');
   assert.deepEqual(lines, []);
   const bad = [{ tc: '61' }, { tc: '-60.5' }, { tc: '' }, { tc: 'warm' }, { rn: 'hail:18:00' }, { rn: 'rain:24:00' }, { rn: 'rain:18:0' }, { rn: 'rain' },
     { rn: 'rain:18:00-' }, { rn: 'rain:18:00-25:00' }, { rn: 'rain:18:00,' }, { rn: 'rain:01:00,rain:03:00,rain:05:00,rain:07:00,rain:09:00' },
-    { rd: 'a,b,c' }, { rd: '' }, { rd: 'a,,b' }, { rd: 'x'.repeat(21) }, { rg: '2' }, { rg: 'on' }, { wc: '100' }, { wc: '-1' }, { wc: 'rain' }, { wc: '' }];
+    { rd: 'a,b,c,d,e' }, { rd: '' }, { rd: 'a,,b' }, { rd: 'x'.repeat(21) }, { rg: '2' }, { rg: 'on' }, { wc: '100' }, { wc: '-1' }, { wc: 'rain' }, { wc: '' }];
   for (const h of bad) assert.deepEqual(hooks(h), NONE, JSON.stringify(h));
   assert.equal(lines.length, bad.length);
   assert.ok(lines.every(l => l.startsWith('knightwatcher: readings: ') && l.includes('in the address is ignored')), lines.join('\n'));

@@ -32,7 +32,7 @@ RAIN_KINDS = ("rain", "snow", "sleet")
 QUIET_RANKS = {
     "quiet": 0, "rain": 1, "snow": 1, "sleet": 1, "reading": 2, "backup": 3, "up": 4, "ads": 5,
 }  # fmt: skip
-READINGS_MAX = 2
+READINGS_MAX = 4
 FACT_SECTIONS = (
     "host",
     "containers",

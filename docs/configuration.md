@@ -644,14 +644,14 @@ Machines other than this host whose CPU and memory Under strain watches, each a 
 
 ### [[sources.json]]
 
-Generic checks, each a [[sources.json]] table under [sources] in config.toml: one value read from a JSON reply and tested. A check that holds raises a condition of its own, `check:<name>`, which the display acts as the condition it borrows (as), in that condition's scene and colour, with the check's own words. An entry may show its value instead, or as well: `show`, in the quiet line while all is quiet, at most two of them; one with show and no test is a reading alone, which raises nothing and takes no value, headline, detail, as or for_s. There can be 16. Each is a source of its own, `json:<name>` in the state file, read at its own pace; one whose address cannot be read is failing, its check is not raised and its reading is not shown. Set in config.toml alone; the admin page lists them.
+Generic checks, each a [[sources.json]] table under [sources] in config.toml: one value read from a JSON reply and tested. A check that holds raises a condition of its own, `check:<name>`, which the display acts as the condition it borrows (as), in that condition's scene and colour, with the check's own words. An entry may show its value instead, or as well: `show`, in the quiet line while all is quiet, at most four of them; one with show and no test is a reading alone, which raises nothing and takes no value, headline, detail, as or for_s. There can be 16. Each is a source of its own, `json:<name>` in the state file, read at its own pace; one whose address cannot be read is failing, its check is not raised and its reading is not shown. Set in config.toml alone; the admin page lists them.
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
 | `name` | 1 to 20 of a-z, 0-9 and -, starting with a letter or digit | required | household | The check's own name: `json:<name>` among the sources and `check:<name>` among the conditions of the state file. Unique among the checks. |
 | `url` | an http:// or https:// address, given whole | required | household | The whole address read, path and query included, with one GET and no redirect followed. No user name or password in it, no fragment, and each name of its query once. |
 | `path` | a JSONPath of the subset docs/providers.md describes | required | household | Where the value is in the reply, such as $.disks[0].temp_c. The first value it finds is tested. For every test but missing, a path that finds nothing, or null, or an object or a list where a value is needed, fails the read. |
-| `show` | 1 to 20 printable characters, holding {value} once | none | household | The reading shown in the quiet line while all is quiet, such as "{value}W": {value} is the value found, written as a detail's {value} is, a number as the source gives it with no unit converted; no other braces. Cut to 20 characters. At most two checks show one, in their order here. With show and no test the entry is a reading alone, and raises no check. |
+| `show` | 1 to 20 printable characters, holding {value} once | none | household | The reading shown in the quiet line while all is quiet, such as "{value}W": {value} is the value found, written as a detail's {value} is, a number as the source gives it with no unit converted; no other braces. Cut to 20 characters. At most four checks show one, in their order here. With show and no test the entry is a reading alone, and raises no check. |
 | `test` | `"equals"`, `"above"`, `"below"`, `"contains"` or `"missing"` | none; required unless show is given | household | When the check holds. equals: the value equals value (numbers by number, text exactly, true and false as themselves). above and below: the value is a number, or text holding a decimal number, greater or less than value. contains: the value is text holding value, case kept, or a list with an element equal to value. missing: the path finds nothing, or null. |
 | `value` | text, a number, or true or false; a number for above and below | none; required by every test but missing | household | What the test compares the value found with. Not used with missing. |
 | `headline` | 1 to 16 printable characters | none; required for a check, with test | household | The headline while the check holds, shown in capitals. |
@@ -1201,12 +1201,12 @@ show = "{value}W"                          # FRI 18 DEC · SUNSET 15:53 · 212W
   holding `{value}` once and no other braces, filled as `detail` fills it. A number is shown as
   the source gives it, with no rounding and no unit converted (`212` is `212W`, `212.0` is
   `212.0W`, `21.53` with `"{value}°C loft"` is `21.53°C loft`), text is cleaned, and the whole is
-  cut to 20 characters with an ellipsis. At most two enabled entries have a `show`; a third is
-  refused (`sources.json[2].show: at most two checks show a reading; sources.json[0] and
-  sources.json[1] already do`). The two come after rain on the way and before the backup, in the
-  order of `config.toml`. A read that fails, or finds a list, an object or `null`, takes its part
-  out of the line until a read finds a value again; with `missing` the value is shown while the
-  path finds one.
+  cut to 20 characters with an ellipsis. At most four enabled entries have a `show`; a fifth is
+  refused (`sources.json[4].show: at most four checks show a reading; sources.json[0],
+  sources.json[1], sources.json[2] and sources.json[3] already do`). They come after rain on the
+  way and before the backup, in the order of `config.toml`. A read that fails, or finds a list,
+  an object or `null`, takes its part out of the line until a read finds a value again; with
+  `missing` the value is shown while the path finds one.
 - **A reading alone** has `show` and no `test`: it needs only `name`, `url` and `path` besides,
   raises no condition and is never acted, and `json:<name>` in `sources` says whether its last
   read found a value, as a check's does. `value`, `headline`, `detail`, `as` and `for_s` are

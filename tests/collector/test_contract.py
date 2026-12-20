@@ -483,7 +483,7 @@ class PartsContractTest(unittest.TestCase):
             [quiet, SOLAR, RAIN],
             [quiet, RAIN, {"k": "snow", "at": "16:00"}],
             [quiet, RAIN, RAIN],
-            [quiet, SOLAR, TANK, SOLAR],
+            [quiet, SOLAR, TANK, SOLAR, TANK, SOLAR],
         ):
             self.assertEqual(broken(lambda s, p=parts: s.update(quiet_parts=p)), [order])
 
@@ -492,6 +492,7 @@ class PartsContractTest(unittest.TestCase):
         for parts in (
             [quiet, SOLAR],
             [quiet, SOLAR, TANK, backup, up, ads],
+            [quiet, RAIN, SOLAR, TANK, SOLAR, TANK, backup, up, ads],
             [quiet, TANK, up],
         ):
             self.assertEqual(broken(lambda s, p=parts: s.update(quiet_parts=p)), [])

@@ -53,7 +53,7 @@ Rules that follow from this:
 
 - The scene fills the screen. Text lies over it: a headline and one line when something needs
   saying, and only the clock, the readout under it and two small lines when all is quiet, and
-  through the night: the date with the next sunrise or sunset, and up to two of the household's
+  through the night: the date with the next sunrise or sunset, and up to four of the household's
   own readings ([display.md](./display.md#the-calm-screen)). A third comes only for a source the
   wall cannot read, for a house where nothing is watched, or with Server details on. Each line
   fits its box by dropping whole parts. The readout is the one place the weather is put in words:

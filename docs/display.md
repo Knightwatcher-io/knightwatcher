@@ -138,7 +138,7 @@ names what falls (`RAIN UNTIL 16:00`, or `RAIN` with no end known) or, with noth
 `RAIN LIKELY` or a start; no word on the wall names it. The Sky row's fourth group,
 **Readings**, turns the readings on: a temperature and an invented spell of rain, snow or sleet by
 the weather the row has chosen, and two of the household's own readings, `212W` and `68% tank`,
-invented, as many as a collector sends (two). With the time Off the reading is a clear night with
+invented, two of the four a collector may send. With the time Off the reading is a clear night with
 no sun times. A press stops the demo loop and writes `rg=1` into the address while it is on. The demo loop shows them throughout, as Readings On would.
 The address's `tc=`, `rn=` and `rd=` turn the readings on and set what they name
 ([The address](#the-address)).
@@ -396,7 +396,7 @@ them, and is fitted to its box by dropping whole parts, never half of one:
 
 - **Day:** the sun goes; the date always stays, and alone and too long it is cut with an ellipsis.
 - **Readings:** from the end, whole readings. The page sets no number, but the collector sends at
-  most two ([state.md](./state.md#fields), `quiet_parts`). A first reading too long for its box is not cut:
+  most four ([state.md](./state.md#fields), `quiet_parts`). A first reading too long for its box is not cut:
   the line is then empty, as it is with no readings.
 - **Third:** from the end, the adverts, the containers and the backup. A failed source comes
   first and is never dropped; alone and too long, it is cut with an ellipsis.
@@ -414,10 +414,11 @@ the screenshots:
 | upright, 800 by 1280 and a phone's 390 by 844 | 36, 35 | 36, 35 | 36, 35 |
 
 Upright, the lines stand at the top left over the clock and its readout, so the readout takes
-nothing from them. The longest day line, `WED 30 DEC · SUNRISE 12:00 AM`, is 29 characters, and
-two readings of the collector's 20 at most make 43, so the second of two long readings gives way
-beside a spell's end on the 12-hour clock at 960 by 600, and sooner at 4:3. The page measures
-each box and does not count.
+nothing from them. The longest day line, `WED 30 DEC · SUNRISE 12:00 AM`, is 29 characters. Two
+readings of the collector's 20 at most make 43, so the second of two long readings gives way
+beside a spell's end on the 12-hour clock at 960 by 600, and sooner at 4:3. Four make 89, more
+than any box holds, while four short ones such as `212W · 68% tank · 21°C loft · PV 1kW` (36)
+fit beside a spell's end at 960 by 600. The page measures each box and does not count.
 
 **The day** is the display's own, as the clock beside it: `FRI 18 DEC`, three letters, the day
 with no leading zero, three letters, the one form on either side of the Atlantic. A wall in another
@@ -1581,7 +1582,7 @@ down is used.
 | `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
 | `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00`, or a spell with its end, `rn=rain:21:00-23:00`, up to four separated by commas: `rn=rain:13:00-16:00,rain:21:00-23:00`. Each is a spell on the sky's clock's date, a day later where it has ended by then, so a time without an end means the next such hour after the sky's clock, an hour long. The readout reads the spells at the sky's clock, calm or under a headline, as on a wall: `tod=21:30&wx=cloud&rn=rain:22:00-00:00` is `RAIN 22:00`, `tod=21:30&wx=drizzle` with it `RAIN`, and `tod=22:30&wx=drizzle` with it `RAIN UNTIL 00:00`. A spell after the sky's midnight is not named. The first is also the quiet line's part as given, which shows only in the collector's own line |
 | `wc=` | the demo's weather code, a WMO code from 0 to 99, in place of the one the sky's weather stands for: `wc=56`, freezing drizzle. It decides whether something falls now, so whether the readout names what falls (`UNTIL`, or the kind alone) or, with nothing falling, `RAIN LIKELY` or a start |
-| `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
+| `rd=` | the demo's readings as the collector writes them, one to four separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
 | `fl=` | the demo's failed sources for the calm screen's third line, `<source>/<what is wrong>` separated by commas: `fl=sonarr/badkey,backup/file`. What is wrong is `nokey`, `badkey`, `config`, `service`, `file`, `reply` or `check` |
 | `rg=` | the review bar's Readings group: `1` on, `0` off. A value of `tc=`, `rn=`, `rd=`, `rg=` or `wc=` the page cannot read is ignored with a line in the console, `knightwatcher: readings: tc= "61" in the address is ignored: not a temperature from -60 to 60`, as the sky's are |
 | `tod=` | the sky's clock, in the display's local time: `HH:MM`, `HH:MM:SS` or `YYYY-MM-DDTHH:MM[:SS]`, such as `tod=2026-12-03T15:53`. With `t=` it stays there, and without it runs on from there. A time with no date is on the display's date, or on 3 December 2026 with `t=`. The sun times are the state file's when it has them, and otherwise the demo's sun day (sunrise 07:47, sunset 15:53). With `t=` and no `tod=` the sky's clock stands at 22:00 on 3 December 2026, so a shot's moon is the same whatever day it is taken |

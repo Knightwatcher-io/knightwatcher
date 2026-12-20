@@ -739,10 +739,10 @@ test('tu= sets the temperature\'s unit, and the demo\'s tc=, rn=, rd= and rg= ar
   const none = run('https://knightwatcher.io/demo/?demo#demo=1');
   assert.deepEqual(JSON.parse(JSON.stringify(none.KW.hooks.readings)), { temp: null, rain: null, spells: null, texts: null, rg: null, code: null });
   assert.equal(none.KW.opts.rg, '');
-  const bad = run('https://knightwatcher.io/demo/?demo#tc=hot&rn=hail:18:00&rd=a,b,c&rg=yes');
+  const bad = run('https://knightwatcher.io/demo/?demo#tc=hot&rn=hail:18:00&rd=a,b,c,d,e&rg=yes');
   assert.deepEqual(JSON.parse(JSON.stringify(bad.KW.hooks.readings)), { temp: null, rain: null, spells: null, texts: null, rg: null, code: null });
   assert.equal(bad.warned.length, 4, bad.warned.join('\n'));
-  assert.ok(['tc= "hot"', 'rn= "hail:18:00"', 'rd= "a,b,c"', 'rg= "yes"'].every((w, i) => bad.warned[i].includes(w)), bad.warned.join('\n'));
+  assert.ok(['tc= "hot"', 'rn= "hail:18:00"', 'rd= "a,b,c,d,e"', 'rg= "yes"'].every((w, i) => bad.warned[i].includes(w)), bad.warned.join('\n'));
 });
 
 // ---- The decorations' hook ------------------------------------------------------------------------
