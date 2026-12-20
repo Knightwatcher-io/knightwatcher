@@ -242,18 +242,16 @@
     const v = unit === 'fahrenheit' ? c * 9 / 5 + 32 : c;
     return ((v < 0 ? -Math.round(-v) : Math.round(v)) || 0) + '\u00b0';
   }
-  /* The readout under the clock, or '' for none: { st, headline, temp, rain }, st the level the
-     surface shows, headline whether a headline is up, temp the temperature in degrees Celsius or
-     null, rain the readout's rain, snow or sleet in the weather line's words (calmParts' rain,
-     RAIN 21:00 or DRIZZLE UNTIL 00:00) or ''. None at a warning or a critical level (warn, crit).
-     With no headline, the calm lines show, and with them the weather: the readout is the
-     temperature alone. With a headline it is the temperature and the rain, either alone when the
-     other is missing, joined by " · ". unit is the temperature's. */
+  /* The readout under the clock, or '' for none: { st, temp, rain }, st the level the surface
+     shows, temp the temperature in degrees Celsius or null, rain the readout's rain, snow or sleet
+     in the page's words (calmParts' rain, RAIN 22:00 or RAIN UNTIL 00:00) or ''. None at a
+     warning or a critical level (warn, crit). Otherwise, calm or under a headline, the
+     temperature and the rain, either alone when the other is missing, joined by " · ". unit is
+     the temperature's. */
   const READ_LEVELS = ['ok', 'info', 'sleep'];
   function readout(o, unit) {
     if (!isObj(o) || !READ_LEVELS.includes(o.st)) return '';
     const t = typeof o.temp === 'number' && Number.isFinite(o.temp) ? temperature(o.temp, unit) : '';
-    if (!o.headline) return t;
     return [t, typeof o.rain === 'string' ? o.rain.trim() : ''].filter(Boolean).join(' \u00b7 ');
   }
   /* What the sky draws from a view (map's, or null) at the page's clock nowMs: { off, sun, now,
@@ -271,30 +269,22 @@
   }
 
   /* ---- The calm screen ----------------------------------------------------------------------
-     While nothing is wrong the wall shows two lines beside the clock: the weather (what falls or
-     shines now, until when, the next rain, snow or sleet of the day and a strong wind) and the day
-     (the date, the next sunrise or sunset, and the household's readings). calmParts() works out
-     what each line holds as parts, { k, ...values }, every time and date written here in the
-     display's own zone and clock; KW.world words the parts and fits each line (docs/display.md).
-     Nothing here is a word of a world's.
+     While nothing is wrong the wall shows two lines beside the clock: the day (the date and the
+     next sunrise or sunset) and the household's readings; the weather is in the readout under the
+     clock, its rain, snow or sleet worked out here as well. calmParts() works out what each holds
+     as parts, { k, ...values }, every time and date written here in the display's own zone and
+     clock; KW.world words the parts and fits each line (docs/display.md). Nothing here is a word
+     of a world's.
 
-     NOW_OF names the weather now for each WMO code Open-Meteo gives, as the line words it: a code
-     it lacks has no name, and 0 and 1 are sunny by day and clear otherwise. WET_OF is what falls
-     for each code that is wet, as the collector's spells name it (collector/sources/weather.py), so
-     that the end of a spell of the same kind can be given; DRY lists the codes with nothing
-     falling, under which a spell over now is rain likely. */
-  const NOW_OF = { 2: 'partly_cloudy', 3: 'cloudy', 45: 'fog', 48: 'freezing_fog', 51: 'drizzle', 53: 'drizzle', 55: 'drizzle',
-    56: 'freezing_drizzle', 57: 'freezing_drizzle', 61: 'light_rain', 63: 'rain', 65: 'heavy_rain', 66: 'freezing_rain', 67: 'freezing_rain',
-    71: 'light_snow', 73: 'snow', 75: 'heavy_snow', 77: 'light_snow', 80: 'showers', 81: 'showers', 82: 'heavy_showers', 85: 'snow_showers',
-    86: 'heavy_snow', 95: 'thunderstorm', 96: 'thunder_hail', 99: 'thunder_hail' };
+     WET_OF is what falls for each WMO code Open-Meteo gives that is wet, as the collector's spells
+     name it (collector/sources/weather.py), so that the end of a spell of the same kind can be
+     given; DRY lists the codes with nothing falling, under which a spell over now is rain likely.
+     A code in neither, such as fog with something falling, gives no time for a spell over now. */
   const WET_OF = {};
   for (const c of [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99]) WET_OF[c] = 'rain';
   for (const c of [56, 57, 66, 67]) WET_OF[c] = 'sleet';
   for (const c of [71, 73, 75, 77, 85, 86]) WET_OF[c] = 'snow';
   const DRY = [0, 1, 2, 3, 45, 48];
-  /* The wind worth a word, in whole km/h: windy from where the sky's strong begins, a gale from
-     Beaufort 8. */
-  const WINDY_KMH = 39, GALE_KMH = 62;
   const DAY_MS = 24 * 60 * 60 * 1000;
   const DAYS3 = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MONTHS3 = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   /* A moment as the display's clock writes it, in its own zone: 16:00, or 4:00 PM with twelve. */
@@ -306,58 +296,46 @@
   function midnightAfter(ms) { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); }
   /* The sun times, [[rise, set], ...] or null, as one list of { at, rise } in order. */
   const sunEvents = sun => (Array.isArray(sun) ? sun : []).flatMap(p => [[p[0], true], [p[1], false]]).filter(e => e[0] !== null).map(([at, rise]) => ({ at, rise }));
-  /* Whether nowMs is by day: after a sunrise and before the sunset that follows it. With no sun
-     times, or under a polar night or day, it is not. */
-  function byDay(sun, nowMs) {
-    const before = sunEvents(sun).filter(e => e.at <= nowMs).pop();
-    return !!before && before.rise;
-  }
-  /* The name of the weather now for a code, or null: NOW_OF's, with 0 and 1 sunny by day. */
-  const nowOf = (code, day) => (code === 0 || code === 1 ? (day ? 'sunny' : 'clear') : has(NOW_OF, String(code)) ? NOW_OF[code] : null);
-  /* What the calm lines hold for q at the page's clock nowMs, with twelve the 12-hour clock:
-     { weather, day }, each a list of parts in the order shown. q is the quiet line's source as
-     main.js keeps it: weather, the reading as weatherOf gives it or null, and parts, the
-     collector's quiet_parts or null, from which the readings come. Returns { weather, day, rain }.
-     The weather line is there while the reading is fresh, within WEATHER_STALE_MS of nowMs either
-     way: the weather now, { k: 'now_<name>' }, with until, the end of the spell of its own kind
-     over now when one is given within a day; or, with nothing falling and a spell over now,
-     { k: '<kind>_likely' } after it; then, while no spell is over now, the first spell that starts
-     after nowMs and before the page's midnight, { k: <kind>, at } (from rain on the way where the
-     collector gives no spells, while its start is after nowMs); then { k: 'windy' } or
-     { k: 'gale' }. A code the page has no name for gives no first part. So the line names when
-     rain, snow or sleet starts until it has started, and from then only when it ends, never both:
-     a start that has passed is never shown, and a later spell waits until the one over now is over.
-     rain is what the readout under the clock says of this (main.js), the same as the weather line
-     at the same moment but short, or null: while the weather now has until, the spell's own kind
-     with it, { k: 'now_<kind>', until } (RAIN UNTIL 00:00 where the line has DRIZZLE UNTIL 00:00);
-     otherwise rain likely, or the next spell, the line's own parts. With something falling and a
-     spell over now whose end is not given within a day, or which is of another kind, it is null:
-     there is no time to give.
-     The day line is always there: the date, { k: 'date', day, date, month }; the first sunrise or
-     sunset after nowMs and within a day, { k: 'sunrise' or 'sunset', at }, from the sun times of
-     any reading, fresh or not; and the readings, { k: 'reading', text }. */
+  /* What the calm screen holds for q at the page's clock nowMs, with twelve the 12-hour clock:
+     { day, readings, rain }, each line a list of parts in the order shown. q is the quiet line's
+     source as main.js keeps it: weather, the reading as weatherOf gives it or null, and parts, the
+     collector's quiet_parts or null, from which the readings come.
+     The day line is always there: the date, { k: 'date', day, date, month }, then the first
+     sunrise or sunset after nowMs and within a day, { k: 'sunrise' or 'sunset', at }, from the sun
+     times of any reading, fresh or not. The readings line is the household's readings,
+     { k: 'reading', text }, in the collector's order, and empty without them.
+     rain is what the readout under the clock says of rain, snow or sleet (main.js), or null. It is
+     there while the reading is fresh, within WEATHER_STALE_MS of nowMs either way: with something
+     falling and a spell of its own kind over now whose end is given within a day, the spell by its
+     kind with its end, { k: 'now_<kind>', until } (RAIN UNTIL 00:00); with nothing falling and a
+     spell over now, { k: '<kind>_likely' }; and while no spell is over now, the first spell that
+     starts after nowMs and before the page's midnight, { k: <kind>, at } (from rain on the way
+     where the collector gives no spells, while its start is after nowMs). So the readout names
+     when rain, snow or sleet starts until it has started, and from then only when it ends, never
+     both: a start that has passed is never shown, and a later spell waits until the one over now
+     is over. With something falling and a spell over now whose end is not given within a day, or
+     which is of another kind, it is null: there is no time to give. */
   function calmParts(q, nowMs, twelve) {
-    const wx = isObj(q) && isObj(q.weather) ? q.weather : null, at = ms => clockAt(ms, twelve), weather = [];
+    const wx = isObj(q) && isObj(q.weather) ? q.weather : null, at = ms => clockAt(ms, twelve);
     let rain = null;
     if (wx && wx.at !== null && Math.abs(nowMs - wx.at) <= WEATHER_STALE_MS) {
-      const name = nowOf(wx.code, byDay(wx.sun, nowMs)), wet = has(WET_OF, String(wx.code)) ? WET_OF[wx.code] : null, spells = Array.isArray(wx.spells) ? wx.spells : null;
+      const wet = has(WET_OF, String(wx.code)) ? WET_OF[wx.code] : null, spells = Array.isArray(wx.spells) ? wx.spells : null;
       const over = spells ? spells.find(s => s.from <= nowMs && (s.until === null || nowMs < s.until)) : null;
-      if (name) {
-        const p = { k: 'now_' + name };
-        if (wet && over && over.what === wet && over.until !== null && over.until - nowMs <= DAY_MS) { p.until = at(over.until); rain = { k: 'now_' + wet, until: p.until }; }
-        weather.push(p);
-        if (DRY.includes(wx.code) && over) weather.push(rain = { k: over.what + '_likely' });
-      }
       const end = midnightAfter(nowMs), later = x => x && x.from > nowMs && x.from < end;
-      const next = over ? null : spells ? spells.find(later) : wx.rain && later({ from: wx.rain.at }) ? { what: wx.rain.what, from: wx.rain.at } : null;
-      if (next) weather.push(rain = { k: next.what, at: at(next.from) });
-      if (wx.kmh >= GALE_KMH) weather.push({ k: 'gale' }); else if (wx.kmh >= WINDY_KMH) weather.push({ k: 'windy' });
+      if (over) {
+        if (wet && over.what === wet && over.until !== null && over.until - nowMs <= DAY_MS) rain = { k: 'now_' + wet, until: at(over.until) };
+        else if (DRY.includes(wx.code)) rain = { k: over.what + '_likely' };
+      } else {
+        const next = spells ? spells.find(later) : wx.rain && later({ from: wx.rain.at }) ? { what: wx.rain.what, from: wx.rain.at } : null;
+        if (next) rain = { k: next.what, at: at(next.from) };
+      }
     }
     const d = new Date(nowMs), day = [{ k: 'date', day: DAYS3[d.getDay()], date: String(d.getDate()), month: MONTHS3[d.getMonth()] }];
     const sun = wx ? sunEvents(wx.sun).find(e => e.at > nowMs && e.at - nowMs <= DAY_MS) : null;
     if (sun) day.push({ k: sun.rise ? 'sunrise' : 'sunset', at: at(sun.at) });
-    for (const p of isObj(q) && Array.isArray(q.parts) ? q.parts : []) if (isObj(p) && p.k === 'reading' && typeof p.text === 'string') day.push({ k: 'reading', text: p.text });
-    return { weather, day, rain };
+    const readings = [];
+    for (const p of isObj(q) && Array.isArray(q.parts) ? q.parts : []) if (isObj(p) && p.k === 'reading' && typeof p.text === 'string') readings.push({ k: 'reading', text: p.text });
+    return { day, readings, rain };
   }
   /* Whether the condition shown, w (map's, or the demo's), with the badge more ({ n }) leaves the
      calm screen up: the night, by the file's own id, with no badge. A check that borrows the night
@@ -1007,7 +985,7 @@
 
   const api = { LEVELS, CONDITIONS, RETIRED, EVENTS, CREATURES, IDLE, MAX_FLIES, PLACES, RELOAD_GUARD_MS, STREAM_MS, map, streamsOf, streamWords, arrange, lookPlace, listFromHook, takeEvents, judge, WAITING, noSignal, versionOf, reloadDue, DISPLAY_KEY, DISPLAY_EVERY_MS, displayId, reportDisplay, start,
     SKY_STATES, SKY_WINDS, WEATHER_STALE_MS, DEMO_SUN, weatherOf, skyOf, skyHooks, todOf, sunDay, skyInput,
-    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, NOW_OF, WET_OF, WINDY_KMH, GALE_KMH, clockAt, byDay, calmParts, calmNight, nothingWatched, failedWords, realmOf, tallyCount, ledgerRate, seasonsOf, seasonsOn, seasonAbout, FAILED_MS, FAILED_TURN_MS, FAULT_WORDS, faultOf, sourceName, failedSources, failedTurn, withFailed, failedFromHook };
+    RAIN_KINDS, tempNow, temperature, readout, readingsHooks, WET_OF, clockAt, calmParts, calmNight, nothingWatched, failedWords, realmOf, tallyCount, ledgerRate, seasonsOf, seasonsOn, seasonAbout, FAILED_MS, FAILED_TURN_MS, FAULT_WORDS, faultOf, sourceName, failedSources, failedTurn, withFailed, failedFromHook };
   KW.state = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? (window.KW = window.KW || {}) : {});

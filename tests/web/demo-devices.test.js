@@ -107,8 +107,8 @@ function start(o = {}) {
   // the sky's clock as main.js keeps it: tod= on the day of o.clock, noon on 3 December 2026 unless given
   const base = o.clock || new Date(2026, 11, 3, 12).getTime();
   KW.ui = { extras: () => ({}), show: t => shown.push(t), quietText() {}, pageDay: () => { const tod = KW.demo.sky().tod; return tod ? KW.state.todOf(tod, base) : base; } };
-  // the readout's rain in words like the page's (KW.world.rainWords): the weather now with its end,
-  // rain likely, or the next spell, from the part KW.state.calmParts gives
+  // the readout's rain in words like the page's (KW.world.rainWords): a spell over now by its kind
+  // with its end, rain likely, or the next spell, from the part KW.state.calmParts gives
   const caps = k => k.replace(/^now_/, '').replace(/_/g, ' ').toUpperCase();
   KW.world = { join: () => 'ALL QUIET', QUIET_MAX: 52, quietLine: (p, t) => t, caption: (t, p, x) => x,
     rainWords: p => (!p ? '' : p.until ? caps(p.k) + ' UNTIL ' + p.until : p.at ? caps(p.k) + ' ' + p.at : caps(p.k)) };
@@ -698,7 +698,7 @@ test('the Readings group shows invented readings by the sky\'s weather, stops th
   const c = start({ readings: { temp: null, rain: { k: 'sleet', at: '23:00' }, spells: [{ k: 'sleet', from: '23:00', until: null }], texts: null, rg: true }, hash: { rg: '1' } });
   assert.deepEqual(c.readings(), [7, 'SLEET 23:00', 'quiet sleet reading reading backup up ads']);
   // rn='s spells at the sky's clock: a spell's start until it has started, then its end alone, as
-  // the calm screen's weather line words them (KW.state.calmParts), never a start that has passed
+  // the readout words them (KW.state.calmParts), never a start that has passed
   const rn = (tod, list, code) => start({ hash: { tod }, readings: { temp: 7, rain: { k: list[0].k, at: list[0].from }, spells: list, texts: null, rg: null, code } }).readings().slice(0, 2);
   const night = [{ k: 'rain', from: '22:00', until: '00:00' }], two = [{ k: 'rain', from: '13:00', until: '16:00' }, { k: 'rain', from: '21:00', until: '23:00' }];
   assert.deepEqual([rn('21:30', night, 3), rn('22:30', night, 53)], [[7, 'RAIN 22:00'], [7, 'RAIN UNTIL 00:00']]);
@@ -713,7 +713,8 @@ test('the demo loop shows four skies, each with its own time and weather, and th
   const s = start({ hash: { demo: '1', tod: '12:00', wx: 'fog' } }), seen = [];
   for (let t = 0, i = 0; i < s.D.DEMO.length; i++, t += 60000) {
     s.D.tick(t); const k = plain(s.D.sky());
-    // the readings throughout, as the Readings group would show them; the steps with no sky draw none, and their calm lines say CLEAR
+    // the readings throughout, as the Readings group would show them; the steps with no sky draw
+    // none: a clear, calm night with no sun times, whose day line has the date alone
     if (k.tod || k.wx) seen.push([s.KW.opts.is, k.tod, k.wx, k.wn, ...s.readings().slice(0, 2)]);
     else {
       assert.deepEqual(k, { tod: null, wx: null, wn: null });
@@ -729,7 +730,7 @@ test('the demo loop shows four skies, each with its own time and weather, and th
   assert.deepEqual(plain(s.D.sky()), { tod: '12:00', wx: 'fog', wn: 'breezy' });
 });
 
-test('the demo\'s weather for the calm screen: none without a sky or readings, each sky\'s code and wind, wc=, and the spells of rn=', () => {
+test('the demo\'s weather for the readout and the day line: none without a sky or readings, each sky\'s code and wind, wc=, and the spells of rn=', () => {
   const at = (h, m = 0, d = 3) => new Date(2026, 11, d, h, m).getTime();
   // no sky and no readings: a wall with no weather, which shows the date alone
   assert.equal(start().D.weather(), null);

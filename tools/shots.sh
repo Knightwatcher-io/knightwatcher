@@ -137,16 +137,16 @@ SHOTS=(
   "settings-monarch-skin|bar=0&t=2300&is=battlement&set=monarch&mon=b&ms=deep"
   "clock-12|bar=0&t=2300&is=camp&ck=12"
   # the readings (tc= the temperature in degrees Celsius, rn= rain on the way, rd= the household's
-  # readings, tu= the unit), at 640 by 400 unless an entry names a size: the quiet line with rain on
-  # the way and two readings and the temperature under the clock, in Celsius and in Fahrenheit, and
-  # with the 12-hour clock, whose wider corner leaves the line room for fewer parts; a key
-  # that was refused, and the second of two failed sources beside rain on the way (fl=); snow by day and
-  # sleet by night; the readout under each size of headline at work, with the spell still ahead of
-  # the frozen clock (22:46 with no tod=), and the longest during a spell, SLEET UNTIL 11:30 PM
-  # under the large headline on the 12-hour clock; under a quiet-level condition
-  # by night and by day, asleep and with rain on the way alone, and none under a warning or a
-  # critical condition; a line whose parts are dropped to fit its box at the tablet's size, at 640
-  # by 400 and at 640 by 480; the corner at the tablet's size; and the review bar's Readings group on
+  # readings, tu= the unit), at 640 by 400 unless an entry names a size: the calm lines with two
+  # readings and the temperature under the clock, in Celsius and in Fahrenheit, and with the
+  # 12-hour clock, whose wider corner leaves the lines room for fewer characters; a key that was
+  # refused, and the second of two failed sources (fl=); snow by day and sleet by night, the
+  # readout naming each on the way; the readout under each size of headline at work, with the
+  # spell still ahead of the frozen clock (22:46 with no tod=), and the longest during a spell,
+  # SLEET UNTIL 11:30 PM under the large headline on the 12-hour clock; under a quiet-level
+  # condition by night and by day, asleep and with rain on the way alone, and none under a warning
+  # or a critical condition; a readings line with a longer second reading at the tablet's size, at
+  # 640 by 400 and at 640 by 480; the corner at the tablet's size; and the review bar's Readings group on
   "read-quiet|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,68%25%20tank|640,400"
   "read-quiet-f|bar=0&t=2300&is=battlement&tc=-3.6&tu=f|640,400"
   "read-quiet-12|bar=0&t=2300&is=camp&ck=12&tc=7&rn=rain:18:00&rd=212W|640,400"
@@ -169,13 +169,14 @@ SHOTS=(
   "read-long-43|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,21.53%C2%B0C%20loft|640,480"
   "read-tablet|bar=0&t=2300&on=ssh&tc=7&rn=rain:23:00|1480,924"
   "read-bar|t=2300&is=yard&rg=1&wx=snow&tod=12:00|960,600"
-  # the calm screen (docs/display.md, The calm screen), each case of the draft's examples at 960 by
-  # 600, with the full house also at 1400 by 600, at 4:3, upright on a tablet and a phone, and on the
-  # 12-hour clock: rain now with more later, which waits until the first has ended, a wind and two
-  # readings; dry with rain on the way; sunny;
-  # no weather, the date alone; the weather service failing, then failed for more than two hours (no
-  # word, no temperature); a key refused; Server details on; the longest line on each clock; a
-  # reading of 20 characters that the second gives way to; and the night, dimmed, with no headline
+  # the calm screen (docs/display.md, The calm screen), each case at 960 by 600, with the full house
+  # also at 1400 by 600, at 4:3, upright on a tablet and a phone, and on the 12-hour clock: rain now
+  # with more later, which waits until the first has ended, a strong wind the sky draws and no line
+  # words, and two readings; dry with rain on the way; a clear day with no rain; no weather, the
+  # date alone; the weather service failing, then failed for more than two hours (no temperature
+  # and no rain); a key refused; Server details on; a reading of 20 characters beside the longest
+  # readout, on the 12-hour clock during a spell, whose wide corner makes the second reading give
+  # way; and the night, dimmed, with no headline
   "calm-full|bar=0&t=2300&is=camp&tod=14:20&wx=rain&wn=strong&tc=7&rn=rain:13:00-16:00,rain:21:00-23:00&rd=212W,68%25%20tank"
   "calm-full-1400|bar=0&t=2300&is=camp&tod=14:20&wx=rain&wn=strong&tc=7&rn=rain:13:00-16:00,rain:21:00-23:00&rd=212W,68%25%20tank|1400,600"
   "calm-full-43|bar=0&t=2300&is=camp&tod=14:20&wx=rain&wn=strong&tc=7&rn=rain:13:00-16:00,rain:21:00-23:00&rd=212W,68%25%20tank|1024,768"
@@ -186,12 +187,10 @@ SHOTS=(
   "calm-sunny|bar=0&t=2300&is=yard&tod=12:00&wx=clear&tc=9"
   "calm-no-weather|bar=0&t=2300&is=battlement"
   "calm-failing|bar=0&t=2300&is=battlement&tod=14:20&wx=overcast&tc=8&rn=rain:18:00&fl=weather/service"
-  "calm-failed-long|bar=0&t=2300&is=battlement&tod=14:20&wx=clear&wc=42&fl=weather/service"
+  "calm-failed-long|bar=0&t=2300&is=battlement&tod=14:20&wx=clear&fl=weather/service"
   "calm-key|bar=0&t=2300&is=battlement&tod=14:20&wx=overcast&tc=8&rn=rain:18:00&fl=sonarr/badkey"
   "calm-server|bar=0&t=2300&is=battlement&tod=14:20&wx=overcast&tc=8&rn=rain:18:00&sd=on"
-  "calm-longest|bar=0&t=2300&is=yard&tod=15:10&wx=sleet&wn=strong&wc=56&tc=1&rn=sleet:21:00-22:00"
-  "calm-longest-12|bar=0&t=2300&is=yard&ck=12&tod=21:10&wx=sleet&wn=strong&wc=56&tc=1&rn=sleet:23:30-00:30"
-  "calm-readings-long|bar=0&t=2300&is=camp&tod=14:20&wx=overcast&tc=8&rd=12345.6%20kWh%20exported,Tank%2068%25%20of%205000%20L"
+  "calm-readings-long|bar=0&t=2300&is=yard&ck=12&tod=21:10&wx=sleet&wc=56&tc=1&rn=sleet:21:00-23:30&rd=12345.6%20kWh%20exported,Tank%2068%25%20of%205000%20L"
   "calm-night|bar=0&t=2300&on=night&tod=02:10&wx=clear&tc=-2&$PI"
   "mon-skin|bar=0&t=3450&on=ssh&mon=c&ms=brown"
   # the monarch's hair and robe (mh= and mr=): the monarch's page at the tablet's size, where both
@@ -902,7 +901,8 @@ FIRE_SHOTS=(
 # pie is drawn besides only in the settings screen's picture of the house. The stream shows the
 # second of the demo's invented streams (t=10300), and the crate the demo's invented title. Those
 # that name no sky, but for the settings screen's, have the Readings group on (rg=1), so that the
-# calm lines show the weather and not a bare date; readings is taken in rain by day.
+# readout shows the temperature and the rain and the calm lines the readings, not a bare date;
+# readings is taken in rain by day.
 # docs/shots.md says what each shows.
 SITE_SHOTS=(
   "ev-fly|bar=0&t=470&is=battlement&f=6&sw=1&rg=1"

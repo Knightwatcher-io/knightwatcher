@@ -73,9 +73,9 @@
   const READ_BY_WEATHER = { off: [7, 'rain'], clear: [9, 'rain'], cloud: [8, 'rain'], overcast: [7, 'rain'], fog: [4, 'rain'],
     drizzle: [8, 'rain'], rain: [7, 'rain'], heavy_rain: [6, 'rain'], sleet: [1, 'sleet'], snow: [-2, 'snow'], thunder: [12, 'rain'] };
   const READ_TEXTS = ['212W', '68% tank'];
-  /* The weather the calm screen words, by the sky's state: the one WMO code each stands for, which
-     the address's wc= replaces, what falls under the wet ones, and the wind in km/h, windy when
-     strong. */
+  /* The reading the demo invents, by the sky's state: the one WMO code each stands for, which
+     the address's wc= replaces and which decides between a spell's end and RAIN LIKELY in the
+     readout, what falls under the wet ones, and the wind in km/h, as a reading carries it. */
   const CODE_BY_WEATHER = { clear: 0, cloud: 2, overcast: 3, fog: 45, drizzle: 53, rain: 61, heavy_rain: 65, sleet: 66, snow: 73, thunder: 95 };
   const FALLS = { drizzle: 'rain', rain: 'rain', heavy_rain: 'rain', thunder: 'rain', sleet: 'sleet', snow: 'snow' };
   const KMH_BY_WIND = { calm: 4, breezy: 22, strong: 45 };
@@ -90,7 +90,7 @@
   /* The demo loop's steps, a household with the weather throughout: the Readings group is on
      while the loop runs. A step with sky shows that time, weather and wind, as the Sky row would
      set them ([time, weather, wind], the wind calm when left out); the rest draw the sky of a wall
-     without the source, a clear, calm night, and the calm lines say so. */
+     without the source, a clear, calm night, and the readout says so. */
   const DEMO = [
     { on: '', is: 'battlement', dur: 9000, flies: 4, swat: 3200 }, { on: '', is: 'battlement', dur: 6000, ev: 'goblin' },
     { on: '', is: 'battlement', dur: 8000, sky: ['day', 'clear'] },
@@ -315,8 +315,8 @@
      KW.state.weatherOf reads them. The address's tc=, rn= and rd= (KW.hooks.readings) turn them on
      and set what they name, rn= its part as given; the rest are the Readings group's invented ones
      while it is on, and absent otherwise. rain goes only into the quiet line's parts, as a
-     collector's would: the calm lines and the readout under a headline are the page's own, from
-     the spells (weatherFor, and main.js's readOf). */
+     collector's would: the readout under the clock is the page's own, from the spells (weatherFor,
+     and main.js's readOf). */
   function readingsNow(clock) {
     const h = readHooks(), group = groupOn();
     if (!readingsOn()) return null;
@@ -330,8 +330,8 @@
       spells
     };
   }
-  /* The weather the calm screen words, or null for none: with the sky off and no readings, a wall
-     with no weather. Otherwise a function of the sky's clock that gives a reading as
+  /* The weather the readout words, and the sun of the day line, or null for none: with the sky
+     off and no readings, a wall with no weather. Otherwise a function of the sky's clock that gives a reading as
      KW.state.weatherOf gives one, read that moment: the sky's weather and wind, or with the sky off
      and the readings on a clear, calm night, as the sky draws it; the demo's sun day under a sky;
      and the readings' temperature and spells. */
@@ -410,7 +410,7 @@
     E.input = Object.assign({ w, is: S.is, turnMs: DEMO_TURN_MS, devices: placed.devices, tv: isOn('streaming'), acting: act.map(c => c.id), helmet: S.h }, KW.ui.extras(DEMO_TURN_MS));
     const r = readingsNow(clockNow()), q = idleLine(), more = { n: others.length, crit: others.some(c => c.lv >= 4) };
     // the night alone has no headline: the calm screen in its dim colours, as on a wall; the
-    // readout's rain is main.js's, from the same weather as the calm lines, at the sky's clock
+    // readout's rain is main.js's, from the weather of the calm lines' source, at the sky's clock
     KW.ui.show({ st: w.st, hl: ST.calmNight(w, more) ? '' : w.hl, sub: w.sub, quiet: q, more,
       id: w.id, streams: ST.streamsOf(streams), behind: isOn('streaming') && w.id !== 'streaming',
       temp: r ? r.temp : null, weather: r ? q.weather : null });

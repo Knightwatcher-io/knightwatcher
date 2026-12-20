@@ -126,26 +126,27 @@ in the night. A press stops the demo loop, and the row writes its choice into th
 `tod=`, `wx=` and `wn=` while it is set. The demo loop has four steps of its own with a sky: the
 battlement by day in clear weather, the camp at dusk in rain with a breeze, the yard by day in
 snow, and the battlement at night in a storm with a strong wind. Its other steps draw no weather,
-the night every shot is compared against, and their calm lines say `CLEAR`: the loop is a
-household with the weather throughout (The demo's readings, below).
+the night every shot is compared against, with no sun times, so their day line is the date alone:
+the loop is a household with the weather throughout (The demo's readings, below).
 
 **The demo's readings.** The demo starts with no readings either, as a wall with no weather source
-and no `show`: no temperature under the clock, and the calm screen's date alone. With a sky it
-shows that weather's word: each state has one code (`clear` 0, `cloud` 2, `overcast` 3, `fog` 45,
+and no `show`: no readout under the clock, and the calm screen's date alone. With a sky its reading
+has that weather's code: each state has one (`clear` 0, `cloud` 2, `overcast` 3, `fog` 45,
 `drizzle` 53, `rain` 61, `heavy_rain` 65, `sleet` 66, `snow` 73, `thunder` 95), which `wc=<code>`
-in the address replaces, and a strong wind is `WINDY`. The Sky row's fourth group, **Readings**,
-turns the readings on: a temperature and an invented spell of rain, snow or sleet by the weather
-the row has chosen, and two of the household's own readings, `212W` and `68% tank`, invented. With
-the time Off, the word is `CLEAR`, the night the sky draws. A press stops the demo loop and writes
-`rg=1` into the address while it is on. The demo loop shows them throughout, as Readings On would.
+in the address replaces. The code decides only whether something falls, so whether a spell over
+now reads `RAIN UNTIL` or `RAIN LIKELY`; no word on the wall names it. The Sky row's fourth group,
+**Readings**, turns the readings on: a temperature and an invented spell of rain, snow or sleet by
+the weather the row has chosen, and two of the household's own readings, `212W` and `68% tank`,
+invented, as many as a collector sends (two). With the time Off the reading is a clear night with
+no sun times. A press stops the demo loop and writes `rg=1` into the address while it is on. The demo loop shows them throughout, as Readings On would.
 The address's `tc=`, `rn=` and `rd=` turn the readings on and set what they name
 ([The address](#the-address)).
 
 The invented spell comes on the hour two hours after the sky's clock, at 23:00 at the latest, an
 hour long, and none once 23:00 has passed: at noon `RAIN 14:00`. Under a sky with something
 falling it is under way instead, from the hour now until two hours after it: in rain at noon
-`LIGHT RAIN UNTIL 14:00`. The readout under a headline says the same as the weather line, at the
-sky's clock: `RAIN 14:00` before the spell, `RAIN UNTIL 14:00` while it lasts. The quiet
+`7° · RAIN UNTIL 14:00`. The readout says it at the sky's clock, calm or under a headline:
+`RAIN 14:00` before the spell, `RAIN UNTIL 14:00` while it lasts. The quiet
 line's own part for rain on the way follows the collector's, the first wet hour not ended, and
 shows only in the collector's own line.
 
@@ -200,12 +201,12 @@ hides the review bar and drives the display:
   creature has gone, at most three seconds.
 - With no known condition the quiet scenes the settings choose take turns, ten minutes each
   unless the settings set another length (`LIVE_TURN_MS` in `main.js` is the ten), and the calm
-  screen shows: the clock and the temperature on the right, and two small lines on the left,
-  each with one job ([The calm screen](#the-calm-screen), below):
+  screen shows: the clock and the readout under it on the right, and two small lines on the
+  left, each with one job ([The calm screen](#the-calm-screen), below):
 
   ```
-  LIGHT RAIN UNTIL 16:00 · WINDY                              14:20
-  FRI 18 DEC · SUNSET 15:53 · 212W · 68% tank                    7°
+  FRI 18 DEC · SUNSET 15:53                                   14:20
+  212W · 68% tank                               7° · RAIN UNTIL 16:00
   ```
 
   ALL QUIET, the backup, the containers and the blocked adverts are not on the wall unless Server
@@ -228,24 +229,24 @@ hides the review bar and drives the display:
   | `unexpected reply` | it answered, but not with what was asked for, such as HTTP 404 |
   | `check failed` | the check of a device, the internet or the DNS could not finish, so nothing is known of what it checks |
 - Under the clock, the readout gives the temperature and the rain, snow or sleet of the day, in
-  the detail's size and colour. While the calm screen shows, the night's included, it is the
-  temperature alone, `7°`, since the weather is in its first line. Under a headline at work, at a
-  quiet level (streaming) or asleep it is the temperature and the rain, or either alone. Under a
-  warning, a critical condition or NO SIGNAL there is none.
+  the detail's size and colour. It is the one place the weather is put in words: the sky draws the
+  rest, what falls now and the wind. While the calm screen shows, the night's included, and under
+  a headline at work, at a quiet level (streaming) or asleep, it is the temperature and the rain,
+  or either alone. Under a warning, a critical condition or NO SIGNAL there is none.
   The temperature is the reading's, shown while the reading is no more than two hours from the
   display's clock either way, as a whole number of degrees in the display's unit
   ([Settings](#settings)), with no letter: `7°` in Celsius is `45°` in Fahrenheit. The rain is
-  what the calm screen's weather line says of it at the same moment, in the display's own clock
-  ([The calm screen](#the-calm-screen)). Before a spell it is the start, `7° · RAIN 22:00`. Once
-  the spell has started it is the end, with the spell named by its kind to keep the corner short:
-  `7° · RAIN UNTIL 00:00` where the weather line says `DRIZZLE UNTIL 00:00`, and `SNOW UNTIL` or
-  `SLEET UNTIL` likewise. With nothing falling under a spell it is `7° · RAIN LIKELY`. A start
-  that has passed is never shown, and a start and an end are never shown together. There is none
-  with something falling and no end of its own kind given within a day, with no spell left in the
-  day, or with a reading more than two hours old. It is worked out again every second, so the
-  start of a spell changes it within a second. The longest, `1° · SLEET UNTIL 11:30 PM` on the
-  12-hour clock, is 250 pixels wide at 640 by 400 against 150 for `7° · RAIN 18:00`, and takes
-  that much from the headline's room beside the clock. The household's readings are never in the
+  worked out from the forecast's spells at the display's own clock, in its zone
+  ([The calm screen](#the-calm-screen), below). Before a spell it is the start,
+  `7° · RAIN 22:00`. Once the spell has started it is the end, with the spell named by its kind,
+  `7° · RAIN UNTIL 00:00`, and `SNOW UNTIL` or `SLEET UNTIL` likewise, whatever falls now. With
+  nothing falling under a spell it is `7° · RAIN LIKELY`. A start that has passed is never shown,
+  and a start and an end are never shown together. There is none with something falling and no
+  end of its own kind given within a day, with no spell left in the day, or with a reading more
+  than two hours old. It is worked out again every second, so the start of a spell changes it
+  within a second. The longest, `1° · SLEET UNTIL 11:30 PM` on the 12-hour clock, is 250 pixels
+  wide at 640 by 400 against 150 for `7° · RAIN 18:00`, and takes that much from the headline's
+  room beside the clock, or from the calm lines' boxes. The household's readings are never in the
   corner.
 - The file's `defaults` go to the settings (see [Settings](#settings)), which apply any change at
   once. With each fetch of the state file the page also asks `api/settings` for the shared
@@ -375,13 +376,14 @@ fetched one, the record of the last reload and the time. `state.js` loads under 
 ### The calm screen
 
 While nothing is wrong, and through the night, the wall shows up to three small lines at the top
-left, each with one job, beside the clock and the temperature. An absent line leaves no gap: with
-no weather the date stands at the top.
+left, each with one job, beside the clock and the readout under it. The weather is not among them:
+the readout is the one place it is put in words, and the sky draws the rest. An absent line leaves
+no gap: with no readings and nothing failed, the date stands alone.
 
 | Line | Holds, in order | Absent when |
 |---|---|---|
-| Weather (`#weather`) | the weather now, with `UNTIL` a time; the next rain, snow or sleet; the wind | the weather is off, stale or not yet read |
-| Day (`#day`) | the day and the date; the next sunrise or sunset; up to two readings of `[[sources.json]]` | never, while a live report stands |
+| Day (the first box, `#weather` in `index.html`) | the day and the date; the next sunrise or sunset | never, while a live report stands |
+| Readings (the second box, `#day`) | the readings of `[[sources.json]]`, as many as come | there are none |
 | Third (`#quiet`) | a failed source, or `NOTHING IS WATCHED`; with Server details on, the server's parts | nothing failed, something is watched and Server details is off |
 
 Each has the size and colour the single quiet line had (5.6 `cqh`, 6.4 `cqw` in an upright window,
@@ -390,63 +392,30 @@ name and what is wrong with it, a reading, and the server's parts. Each keeps th
 limit of 52 characters for its line on every wall, so a wide wall shows the same lines with more scene beside
 them, and is fitted to its box by dropping whole parts, never half of one:
 
-- **Weather:** the wind first, then the next rain, then `RAIN LIKELY`, then `UNTIL 16:00`. The
-  word itself always stays. The longest line, `FREEZING DRIZZLE · SLEET 11:30 PM · WINDY`, is 41
-  characters on the 12-hour clock, so it is whole on a 4:3 window and `WINDY` goes in an upright
-  one.
-- **Day:** the second reading, then the sun, then the first reading; the date always stays. The
-  sun goes before the first reading because the sky draws it and nothing else on the wall gives
-  the reading, so the order shown differs from the order given up.
+- **Day:** the sun goes; the date always stays, and alone and too long it is cut with an ellipsis.
+- **Readings:** from the end, whole readings. The page sets no number, but the collector sends at
+  most two ([state.md](./state.md#fields), `quiet_parts`). A first reading too long for its box is not cut:
+  the line is then empty, as it is with no readings.
 - **Third:** from the end, the adverts, the containers and the backup. A failed source comes
   first and is never dropped; alone and too long, it is cut with an ellipsis.
 
-At 960 by 600 a line holds about 52 characters (50 on the 12-hour clock), on a 4:3 window 41, and
-in an upright window 35, where the lines stand at the top left over the clock and its
-temperature: `LIGHT RAIN UNTIL 16:00 · WINDY` and `FRI 18 DEC · SUNSET 15:53 · 212W`. The
-page measures each box and does not count.
+The boxes share the row with the clock's corner, so a wider readout leaves them less. Measured in
+the screenshots:
 
-**The weather now** is worded from `facts.weather.code`, the code Open-Meteo gave, which is finer
-than the ten states the sky is drawn from:
-
-| Code | Word | Code | Word |
+| Window | Beside `7°` | Beside `7° · RAIN UNTIL 16:00` | Beside `1° · SLEET UNTIL 11:30 PM` |
 |---|---|---|---|
-| 0, 1 | `SUNNY` by day, `CLEAR` otherwise | 71, 77 | `LIGHT SNOW` |
-| 2 | `PARTLY CLOUDY` | 73 | `SNOW` |
-| 3 | `CLOUDY` | 75, 86 | `HEAVY SNOW` |
-| 45 | `FOG` | 85 | `SNOW SHOWERS` |
-| 48 | `FREEZING FOG` | 56, 57 | `FREEZING DRIZZLE` |
-| 51, 53, 55 | `DRIZZLE` | 66, 67 | `FREEZING RAIN` |
-| 61 | `LIGHT RAIN` | 80, 81 | `SHOWERS` |
-| 63 | `RAIN` | 82 | `HEAVY SHOWERS` |
-| 65 | `HEAVY RAIN` | 95 | `THUNDERSTORM` |
-| | | 96, 99 | `THUNDER AND HAIL` |
+| 960 by 600 | 52 | 44 (42 on the 12-hour clock) | 39 |
+| 1400 by 600 | 52 | 52 | 52 |
+| 1024 by 768 | 42 | 31 | 26 |
+| the tablet's 1480 by 924 | 52 | 41 | 36 |
+| 640 by 400, 640 by 480 | 52, 40 | 42, 31 | 38, 26 |
+| upright, 800 by 1280 and a phone's 390 by 844 | 36, 35 | 36, 35 | 36, 35 |
 
-By day is between a sunrise and the next sunset; with no sun times the word is `CLEAR`. A code the
-table lacks gives no word, and the line holds the rest. The line shows while the reading is within
-two hours of the display's clock, as the temperature does. Freezing rain on the way still reads
-`SLEET 18:00`, the collector's kind for those codes.
-
-**Until, and the next rain,** come from `facts.weather.spells` ([state.md](./state.md#fields)),
-read by the display's own clock. The line names when rain, snow or sleet starts until it has
-started, and from then only when it ends, never both:
-
-| Now | The forecast | The line |
-|---|---|---|
-| something falling | a spell of the same kind covers now | `LIGHT RAIN UNTIL 16:00` |
-| something falling | none does, or the spell has no end given | `LIGHT RAIN` |
-| nothing falling | a spell covers now | `CLOUDY · RAIN LIKELY` |
-| either | no spell covers now, and a later one starts before the display's midnight | `· RAIN 21:00` after it, the first such spell |
-
-While a spell covers now, a later one is not named: raining until 16:00 with more at 21:00, the
-line is `LIGHT RAIN UNTIL 16:00`, and `RAIN 21:00` comes once the first has ended. A change of
-kind ends a spell: `LIGHT RAIN UNTIL 16:00` until 16:00, then `SNOW UNTIL 18:00` once the snow
-falls. `UNTIL` is when the forecast stops being wet; the strength may change before that, and the
-word follows the next reading. The end may fall after midnight (`UNTIL 02:00`). From a collector
-from before the spells, a later rain comes from `facts.weather.rain` while its start is still to
-come, with no `UNTIL` and no `RAIN LIKELY`; once its start has passed it is under way with no
-known end, and the line gives it no time. The wind is named only when
-it would change a plan: `WINDY` from 39 km/h, where the sky's strong begins, and `GALE` from 62
-(Beaufort 8), from `wind_kmh`.
+Upright, the lines stand at the top left over the clock and its readout, so the readout takes
+nothing from them. The longest day line, `WED 30 DEC · SUNRISE 12:00 AM`, is 29 characters, and
+two readings of the collector's 20 at most make 43, so the second of two long readings gives way
+beside a spell's end on the 12-hour clock at 960 by 600, and sooner at 4:3. The page measures
+each box and does not count.
 
 **The day** is the display's own, as the clock beside it: `FRI 18 DEC`, three letters, the day
 with no leading zero, three letters, the one form on either side of the Atlantic. A wall in another
@@ -454,39 +423,61 @@ time zone from the collector may change date at a different moment from the seas
 does. The sun is the first sunrise or sunset after now in `facts.weather.sun`, if it is within 24
 hours: `SUNSET 15:53`, or `SUNSET 3:53 PM` on the 12-hour clock; a polar day or night shows none. A
 reading holds a week of sun times, so they outlast its weather. The readings are the `reading`
-parts of `quiet_parts`. Every time on the calm screen is written in the display's own zone and its
-12 or 24-hour clock, as the Status tab writes them. The date and the sun read the page's date
-(`pageDay()` in `main.js`): the wall clock on a wall, and the sky's clock in the demo and the
-screenshots, so a frozen shot reads `THU 3 DEC`. The lines are worked out again every second and
-written only when their words change, so midnight, a sunset and the end of a spell each show
-within a second.
+parts of `quiet_parts`, in their order. Every time on the calm screen and in the readout is
+written in the display's own zone and its 12 or 24-hour clock, as the Status tab writes them. The
+date, the sun and the rain read the page's date (`pageDay()` in `main.js`): the wall clock on a
+wall, and the sky's clock in the demo and the screenshots, so a frozen shot reads `THU 3 DEC`. The
+lines and the readout are worked out again every second and written only when their words change,
+so midnight, a sunset, and the start and the end of a spell each show within a second; a readout
+that changes width has the lines fitted again.
+
+**The rain under the clock** comes from `facts.weather.spells` ([state.md](./state.md#fields)),
+read by the display's own clock, and from `facts.weather.code`, which says whether something falls
+now. The readout names when rain, snow or sleet starts until it has started, and from then only
+when it ends, never both, the spell named by its kind:
+
+| Now | The forecast | The readout |
+|---|---|---|
+| something falling | a spell of the same kind covers now, its end within a day | `7° · RAIN UNTIL 16:00` |
+| something falling | none does, or the spell has no end given | `7°` |
+| nothing falling | a spell covers now | `7° · RAIN LIKELY` |
+| either | no spell covers now, and a later one starts before the display's midnight | `7° · RAIN 21:00`, the first such spell |
+
+Something falls under the codes of drizzle, rain, showers, thunder, freezing drizzle and rain
+(the collector's sleet) and snow; nothing under clear, cloud and fog (0 to 3, 45 and 48). A code
+in neither gives no time under a spell over now. While a spell covers now, a later one is not
+named: raining until 16:00 with more at 21:00, the readout is `RAIN UNTIL 16:00`, and `RAIN 21:00`
+comes once the first has ended. A change of kind ends a spell: `RAIN UNTIL 16:00` until 16:00,
+then `SNOW UNTIL 18:00` once the snow falls. `UNTIL` is when the forecast stops being wet. The end
+may fall after midnight (`UNTIL 02:00`). From a collector from before the spells, a later rain
+comes from `facts.weather.rain` while its start is still to come, with no `UNTIL` and no
+`RAIN LIKELY`; once its start has passed it is under way with no known end, and the readout gives
+it no time. Neither the weather now nor the wind is put in words: the sky draws both.
 
 **Calm or broken.** The date shows only while the collector's reports arrive: the page never writes
-it from its clock alone. Green, with a date, two lines: all is well. A third line nobody asked for:
+it from its clock alone. Green, with a date: all is well. A third line nobody asked for:
 something cannot be read. Before the first answer there are no words, then amber `WAITING`; a
 stale or unreadable report is NO SIGNAL; a condition has its headline. `NOTHING IS WATCHED` shows
 when the state file's `sources` holds no entry but `weather`, with Server details on or off; with a
 failed source as well, the failed source has the line.
 
 **Server details**, off by default ([Settings](#settings)), keeps the third line up with the old
-line less the rain and the readings, which are above it, in the world's words: `ALL QUIET ·
-backup 03:12 · 29 up · 4,812 ads slain`. With a source failed, the fault stands where ALL QUIET was:
-`Sonarr: key refused · backup 03:12 · 29 up`. From a collector with no `quiet_parts`, or with a world
-that has no words, the line is the collector's `quiet_line` whole, the fault in place of its first
-part.
+line less the rain and the readings, which are in the readout and above it, in the world's words:
+`ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain`. With a source failed, the fault stands where
+ALL QUIET was: `Sonarr: key refused · backup 03:12 · 29 up`. From a collector with no `quiet_parts`,
+or with a world that has no words, the line is the collector's `quiet_line` whole, the fault in
+place of its first part.
 
 **The hint**, `HOLD ANYWHERE FOR SETTINGS`, takes the first line, with the others away for its
 minute. **Under a headline** the calm lines go: streaming, work and the rest keep the detail line,
-and the corner's readout carries the weather line's rain at the same moment in the display's
-clock, `7° · RAIN 22:00`
-before a spell and `7° · RAIN UNTIL 00:00` once it has started ([Modes](#modes)), the spell named by
-its kind where the weather line names what falls now.
+and the corner's readout is the same as on the calm screen, `7° · RAIN 22:00` before a spell and
+`7° · RAIN UNTIL 00:00` once it has started ([Modes](#modes)).
 
 The words are the page's own, in `world.js` beside `PAGE_QUIET` (`PAGE_CALM`), the same in every
 world: a word set may word only `quiet`, `up`, `backup` and `ads`. `KW.state.calmParts(q, nowMs,
-twelve)` works out each line's parts, and `KW.world.weatherLine`, `dayLine` and `serverLine` word
-and fit them through `join()`, so a later pack format can put a world's words first with no change
-to the lines.
+twelve)` works out each line's parts and the readout's rain, and `KW.world.dayLine`,
+`readingsLine`, `serverLine` and `rainWords` word and fit them through `join()`, so a later pack
+format can put a world's words first with no change to the lines.
 
 ## Settings
 
@@ -1585,8 +1576,8 @@ down is used.
 | `oc=` | each season's own switch, at the address's level of `display.season_<id>`: `<season>:<on or off>`, separated by commas, such as `oc=pride:on,halloween:off`. An item that names no season, or neither `on` nor `off`, is ignored, with the line `knightwatcher: oc=pride is ignored: it is not <season>:<on or off>` |
 | `sn=` | the season on, in place of the state file's in live mode and of the page's date in the demo: a season, `midwinter`, `halloween`, `anniversary`, `household`, `valentine`, `stpatrick`, `blossom`, `pride`, `solstice`, `harvest` or `bonfire`, with the dates of the one about the page's date, such as `sn=midwinter`, the anniversary and a date of the household's being the page's date alone; or `none` for no season. It answers to the season's own switch, so Pride Month is `sn=pride&oc=pride:on`. The world in use lays it out where its pack gives that season a layout ([world-loading.md](./world-loading.md#the-season)). Without it the demo lays the season on at the sky's clock's date, so with `t=` and no `tod=`, on 3 December 2026, Midwinter. Another value is ignored, with the line `knightwatcher: sn=christmas is ignored: it is not a season or none` |
 | `tc=` | the demo's temperature now, in °C: a number from -60 to 60, decimals allowed, such as `tc=7` or `tc=-3.6` |
-| `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00`, or a spell with its end, `rn=rain:21:00-23:00`, up to four separated by commas: `rn=rain:13:00-16:00,rain:21:00-23:00`. Each is a spell on the sky's clock's date, a day later where it has ended by then, so a time without an end means the next such hour after the sky's clock, an hour long. The calm screen's weather line and the readout under a headline both read the spells at the sky's clock, as on a wall: `tod=21:30&rn=rain:22:00-00:00` is `RAIN 22:00` on both, and `tod=22:30&wc=53` with it `DRIZZLE UNTIL 00:00` on the line and `RAIN UNTIL 00:00` in the readout. A spell after the sky's midnight is in neither. The first is also the quiet line's part as given, which shows only in the collector's own line |
-| `wc=` | the demo's weather code for the calm screen's word, a WMO code from 0 to 99, in place of the one the sky's weather stands for: `wc=56` for `FREEZING DRIZZLE` |
+| `rn=` | the demo's rain on the way, `<kind>:<HH:MM>`, the kind `rain`, `snow` or `sleet`: `rn=sleet:23:00`, or a spell with its end, `rn=rain:21:00-23:00`, up to four separated by commas: `rn=rain:13:00-16:00,rain:21:00-23:00`. Each is a spell on the sky's clock's date, a day later where it has ended by then, so a time without an end means the next such hour after the sky's clock, an hour long. The readout reads the spells at the sky's clock, calm or under a headline, as on a wall: `tod=21:30&rn=rain:22:00-00:00` is `RAIN 22:00`, and `tod=22:30&wx=drizzle` with it `RAIN UNTIL 00:00`. A spell after the sky's midnight is not named. The first is also the quiet line's part as given, which shows only in the collector's own line |
+| `wc=` | the demo's weather code, a WMO code from 0 to 99, in place of the one the sky's weather stands for: `wc=56`, freezing drizzle. It decides whether something falls now, so whether a spell over now reads `UNTIL` or `RAIN LIKELY` in the readout |
 | `rd=` | the demo's readings as the collector writes them, one or two separated by commas, each 1 to 20 characters: `rd=212W,68%25%20tank`. `tc=`, `rn=` and `rd=` turn the demo's readings on and set what they name, and the Readings group gives the rest while it is on ([The demo's readings](#modes)) |
 | `fl=` | the demo's failed sources for the calm screen's third line, `<source>/<what is wrong>` separated by commas: `fl=sonarr/badkey,backup/file`. What is wrong is `nokey`, `badkey`, `config`, `service`, `file`, `reply` or `check` |
 | `rg=` | the review bar's Readings group: `1` on, `0` off. A value of `tc=`, `rn=`, `rd=`, `rg=` or `wc=` the page cannot read is ignored with a line in the console, `knightwatcher: readings: tc= "61" in the address is ignored: not a temperature from -60 to 60`, as the sky's are |

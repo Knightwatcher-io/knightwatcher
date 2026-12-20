@@ -245,10 +245,10 @@ test('join: a value is text, never markup, and main.js writes the words with tex
   assert.ok(MAIN.includes('cap.textContent = text'));
   // the live calm lines and the captions go through the words, each line fitted to its box
   assert.ok(MAIN.includes('const quietOf = v => ({ parts: v.quietParts, own: v.quietLine, failed: failed.list, weather: v.weather, nothing: ST.nothingWatched(v) });'));
-  assert.ok(MAIN.includes('KW.world.weatherLine(parts.weather, limit)'));
   assert.ok(MAIN.includes('KW.world.dayLine(parts.day, limit)'));
+  assert.ok(MAIN.includes('KW.world.readingsLine(parts.readings, limit)'));
   assert.ok(MAIN.includes('KW.world.serverLine(third, serverOn, limit)'));
-  assert.ok(MAIN.includes('KW.world.rainWords(ST.calmParts({ weather: wx, parts: null }, now, twelve).rain)'));
+  assert.ok(MAIN.includes('const rain = KW.world && wx ? KW.world.rainWords(ST.calmParts({ weather: wx, parts: null }, now, twelve).rain) : \'\';'));
   assert.ok(MAIN.includes('KW.world.caption(e.type, e.parts, e.text)'));
   assert.ok(MAIN.includes('E.fireEvent(e.act, captionOf(e))'));
 });
@@ -446,9 +446,10 @@ test('the demo\'s three events carry the collector\'s text and parts, and show t
 
 // ---- The calm screen ------------------------------------------------------------------------------
 
-/* The calm screen's words, as KW.state.calmParts works the lines out and KW.world words and fits
-   them, in a sandbox started from the pack. A day of the draft's examples: Friday 18 December 2026,
-   in the zone the tests run in, the demo's sun day (sunrise 07:47, sunset 15:53). */
+/* The calm screen's words, as KW.state.calmParts works the lines and the readout's rain out and
+   KW.world words and fits them, in a sandbox started from the pack. A day of the draft's examples:
+   Friday 18 December 2026, in the zone the tests run in, the demo's sun day (sunrise 07:47, sunset
+   15:53). */
 const DAY = (h, m = 0, d = 18) => new Date(2026, 11, d, h, m).getTime();
 const calm = () => {
   const s = started(), ST = s.KW.state, W = s.W;
@@ -456,139 +457,108 @@ const calm = () => {
   const wx = over => Object.assign({ at: DAY(14, 20), now: 'rain', wind: 'calm', code: 61, kmh: 0, sun, tempC: 7, rain: null, rainKnown: true, spells: [], spellsKnown: true }, over);
   const spell = (what, from, until) => ({ what, from, until });
   const parts = (weather, now = DAY(14, 20), twelve = false, quiet = null) => ST.calmParts({ weather, parts: quiet }, now, twelve);
-  const weatherLine = (weather, now, limit = 52, twelve = false) => W.weatherLine(parts(weather, now, twelve).weather, limit);
-  return { s, ST, W, sun, wx, spell, parts, weatherLine };
+  /* The readout's rain at now, in the page's words. */
+  const rain = (weather, now = DAY(14, 20), twelve = false) => W.rainWords(parts(weather, now, twelve).rain);
+  return { s, ST, W, sun, wx, spell, parts, rain };
 };
-/* The word of each code in the draft's table, by day: 0 and 1 are CLEAR otherwise. */
-const WORDS = { 0: 'SUNNY', 1: 'SUNNY', 2: 'PARTLY CLOUDY', 3: 'CLOUDY', 45: 'FOG', 48: 'FREEZING FOG', 51: 'DRIZZLE', 53: 'DRIZZLE', 55: 'DRIZZLE',
-  56: 'FREEZING DRIZZLE', 57: 'FREEZING DRIZZLE', 61: 'LIGHT RAIN', 63: 'RAIN', 65: 'HEAVY RAIN', 66: 'FREEZING RAIN', 67: 'FREEZING RAIN',
-  71: 'LIGHT SNOW', 73: 'SNOW', 75: 'HEAVY SNOW', 77: 'LIGHT SNOW', 80: 'SHOWERS', 81: 'SHOWERS', 82: 'HEAVY SHOWERS', 85: 'SNOW SHOWERS', 86: 'HEAVY SNOW',
-  95: 'THUNDERSTORM', 96: 'THUNDER AND HAIL', 99: 'THUNDER AND HAIL' };
 
-test('the calm screen words every code from 0 to 99, by day and by night, and the wind from 39 and from 62 km/h', () => {
-  const { wx, weatherLine } = calm();
+test('the calm screen words neither the weather now nor the wind: for every code from 0 to 99 and any wind, the readout says only rain, snow or sleet with its time', () => {
+  const { W, wx, spell, parts } = calm(), readings = [{ k: 'reading', text: '212W' }];
+  const dry = [spell('rain', DAY(21), DAY(23))], over = [spell('rain', DAY(13), DAY(16))];
   for (let code = 0; code <= 99; code++) {
-    const day = WORDS[code] || '', night = code <= 1 ? 'CLEAR' : day;
-    assert.equal(weatherLine(wx({ code, at: DAY(12) }), DAY(12)), day, 'by day, ' + code);
-    assert.equal(weatherLine(wx({ code, at: DAY(22) }), DAY(22)), night, 'by night, ' + code);
+    for (const [now, spells] of [[DAY(12), dry], [DAY(14, 20), over], [DAY(22), []]]) {
+      for (const kmh of [0, 45, 120]) {
+        const p = parts(wx({ code, kmh, at: now, spells }), now, false, readings), said = [W.dayLine(p.day, 52), W.readingsLine(p.readings, 52), W.rainWords(p.rain)].join(' | ');
+        assert.doesNotMatch(said, /SUNNY|CLEAR|CLOUDY|FOG|DRIZZLE|LIGHT|HEAVY|FREEZING|SHOWERS|THUNDER|WINDY|GALE/, code + ' ' + kmh + ': ' + said);
+        assert.ok(!/UNTIL/.test(W.dayLine(p.day, 52) + W.readingsLine(p.readings, 52)), said);
+      }
+    }
   }
-  // by day is from a sunrise to the next sunset; with no sun times, or none in a polar night, it is clear
-  assert.deepEqual([DAY(7, 46), DAY(7, 47), DAY(15, 52), DAY(15, 53)].map(t => weatherLine(wx({ code: 0, at: t }), t)), ['CLEAR', 'SUNNY', 'SUNNY', 'CLEAR']);
-  assert.equal(weatherLine(wx({ code: 1, at: DAY(12), sun: null }), DAY(12)), 'CLEAR');
-  assert.equal(weatherLine(wx({ code: 1, at: DAY(12), sun: [[null, null], [null, null]] }), DAY(12)), 'CLEAR');
-  // the wind only from where the sky's strong begins, and a gale from Beaufort 8; a code with no word still says it
-  assert.deepEqual([38, 39, 61, 62, 120].map(kmh => weatherLine(wx({ code: 3, kmh }))), ['CLOUDY', 'CLOUDY · WINDY', 'CLOUDY · WINDY', 'CLOUDY · GALE', 'CLOUDY · GALE']);
-  assert.equal(weatherLine(wx({ code: 42, kmh: 40 })), 'WINDY');
-  // the line is there while the reading is within two hours of the display's clock, either way
-  const H2 = 2 * 3600e3;
-  for (const at of [DAY(14, 20) - H2, DAY(14, 20) + H2]) assert.equal(weatherLine(wx({ at })), 'LIGHT RAIN');
-  for (const at of [DAY(14, 20) - H2 - 1, DAY(14, 20) + H2 + 1, null]) assert.equal(weatherLine(wx({ at })), '');
-  assert.equal(weatherLine(null), '');
+  // the words the weather line had are gone with it
+  assert.deepEqual(['NOW_WORDS', 'weatherLine'].map(k => typeof W[k]), ['undefined', 'undefined']);
+  assert.deepEqual(['now_drizzle', 'now_cloudy', 'windy', 'gale'].filter(k => k in W.PAGE_CALM), []);
 });
 
-test('the weather now with its end, rain likely, and the next rain, snow or sleet of the day, each also from a collector with no spells', () => {
-  const { wx, spell, weatherLine } = calm(), old = over => wx(Object.assign({ spells: null, spellsKnown: false }, over));
-  // falling now, a spell of the same kind over now: its end
-  assert.equal(weatherLine(wx({ spells: [spell('rain', DAY(13), DAY(16))] })), 'LIGHT RAIN UNTIL 16:00');
-  assert.equal(weatherLine(wx({ spells: [spell('rain', DAY(13), DAY(16))] }), DAY(14, 20), 52, true), 'LIGHT RAIN UNTIL 4:00 PM');
-  assert.equal(weatherLine(wx({ spells: [spell('rain', DAY(13), DAY(2, 0, 19))] })), 'LIGHT RAIN UNTIL 02:00');
-  // none does, its end is not given, it is more than a day off, or it is of another kind: the word alone
-  for (const spells of [[], [spell('rain', DAY(13), null)], [spell('snow', DAY(13), DAY(16))], [spell('rain', DAY(13), DAY(15, 0, 19))]]) assert.equal(weatherLine(wx({ spells })), 'LIGHT RAIN', JSON.stringify(spells));
-  assert.equal(weatherLine(old({ rain: { what: 'rain', at: DAY(14) } })), 'LIGHT RAIN');
+test('the readout\'s rain: a spell over now by its kind with its end, rain likely, and the next rain, snow or sleet of the day, each also from a collector with no spells', () => {
+  const { wx, spell, rain } = calm(), old = over => wx(Object.assign({ spells: null, spellsKnown: false }, over));
+  // falling now, a spell of the same kind over now: its end, by its kind
+  assert.equal(rain(wx({ spells: [spell('rain', DAY(13), DAY(16))] })), 'RAIN UNTIL 16:00');
+  assert.equal(rain(wx({ spells: [spell('rain', DAY(13), DAY(16))] }), DAY(14, 20), true), 'RAIN UNTIL 4:00 PM');
+  assert.equal(rain(wx({ spells: [spell('rain', DAY(13), DAY(2, 0, 19))] })), 'RAIN UNTIL 02:00');
+  // none does, its end is not given, it is more than a day off, or it is of another kind: nothing
+  for (const spells of [[], [spell('rain', DAY(13), null)], [spell('snow', DAY(13), DAY(16))], [spell('rain', DAY(13), DAY(15, 0, 19))]]) assert.equal(rain(wx({ spells })), '', JSON.stringify(spells));
+  assert.equal(rain(old({ rain: { what: 'rain', at: DAY(14) } })), '');
   // nothing falling, a spell over now: likely, of its kind; a collector with no spells says nothing of it
-  assert.equal(weatherLine(wx({ code: 3, spells: [spell('rain', DAY(14), DAY(16))] })), 'CLOUDY · RAIN LIKELY');
-  assert.equal(weatherLine(wx({ code: 2, spells: [spell('snow', DAY(14), DAY(16))] })), 'PARTLY CLOUDY · SNOW LIKELY');
-  assert.equal(weatherLine(old({ code: 3, rain: { what: 'rain', at: DAY(14) } })), 'CLOUDY');
+  assert.equal(rain(wx({ code: 3, spells: [spell('rain', DAY(14), DAY(16))] })), 'RAIN LIKELY');
+  assert.equal(rain(wx({ code: 2, spells: [spell('snow', DAY(14), DAY(16))] })), 'SNOW LIKELY');
+  assert.equal(rain(old({ code: 3, rain: { what: 'rain', at: DAY(14) } })), '');
   // a later spell that starts before the display's midnight, the first such, in its clock, only
   // while no spell is over now: until then the end of the one over now alone
   const later = [spell('rain', DAY(13), DAY(16)), spell('rain', DAY(21), DAY(23)), spell('snow', DAY(23, 30), DAY(1, 0, 19))];
-  assert.equal(weatherLine(wx({ spells: later })), 'LIGHT RAIN UNTIL 16:00');
-  assert.equal(weatherLine(wx({ spells: later }), DAY(14, 20), 52, true), 'LIGHT RAIN UNTIL 4:00 PM');
-  assert.equal(weatherLine(wx({ code: 3, spells: later })), 'CLOUDY · RAIN LIKELY');
-  assert.equal(weatherLine(wx({ code: 3, at: DAY(17), spells: later }), DAY(17)), 'CLOUDY · RAIN 21:00');
-  assert.equal(weatherLine(wx({ code: 3, at: DAY(17), spells: later }), DAY(17), 52, true), 'CLOUDY · RAIN 9:00 PM');
-  assert.equal(weatherLine(wx({ code: 3, spells: later.slice(1) })), 'CLOUDY · RAIN 21:00');
-  // a spell over now with no end given, or of another kind than what falls: the word alone, and
-  // still no later spell
-  assert.equal(weatherLine(wx({ spells: [spell('rain', DAY(13), null)] })), 'LIGHT RAIN');
-  assert.equal(weatherLine(wx({ spells: [spell('snow', DAY(13), DAY(16)), spell('rain', DAY(21), DAY(23))] })), 'LIGHT RAIN');
-  assert.equal(weatherLine(wx({ code: 3, spells: [spell('rain', DAY(0, 30, 19), DAY(2, 0, 19))] })), 'CLOUDY');
-  assert.equal(weatherLine(old({ code: 3, rain: { what: 'sleet', at: DAY(21) } })), 'CLOUDY · SLEET 21:00');
-  assert.equal(weatherLine(old({ code: 3, rain: { what: 'sleet', at: DAY(0, 0, 19) } })), 'CLOUDY');
+  assert.equal(rain(wx({ spells: later })), 'RAIN UNTIL 16:00');
+  assert.equal(rain(wx({ code: 3, spells: later })), 'RAIN LIKELY');
+  assert.equal(rain(wx({ code: 3, at: DAY(17), spells: later }), DAY(17)), 'RAIN 21:00');
+  assert.equal(rain(wx({ code: 3, at: DAY(17), spells: later }), DAY(17), true), 'RAIN 9:00 PM');
+  assert.equal(rain(wx({ code: 3, spells: later.slice(1) })), 'RAIN 21:00');
+  // still no later spell under a spell over now with no end, or of another kind than what falls
+  assert.equal(rain(wx({ spells: [spell('snow', DAY(13), DAY(16)), spell('rain', DAY(21), DAY(23))] })), '');
+  assert.equal(rain(wx({ code: 3, spells: [spell('rain', DAY(0, 30, 19), DAY(2, 0, 19))] })), '');
+  assert.equal(rain(old({ code: 3, rain: { what: 'sleet', at: DAY(21) } })), 'SLEET 21:00');
+  assert.equal(rain(old({ code: 3, rain: { what: 'sleet', at: DAY(0, 0, 19) } })), '');
   // a change of kind ends a spell, and the next kind is named once the first is over
   const change = [spell('rain', DAY(13), DAY(16)), spell('snow', DAY(16), DAY(18))];
-  assert.equal(weatherLine(wx({ spells: change })), 'LIGHT RAIN UNTIL 16:00');
-  assert.equal(weatherLine(wx({ code: 73, at: DAY(16), spells: change }), DAY(16)), 'SNOW UNTIL 18:00');
-  // freezing rain is named, and on the way it is the collector's sleet
+  assert.equal(rain(wx({ spells: change })), 'RAIN UNTIL 16:00');
+  assert.equal(rain(wx({ code: 73, at: DAY(16), spells: change }), DAY(16)), 'SNOW UNTIL 18:00');
+  // freezing rain falling is a spell of the collector's sleet, and so is freezing rain on the way
   const freezing = [spell('sleet', DAY(13), DAY(15)), spell('sleet', DAY(18), DAY(19))];
-  assert.equal(weatherLine(wx({ code: 66, spells: freezing })), 'FREEZING RAIN UNTIL 15:00');
-  assert.equal(weatherLine(wx({ code: 3, at: DAY(16), spells: freezing }), DAY(16)), 'CLOUDY · SLEET 18:00');
+  assert.equal(rain(wx({ code: 66, spells: freezing })), 'SLEET UNTIL 15:00');
+  assert.equal(rain(wx({ code: 3, at: DAY(16), spells: freezing }), DAY(16)), 'SLEET 18:00');
   // a collector from before the spells: a start that has passed, or is now, is under way with no
   // known end, and has no time
-  for (const at of [DAY(14), DAY(14, 20)]) assert.equal(weatherLine(old({ code: 3, rain: { what: 'rain', at } })), 'CLOUDY', String(at));
+  for (const at of [DAY(14), DAY(14, 20)]) assert.equal(rain(old({ code: 3, rain: { what: 'rain', at } })), '', String(at));
+  // the readout's rain is there while the reading is within two hours of the display's clock, either way
+  const H2 = 2 * 3600e3, two = [spell('rain', DAY(13), DAY(16))];
+  for (const at of [DAY(14, 20) - H2, DAY(14, 20) + H2]) assert.equal(rain(wx({ at, spells: two })), 'RAIN UNTIL 16:00');
+  for (const at of [DAY(14, 20) - H2 - 1, DAY(14, 20) + H2 + 1, null]) assert.equal(rain(wx({ at, spells: two })), '');
+  assert.equal(rain(null), '');
 });
 
-test('the readout under a headline and the weather line say the same of rain, snow or sleet at each moment: its start until it starts, then its end, never both', () => {
-  const { W, wx, spell, parts } = calm();
-  /* The weather line and the readout's rain at now, of a reading at now of code with the spells. */
-  const both = (now, code, spells, twelve = false) => {
-    const p = parts(wx({ at: now, code, spells }), now, twelve);
-    return [W.weatherLine(p.weather, 52), W.rainWords(p.rain)];
-  };
+test('the readout names rain, snow or sleet by its start until it starts, then by its end, never both', () => {
+  const { wx, spell, rain } = calm();
   // a spell 22:00 to midnight: before it its start, once it has started its end, and 22:00 nowhere
   const night = [spell('rain', DAY(22), DAY(0, 0, 19))];
-  assert.deepEqual(both(DAY(21, 30), 3, night), ['CLOUDY · RAIN 22:00', 'RAIN 22:00']);
-  assert.deepEqual(both(DAY(21, 59), 53, night), ['DRIZZLE · RAIN 22:00', 'RAIN 22:00']);
-  assert.deepEqual(both(DAY(22), 53, night), ['DRIZZLE UNTIL 00:00', 'RAIN UNTIL 00:00']);
-  assert.deepEqual(both(DAY(22, 30), 53, night), ['DRIZZLE UNTIL 00:00', 'RAIN UNTIL 00:00']);
-  assert.deepEqual(both(DAY(22, 30), 53, night, true), ['DRIZZLE UNTIL 12:00 AM', 'RAIN UNTIL 12:00 AM']);
+  const at = (now, code, spells, twelve = false) => rain(wx({ at: now, code, spells }), now, twelve);
+  assert.deepEqual([at(DAY(21, 30), 3, night), at(DAY(21, 59), 53, night), at(DAY(22), 53, night), at(DAY(22, 30), 53, night)],
+    ['RAIN 22:00', 'RAIN 22:00', 'RAIN UNTIL 00:00', 'RAIN UNTIL 00:00']);
+  assert.equal(at(DAY(22, 30), 53, night, true), 'RAIN UNTIL 12:00 AM');
   // two spells: the first's end alone while it lasts, the second's start once it is over
   const two = [spell('rain', DAY(13), DAY(16)), spell('rain', DAY(21), DAY(23))];
-  assert.deepEqual(both(DAY(14), 61, two), ['LIGHT RAIN UNTIL 16:00', 'RAIN UNTIL 16:00']);
-  assert.deepEqual(both(DAY(17), 3, two), ['CLOUDY · RAIN 21:00', 'RAIN 21:00']);
-  assert.deepEqual(both(DAY(21, 30), 63, two), ['RAIN UNTIL 23:00', 'RAIN UNTIL 23:00']);
-  // the readout names a spell by its kind, the line by what falls now: the same time, kept short
-  // beside a headline, and sleet a word of the readout's alone
-  const sleet = [spell('sleet', DAY(21), DAY(22, 30))];
-  assert.deepEqual(both(DAY(21, 10), 56, sleet, true), ['FREEZING DRIZZLE UNTIL 10:30 PM', 'SLEET UNTIL 10:30 PM']);
-  assert.deepEqual(both(DAY(21, 10), 96, [spell('rain', DAY(21), DAY(22, 30))], true), ['THUNDER AND HAIL UNTIL 10:30 PM', 'RAIN UNTIL 10:30 PM']);
-  assert.deepEqual(both(DAY(21, 10), 75, [spell('snow', DAY(21), DAY(22, 30))]), ['HEAVY SNOW UNTIL 22:30', 'SNOW UNTIL 22:30']);
-  for (let code = 0; code <= 99; code++) assert.doesNotMatch(W.weatherLine(parts(wx({ code, spells: sleet }), DAY(21, 10)).weather, 52), /^SLEET/, String(code));
-  assert.deepEqual(both(DAY(23, 30), 3, two), ['CLOUDY', '']);
-  // nothing falling under a spell over now: rain likely, with no time, on both
-  assert.deepEqual(both(DAY(14), 3, two), ['CLOUDY · RAIN LIKELY', 'RAIN LIKELY']);
-  // a spell over now with no end, or under another kind: no time on the readout
-  assert.deepEqual(both(DAY(14), 61, [spell('rain', DAY(13), null)]), ['LIGHT RAIN', '']);
-  assert.deepEqual(both(DAY(14), 73, two), ['SNOW', '']);
-  // no spell all day, and a stale reading: nothing
-  assert.deepEqual(both(DAY(14), 61, []), ['LIGHT RAIN', '']);
-  const stale = parts(wx({ at: DAY(11), spells: two }), DAY(14));
-  assert.deepEqual(plain([stale.weather, stale.rain]), [[], null]);
+  assert.deepEqual([at(DAY(14), 61, two), at(DAY(17), 3, two), at(DAY(21, 30), 63, two), at(DAY(23, 30), 3, two)], ['RAIN UNTIL 16:00', 'RAIN 21:00', 'RAIN UNTIL 23:00', '']);
+  // the spell by its kind whatever falls now: the same time, kept short
+  assert.equal(at(DAY(21, 10), 56, [spell('sleet', DAY(21), DAY(22, 30))], true), 'SLEET UNTIL 10:30 PM');
+  assert.equal(at(DAY(21, 10), 96, [spell('rain', DAY(21), DAY(22, 30))], true), 'RAIN UNTIL 10:30 PM');
+  assert.equal(at(DAY(21, 10), 75, [spell('snow', DAY(21), DAY(22, 30))]), 'SNOW UNTIL 22:30');
 });
 
-test('the calm lines give way whole parts at 52, 50, 41 and 35 characters, and the failed source is kept at 35', () => {
-  const { s, W, wx, spell, parts, weatherLine } = calm();
-  const full = wx({ kmh: 40, spells: [spell('rain', DAY(13), DAY(16)), spell('rain', DAY(21), DAY(23))] });
-  assert.deepEqual([52, 50, 41, 35, 30, 29, 20, 8].map(n => weatherLine(full, DAY(14, 20), n)), ['LIGHT RAIN UNTIL 16:00 · WINDY', 'LIGHT RAIN UNTIL 16:00 · WINDY',
-    'LIGHT RAIN UNTIL 16:00 · WINDY', 'LIGHT RAIN UNTIL 16:00 · WINDY', 'LIGHT RAIN UNTIL 16:00 · WINDY', 'LIGHT RAIN UNTIL 16:00', 'LIGHT RAIN', 'LIGHT R…']);
-  // dry with rain on the way: the wind first, then the next rain
-  const dry = wx({ code: 3, kmh: 40, spells: [spell('rain', DAY(21), DAY(23))] });
-  assert.deepEqual([27, 26, 18, 5].map(n => weatherLine(dry, DAY(14, 20), n)), ['CLOUDY · RAIN 21:00 · WINDY', 'CLOUDY · RAIN 21:00', 'CLOUDY', 'CLOU…']);
-  // the longest, on each clock: something falling and a spell later, as a spell over now gives no later one
-  const longest = wx({ code: 56, kmh: 40, at: DAY(15, 10), spells: [spell('sleet', DAY(21), DAY(22))] });
-  assert.deepEqual([52, 41, 35].map(n => weatherLine(longest, DAY(15, 10), n)), ['FREEZING DRIZZLE · SLEET 21:00 · WINDY', 'FREEZING DRIZZLE · SLEET 21:00 · WINDY', 'FREEZING DRIZZLE · SLEET 21:00']);
-  const late = wx({ code: 56, kmh: 40, at: DAY(21, 10), spells: [spell('sleet', DAY(23, 30), DAY(1, 0, 19))] });
-  assert.equal(len('FREEZING DRIZZLE · SLEET 11:30 PM · WINDY'), 41);
-  assert.deepEqual([52, 41, 35].map(n => weatherLine(late, DAY(21, 10), n, true)), ['FREEZING DRIZZLE · SLEET 11:30 PM · WINDY', 'FREEZING DRIZZLE · SLEET 11:30 PM · WINDY', 'FREEZING DRIZZLE · SLEET 11:30 PM']);
-  const ending = wx({ code: 56, kmh: 40, at: DAY(21, 10), spells: [spell('sleet', DAY(21), DAY(22, 30)), spell('sleet', DAY(23, 30), DAY(1, 0, 19))] });
-  assert.deepEqual([52, 35].map(n => weatherLine(ending, DAY(21, 10), n, true)), ['FREEZING DRIZZLE UNTIL 10:30 PM · WINDY', 'FREEZING DRIZZLE UNTIL 10:30 PM']);
-  // the day line: shown date, sun, readings; given up the second reading, the sun, the first reading; the date stays
-  const day = (texts, limit, now = DAY(14, 20)) => W.dayLine(parts(wx(), now, false, texts.map(text => ({ k: 'reading', text }))).day, limit);
-  assert.deepEqual([52, 41, 35, 30].map(n => day(['212W', '68% tank'], n)), ['FRI 18 DEC · SUNSET 15:53 · 212W · 68% tank', 'FRI 18 DEC · SUNSET 15:53 · 212W',
-    'FRI 18 DEC · SUNSET 15:53 · 212W', 'FRI 18 DEC · 212W']);
-  const twenty = ['a'.repeat(20), 'b'.repeat(20)];
-  assert.deepEqual([52, 41, 35, 30, 9].map(n => day(twenty, n)), ['FRI 18 DEC · SUNSET 15:53 · ' + twenty[0], 'FRI 18 DEC · ' + twenty[0], 'FRI 18 DEC · ' + twenty[0], 'FRI 18 DEC', 'FRI 18 D…']);
-  assert.equal(day([], 52, DAY(16)), 'FRI 18 DEC · SUNRISE 07:47');
+test('the calm lines give way whole parts as their boxes narrow: the sun before the date, the readings from the end, and the failed source kept', () => {
+  const { s, W, wx, parts, rain } = calm();
+  // the day line: the date and the sun; the sun goes first, and the date alone is cut
+  const day = (limit, now = DAY(14, 20), twelve = false) => W.dayLine(parts(wx(), now, twelve).day, limit);
+  assert.deepEqual([52, 25, 24, 10, 9].map(n => day(n)), ['FRI 18 DEC · SUNSET 15:53', 'FRI 18 DEC · SUNSET 15:53', 'FRI 18 DEC', 'FRI 18 DEC', 'FRI 18 D…']);
+  assert.deepEqual([27, 26].map(n => day(n, DAY(14, 20), true)), ['FRI 18 DEC · SUNSET 3:53 PM', 'FRI 18 DEC']);
+  assert.equal(day(52, DAY(16)), 'FRI 18 DEC · SUNRISE 07:47');
+  assert.equal(W.dayLine(parts(null).day, 52), 'FRI 18 DEC');
+  // the readings line: every reading, with no cap on how many, given up whole from the end; a
+  // first reading too long for its box is never cut, and with none the line is empty
+  const read = (texts, limit) => W.readingsLine(parts(wx(), DAY(14, 20), false, texts.map(text => ({ k: 'reading', text }))).readings, limit);
+  const three = ['212W', '68% tank', '21°C loft'];
+  assert.deepEqual([52, 27, 26, 15, 14, 4, 3].map(n => read(three, n)), ['212W · 68% tank · 21°C loft', '212W · 68% tank · 21°C loft', '212W · 68% tank',
+    '212W · 68% tank', '212W', '212W', '']);
+  const five = three.concat('Router 41°C', 'PV 1kW');
+  assert.equal(read(five, 52), '212W · 68% tank · 21°C loft · Router 41°C · PV 1kW');
+  assert.equal(read(five, 41), '212W · 68% tank · 21°C loft · Router 41°C');
+  assert.deepEqual([read([], 52), read(['a'.repeat(20)], 19), read(['a'.repeat(52), 'b'], 52)], ['', '', 'a'.repeat(52)]);
+  assert.equal(read(['a'.repeat(53)], 52), '', 'at most QUIET_MAX, as every line');
   // the third line: a failed source first, never dropped, and cut alone; the server's parts after it, from the end
   const q = [{ k: 'quiet' }, { k: 'rain', at: '14:00' }, { k: 'reading', text: '212W' }, { k: 'backup', at: '03:12' }, { k: 'up', n: '29' }, { k: 'ads', n: '4,812', short: '4,812' }];
   const own = 'ALL QUIET · RAIN 14:00 · 212W · backup 03:12 · 29 up';
@@ -610,8 +580,9 @@ test('the calm lines give way whole parts at 52, 50, 41 and 35 characters, and t
   const bare = sandbox();
   bare.W.start([edited(p => { p.words['words.medieval'].quiet.ads = 'x'; })], true);
   assert.equal(bare.W.serverLine({ parts: q, own, failed: 'Sonarr: key refused', nothing: false }, true, 52), 'Sonarr: key refused · RAIN 14:00 · 212W · backup 03:12 · 29 up');
-  // without the words, the calm lines are the page's own all the same
-  assert.equal(bare.W.weatherLine(parts(full).weather, 52), 'LIGHT RAIN UNTIL 16:00 · WINDY');
-  assert.equal(bare.W.rainWords(parts(full).rain), 'RAIN UNTIL 16:00');
+  // without the words, the calm lines and the readout's rain are the page's own all the same
+  const full = wx({ spells: [{ what: 'rain', from: DAY(13), until: DAY(16) }] }), p = bare.KW.state.calmParts({ weather: full, parts: [{ k: 'reading', text: '212W' }] }, DAY(14, 20), false);
+  assert.deepEqual([bare.W.dayLine(p.day, 52), bare.W.readingsLine(p.readings, 52), bare.W.rainWords(p.rain)], ['FRI 18 DEC · SUNSET 15:53', '212W', 'RAIN UNTIL 16:00']);
+  assert.equal(rain(full), 'RAIN UNTIL 16:00');
   assert.ok(s.lines.every(l => l[0] !== 'warn' || !/threw/.test(l[1])), JSON.stringify(s.lines));
 });

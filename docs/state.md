@@ -468,8 +468,8 @@ section of `facts` and `sources` the quiet line comes from is shown:
   `quiet_line` had room for it, so fitting the line is the page's job. Every value is a string,
   formatted by the collector exactly as `quiet_line` has it: the page chooses the words and joins
   them, and does not format a number or a time. The collector writes the list in every file,
-  whether or not `conditions` is empty. Today's page takes the readings for the calm screen's day
-  line from it, and the backup, the containers and the adverts for its third line with Server
+  whether or not `conditions` is empty. Today's page takes the readings for the calm screen's
+  readings line from it, and the backup, the containers and the adverts for its third line with Server
   details on. A page with no words for a part, or a file with no `quiet_parts`, shows
   `quiet_line`.
 - **`events`** are things that happened, for the page to act out once. `seq` only ever rises, and
@@ -603,17 +603,18 @@ section of `facts` and `sources` the quiet line comes from is shown:
     ignored.
   - **The temperature and rain on the way.** The page shows the temperature under the clock only
     while the reading is fresh, in the unit `defaults.display.temperature` or a display's own choice
-    gives. Under a headline the corner adds the rain, snow or sleet the weather line names at the
-    same moment, from `spells` (or `rain` from a collector before them), by the display's clock and
-    in its words, never from `quiet_parts` ([display.md](./display.md#modes)).
+    gives. Calm or under a headline the corner adds the rain, snow or sleet of the day, from
+    `spells` (or `rain` from a collector before them) and `code`, which says whether something
+    falls now, by the display's clock and in its words, never from `quiet_parts`
+    ([display.md](./display.md#the-calm-screen)): a spell's start until it has started, then its
+    end, rain likely with nothing falling under a spell, and a later spell only once the one over
+    now has ended.
     A `temp_c`, a `rain` or a `spells` that breaks its rule is set aside alone, as if it were absent:
     the sky is still drawn from the rest of the reading.
-  - **The calm screen.** While the reading is fresh the page words its weather line from `code`,
-    `wind_kmh` and `spells`, read by the display's own clock: the weather now and until when, rain
-    likely, the next spell of the day while none is over now, and the wind; and its day line's next
-    sunrise or sunset from `sun`, fresh or not ([display.md](./display.md#the-calm-screen)). From a
-    file with no `spells` it takes a later rain from `rain` while its start is still to come, with
-    no end and no rain likely.
+  - **The calm screen.** The page takes its day line's next sunrise or sunset from `sun`, fresh or
+    not ([display.md](./display.md#the-calm-screen)). It words neither the weather now nor
+    `wind_kmh`: the sky draws them. From a file with no `spells` the readout takes a later rain from
+    `rain` while its start is still to come, with no end and no rain likely.
   - **With no weather**, the section `null` or absent (the source off, or a collector from before
     it), the page draws night, clear and calm, with the moon in each scene's own place.
 
@@ -887,9 +888,9 @@ change of schema:
 | Collector | Page | What the wall shows |
 |---|---|---|
 | with `spells` | from before the calm screen | as before: `spells` is a key it ignores, and `server_details` a setting it ignores |
-| from before `spells` | with the calm screen | the calm lines; a later rain from `rain`, no `UNTIL` and no `RAIN LIKELY` |
-| from before the readings | with the calm screen | the date, the weather's word and the sun; no temperature and no rain on the way |
-| from before `quiet_parts` | with the calm screen | the date and the weather; with Server details on, `quiet_line` whole |
+| from before `spells` | with the calm screen | the calm lines; in the readout a later rain from `rain`, no `UNTIL` and no `RAIN LIKELY` |
+| from before the readings | with the calm screen | the date and the sun; no temperature and no rain on the way |
+| from before `quiet_parts` | with the calm screen | the date and the sun, and no readings; with Server details on, `quiet_line` whole |
 
 A server from before the setting leaves the saved key out, with a line in its log
 ([server.md](./server.md#the-settings-store)), so going back a version is safe. The page goes out first, as

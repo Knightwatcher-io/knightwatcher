@@ -349,7 +349,7 @@
   /* ---- The words over the scene ------------------------------------------------------------- */
   const $ = id => document.getElementById(id);
   const cv = $('cv'), surface = $('surface'), hl = $('hl'), sub = $('sub'), more = $('more'), streamsEl = $('streams'), quiet = $('quiet'), cap = $('cap'), ov = $('ov'), clock = $('clock'),
-    corner = $('corner'), read = $('read'), weatherEl = $('weather'), dayEl = $('day');
+    corner = $('corner'), read = $('read'), dayEl = $('weather'), readingsEl = $('day');
   E.init(cv.getContext('2d'));
   /* The overlay's colours and font, as CSS custom properties that display.css reads, each a value
      KW.world has checked. With no overlay none is set, and display.css's own values stand. Set
@@ -363,10 +363,12 @@
   }
   overlay(); ovReady = true;
   /* The calm screen, while nothing is wrong, and an event's caption. The calm screen is three
-     lines, each in a box of its own: the weather (#weather) and the day (#day), from the parts
-     KW.state.calmParts gives at the page's clock (pageDay(), the sky's clock), and the third line
-     (#quiet), with a source that has failed, NOTHING IS WATCHED, or with Server details on the
-     server's parts (KW.world.weatherLine, dayLine and serverLine). Its source is given as
+     lines, each in a box of its own, index.html's three .calm boxes in order: the day (the date
+     and the next sunrise or sunset, in #weather) and the household's readings (in #day), from the
+     parts KW.state.calmParts gives at the page's clock (pageDay(), the sky's clock), and the third
+     line (#quiet), with a source that has failed, NOTHING IS WATCHED, or with Server details on the
+     server's parts (KW.world.dayLine, readingsLine and serverLine). The weather is the readout's
+     under the clock (readOf). Its source is given as
      { parts, own, failed, weather, nothing }: the collector's parts and its own line, the sources
      that have failed (KW.state.failedSources), of which the one whose turn it is, failedAt, is
      named, the reading of the weather (KW.state.weatherOf's, or a function of the page's clock
@@ -378,7 +380,7 @@
   const failedNow = () => ST.failedTurn((quietSrc && quietSrc.failed || []).length, streamClock());
   const quietOf = v => ({ parts: v.quietParts, own: v.quietLine, failed: failed.list, weather: v.weather, nothing: ST.nothingWatched(v) });
   /* The calm lines of q at the page's clock, each as it is written within limit characters: a
-     function of the line (0 the weather, 1 the day, 2 the third) and the limit. */
+     function of the line (0 the day, 1 the readings, 2 the third) and the limit. */
   function calmOf(q) {
     if (typeof q === 'string' || !q) return (i, limit) => (i === 2 ? q || '' : '');
     const now = pageDay(), wx = typeof q.weather === 'function' ? q.weather(now) : q.weather;
@@ -386,20 +388,19 @@
     const third = { parts: q.parts, own: q.own, failed: x ? ST.failedWords(x) : '', nothing: !!q.nothing };
     // with no world to word them, the third line alone: the collector's own line, or the failed source
     if (!KW.world) return i => (i !== 2 ? '' : serverOn ? ST.withFailed({ parts: null, own: q.own }, x).own || '' : third.failed);
-    return (i, limit) => (i === 0 ? KW.world.weatherLine(parts.weather, limit) : i === 1 ? KW.world.dayLine(parts.day, limit) : KW.world.serverLine(third, serverOn, limit));
+    return (i, limit) => (i === 0 ? KW.world.dayLine(parts.day, limit) : i === 1 ? KW.world.readingsLine(parts.readings, limit) : KW.world.serverLine(third, serverOn, limit));
   }
   const captionOf = e => (KW.world ? KW.world.caption(e.type, e.parts, e.text) : e.text);
-  /* The readout under the clock for t, as KW.ui.show takes it (KW.state.readout): its temperature,
-     and under a headline the rain, snow or sleet of the weather line at the page's clock (pageDay()),
-     the rain KW.state.calmParts gives from t's weather (a reading, or a function of the page's
-     clock that gives one, as the demo's) in the page's words (KW.world.rainWords). So the readout
-     names a spell's start until it has started and then its end, as the weather line does, and
-     never a start that has passed; a spell under way is named by its kind, RAIN UNTIL 00:00, to
-     keep the corner short. */
+  /* The readout under the clock for t, as KW.ui.show takes it (KW.state.readout), the one place
+     the weather is put in words: its temperature and the rain, snow or sleet at the page's clock
+     (pageDay()), the rain KW.state.calmParts gives from t's weather (a reading, or a function of
+     the page's clock that gives one, as the demo's) in the page's words (KW.world.rainWords), the
+     same calm or under a headline. So the readout names a spell's start until it has started and
+     then its end alone, RAIN 22:00 and then RAIN UNTIL 00:00, and never a start that has passed. */
   function readOf(t) {
     const now = pageDay(), wx = typeof t.weather === 'function' ? t.weather(now) : t.weather;
-    const rain = t.hl && KW.world && wx ? KW.world.rainWords(ST.calmParts({ weather: wx, parts: null }, now, twelve).rain) : '';
-    return ST.readout({ st: t.st, headline: !!t.hl, temp: t.temp, rain }, unit);
+    const rain = KW.world && wx ? KW.world.rainWords(ST.calmParts({ weather: wx, parts: null }, now, twelve).rain) : '';
+    return ST.readout({ st: t.st, temp: t.temp, rain }, unit);
   }
   /* The streams' words (KW.state.streamWords): the detail line while streaming is shown, each
      stream in turn by the clock, the frozen time of t= for screenshots and the wall clock
@@ -415,7 +416,7 @@
   const hintOn = () => performance.now() < hintUntil && !KW.settings.wasOpened(() => window.localStorage);
   const subOf = t => (t.wait && hintOn() ? HINT : t.id === 'streaming' && t.streams ? ST.streamWords(t.streams, streamClock()).line || t.sub : t.sub);
   let capTimer = 0, lastShow = null, quietSrc = '', calmKey = ''; if (freeze) cap.style.transition = 'none';
-  const lineEls = [weatherEl, dayEl, quiet];
+  const lineEls = [dayEl, readingsEl, quiet];
   /* What the calm lines say in full now, which streamTick() compares each second. */
   const calmNow = () => { failedAt = failedNow(); const at = calmOf(quietSrc); return JSON.stringify([hintOn(), at(0), at(1), at(2)]); };
   /* The calm lines fitted to their boxes: each built at the most characters that fit its width, so
@@ -468,8 +469,9 @@
        file reports (KW.state.map's streams) and behind, whether streaming is up behind it.
        With no headline the screen is quiet and shows the calm lines instead of the detail: quiet
        is { parts, own, failed, weather, nothing } (quietOf) or a text. temp, the temperature now in
-       degrees Celsius, and weather, the reading as the calm lines take it, make the readout under
-       the clock (readOf), which has none at a warning or a critical level. */
+       degrees Celsius, and weather, the reading (KW.state.weatherOf's, or the demo's function of
+       the page's clock), make the readout under the clock (readOf), calm or under a headline,
+       which has none at a warning or a critical level. */
     show(t) {
       lastShow = t;
       surface.className = 'st-' + t.st + ' hs-' + S.hs + (t.hl ? '' : ' quiet');
@@ -482,17 +484,20 @@
       streamsEl.style.display = t.behind ? 'inline-block' : 'none'; streamsEl.textContent = ST.streamWords(t.streams || null, 0).badge; streamsEl.className = t.more.n ? 'after' : '';
       requestAnimationFrame(fit);
     },
-    /* Moves the detail line on to the stream of the moment and the readout on to the rain of the
-       moment, or the calm lines on to the failed source, the date, the sun and the weather of the
-       moment, and puts the hint up or takes it down; called every second. A line is written again
-       only when its words change, so midnight, a sunset, the start of a spell and its end each
-       show within a second. */
+    /* Moves the readout on to the rain of the moment, and the detail line on to the stream of the
+       moment or the calm lines on to the failed source, the date and the sun of the moment, and
+       puts the hint up or takes it down; called every second. A line is written again only when
+       its words change, so midnight, a sunset, the start of a spell and its end each show within a
+       second. A readout that changes changes the corner's width, so the headline, or the calm
+       lines, are fitted again. */
     streamTick() {
+      const r = lastShow ? readOf(lastShow) : read.textContent, moved = read.textContent !== r;
+      if (moved) { read.textContent = r; read.className = r ? 'on' : ''; }
       if (lastShow && lastShow.hl) {
-        const t = subOf(lastShow), r = readOf(lastShow);
+        const t = subOf(lastShow);
         if (sub.textContent !== t) sub.textContent = t;
-        if (read.textContent !== r) { read.textContent = r; read.className = r ? 'on' : ''; requestAnimationFrame(fit); }
-      } else if (calmNow() !== calmKey) fitQuiet();
+        if (moved) requestAnimationFrame(fit);
+      } else if (moved || calmNow() !== calmKey) fitQuiet();
     },
     /* A tap on the display: the hint, on a display that has never opened the settings. */
     hint() {
