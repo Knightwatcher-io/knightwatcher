@@ -140,8 +140,8 @@ SHOTS=(
   # readings, tu= the unit), at 640 by 400 unless an entry names a size: the calm lines with two
   # readings and the temperature under the clock, in Celsius and in Fahrenheit, and with the
   # 12-hour clock, whose wider corner leaves the lines room for fewer characters; a key that was
-  # refused, and the second of two failed sources (fl=); snow by day and sleet by night, the
-  # readout naming each on the way; the readout under each size of headline at work, with the
+  # refused, and the second of two failed sources (fl=); snow by day and sleet by night, falling
+  # before the forecast's spell, which the readout names by what falls with no time; the readout under each size of headline at work, with the
   # spell still ahead of the frozen clock (22:46 with no tod=), and the longest during a spell,
   # SLEET UNTIL 11:30 PM under the large headline on the 12-hour clock; under a quiet-level
   # condition by night and by day, asleep and with rain on the way alone, and none under a warning

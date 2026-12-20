@@ -1468,12 +1468,13 @@
   const RAIN_KINDS = ['rain', 'snow', 'sleet'];
   /* The calm screen's words, the page's own and the same in every world (docs/display.md): the
      parts KW.state.calmParts gives the day line, and NOTHING IS WATCHED for the third line, and
-     the readout's rain (rainWords): a spell over now by its kind with its end, RAIN UNTIL 00:00,
-     or rain likely; rain on the way later in the day is PAGE_QUIET's, RAIN 21:00. The readings are
+     the readout's rain (rainWords): what falls now by its kind, with its end when one is known,
+     RAIN UNTIL 00:00, or alone, RAIN, and rain likely; rain on the way later in the day is
+     PAGE_QUIET's, RAIN 21:00. The readings are
      PAGE_QUIET's too. They go through join() with a word set's quiet templates first, so that a
      later format can word them in a world's terms with no change to the lines. */
   const PAGE_CALM = { rain_likely: ['RAIN LIKELY'], snow_likely: ['SNOW LIKELY'], sleet_likely: ['SLEET LIKELY'],
-    now_rain: ['RAIN UNTIL {until}'], now_snow: ['SNOW UNTIL {until}'], now_sleet: ['SLEET UNTIL {until}'],
+    now_rain: ['RAIN UNTIL {until}', 'RAIN'], now_snow: ['SNOW UNTIL {until}', 'SNOW'], now_sleet: ['SLEET UNTIL {until}', 'SLEET'],
     date: ['{day} {date} {month}'], sunrise: ['SUNRISE {at}'], sunset: ['SUNSET {at}'], nothing: ['NOTHING IS WATCHED'] };
   /* The templates of the page's own lines: its own words, under a word set's quiet templates. */
   const pageSets = () => Object.assign({}, PAGE_QUIET, PAGE_CALM, (api.words && api.words.quiet) || {});
@@ -1524,9 +1525,9 @@
     return quietLine(parts, own.join(SEP), n);
   }
   /* The readout's rain, snow or sleet, in the page's words: part is the rain KW.state.calmParts
-     gives (a spell over now by its kind with its end, rain likely, or the next spell), worded
-     through join() with the page's templates, RAIN UNTIL 00:00, RAIN LIKELY or RAIN 21:00, or ''
-     for none. */
+     gives (what falls now by its kind, with its end when one is known, rain likely, or the next
+     spell), worded through join() with the page's templates, RAIN UNTIL 00:00, RAIN,
+     RAIN LIKELY or RAIN 21:00, or '' for none. */
   function rainWords(part) {
     return (isObj(part) && typeof part.k === 'string' && filled([part], pageSets(), QUIET_MAX)) || '';
   }

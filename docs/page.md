@@ -517,10 +517,12 @@ readout's rain are worked out on the page: `KW.state.calmParts(q, nowMs, twelve)
 and the readings of `quiet_parts`, at the page's date and time (`pageDay()`, the sky's clock), every
 time written in the display's own zone and clock (`KW.state.clockAt`). `day` is the date and the
 next sunrise or sunset, and `readings` the `reading` parts in their order. `rain` is the part the
-readout shows, or `null`: a spell over now by its kind with its end (`{ k: 'now_rain', until }`,
-`RAIN UNTIL 00:00`), rain likely, or the next spell. It names when rain, snow or sleet starts
-until the spell has started, and from then only when it ends: a start that has passed is never a
-part, and a later spell is not named while one is over now. `code` says only whether something
+readout shows, or `null`: with something falling, its kind with the end of a spell of that kind
+over now (`{ k: 'now_rain', until }`, `RAIN UNTIL 00:00`), or with none known the kind alone
+(`{ k: 'now_rain' }`, `RAIN`); with nothing falling, rain likely under a spell over now, or the
+next spell. It names when rain, snow or sleet starts until the spell has started, and from then
+only when it ends: a start that has passed is never a part, no start is a part while something
+falls, and a later spell is not named while one is over now. `code` says only whether something
 falls now (`WET_OF`, `DRY`); the weather now and the wind are not worded. `KW.world.dayLine(parts,
 limit)` and `readingsLine(parts, limit)` word the lines and fit them through `join()`, the
 readings line giving up whole readings from the end and never cutting one. Rain on the way
@@ -528,8 +530,8 @@ readings line giving up whole readings from the end and never cutting one. Rain 
 parts no word set can word, since a pack's quiet templates are for `quiet`, `up`, `backup` and
 `ads` alone (`QUIET_PARTS` in `pack.js`). The page words them itself, the same in every world:
 `KW.world.PAGE_QUIET` gives `RAIN {at}`, `SNOW {at}`, `SLEET {at}` and `{text}` in the collector's
-words, and `KW.world.PAGE_CALM` `RAIN UNTIL {until}`, `SNOW UNTIL {until}` and `SLEET UNTIL
-{until}` (`now_rain`, `now_snow`, `now_sleet`), `RAIN LIKELY` and its kin, the date,
+words, and `KW.world.PAGE_CALM` `RAIN UNTIL {until}` or `RAIN`, and the same for `SNOW` and
+`SLEET` (`now_rain`, `now_snow`, `now_sleet`), `RAIN LIKELY` and its kin, the date,
 `SUNRISE {at}`, `SUNSET {at}` and `NOTHING IS WATCHED`, each taken for a kind the
 word set has no templates for. A source that has failed is a part the page adds itself.
 `KW.state.failedSources(view, was)` lists those that have failed for five minutes by the file's own

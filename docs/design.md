@@ -52,13 +52,14 @@ posture and colour, and words are kept to one headline and one line of reason.
 Rules that follow from this:
 
 - The scene fills the screen. Text lies over it: a headline and one line when something needs
-  saying, and only the clock, the temperature under it and two small lines when all is quiet, and
-  through the night: the weather, and the day with the next sunrise or sunset and up to two of the
-  household's own readings ([display.md](./display.md#the-calm-screen)). A third comes only for a
-  source the wall cannot read, for a house where nothing is watched, or with Server details on.
-  Each line fits its box by dropping whole parts. Under the clock, beside a headline
-  that is not a warning, the temperature and rain on the way stay; a warning or a critical
-  condition clears the corner to the clock alone. In an upright window the clock does not stand
+  saying, and only the clock, the readout under it and two small lines when all is quiet, and
+  through the night: the date with the next sunrise or sunset, and up to two of the household's
+  own readings ([display.md](./display.md#the-calm-screen)). A third comes only for a source the
+  wall cannot read, for a house where nothing is watched, or with Server details on. Each line
+  fits its box by dropping whole parts. The readout is the one place the weather is put in words:
+  the temperature and the rain, snow or sleet of the day, its start until it starts and then its
+  end, calm or beside a headline that is not a warning; the sky draws the rest. A warning or a
+  critical condition clears the corner to the clock alone. In an upright window the clock does not stand
   beside the headline: it stands below it.
 - Text colour is the status: green when quiet, amber for a warning, red when critical, blue while
   something is at work. A world's overlay may give its own shade of each, within a band of hue and

@@ -365,23 +365,24 @@ test('the readout names a spell\'s start until it has started, then its end alon
     return { els, rec };
   };
   const spell = [['rain', local(22), local(0, 0, 0, 4)]];
-  // before the spell: its start; once it has started: its end, and 22:00 nowhere, calm or not
+  // dry before the spell: its start; once it has started: its end, and 22:00 nowhere, calm or not
   for (const conditions of [work, []]) {
-    assert.equal((await wallAt(local(21, 30), conditions, spell)).els.read.textContent, '7° · RAIN 22:00');
+    assert.equal((await wallAt(local(21, 30), conditions, spell, 3)).els.read.textContent, '7° · RAIN 22:00');
     assert.equal((await wallAt(local(22, 30), conditions, spell)).els.read.textContent, '7° · NOW_RAIN UNTIL 00:00');
   }
   // the calm lines say nothing of the weather: the day, the readings and no third line
   const calm = await wallAt(local(21, 30), [], spell);
   assert.match(lines(calm.els)[0], new RegExp('^' + dateOf(local(21, 30)) + ' · SUNRISE \\d\\d:\\d\\d$'));
   assert.deepEqual(lines(calm.els).slice(1), ['212W · 68% tank', '']);
-  // on an open page, by the tick of every second: the start goes as the spell starts, and on the
-  // calm screen the lines are fitted again, as the wider readout narrows their boxes
+  // on an open page, by the tick of every second, with the same dry reading: the start goes as the
+  // spell starts, and on the calm screen the lines are fitted again, as the wider readout narrows
+  // their boxes
   for (const conditions of [work, []]) {
-    const calls = [], { els, rec } = await wallAt(local(21, 59, 58), conditions, spell, 53, calls);
+    const calls = [], { els, rec } = await wallAt(local(21, 59, 58), conditions, spell, 3, calls);
     const before = els.read.textContent;
     calls.length = 0;
     rec.wall = local(22, 0, 1); rec.second();
-    assert.deepEqual([before, els.read.textContent, els.read.className], ['7° · RAIN 22:00', '7° · NOW_RAIN UNTIL 00:00', 'on']);
+    assert.deepEqual([before, els.read.textContent, els.read.className], ['7° · RAIN 22:00', '7° · RAIN_LIKELY', 'on']);
     assert.equal(calls.some(c => c[0] === 'day'), !conditions.length, 'the calm lines fitted again on the calm screen alone');
   }
   // raining now with a separate spell later: the end alone, and the later start once the first is over
@@ -393,9 +394,14 @@ test('the readout names a spell\'s start until it has started, then its end alon
     // nothing falling under a spell over now: rain likely, with no time
     assert.equal(await at(14, conditions, 3), '7° · RAIN_LIKELY');
   }
-  // a spell over now with no end given: no time, and the later spell not named
+  // something falling with no end known, or before the forecast's spell: the kind alone, never a
+  // time, and the later spell not named
   const open = [['rain', local(13), null]];
-  for (const conditions of [work, []]) assert.equal((await wallAt(local(14), conditions, open, 61)).els.read.textContent, '7°');
+  for (const conditions of [work, []]) {
+    assert.equal((await wallAt(local(14), conditions, open, 61)).els.read.textContent, '7° · NOW_RAIN');
+    assert.equal((await wallAt(local(21, 30), conditions, spell, 53)).els.read.textContent, '7° · NOW_RAIN');
+    assert.equal(await at(17, conditions, 61), '7° · NOW_RAIN');
+  }
 });
 
 test('a live wall names what it cannot read while all is quiet, each in turn, and not over a condition', async () => {
