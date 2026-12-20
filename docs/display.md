@@ -382,8 +382,8 @@ no gap: with no readings and nothing failed, the date stands alone.
 
 | Line | Holds, in order | Absent when |
 |---|---|---|
-| Day (the first box, `#weather` in `index.html`) | the day and the date; the next sunrise or sunset | never, while a live report stands |
-| Readings (the second box, `#day`) | the readings of `[[sources.json]]`, as many as come | there are none |
+| Day (`#day`) | the day and the date; the next sunrise or sunset | never, while a live report stands |
+| Readings (`#readings`) | the readings of `[[sources.json]]`, as many as come | there are none |
 | Third (`#quiet`) | a failed source, or `NOTHING IS WATCHED`; with Server details on, the server's parts | nothing failed, something is watched and Server details is off |
 
 Each has the size and colour the single quiet line had (5.6 `cqh`, 6.4 `cqw` in an upright window,

@@ -155,7 +155,7 @@ clock of `tod=`, the lines, the readout and the readings from the demo's hooks (
 `tools/shots.sh take DIR 'calm-*'` takes these alone. Against a reference from before the calm
 screen they are missing, and every shot whose quiet line showed differs in its lines, the settings
 shots too, where the lines show faintly behind the screen. Taken from copies of both pages whose
-`display.css` hides `#weather`, `#day` and `#quiet`, 513 of the 525 match byte for byte: the nine
+`display.css` hides the calm lines' boxes (`.calm`), 513 of the 525 match byte for byte: the nine
 of the night alone differ, which lost its headline (`on-night`, `bd-b-on-night`, `bd-c-on-night`,
 `free-night-long`, `cat-ginger-night`, `cat-night-pounce`, `sky-asleep-dawn`,
 `sky-asleep-night-rain` and `read-sleep`), and so do `settings-display`, with its Server details
