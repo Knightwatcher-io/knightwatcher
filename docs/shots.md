@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 564 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 562 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -97,31 +97,31 @@ clock (`ck=12`), whose digits are as stopped as the rest of the clock's; and `mo
 the court with monarch C in the brown skin (`ms=brown`). Against a reference from before the
 settings these eleven are missing and the rest compare as usual.
 
-The twenty-two `read-` shots, between `clock-12` and `mon-skin`, show the readings: the temperature
-under the clock, the calm screen's lines and rain on the way beside a headline, from the demo's
+The twenty-two `read-` shots, between `clock-12` and `mon-skin`, show the readings: the readout of
+the temperature and the rain under the clock, calm and beside a headline, and the calm screen's lines, from the demo's
 hooks (`tc=` the temperature in degrees Celsius, `rn=` rain on the way, `rd=` the household's
 readings, `tu=` the unit, `fl=` the sources that have failed). They are taken at 640 by 400 unless
 they name a size. With no sky the demo's readings are a clear night on 3 December, at the stopped
 clock's 22:46, and an `rn=` with no end is the next such hour: `rn=rain:18:00` is after midnight,
-so the weather line says `CLEAR` alone, and `rn=rain:23:00` is still ahead, so the readout under a
-headline says `RAIN 23:00`.
+so the readout gives the temperature alone, and `rn=rain:23:00` is still ahead, so the readout says
+`RAIN 23:00`. With no sky there are no sun times, so the day line is the date alone.
 
 | Shot | Shows |
 |---|---|
-| `read-quiet` | the camp, all quiet: `CLEAR`, `THU 3 DEC · 212W · 68% tank` and `7°` under the clock |
-| `read-quiet-f` | the battlement in Fahrenheit (`tu=f`, `tc=-3.6`): `26°`, `CLEAR` and the date |
-| `read-quiet-12` | the 12-hour clock, with one reading: `CLEAR` and `THU 3 DEC · 212W` |
+| `read-quiet` | the camp, all quiet: `THU 3 DEC`, `212W · 68% tank` and `7°` under the clock |
+| `read-quiet-f` | the battlement in Fahrenheit (`tu=f`, `tc=-3.6`): `26°` and the date |
+| `read-quiet-12` | the 12-hour clock, with one reading: `THU 3 DEC` and `212W` |
 | `read-failed` | the battlement at 960 by 600, a key refused: `Sonarr: key refused` on the third line |
 | `read-failed-turn` | the camp, the second of two failed sources, whose turn it is at 10.3 seconds: `Stream server: service down` on the third line |
-| `read-snow-day` | the yard at noon in snow: `-2°`, `SNOW · SNOW 16:00` and `THU 3 DEC · SUNSET 15:53 · 212W` |
-| `read-sleet-night` | the battlement at night in sleet: `1°`, `FREEZING RAIN · SLEET 23:00` and the next sunrise with the reading |
+| `read-snow-day` | the yard at noon in snow: `-2° · SNOW 16:00`, `THU 3 DEC · SUNSET 15:53` and `212W` |
+| `read-sleet-night` | the battlement at night in sleet: `1° · SLEET 23:00`, the date with the next sunrise, and the reading |
 | `read-work-s`, `read-work-m`, `read-work-l-12` | at work under each size of headline, the large one with the 12-hour clock: `7° · RAIN 23:00`, and `7° · RAIN 11:00 PM` |
 | `read-work-spell` | the longest readout, during a spell of sleet under the large headline on the 12-hour clock: `1° · SLEET UNTIL 11:30 PM` beside `UPDATING`, which keeps its size |
 | `read-stream`, `read-day-stream` | streaming, a quiet-level condition, by night (`8° · SNOW 23:00`) and by day (`9° · RAIN 18:00`) |
-| `read-sleep` | the night, dimmed, with no headline: `CLEAR · SLEET 23:00`, the date and `-2°` alone under the clock |
+| `read-sleep` | the night, dimmed, with no headline: the date, and `-2° · SLEET 23:00` under the clock as on any calm screen |
 | `read-rain-alone` | no temperature: `RAIN 23:00` alone |
 | `read-warn`, `read-crit` | a warning and a critical condition: no readout |
-| `read-long-tablet`, `read-long-small`, `read-long-43` | a day line with a second reading of `21.53°C loft`, at the tablet's 1480 by 924, at 640 by 400 and at 640 by 480, where the box holds fewest |
+| `read-long-tablet`, `read-long-small`, `read-long-43` | a readings line with a second reading of `21.53°C loft`, at the tablet's 1480 by 924, at 640 by 400 and at 640 by 480, where the box holds fewest |
 | `read-tablet` | the corner at work at the tablet's size |
 | `read-bar` | the review bar's Readings group on (`rg=1`), at 960 by 600, in the yard at noon in snow: the invented spell under way, `SNOW UNTIL 14:00` |
 
@@ -132,26 +132,25 @@ faintly behind the screen. At 4:3 (`ref-43-` and `orbit-deck-43`) the line, now 
 drops the adverts' part where the box cut it with an ellipsis. `settings-display` also differs in
 the Display page's Temperature row, and the rest compare as usual.
 
-The seventeen `calm-` shots, after `read-bar`, show the calm screen
-([display.md](./display.md#the-calm-screen)), each case of its examples at 960 by 600 on 3 December
-at the sky's clock of `tod=`, the lines and the readings from the demo's hooks (`rn=` with ends,
-`wc=` a weather code, `sd=` Server details):
+The fifteen `calm-` shots, after `read-bar`, show the calm screen
+([display.md](./display.md#the-calm-screen)), each case at 960 by 600 on 3 December at the sky's
+clock of `tod=`, the lines, the readout and the readings from the demo's hooks (`rn=` with ends,
+`wc=` a weather code, `sd=` Server details). No line words the weather now or the wind:
 
 | Shot | Shows |
 |---|---|
-| `calm-full` | rain now until 16:00 with more at 21:00, which is not named until the first has ended, a wind and two readings: `LIGHT RAIN UNTIL 16:00 · WINDY` and `THU 3 DEC · SUNSET 15:53 · 212W · 68% tank` |
-| `calm-full-1400`, `calm-full-43`, `calm-full-upright`, `calm-full-phone` | the same at 1400 by 600, at 1024 by 768, where both lines are whole, upright at 800 by 1280, and on a phone at 390 by 844, the lines over the clock, the day line without its second reading |
-| `calm-full-12` | the same on the 12-hour clock: `LIGHT RAIN UNTIL 4:00 PM · WINDY` |
-| `calm-dry-rain` | dry with rain on the way: `CLOUDY · RAIN 18:00` |
-| `calm-sunny` | dry all day: `SUNNY` |
-| `calm-no-weather` | no weather: `THU 3 DEC` alone |
-| `calm-failing` | the weather service failing: the last reading's lines, `Weather: service down` third |
-| `calm-failed-long` | failed for more than two hours: the date and the sunset, `Weather: service down`, no word and no temperature (a code with no word, `wc=42`, stands in for the stale reading) |
+| `calm-full` | rain now until 16:00 with more at 21:00, which is not named until the first has ended, a strong wind the sky draws and no line words, and two readings: `THU 3 DEC · SUNSET 15:53`, `212W · 68% tank` and `7° · RAIN UNTIL 16:00` under the clock |
+| `calm-full-1400`, `calm-full-43`, `calm-full-upright`, `calm-full-phone` | the same at 1400 by 600, at 1024 by 768, upright at 800 by 1280, and on a phone at 390 by 844, the lines over the clock; every line whole at each size |
+| `calm-full-12` | the same on the 12-hour clock: `SUNSET 3:53 PM` and `7° · RAIN UNTIL 4:00 PM` |
+| `calm-dry-rain` | dry with rain on the way: `8° · RAIN 18:00` |
+| `calm-sunny` | a clear day with no rain: `9°` alone under the clock |
+| `calm-no-weather` | no weather: `THU 3 DEC` alone, and no readout |
+| `calm-failing` | the weather service failing: the last reading's lines and readout, `Weather: service down` third |
+| `calm-failed-long` | failed for more than two hours: the date and the sunset, `Weather: service down`, and no readout |
 | `calm-key` | a key refused: `Sonarr: key refused` third |
 | `calm-server` | Server details on: `ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain` third |
-| `calm-longest`, `calm-longest-12` | the longest weather line, drizzle now with sleet later, `FREEZING DRIZZLE · SLEET 21:00 · WINDY`, and on the 12-hour clock `FREEZING DRIZZLE · SLEET 11:30 PM · WINDY`, 41 characters, whole |
-| `calm-readings-long` | a reading of 20 characters, `12345.6 kWh exported`, beside which the second gives way |
-| `calm-night` | the night at 02:10, dimmed, with no headline: `CLEAR` and `THU 3 DEC · SUNRISE 07:47`, the knight asleep |
+| `calm-readings-long` | a reading of 20 characters, `12345.6 kWh exported`, beside the longest readout, `1° · SLEET UNTIL 11:30 PM` on the 12-hour clock during a spell, whose wide corner leaves the lines 39 characters, so the second reading gives way |
+| `calm-night` | the night at 02:10, dimmed, with no headline: `THU 3 DEC · SUNRISE 07:47` and `-2°`, the knight asleep |
 
 `tools/shots.sh take DIR 'calm-*'` takes these alone. Against a reference from before the calm
 screen they are missing, and every shot whose quiet line showed differs in its lines, the settings
@@ -161,6 +160,12 @@ of the night alone differ, which lost its headline (`on-night`, `bd-b-on-night`,
 `free-night-long`, `cat-ginger-night`, `cat-night-pounce`, `sky-asleep-dawn`,
 `sky-asleep-night-rain` and `read-sleep`), and so do `settings-display`, with its Server details
 row, and `settings-status` and `settings-status-world`, with the Status page's Server entry.
+
+Against a reference from before the weather line went, `calm-longest` and `calm-longest-12` are
+missing, and a shot whose calm screen showed the weather, readings or rain under the clock differs
+in its lines and its readout: the date now heads the first line, the readings have the second, and
+the readout carries the rain on the calm screen too. A shot with a headline over the calm screen
+compares as before.
 
 The eleven shots after them show the monarch's colours and the scenes chosen per condition.
 `settings-monarch-colours` is the monarch's page at the tablet's size, where the Hair colour and
@@ -735,9 +740,9 @@ of the demo's streams, which the line takes by the frozen time (`t=10300`), and 
 the first. The four `wx-` pictures set the sky with `tod=`, `wx=` and `wn=` on 3 December 2026,
 the demo's sun day, as the `sky-` shots do, and so does `readings`; the rest name no sky, so they
 show the night of a wall without the weather, and those but the settings pictures have the Readings
-group on (`rg=1`), so their calm lines sell the weather and not a bare date: `CLEAR · RAIN 23:00`,
-the invented rain, and the date with two readings, and beside a headline at work the temperature
-and the rain. So the clock agrees with the sky: 15:53 in `wx-camp-dusk`, 12:00 in the
+group on (`rg=1`), so the wall sells the weather and not a bare date: the date, the two invented
+readings, and under the clock the temperature and the invented rain, `7° · RAIN 23:00`, calm or
+beside a headline at work. So the clock agrees with the sky: 15:53 in `wx-camp-dusk`, 12:00 in the
 noon ones, 22:00 in `wx-battlement-storm` and 22:46 in every picture with no `tod=`.
 
 ## Against an older reference

@@ -726,23 +726,24 @@ test('the temperature\'s words: the nearest whole degree, a half away from zero,
   for (let c = -2; c <= 2; c += 0.1) for (const unit of ['celsius', 'fahrenheit']) assert.ok(!ST.temperature(c, unit).startsWith('-0'), c + ' ' + unit);
 });
 
-test('the readout under the clock: the temperature alone while all is quiet, with rain on the way under a headline, and none at a warning', () => {
-  const R = (st, headline, temp, rain, unit = 'celsius') => ST.readout({ st, headline, temp, rain }, unit);
-  // all quiet, the quiet line shown: the temperature alone, rain being in the line
-  assert.equal(R('ok', false, 7.4, 'RAIN 18:00'), '7°');
-  assert.equal(R('ok', false, null, 'RAIN 18:00'), '');
-  // a condition at work, at a quiet level (streaming) or asleep: the temperature and rain on the way, either alone
+test('the readout under the clock: the temperature and the rain, calm or under a headline alike, and none at a warning', () => {
+  const R = (st, temp, rain, unit = 'celsius') => ST.readout({ st, temp, rain }, unit);
+  // all quiet, a condition at a quiet level (streaming), at work or asleep: the temperature and the
+  // rain, either alone; the calm screen has no weather line, so the readout is the same there
   for (const st of ['info', 'ok', 'sleep']) {
-    assert.equal(R(st, true, 7.4, 'RAIN 18:00'), '7° · RAIN 18:00', st);
-    assert.equal(R(st, true, null, 'SNOW 16:00'), 'SNOW 16:00', st);
-    assert.equal(R(st, true, -2, ''), '-2°', st);
-    assert.equal(R(st, true, null, ''), '', st);
+    assert.equal(R(st, 7.4, 'RAIN 18:00'), '7° · RAIN 18:00', st);
+    assert.equal(R(st, null, 'SNOW 16:00'), 'SNOW 16:00', st);
+    assert.equal(R(st, -2, ''), '-2°', st);
+    assert.equal(R(st, null, ''), '', st);
   }
-  assert.equal(R('sleep', true, -2.4, 'SLEET 23:00', 'fahrenheit'), '28° · SLEET 23:00');
+  assert.equal(R('ok', 7.4, ' RAIN UNTIL 00:00 '), '7° · RAIN UNTIL 00:00');
+  assert.equal(R('sleep', -2.4, 'SLEET 23:00', 'fahrenheit'), '28° · SLEET 23:00');
+  // a headline makes no difference: the key is not read
+  assert.equal(ST.readout({ st: 'ok', headline: false, temp: 7.4, rain: 'RAIN 18:00' }, 'celsius'), '7° · RAIN 18:00');
   // a warning or a critical condition, NO SIGNAL among them, and a level the page does not know: none
-  for (const st of ['warn', 'crit', 'unknown', undefined]) assert.equal(R(st, true, 7.4, 'RAIN 18:00'), '', String(st));
+  for (const st of ['warn', 'crit', 'unknown', undefined]) assert.equal(R(st, 7.4, 'RAIN 18:00'), '', String(st));
   // a temperature that is no number, and no readout at all
-  for (const temp of [NaN, Infinity, '7', undefined]) assert.equal(R('info', true, temp, 'RAIN 18:00'), 'RAIN 18:00', String(temp));
+  for (const temp of [NaN, Infinity, '7', undefined]) assert.equal(R('info', temp, 'RAIN 18:00'), 'RAIN 18:00', String(temp));
   for (const o of [null, undefined, 'ok']) assert.equal(ST.readout(o, 'celsius'), '');
 });
 
@@ -1040,39 +1041,45 @@ test('the calm screen\'s day: the date by the display\'s clock, turning at its m
   assert.deepEqual(words(day(local(18, 14, 20), { weather: null })), ['FRI 18 DEC']);
   // a sun time more than a day off is none, however far the list runs
   assert.deepEqual(words(day(local(18, 14, 20), { weather: { at: local(18, 14), code: 3, kmh: 0, sun: [[local(17, 7), local(17, 16)], [local(19, 16), null]], spells: [], rain: null } })), ['FRI 18 DEC']);
-  // the readings, from the collector's parts, after the sun
-  const parts = [{ k: 'quiet' }, { k: 'rain', at: '14:00' }, { k: 'reading', text: '212W' }, { k: 'reading', text: '68% tank' }, { k: 'backup', at: '03:12' }];
-  assert.deepEqual(words(day(local(18, 14, 20), { parts })), ['FRI 18 DEC', 'sunset 15:53', 'reading 212W', 'reading 68% tank']);
+  // the readings, from the collector's parts, a line of their own in the collector's order, every
+  // one of them; none, an empty line
+  const parts = [{ k: 'quiet' }, { k: 'rain', at: '14:00' }, { k: 'reading', text: '212W' }, { k: 'reading', text: '68% tank' }, { k: 'backup', at: '03:12' }, { k: 'reading', text: '21°C loft' }];
+  const calm = ST.calmParts({ weather: { at: local(18, 14), code: 3, kmh: 0, sun, spells: [], rain: null }, parts }, local(18, 14, 20), false);
+  assert.deepEqual(Object.keys(calm), ['day', 'readings', 'rain']);
+  assert.deepEqual(words(calm.day), ['FRI 18 DEC', 'sunset 15:53']);
+  assert.deepEqual(words(calm.readings), ['reading 212W', 'reading 68% tank', 'reading 21°C loft']);
+  for (const q of [null, { weather: null, parts: null }, { weather: null, parts: [{ k: 'quiet' }, { k: 'reading', text: 5 }, { k: 'reading' }] }]) assert.equal(ST.calmParts(q, local(18, 14, 20), false).readings.length, 0, JSON.stringify(q));
   // the clock's words for any moment, as the clock writes them
   assert.deepEqual([[0, 5], [9, 7], [12, 0], [23, 59]].map(([h, m]) => [ST.clockAt(local(18, h, m), false), ST.clockAt(local(18, h, m), true)]),
     [['00:05', '12:05 AM'], ['09:07', '9:07 AM'], ['12:00', '12:00 PM'], ['23:59', '11:59 PM']]);
 });
 
-test('the calm screen\'s rain, snow or sleet, at the page\'s clock: a spell\'s start until it has started, then its end alone, and the readout\'s part the same but short', () => {
+test('the readout\'s rain, snow or sleet, at the page\'s clock: a spell\'s start until it has started, then its end alone, named by its kind', () => {
   const local = (h, m = 0, d = 3) => new Date(2026, 11, d, h, m).getTime();
   const spell = (what, from, until) => ({ what, from, until });
-  /* The weather line's parts and the readout's at now, of a fresh reading of code with spells, or
-     with rain alone (spells null) as a collector from before the spells gives. */
+  /* The readout's part at now, of a fresh reading of code with spells, or with rain alone (spells
+     null) as a collector from before the spells gives. */
   const at = (now, code, spells, rain = null) => {
-    const p = ST.calmParts({ weather: { at: now, code, kmh: 0, sun: null, spells, rain }, parts: null }, now, false);
-    const said = x => x.k + (x.until ? ' until ' + x.until : '') + (x.at ? ' ' + x.at : '');
-    return [p.weather.map(said), p.rain && said(p.rain)];
+    const p = ST.calmParts({ weather: { at: now, code, kmh: 0, sun: null, spells, rain }, parts: null }, now, false).rain;
+    return p && p.k + (p.until ? ' until ' + p.until : '') + (p.at ? ' ' + p.at : '');
   };
   const night = [spell('rain', local(22), local(0, 0, 4))], two = [spell('rain', local(13), local(16)), spell('rain', local(21), local(23))];
-  assert.deepEqual(at(local(21, 30), 3, night), [['now_cloudy', 'rain 22:00'], 'rain 22:00']);
-  assert.deepEqual(at(local(22, 30), 53, night), [['now_drizzle until 00:00'], 'now_rain until 00:00']);
-  assert.deepEqual(at(local(14), 61, two), [['now_light_rain until 16:00'], 'now_rain until 16:00']);
-  assert.deepEqual(at(local(17), 61, two), [['now_light_rain', 'rain 21:00'], 'rain 21:00']);
-  assert.deepEqual(at(local(14), 3, two), [['now_cloudy', 'rain_likely'], 'rain_likely']);
+  assert.equal(at(local(21, 30), 3, night), 'rain 22:00');
+  assert.equal(at(local(22, 30), 53, night), 'now_rain until 00:00');
+  assert.equal(at(local(14), 61, two), 'now_rain until 16:00');
+  assert.equal(at(local(17), 61, two), 'rain 21:00');
+  assert.equal(at(local(14), 3, two), 'rain_likely');
   // a spell over now with no end, or under another kind: no time, and no later spell either
-  assert.deepEqual(at(local(14), 61, [spell('rain', local(13), null)]), [['now_light_rain'], null]);
-  assert.deepEqual(at(local(14), 73, two), [['now_snow'], null]);
-  // the readout names the spell by its kind, short beside a headline: snow and sleet as rain
-  assert.deepEqual(at(local(14), 75, [spell('snow', local(13), local(16))]), [['now_heavy_snow until 16:00'], 'now_snow until 16:00']);
-  assert.deepEqual(at(local(14), 56, [spell('sleet', local(13), local(16))]), [['now_freezing_drizzle until 16:00'], 'now_sleet until 16:00']);
+  assert.equal(at(local(14), 61, [spell('rain', local(13), null)]), null);
+  assert.equal(at(local(14), 73, two), null);
+  // a code that is neither wet nor dry, under a spell over now: no time
+  assert.equal(at(local(14), 42, two), null);
+  // the spell named by its kind, whatever falls now: snow and sleet as rain
+  assert.equal(at(local(14), 75, [spell('snow', local(13), local(16))]), 'now_snow until 16:00');
+  assert.equal(at(local(14), 56, [spell('sleet', local(13), local(16))]), 'now_sleet until 16:00');
   // a collector from before the spells: rain on the way while it starts after now, none once it has
-  for (const [now, want] of [[local(21, 30), [['now_cloudy', 'rain 22:00'], 'rain 22:00']], [local(22), [['now_cloudy'], null]], [local(22, 30), [['now_cloudy'], null]]]) {
-    assert.deepEqual(at(now, 3, null, { what: 'rain', at: local(22) }), want, ST.clockAt(now, false));
+  for (const [now, want] of [[local(21, 30), 'rain 22:00'], [local(22), null], [local(22, 30), null]]) {
+    assert.equal(at(now, 3, null, { what: 'rain', at: local(22) }), want, ST.clockAt(now, false));
   }
 });
 

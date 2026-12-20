@@ -759,8 +759,9 @@ sets, limit)` builds a line from them:
 be written. `quietLine` gives `join` the page's own templates for rain on the way, the readings and
 the calm screen, `KW.world.PAGE_QUIET` and `PAGE_CALM`, under the set's, since no format yet lets a
 word set word them; so the medieval line reads `ALL QUIET · RAIN 18:00 · 212W · backup 03:12 · 29
-up`. The calm screen ([display.md](./display.md#the-calm-screen)) words its weather and day lines
-in the page's own words alone, the same in every world (`weatherLine`, `dayLine`), and its third
+up`. The calm screen ([display.md](./display.md#the-calm-screen)) words its day and readings lines,
+and the readout its rain, in the page's own words alone, the same in every world (`dayLine`,
+`readingsLine`, `rainWords`), and its third
 line with Server details on from the server's parts in the world's words, after the failed source
 or ALL QUIET (`serverLine`, through `quietLine`). Each line is joined within 52 characters, or
 within the characters its box holds when that is fewer (`main.js` calls with a smaller limit until
