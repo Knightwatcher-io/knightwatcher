@@ -146,10 +146,11 @@ test('the quiet line fitted to its box: whole parts dropped from the end, down t
   assert.equal(sandbox().W.quietLine(parts, 'A LINE OF THE COLLECTOR\'S OWN THAT IS LONG', 10), 'A LINE OF THE COLLECTOR\'S OWN THAT IS LONG');
 });
 
-test('the readout\'s rain in the weather line\'s words: the weather now with its end, rain likely, or the next spell, and \'\' for none', () => {
+test('the readout\'s rain in the page\'s words: a spell over now with its end, rain likely, or the next spell, and \'\' for none', () => {
   const s = started();
-  assert.equal(s.W.rainWords({ k: 'now_drizzle', until: '00:00' }), 'DRIZZLE UNTIL 00:00');
-  assert.equal(s.W.rainWords({ k: 'now_freezing_rain', until: '10:30 PM' }), 'FREEZING RAIN UNTIL 10:30 PM');
+  assert.equal(s.W.rainWords({ k: 'now_rain', until: '00:00' }), 'RAIN UNTIL 00:00');
+  assert.equal(s.W.rainWords({ k: 'now_snow', until: '16:00' }), 'SNOW UNTIL 16:00');
+  assert.equal(s.W.rainWords({ k: 'now_sleet', until: '10:30 PM' }), 'SLEET UNTIL 10:30 PM');
   assert.equal(s.W.rainWords({ k: 'rain_likely' }), 'RAIN LIKELY');
   assert.equal(s.W.rainWords({ k: 'rain', at: '22:00' }), 'RAIN 22:00');
   assert.equal(s.W.rainWords({ k: 'snow', at: '16:00' }), 'SNOW 16:00');
@@ -538,14 +539,21 @@ test('the readout under a headline and the weather line say the same of rain, sn
   const night = [spell('rain', DAY(22), DAY(0, 0, 19))];
   assert.deepEqual(both(DAY(21, 30), 3, night), ['CLOUDY · RAIN 22:00', 'RAIN 22:00']);
   assert.deepEqual(both(DAY(21, 59), 53, night), ['DRIZZLE · RAIN 22:00', 'RAIN 22:00']);
-  assert.deepEqual(both(DAY(22), 53, night), ['DRIZZLE UNTIL 00:00', 'DRIZZLE UNTIL 00:00']);
-  assert.deepEqual(both(DAY(22, 30), 53, night), ['DRIZZLE UNTIL 00:00', 'DRIZZLE UNTIL 00:00']);
-  assert.deepEqual(both(DAY(22, 30), 53, night, true), ['DRIZZLE UNTIL 12:00 AM', 'DRIZZLE UNTIL 12:00 AM']);
+  assert.deepEqual(both(DAY(22), 53, night), ['DRIZZLE UNTIL 00:00', 'RAIN UNTIL 00:00']);
+  assert.deepEqual(both(DAY(22, 30), 53, night), ['DRIZZLE UNTIL 00:00', 'RAIN UNTIL 00:00']);
+  assert.deepEqual(both(DAY(22, 30), 53, night, true), ['DRIZZLE UNTIL 12:00 AM', 'RAIN UNTIL 12:00 AM']);
   // two spells: the first's end alone while it lasts, the second's start once it is over
   const two = [spell('rain', DAY(13), DAY(16)), spell('rain', DAY(21), DAY(23))];
-  assert.deepEqual(both(DAY(14), 61, two), ['LIGHT RAIN UNTIL 16:00', 'LIGHT RAIN UNTIL 16:00']);
+  assert.deepEqual(both(DAY(14), 61, two), ['LIGHT RAIN UNTIL 16:00', 'RAIN UNTIL 16:00']);
   assert.deepEqual(both(DAY(17), 3, two), ['CLOUDY · RAIN 21:00', 'RAIN 21:00']);
   assert.deepEqual(both(DAY(21, 30), 63, two), ['RAIN UNTIL 23:00', 'RAIN UNTIL 23:00']);
+  // the readout names a spell by its kind, the line by what falls now: the same time, kept short
+  // beside a headline, and sleet a word of the readout's alone
+  const sleet = [spell('sleet', DAY(21), DAY(22, 30))];
+  assert.deepEqual(both(DAY(21, 10), 56, sleet, true), ['FREEZING DRIZZLE UNTIL 10:30 PM', 'SLEET UNTIL 10:30 PM']);
+  assert.deepEqual(both(DAY(21, 10), 96, [spell('rain', DAY(21), DAY(22, 30))], true), ['THUNDER AND HAIL UNTIL 10:30 PM', 'RAIN UNTIL 10:30 PM']);
+  assert.deepEqual(both(DAY(21, 10), 75, [spell('snow', DAY(21), DAY(22, 30))]), ['HEAVY SNOW UNTIL 22:30', 'SNOW UNTIL 22:30']);
+  for (let code = 0; code <= 99; code++) assert.doesNotMatch(W.weatherLine(parts(wx({ code, spells: sleet }), DAY(21, 10)).weather, 52), /^SLEET/, String(code));
   assert.deepEqual(both(DAY(23, 30), 3, two), ['CLOUDY', '']);
   // nothing falling under a spell over now: rain likely, with no time, on both
   assert.deepEqual(both(DAY(14), 3, two), ['CLOUDY · RAIN LIKELY', 'RAIN LIKELY']);
@@ -604,6 +612,6 @@ test('the calm lines give way whole parts at 52, 50, 41 and 35 characters, and t
   assert.equal(bare.W.serverLine({ parts: q, own, failed: 'Sonarr: key refused', nothing: false }, true, 52), 'Sonarr: key refused · RAIN 14:00 · 212W · backup 03:12 · 29 up');
   // without the words, the calm lines are the page's own all the same
   assert.equal(bare.W.weatherLine(parts(full).weather, 52), 'LIGHT RAIN UNTIL 16:00 · WINDY');
-  assert.equal(bare.W.rainWords(parts(full).rain), 'LIGHT RAIN UNTIL 16:00');
+  assert.equal(bare.W.rainWords(parts(full).rain), 'RAIN UNTIL 16:00');
   assert.ok(s.lines.every(l => l[0] !== 'warn' || !/threw/.test(l[1])), JSON.stringify(s.lines));
 });

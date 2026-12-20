@@ -603,14 +603,17 @@ section of `facts` and `sources` the quiet line comes from is shown:
     ignored.
   - **The temperature and rain on the way.** The page shows the temperature under the clock only
     while the reading is fresh, in the unit `defaults.display.temperature` or a display's own choice
-    gives, and takes rain on the way for that corner from `quiet_parts` ([display.md](./display.md#modes)).
+    gives. Under a headline the corner adds the rain, snow or sleet the weather line names at the
+    same moment, from `spells` (or `rain` from a collector before them), by the display's clock and
+    in its words, never from `quiet_parts` ([display.md](./display.md#modes)).
     A `temp_c`, a `rain` or a `spells` that breaks its rule is set aside alone, as if it were absent:
     the sky is still drawn from the rest of the reading.
   - **The calm screen.** While the reading is fresh the page words its weather line from `code`,
     `wind_kmh` and `spells`, read by the display's own clock: the weather now and until when, rain
-    likely, the next spell of the day and the wind; and its day line's next sunrise or sunset from
-    `sun`, fresh or not ([display.md](./display.md#the-calm-screen)). From a file with no `spells` it
-    takes a later rain from `rain`, with no end and no rain likely.
+    likely, the next spell of the day while none is over now, and the wind; and its day line's next
+    sunrise or sunset from `sun`, fresh or not ([display.md](./display.md#the-calm-screen)). From a
+    file with no `spells` it takes a later rain from `rain` while its start is still to come, with
+    no end and no rain likely.
   - **With no weather**, the section `null` or absent (the source off, or a collector from before
     it), the page draws night, clear and calm, with the moon in each scene's own place.
 
@@ -907,7 +910,7 @@ joins them. There are two exceptions. The temperature under the clock, which the
 converts, since its unit is each display's choice. And the calm screen's weather and day lines,
 whose times and date the page writes in the display's own zone and 12 or 24-hour clock, from the
 UTC timestamps of `facts.weather`, since they stand beside that clock; the corner under a headline
-keeps the collector's `RAIN 18:00`. A reading of
+takes its rain from the same reading in the same way, `RAIN 22:00` or `RAIN UNTIL 00:00`. A reading of
 `[[sources.json]]` is the household's own text, its value written as the source gives it, and the
 collector decides what counts as rain on the way and writes its hour. The detail line of
 `streaming` is built on the page from `facts.streams.sessions`, so that it can take each stream in

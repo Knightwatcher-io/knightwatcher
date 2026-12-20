@@ -141,7 +141,9 @@ SHOTS=(
   # the way and two readings and the temperature under the clock, in Celsius and in Fahrenheit, and
   # with the 12-hour clock, whose wider corner leaves the line room for fewer parts; a key
   # that was refused, and the second of two failed sources beside rain on the way (fl=); snow by day and
-  # sleet by night; the readout under each size of headline at work, under a quiet-level condition
+  # sleet by night; the readout under each size of headline at work, with the spell still ahead of
+  # the frozen clock (22:46 with no tod=), and the longest during a spell, SLEET UNTIL 11:30 PM
+  # under the large headline on the 12-hour clock; under a quiet-level condition
   # by night and by day, asleep and with rain on the way alone, and none under a warning or a
   # critical condition; a line whose parts are dropped to fit its box at the tablet's size, at 640
   # by 400 and at 640 by 480; the corner at the tablet's size; and the review bar's Readings group on
@@ -152,23 +154,25 @@ SHOTS=(
   "read-failed-turn|bar=0&t=10300&is=camp&fl=sonarr/badkey,streams/service&tc=7&rn=rain:18:00&rd=212W|640,400"
   "read-snow-day|bar=0&t=2300&is=yard&tod=12:00&wx=snow&tc=-2&rn=snow:16:00&rd=212W|640,400"
   "read-sleet-night|bar=0&t=2300&is=battlement&tod=22:00&wx=sleet&tc=1&rn=sleet:23:00&rd=68%25%20tank|640,400"
-  "read-work-s|bar=0&t=2300&on=ssh&hs=s&tc=7&rn=rain:18:00&rd=212W|640,400"
-  "read-work-m|bar=0&t=2300&on=update&hs=m&tc=7&rn=rain:18:00|640,400"
-  "read-work-l-12|bar=0&t=2300&on=ssh&hs=l&ck=12&tc=7&rn=rain:18:00|640,400"
-  "read-stream|bar=0&t=2300&on=plex&tc=8&rn=snow:16:00|640,400"
+  "read-work-s|bar=0&t=2300&on=ssh&hs=s&tc=7&rn=rain:23:00&rd=212W|640,400"
+  "read-work-m|bar=0&t=2300&on=update&hs=m&tc=7&rn=rain:23:00|640,400"
+  "read-work-l-12|bar=0&t=2300&on=ssh&hs=l&ck=12&tc=7&rn=rain:23:00|640,400"
+  "read-work-spell|bar=0&t=2300&on=update&hs=l&ck=12&wc=56&tc=1&rn=sleet:22:00-23:30|640,400"
+  "read-stream|bar=0&t=2300&on=plex&tc=8&rn=snow:23:00|640,400"
   "read-day-stream|bar=0&t=2300&on=plex&tod=12:00&wx=clear&tc=9&rn=rain:18:00|640,400"
   "read-sleep|bar=0&t=2300&on=night&tc=-2&rn=sleet:23:00|640,400"
-  "read-rain-alone|bar=0&t=2300&on=ssh&rn=rain:18:00|640,400"
+  "read-rain-alone|bar=0&t=2300&on=ssh&rn=rain:23:00|640,400"
   "read-warn|bar=0&t=2300&on=disk&tc=7&rn=rain:18:00&rd=212W|640,400"
   "read-crit|bar=0&t=2300&on=wan&tc=7&rn=rain:18:00|640,400"
   "read-long-tablet|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,21.53%C2%B0C%20loft|1480,924"
   "read-long-small|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,21.53%C2%B0C%20loft|640,400"
   "read-long-43|bar=0&t=2300&is=camp&tc=7&rn=rain:18:00&rd=212W,21.53%C2%B0C%20loft|640,480"
-  "read-tablet|bar=0&t=2300&on=ssh&tc=7&rn=rain:18:00|1480,924"
+  "read-tablet|bar=0&t=2300&on=ssh&tc=7&rn=rain:23:00|1480,924"
   "read-bar|t=2300&is=yard&rg=1&wx=snow&tod=12:00|960,600"
   # the calm screen (docs/display.md, The calm screen), each case of the draft's examples at 960 by
   # 600, with the full house also at 1400 by 600, at 4:3, upright on a tablet and a phone, and on the
-  # 12-hour clock: rain now and later with a wind and two readings; dry with rain on the way; sunny;
+  # 12-hour clock: rain now with more later, which waits until the first has ended, a wind and two
+  # readings; dry with rain on the way; sunny;
   # no weather, the date alone; the weather service failing, then failed for more than two hours (no
   # word, no temperature); a key refused; Server details on; the longest line on each clock; a
   # reading of 20 characters that the second gives way to; and the night, dimmed, with no headline
@@ -185,8 +189,8 @@ SHOTS=(
   "calm-failed-long|bar=0&t=2300&is=battlement&tod=14:20&wx=clear&wc=42&fl=weather/service"
   "calm-key|bar=0&t=2300&is=battlement&tod=14:20&wx=overcast&tc=8&rn=rain:18:00&fl=sonarr/badkey"
   "calm-server|bar=0&t=2300&is=battlement&tod=14:20&wx=overcast&tc=8&rn=rain:18:00&sd=on"
-  "calm-longest|bar=0&t=2300&is=yard&tod=15:10&wx=sleet&wn=strong&wc=56&tc=1&rn=sleet:15:00-16:00,sleet:21:00-22:00"
-  "calm-longest-12|bar=0&t=2300&is=yard&ck=12&tod=21:10&wx=sleet&wn=strong&wc=56&tc=1&rn=sleet:21:00-22:30,sleet:23:30-00:30"
+  "calm-longest|bar=0&t=2300&is=yard&tod=15:10&wx=sleet&wn=strong&wc=56&tc=1&rn=sleet:21:00-22:00"
+  "calm-longest-12|bar=0&t=2300&is=yard&ck=12&tod=21:10&wx=sleet&wn=strong&wc=56&tc=1&rn=sleet:23:30-00:30"
   "calm-readings-long|bar=0&t=2300&is=camp&tod=14:20&wx=overcast&tc=8&rd=12345.6%20kWh%20exported,Tank%2068%25%20of%205000%20L"
   "calm-night|bar=0&t=2300&on=night&tod=02:10&wx=clear&tc=-2&$PI"
   "mon-skin|bar=0&t=3450&on=ssh&mon=c&ms=brown"

@@ -6,7 +6,7 @@ two sets:
 
 | Mode | Does |
 |---|---|
-| `take DIR [PATTERN...]` | opens the page from disk once for each of the 563 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
+| `take DIR [PATTERN...]` | opens the page from disk once for each of the 564 shots of the main set, with time frozen by the address's `t=` and the page's clock stopped, and writes `DIR/<name>.png` at 960 by 600, or at the size the shot names. Given patterns, shell globs such as `'read-*'`, it takes only the shots whose names match one, and exits 2 when a pattern matches none |
 | `compare REF NEW` | decodes each pair of PNGs by name and counts the pixels that differ, every one, the clock's included; `CLOCK_MASK=1` leaves out the top right corner, for a set taken before the clock was stopped; a pair of different sizes, or one missing or unreadable, is a failure |
 | `worlds DIR` | copies `web/` to a folder of its own outside the repository, adds the test world's carrier, takes the 47 shots of the worlds' set from that copy (7 `worldmix-`, 40 `orbit-`), puts the test world's copy of format 1.2 behind the same carrier, takes the 32 `orbit-fire-` shots, and removes the copy |
 | `compare-worlds REF NEW` | compares two sets that `worlds` took |
@@ -97,12 +97,14 @@ clock (`ck=12`), whose digits are as stopped as the rest of the clock's; and `mo
 the court with monarch C in the brown skin (`ms=brown`). Against a reference from before the
 settings these eleven are missing and the rest compare as usual.
 
-The twenty-one `read-` shots, between `clock-12` and `mon-skin`, show the readings: the temperature
+The twenty-two `read-` shots, between `clock-12` and `mon-skin`, show the readings: the temperature
 under the clock, the calm screen's lines and rain on the way beside a headline, from the demo's
 hooks (`tc=` the temperature in degrees Celsius, `rn=` rain on the way, `rd=` the household's
 readings, `tu=` the unit, `fl=` the sources that have failed). They are taken at 640 by 400 unless
-they name a size. With no sky the demo's readings are a clear night on 3 December, and an `rn=`
-with no end is the next such hour, after midnight, so the weather line says `CLEAR` alone.
+they name a size. With no sky the demo's readings are a clear night on 3 December, at the stopped
+clock's 22:46, and an `rn=` with no end is the next such hour: `rn=rain:18:00` is after midnight,
+so the weather line says `CLEAR` alone, and `rn=rain:23:00` is still ahead, so the readout under a
+headline says `RAIN 23:00`.
 
 | Shot | Shows |
 |---|---|
@@ -113,10 +115,11 @@ with no end is the next such hour, after midnight, so the weather line says `CLE
 | `read-failed-turn` | the camp, the second of two failed sources, whose turn it is at 10.3 seconds: `Stream server: service down` on the third line |
 | `read-snow-day` | the yard at noon in snow: `-2°`, `SNOW · SNOW 16:00` and `THU 3 DEC · SUNSET 15:53 · 212W` |
 | `read-sleet-night` | the battlement at night in sleet: `1°`, `FREEZING RAIN · SLEET 23:00` and the next sunrise with the reading |
-| `read-work-s`, `read-work-m`, `read-work-l-12` | at work under each size of headline, the large one with the 12-hour clock: `7° · RAIN 18:00` |
-| `read-stream`, `read-day-stream` | streaming, a quiet-level condition, by night (`8° · SNOW 16:00`) and by day (`9° · RAIN 18:00`) |
+| `read-work-s`, `read-work-m`, `read-work-l-12` | at work under each size of headline, the large one with the 12-hour clock: `7° · RAIN 23:00`, and `7° · RAIN 11:00 PM` |
+| `read-work-spell` | the longest readout, during a spell of sleet under the large headline on the 12-hour clock: `1° · SLEET UNTIL 11:30 PM` beside `UPDATING`, which keeps its size |
+| `read-stream`, `read-day-stream` | streaming, a quiet-level condition, by night (`8° · SNOW 23:00`) and by day (`9° · RAIN 18:00`) |
 | `read-sleep` | the night, dimmed, with no headline: `CLEAR · SLEET 23:00`, the date and `-2°` alone under the clock |
-| `read-rain-alone` | no temperature: `RAIN 18:00` alone |
+| `read-rain-alone` | no temperature: `RAIN 23:00` alone |
 | `read-warn`, `read-crit` | a warning and a critical condition: no readout |
 | `read-long-tablet`, `read-long-small`, `read-long-43` | a day line with a second reading of `21.53°C loft`, at the tablet's 1480 by 924, at 640 by 400 and at 640 by 480, where the box holds fewest |
 | `read-tablet` | the corner at work at the tablet's size |
@@ -136,9 +139,9 @@ at the sky's clock of `tod=`, the lines and the readings from the demo's hooks (
 
 | Shot | Shows |
 |---|---|
-| `calm-full` | rain now and later, a wind and two readings: `LIGHT RAIN UNTIL 16:00 · RAIN 21:00 · WINDY` and `THU 3 DEC · SUNSET 15:53 · 212W · 68% tank` |
-| `calm-full-1400`, `calm-full-43`, `calm-full-upright`, `calm-full-phone` | the same at 1400 by 600, at 1024 by 768, where `WINDY` gives way, upright at 800 by 1280, and on a phone at 390 by 844, the lines over the clock, the day line without its second reading |
-| `calm-full-12` | the same on the 12-hour clock: `LIGHT RAIN UNTIL 4:00 PM · RAIN 9:00 PM · WINDY` |
+| `calm-full` | rain now until 16:00 with more at 21:00, which is not named until the first has ended, a wind and two readings: `LIGHT RAIN UNTIL 16:00 · WINDY` and `THU 3 DEC · SUNSET 15:53 · 212W · 68% tank` |
+| `calm-full-1400`, `calm-full-43`, `calm-full-upright`, `calm-full-phone` | the same at 1400 by 600, at 1024 by 768, where both lines are whole, upright at 800 by 1280, and on a phone at 390 by 844, the lines over the clock, the day line without its second reading |
+| `calm-full-12` | the same on the 12-hour clock: `LIGHT RAIN UNTIL 4:00 PM · WINDY` |
 | `calm-dry-rain` | dry with rain on the way: `CLOUDY · RAIN 18:00` |
 | `calm-sunny` | dry all day: `SUNNY` |
 | `calm-no-weather` | no weather: `THU 3 DEC` alone |
@@ -146,7 +149,7 @@ at the sky's clock of `tod=`, the lines and the readings from the demo's hooks (
 | `calm-failed-long` | failed for more than two hours: the date and the sunset, `Weather: service down`, no word and no temperature (a code with no word, `wc=42`, stands in for the stale reading) |
 | `calm-key` | a key refused: `Sonarr: key refused` third |
 | `calm-server` | Server details on: `ALL QUIET · backup 03:12 · 29 up · 4,812 ads slain` third |
-| `calm-longest`, `calm-longest-12` | the longest weather line, `FREEZING DRIZZLE UNTIL 16:00 · SLEET 21:00 · WINDY`, and on the 12-hour clock without `WINDY`, which gives way |
+| `calm-longest`, `calm-longest-12` | the longest weather line, drizzle now with sleet later, `FREEZING DRIZZLE · SLEET 21:00 · WINDY`, and on the 12-hour clock `FREEZING DRIZZLE · SLEET 11:30 PM · WINDY`, 41 characters, whole |
 | `calm-readings-long` | a reading of 20 characters, `12345.6 kWh exported`, beside which the second gives way |
 | `calm-night` | the night at 02:10, dimmed, with no headline: `CLEAR` and `THU 3 DEC · SUNRISE 07:47`, the knight asleep |
 
@@ -721,7 +724,7 @@ of the house in `settings`, which draws it whatever the devices.
 | `halloween-house` | the house at night with Halloween's set: the string of bats on the mantel and the carved pumpkin on the sill | `t=2300&is=house&sn=halloween&rg=1` | a NAS and a VM |
 | `upgrade-house` | the house at night with the four-poster bed up, alone among the upgrades | `t=2300&is=house&ro=home.fourposter&rg=1` | a camera and a router |
 | `tavern` | the tavern at night, open by `ro=home.tavern`, kept on the wall by `is=tavern` | `t=2300&is=tavern&ro=home.tavern&rg=1` | a camera and a router |
-| `readings` | the camp at noon in the rain with a breeze: `7°` under the clock, `LIGHT RAIN UNTIL 14:00 · RAIN 18:00` and `THU 3 DEC · SUNSET 15:53 · 212W · 68% tank` | `t=2300&is=camp&tod=2026-12-03T12:00&wx=rain&wn=breezy&tc=7&rn=rain:11:00-14:00,rain:18:00-20:00&rd=212W,68%25%20tank` | a camera and a VM |
+| `readings` | the camp at noon in the rain with a breeze: `7°` under the clock, `LIGHT RAIN UNTIL 14:00`, the rain at 18:00 not named until this has ended, and `THU 3 DEC · SUNSET 15:53 · 212W · 68% tank` | `t=2300&is=camp&tod=2026-12-03T12:00&wx=rain&wn=breezy&tc=7&rn=rain:11:00-14:00,rain:18:00-20:00&rd=212W,68%25%20tank` | a camera and a VM |
 | `realm-camp` | the camp at noon in clear weather, the tally on the right-hand tree with the demo's purse, 412 crowns and `+14/h` | `t=2300&is=camp&tod=2026-12-03T12:00&wx=clear&wn=calm` | a camera, a NAS and a VM |
 | `realm-shop` | the Realm entry's Shop tab over the camp, at 1280 by 800: the purse, 412 crowns, renown 31, and the wish list headed by the pennant, which the knight is saving for | `t=2300&is=camp&set=shop` | the demo's own |
 | `realm-economy` | the Realm entry's Economy tab, at 1280 by 800: today's crowns, the speed, the switch for the knight's shopping and the advanced rates folded | `t=2300&is=camp&set=economy` | the demo's own |

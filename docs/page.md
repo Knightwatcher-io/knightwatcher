@@ -515,16 +515,22 @@ The calm screen's weather and day lines ([display.md](./display.md#the-calm-scre
 out on the page: `KW.state.calmParts(q, nowMs, twelve)` gives each as a list of parts from the
 reading of the weather (its `code`, `wind_kmh`, `spells`, `rain` and `sun`) and the readings of
 `quiet_parts`, at the page's date and time (`pageDay()`, the sky's clock), every time written in
-the display's own zone and clock (`KW.state.clockAt`). `KW.world.weatherLine(parts, limit)` and
+the display's own zone and clock (`KW.state.clockAt`). It names when rain, snow or sleet starts
+until the spell has started, and from then only when it ends: a start that has passed is never a
+part, and a later spell is not named while one is over now. It also gives `rain`, the part the
+readout under a headline shows, or `null`: a spell over now by its kind with its end
+(`{ k: 'now_rain', until }`, so `RAIN UNTIL 00:00` where the weather line has `DRIZZLE UNTIL
+00:00`), rain likely, or the next spell. `KW.world.weatherLine(parts, limit)` and
 `dayLine(parts, limit)` word them and fit them through `join()`, the day line by its own order of
 giving way. Rain on the way (`rain`, `snow`, `sleet`), the household's readings (`reading`) and the
 calm screen's own kinds are parts no word set can word, since a pack's quiet templates are for
 `quiet`, `up`, `backup` and `ads` alone (`QUIET_PARTS` in `pack.js`). The page words them itself,
 the same in every world: `KW.world.PAGE_QUIET` gives `RAIN {at}`, `SNOW {at}`, `SLEET {at}` and
 `{text}` in the collector's words, and `KW.world.PAGE_CALM` the weather now by its kind
-(`now_light_rain`, `LIGHT RAIN UNTIL {until}` or `LIGHT RAIN`), `RAIN LIKELY`, `WINDY`, `GALE`, the
-date, `SUNRISE {at}`, `SUNSET {at}` and `NOTHING IS WATCHED`, each taken for a kind the word set has
-no templates for. A source that has failed is a part the page adds itself.
+(`now_light_rain`, `LIGHT RAIN UNTIL {until}` or `LIGHT RAIN`), with `now_sleet` (`SLEET UNTIL
+{until}`) for the readout alone, since no code names the weather now sleet, `RAIN LIKELY`, `WINDY`,
+`GALE`, the date, `SUNRISE {at}`, `SUNSET {at}` and `NOTHING IS WATCHED`, each taken for a kind the
+word set has no templates for. A source that has failed is a part the page adds itself.
 `KW.state.failedSources(view, was)` lists those that have failed for five minutes by the file's own
 times, each with its name and what is wrong, which `faultOf` tells from the collector's text for
 the error; `failedTurn` says whose turn of eight seconds it is; and `KW.state.failedWords` words
@@ -545,9 +551,13 @@ fits them again when their words change. A headline empties the three boxes. The
 line is not fitted, and the box cuts it with an ellipsis as before.
 
 The readout under the clock is `KW.state.readout({ st, headline, temp, rain }, unit)`, written to
-`#read` with the class `on` while it has words: the temperature alone while the calm screen shows,
-the temperature and rain on the way (`KW.world.rainWords(quiet_parts)`, `RAIN 18:00`) under a
-condition at `ok`, `info` or `sleep`, and nothing at `warn` or `crit`. The temperature is
+`#read` with the class `on` while it has words by `readOf(t)` in `main.js`: the temperature alone
+while the calm screen shows, the temperature and the rain under a condition at `ok`, `info` or
+`sleep`, and nothing at `warn` or `crit`. The rain is `KW.world.rainWords(part)` of the `rain`
+`KW.state.calmParts` gives from the reading at the page's clock, `RAIN 22:00` before a spell and
+`RAIN UNTIL 00:00` once it has started, in the display's clock; `streamTick()` works it out again
+every second under a headline, so it moves on at a spell's start with no new state file. It never
+comes from `quiet_parts`. The temperature is
 `KW.state.tempNow(view, nowMs)`, the reading's `temp_c` while it is within two hours of the page's
 clock, and its words `KW.state.temperature(c, unit)`: the nearest whole degree, a half away from
 zero, in Celsius or Fahrenheit, `7°`, `-4°`, never `-0°`. It is the one number the page formats,

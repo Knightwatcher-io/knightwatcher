@@ -327,14 +327,15 @@ test('a live state file\'s temperature reaches the readout: alone while all is q
     return [els.read.textContent, els.read.className, els.surface.className.includes('quiet')];
   };
   const cond = (id, level) => [{ id, level, since: '2026-12-03T13:00:00Z', headline: id.toUpperCase(), detail: 'detail of ' + id }];
-  // the fixture's reading of 14:00, light rain in a spell until 15:00: under a headline its end, in
-  // the weather line's words and the display's clock, never the collector's RAIN 18:00 of quiet_parts
-  const until = ' · NOW_LIGHT_RAIN UNTIL ' + hm('2026-12-03T15:00:00Z');
+  // the fixture's reading of 14:00, light rain in a spell of rain until 15:00: under a headline its
+  // end, the spell named by its kind, in the display's clock, never the collector's RAIN 18:00 of
+  // quiet_parts
+  const until = ' · NOW_RAIN UNTIL ' + hm('2026-12-03T15:00:00Z');
   assert.deepEqual(await shown([]), ['7°', 'on', true]);
   assert.deepEqual(await shown([], { display: { clock: 24, temperature: 'fahrenheit' } }), ['45°', 'on', true]);
   assert.deepEqual(await shown(cond('streaming', 'quiet')), ['7°' + until, 'on', false]);
   assert.deepEqual(await shown(cond('ssh_session', 'work')), ['7°' + until, 'on', false]);
-  assert.deepEqual(await shown(cond('ssh_session', 'work'), { display: { clock: 12 } }), ['7° · NOW_LIGHT_RAIN UNTIL ' + ST.clockAt(Date.parse('2026-12-03T15:00:00Z'), true), 'on', false]);
+  assert.deepEqual(await shown(cond('ssh_session', 'work'), { display: { clock: 12 } }), ['7° · NOW_RAIN UNTIL ' + ST.clockAt(Date.parse('2026-12-03T15:00:00Z'), true), 'on', false]);
   // the night alone is calm: no headline, the temperature alone
   assert.deepEqual(await shown(cond('night', 'sleep')), ['7°', 'on', true]);
   for (const c of [cond('disk_full', 'warning'), cond('wan_down', 'critical')]) assert.deepEqual(await shown(c), ['', '', false], c[0].id);
@@ -367,19 +368,19 @@ test('the readout and the weather line name a spell\'s start until it has starte
   assert.equal((await wallAt(local(21, 30), work, spell)).els.read.textContent, '7° · RAIN 22:00');
   assert.equal(lines((await wallAt(local(21, 30), [], spell)).els)[0], 'NOW_DRIZZLE · RAIN 22:00');
   const after = await wallAt(local(22, 30), work, spell), calmAfter = await wallAt(local(22, 30), [], spell);
-  assert.equal(after.els.read.textContent, '7° · NOW_DRIZZLE UNTIL 00:00');
+  assert.equal(after.els.read.textContent, '7° · NOW_RAIN UNTIL 00:00');
   assert.equal(lines(calmAfter.els)[0], 'NOW_DRIZZLE UNTIL 00:00');
   // on an open page, by the tick of every second: the start goes as the spell starts
   for (const conditions of [work, []]) {
     const { els, rec } = await wallAt(local(21, 59, 58), conditions, spell), shown = () => (conditions.length ? els.read.textContent : lines(els)[0]);
     const before = shown();
     rec.wall = local(22, 0, 1); rec.second();
-    assert.deepEqual([before, shown()], conditions.length ? ['7° · RAIN 22:00', '7° · NOW_DRIZZLE UNTIL 00:00'] : ['NOW_DRIZZLE · RAIN 22:00', 'NOW_DRIZZLE UNTIL 00:00']);
+    assert.deepEqual([before, shown()], conditions.length ? ['7° · RAIN 22:00', '7° · NOW_RAIN UNTIL 00:00'] : ['NOW_DRIZZLE · RAIN 22:00', 'NOW_DRIZZLE UNTIL 00:00']);
   }
   // raining now with a separate spell later: the end alone, and the later start once the first is over
   const two = [['rain', local(13), local(16)], ['rain', local(21), local(23)]];
   const at = async (h, conditions, code) => { const r = await wallAt(local(h), conditions, two, code); return conditions.length ? r.els.read.textContent : lines(r.els)[0]; };
-  assert.deepEqual([await at(14, work, 61), await at(14, [], 61)], ['7° · NOW_LIGHT_RAIN UNTIL 16:00', 'NOW_LIGHT_RAIN UNTIL 16:00']);
+  assert.deepEqual([await at(14, work, 61), await at(14, [], 61)], ['7° · NOW_RAIN UNTIL 16:00', 'NOW_LIGHT_RAIN UNTIL 16:00']);
   assert.deepEqual([await at(17, work, 3), await at(17, [], 3)], ['7° · RAIN 21:00', 'NOW_CLOUDY · RAIN 21:00']);
   // nothing falling under a spell over now: rain likely, with no time, on both
   assert.deepEqual([await at(14, work, 3), await at(14, [], 3)], ['7° · RAIN_LIKELY', 'NOW_CLOUDY · RAIN_LIKELY']);
@@ -498,7 +499,7 @@ test('the night shows the calm lines in its dim colours with no headline, but fo
   assert.deepEqual([over.words, over.lines], [['NIGHT', 'quiet hours until 07:00', 'st-sleep', false], ['', '', '']]);
   // a check that borrows the night keeps its own headline
   const lamp = await shown([cond('check:lamp', 'sleep', { as: 'night', headline: 'LAMP ON', detail: 'hall lamp at 3%' })]);
-  assert.deepEqual([lamp.words, lamp.read], [['LAMP ON', 'hall lamp at 3%', 'st-sleep', false], '7° · NOW_LIGHT_RAIN UNTIL ' + hm('2026-12-03T15:00:00Z')]);
+  assert.deepEqual([lamp.words, lamp.read], [['LAMP ON', 'hall lamp at 3%', 'st-sleep', false], '7° · NOW_RAIN UNTIL ' + hm('2026-12-03T15:00:00Z')]);
   // a stream at night: the stream's headline, the knight asleep with the set playing
   const stream = await shown([cond('streaming', 'quiet'), cond('night', 'sleep')]);
   assert.deepEqual([stream.words[0], stream.words[3], stream.w.night], ['STREAMING', false, true]);
