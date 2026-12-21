@@ -158,6 +158,9 @@ class ContainersTest(unittest.TestCase):
         self.assertEqual(classify("restarting", "Restarting (1) 5 seconds ago"), "restarting")
         self.assertEqual(classify("exited", "Exited (1) 3 minutes ago"), "failed")
         self.assertEqual(classify("exited", "Exited (0) 3 minutes ago"), "ok")
+        self.assertEqual(classify("exited", "Exited (143) 6 hours ago"), "ok")
+        self.assertEqual(classify("exited", "Exited (130) 6 hours ago"), "ok")
+        self.assertEqual(classify("exited", "Exited (137) 6 hours ago"), "failed")
         self.assertEqual(classify("dead", "Dead"), "failed")
         self.assertEqual(classify("created", "Created"), "ok")
 

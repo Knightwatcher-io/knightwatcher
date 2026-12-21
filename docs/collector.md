@@ -156,8 +156,11 @@ that shows the cause (`attack`, `disk_full`, `backup_overdue`, `ssh_session`, `u
   device.
 - `device_down` needs a device that alerts to have been silent for its own `down_after_s`;
   see [Devices](#devices).
-- `container_unhealthy` needs a container unhealthy, restarting or exited with a non-zero code
-  for `for_s` (three minutes by default), and each container has its own timer.
+- `container_unhealthy` needs a container unhealthy, restarting or exited with an error for
+  `for_s` (three minutes by default), and each container has its own timer. An exit with code 0,
+  130 (SIGINT) or 143 (SIGTERM) is a stop that was asked for, not an error: `docker stop` leaves
+  143 when the container's main process does not handle the signal. Code 137 (SIGKILL) is an
+  error, since the out-of-memory killer leaves it as well as a stop that ran out of time.
 - `wan_down` needs `failed_checks` failed internet checks in a row (two by default). A check is a
   fresh read of the `wan` source, so a poll that reuses the last reading does not count, and two
   checks are 30 seconds apart at the default pace.

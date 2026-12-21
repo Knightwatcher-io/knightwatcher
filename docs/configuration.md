@@ -355,7 +355,7 @@ Unwell: a container is unhealthy, restarting or exited with an error for a while
 
 | Key | Values | Default | Scope | What it does |
 |---|---|---|---|---|
-| `for_s` | a whole number of seconds, from 0 to 604800 | `180` | household | How long a container must be unhealthy, restarting or exited non-zero. |
+| `for_s` | a whole number of seconds, from 0 to 604800 | `180` | household | How long a container must be unhealthy, restarting or exited with an error. |
 
 ### [conditions.disk_full]
 

@@ -10,6 +10,11 @@ from collector.sources import Reading, Source, SourceError
 
 _EXIT = re.compile(r"^Exited \((-?\d+)\)")
 
+# Exit codes that mean the container was asked to stop: 0, and 128 plus SIGINT (130) or SIGTERM
+# (143), which `docker stop` leaves when the main process does not handle the signal. 137 (SIGKILL)
+# stays a failure, since the out-of-memory killer leaves it as well as a stop that timed out.
+_CLEAN_STOP = {0, 130, 143}
+
 
 def classify(state: str, status: str) -> str:
     """Return one of ok, unhealthy, restarting, failed for a container's State and Status."""
@@ -20,7 +25,7 @@ def classify(state: str, status: str) -> str:
         return "failed"
     if state == "exited":
         m = _EXIT.match(status or "")
-        return "failed" if m and int(m.group(1)) != 0 else "ok"
+        return "failed" if m and int(m.group(1)) not in _CLEAN_STOP else "ok"
     if "(unhealthy)" in (status or ""):
         return "unhealthy"
     return "ok"

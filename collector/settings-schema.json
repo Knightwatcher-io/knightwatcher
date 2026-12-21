@@ -101,7 +101,7 @@
       "settings": [
         { "key": "for_s", "type": "integer", "default": 180, "min": 0, "max": 604800, "unit": "seconds", "scope": "household",
           "gui": { "admin": { "section": "Conditions: unwell container", "label": "For" } }, "editable": true,
-          "help": "How long a container must be unhealthy, restarting or exited non-zero." }
+          "help": "How long a container must be unhealthy, restarting or exited with an error." }
       ]
     },
     {
