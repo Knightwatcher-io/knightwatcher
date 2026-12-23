@@ -323,8 +323,8 @@ gives the device's place in `facts.devices.list`, as this host's does.
 
 ### SSH sessions
 
-`ssh_session` is raised when a new SSH session appears. A session is one established connection
-to the SSH port, identified by its remote address and port. The cause is present while at least
+`ssh_session` is raised when a new SSH session appears. A session is one terminal someone has open
+over SSH, identified by its process and its terminal's name. The cause is present while at least
 `min_sessions` sessions are open and one of them was first seen less than `show_for_s` ago (ten
 minutes by default), so a second new session extends the time. A session that closes early ends
 the cause at once. The first reading after the collector starts takes every session already open
@@ -332,9 +332,32 @@ as old, so a restart raises nothing, and a poll where the source cannot be read 
 of sessions as it was. With `show_for_s` at 0 the condition is up for as long as `min_sessions`
 sessions are open.
 
-The source counts the established connections to `[sources.ssh]`'s `port`, not sessions of `sshd`
-as such, so with a `port` that another service listens on, such as a web server's, that service's
-visitors are listed and raise the condition as SSH sessions.
+Terminals are counted, and not connections, because a mounted folder, a remote editor and a
+script's one command each hold a connection too, and a client that closes its connection when idle
+and opens another comes from a new port each time, which would be a new session each time.
+OpenSSH puts what each connection is for in the title of the process that serves it:
+`sshd-session: admin@pts/0` for a terminal (`sshd:` before OpenSSH 9.8), `admin@notty` for a
+command or a file transfer. The source reads the name of every process and the title of those
+named `sshd` alone. A program that opens a terminal over SSH counts, whoever started it, and a
+remote editor whose terminals run inside its own connection does not.
+
+Three limits follow from the titles carrying no address:
+
+- The addresses are named, in the words and in `facts.ssh.sources`, only while every connection to
+  `port` is from one address. Otherwise the detail is the count alone.
+- `ignore_sources` leaves out a terminal only while everyone connected is in one of its ranges.
+  While someone else is connected too, a terminal from an ignored address is counted.
+- A terminal is counted while someone is connected to `port`, whichever OpenSSH server of the
+  machine it belongs to, one in a container included, and under the address of whoever is
+  connected to `port`.
+
+With `count = "connections"` a session is instead one established connection to `port`, identified
+by its remote address and port, whatever it is for. The source does the same by itself when it
+finds no process of OpenSSH's, as with another SSH server or a `/proc` mounted to hide other users'
+processes. It then counts the connections to `port`, not sessions of `sshd` as such, so with a
+`port` that another service listens on, such as a web server's, that service's visitors are listed
+and raise the condition as SSH sessions. When what is counted changes while sessions are open, the
+sessions open at the first reading after it are taken as old.
 
 ### Clearing
 
@@ -523,7 +546,7 @@ its own fitting. The line is built from the same parts, so the two always agree.
 | `backup` | `backup.py` | the tail of the backup log | `backup` |
 | `pi` | `devices.py` | a TCP connection to every port at once; a refusal counts as an answer | `pi` |
 | `updates` | `updates.py` | the host's lock table, `/proc/locks`, and the command line of each process holding a lock | `updates` |
-| `ssh` | `ssh.py` | established connections to `port` in the host's `/proc/1/net/tcp` and `tcp6`, whatever service listens there | `ssh` |
+| `ssh` | `ssh.py` | the terminals OpenSSH has open, from the titles of its processes in the host's `/proc`, and the established connections to `port` in `/proc/1/net/tcp` and `tcp6`, whatever service listens there ([above](#ssh-sessions)) | `ssh` |
 | `streams` | the streams kind, `kinds/streams.py`, through its `from` provider, `tautulli` by default | Tautulli's `get_activity`, Plex Media Server's `/status/sessions` with the owner's token, Tracearr's `/api/v2/public/streams` with its API key, or Jellyfin's `/Sessions` with an API key: of each stream its title, and its user's name only when `show` is `names` | `streams` |
 | `adblock` | the adblock kind, `kinds/adblock.py`, through its `from` provider, `adguard` by default | AdGuard Home's `/control/stats`, Pi-hole 6's `/api/stats/summary` and `/api/history` through a session, or Technitium's `/api/dashboard/stats/get` for the last hour and the last day, with an API token | `adblock` |
 | `security` | the security kind, `kinds/security.py`, through its `from` provider, `fail2ban` (`providers/fail2ban.py`) by default | the `bans` table of fail2ban's SQLite database, read-only | `security` |

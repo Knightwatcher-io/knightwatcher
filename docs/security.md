@@ -98,9 +98,12 @@ opens the file read-only (SQLite's `mode=ro`) for one query at each read and wri
 or beside it; it never needs root or write access, and the database holds nothing but jails,
 addresses and times.
 
-It mounts the host's `/proc` read-only, for load, memory, the lock table and the command lines of
-the processes holding locks, which `[sources.updates]` matches against its holders' patterns and
-never writes anywhere: only the name of a holder that matches reaches the state file. A process can read
+It mounts the host's `/proc` read-only, for load, memory, the connection table, the lock table and
+the command lines of two sorts of process. Those of the processes holding locks are matched by
+`[sources.updates]` against its holders' patterns and never written anywhere: only the name of a
+holder that matches reaches the state file. Those of the processes named `sshd` are read by
+`[sources.ssh]` for the terminals they serve: how many there are reaches the state file, and the
+user's name in them does not. A process can read
 the environment of other processes that run as its own user through `/proc`, so the collector
 should run as a user that owns nothing else on the host. The compose file runs it as uid 10001,
 an account with no processes and no files of its own. The two folders it writes in are Docker

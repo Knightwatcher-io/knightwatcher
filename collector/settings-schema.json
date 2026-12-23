@@ -368,10 +368,13 @@
           "help": "How often the source is read." },
         { "key": "port", "type": "integer", "default": 22, "min": 1, "max": 65535, "scope": "household",
           "gui": { "admin": { "section": "Sources: SSH", "label": "Port" } }, "editable": true,
-          "help": "The SSH server's port. The source lists whoever is connected to this port of the host, whatever service listens there, so a port that is not SSH's reports that service's visitors as SSH sessions." },
+          "help": "The SSH server's port. With count at connections, the source lists whoever is connected to this port of the host, whatever service listens there, so a port that is not SSH's reports that service's visitors as SSH sessions." },
+        { "key": "count", "type": "string", "default": "terminals", "values": ["terminals", "connections"], "scope": "household",
+          "gui": { "admin": { "section": "Sources: SSH", "label": "Count" } }, "editable": true,
+          "help": "What is counted as an SSH session: terminals, a shell someone has open; connections, every connection to the port, file transfers, mounted folders and scripted commands included. Terminals are told by the titles OpenSSH gives its processes, so with another SSH server the connections are counted either way." },
         { "key": "ignore_sources", "type": "list", "items": "string", "default": [], "form": "address ranges, such as \"198.51.100.0/24\"", "scope": "household",
           "gui": { "admin": { "section": "Sources: SSH", "label": "Leave out" } }, "editable": true,
-          "help": "Address ranges whose sessions are not counted." }
+          "help": "Address ranges whose sessions are not counted. A terminal cannot be matched to its address, so while someone else is connected too, a terminal opened from one of these ranges is counted." }
       ]
     },
     {

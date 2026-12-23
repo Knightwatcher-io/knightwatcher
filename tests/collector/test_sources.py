@@ -7,6 +7,7 @@ import threading
 import unittest
 from unittest import mock
 
+from collector.conditions import Conditions
 from collector.net import SourceError, dns_query
 from collector.sources import build_sources
 from collector.sources.backup import BackupSource, parse_when
@@ -333,6 +334,93 @@ class SshTest(unittest.TestCase):
             r.data,
             {"conns": [["192.0.2.10", 51000], ["192.0.2.10", 51008], ["2001:db8::1", 51009]]},
         )
+
+    def _connect(self, *conns):
+        """Rewrite the connection table: (address in the kernel's hex form, remote port) each."""
+        rows = (f"   {i}: 0300000A:0016 {a}:{p:04X} 01 0 0 0\n" for i, (a, p) in enumerate(conns))
+        self.proc.write("1/net/tcp", FakeProc.TCP_HEADER + "".join(rows))
+
+    def _process(self, pid, title, comm="sshd-session"):
+        """OpenSSH pads the title it writes over its command line with NULs."""
+        self.proc.write(f"{pid}/comm", comm + "\n")
+        self.proc.write(f"{pid}/cmdline", title + "\0\0\0")
+
+    def _source(self, **settings):
+        raw = {"collector": {"proc_root": self.proc.root}}
+        return source(SshSource, "ssh", {"port": 22, **settings}, raw)
+
+    PC = "0A0200C0"  # 192.0.2.10
+    OTHER = "076433C6"  # 198.51.100.7
+    LISTENER = "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups"
+
+    def test_only_terminals_are_counted(self):
+        self._process(900, self.LISTENER, "sshd")
+        self._connect((self.PC, 51000), (self.PC, 51001), (self.PC, 51002), (self.PC, 51003))
+        self._process(901, "sshd-session: admin [priv]")
+        self._process(902, "sshd-session: admin@notty")
+        self._process(903, "sshd-session: admin")  # ssh -N
+        self._process(904, "sshd-session: [accepted]")
+        # Not sshd's: its command line is not read, whatever it says.
+        self._process(905, "sshd-session: admin@pts/9", "editor")
+        r = self._source().fetch(T0)
+        self.assertEqual(r.facts, {"count": 0, "sources": []})
+        self.assertEqual(r.data, {"terminals": []})
+        self._process(906, "sshd-session: admin@pts/0")
+        self._process(907, "sshd: admin@pts/1,pts/2", "sshd")  # before 9.8, two on one connection
+        r = self._source().fetch(T0)
+        self.assertEqual(r.facts, {"count": 3, "sources": ["192.0.2.10"]})
+        self.assertEqual(r.data, {"terminals": [[906, "pts/0"], [907, "pts/1"], [907, "pts/2"]]})
+        r = self._source(count="connections").fetch(T0)
+        self.assertEqual(r.facts, {"count": 4, "sources": ["192.0.2.10"]})
+        self.assertEqual(len(r.data["conns"]), 4)
+
+    def test_a_terminal_names_an_address_only_when_there_is_one(self):
+        self._process(900, self.LISTENER, "sshd")
+        self._process(901, "sshd-session: admin@pts/0")
+        self._connect((self.PC, 51000), (self.OTHER, 51001))
+        self.assertEqual(self._source().fetch(T0).facts, {"count": 1, "sources": []})
+        # The terminal may be the ignored address's, so the other is not named for it.
+        s = self._source(ignore_sources=["198.51.100.0/24"])
+        self.assertEqual(s.fetch(T0).facts, {"count": 1, "sources": []})
+        # With nobody else connected it can only be the ignored address's, and is left out.
+        s = self._source(ignore_sources=["198.51.100.0/24", "192.0.2.0/24"])
+        self.assertEqual(s.fetch(T0).facts, {"count": 0, "sources": []})
+
+    def test_a_server_without_opensshs_titles_has_its_connections_counted(self):
+        self._connect((self.PC, 51000))
+        self._process(901, "/usr/sbin/dropbear -F", "dropbear")
+        r = self._source().fetch(T0)
+        self.assertEqual(r.facts, {"count": 1, "sources": ["192.0.2.10"]})
+        self.assertEqual(r.data, {"conns": [["192.0.2.10", 51000]]})
+
+    def _wall(self, src, conditions, polls, start, before):
+        """Whether the court is shown at each poll, ten seconds apart, from the start-th."""
+        out = []
+        for n in range(start, start + polls):
+            before(n)
+            now = T0 + dt.timedelta(seconds=10 * n)
+            shown = conditions.evaluate({"ssh": src.fetch(now)}, now)
+            out.append("ssh_session" in [c["id"] for c in shown])
+        return out
+
+    def test_a_mount_that_reconnects_each_minute_leaves_the_wall_alone(self):
+        """An sftp mount closes its connection when idle and opens another from a new port."""
+
+        def mount(n):
+            self._connect((self.PC, 51000 + n // 6), (self.PC, 40000))
+            self._process(10000 + n // 6, "sshd-session: admin@notty")
+
+        self._process(900, self.LISTENER, "sshd")
+        src = self._source()
+        conditions = Conditions(make_config())
+        # Fifteen minutes, longer than show_for_s and clear_after_s together.
+        self.assertEqual(self._wall(src, conditions, 90, 0, mount), [False] * 90)
+        # A shell from the same address is shown for its ten minutes, though the mount goes on.
+        self._process(903, "sshd-session: admin@pts/0")
+        self.assertEqual(self._wall(src, conditions, 64, 90, mount), [True] * 63 + [False])
+        # So is a second one, once the first has been open for longer than that.
+        self._process(904, "sshd-session: admin@pts/1")
+        self.assertEqual(self._wall(src, conditions, 1, 154, mount), [True])
 
 
 class UpdatesTest(unittest.TestCase):

@@ -119,6 +119,7 @@ holders = [
 enabled = true
 every_s = 10
 port = 22
+count = "terminals"   # or "connections": file transfers, mounts and scripted commands too
 ignore_sources = []
 
 # The sources that read a service: each needs that service, at your own address, and most a
