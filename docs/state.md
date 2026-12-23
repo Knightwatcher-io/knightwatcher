@@ -503,7 +503,11 @@ section of `facts` and `sources` the quiet line comes from is shown:
   `bans_24h` at the next read ([collector.md](./collector.md#attacks)). `pi.up` says whether the
   Pi of `[sources.pi]` answered its last check, so it turns false at the first check it misses;
   whether the Pi has been silent long enough to count as down is its entry in `devices`.
-  `backup.last_ok` and `backup.age_h` are `null` until a completion is known.
+  `backup.last_ok` and `backup.age_h` are `null` until a completion is known. `ssh.count` counts
+  the terminals open over SSH, or the connections to its port when `[sources.ssh]`'s `count` says
+  so or the SSH server is not OpenSSH; `ssh.sources` lists the addresses they are from, and is
+  empty while terminals are open and the connections are from more than one address, since which
+  is whose is not known ([collector.md](./collector.md#ssh-sessions)).
 - **`facts.streams`** says what plays, from the streams provider (Tautulli by default), as far as
   the collector's setting `show` in
   `[sources.streams]` lets it out ([configuration.md](./configuration.md#sourcesstreams)). It is

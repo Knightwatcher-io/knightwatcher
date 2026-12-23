@@ -346,9 +346,10 @@ class Conditions:
         self.started: dt.datetime | None = None
         # Per-container short history: name -> (first seen bad, kind, status).
         self.bad_since: dict[str, tuple[dt.datetime, str, str]] = {}
-        # SSH connections seen: (address, port) -> first seen, or None if open at the first
-        # reading. None until the first reading.
-        self.ssh_seen: dict[tuple[str, int], dt.datetime | None] | None = None
+        # SSH sessions seen: (pid, terminal) or (address, port) -> first seen, or None if open at
+        # the first reading. None until the first reading. ssh_kind is which of the two they are.
+        self.ssh_seen: dict[tuple, dt.datetime | None] | None = None
+        self.ssh_kind = ""
         self.causes: dict[str, Cause] = {}
         # The generic checks, by their condition's id, check:<name>, in config.toml's order.
         self.checks: dict[str, dict] = {}
@@ -651,15 +652,19 @@ class Conditions:
     def _ssh_session(self, r, now) -> Cause:
         f = _facts(r, "ssh")
         if f is None:
-            # Keep the memory of connections through a failed read.
+            # Keep the memory of sessions through a failed read.
             return Cause(False)
         s = self.config.conditions["ssh_session"]
-        conns = {tuple(c) for c in _data(r, "ssh").get("conns", [])}
-        if self.ssh_seen is None:
-            # The first reading adopts whatever is open as old.
-            self.ssh_seen = dict.fromkeys(conns)
+        data = _data(r, "ssh")
+        kind = "terminals" if "terminals" in data else "conns"
+        sessions = {tuple(x) for x in data.get(kind, [])}
+        if self.ssh_seen is None or (self.ssh_seen and kind != self.ssh_kind):
+            # The first reading adopts whatever is open as old, and so does the first after a
+            # change between terminals and connections, which cannot be told from each other.
+            self.ssh_seen = dict.fromkeys(sessions)
         else:
-            self.ssh_seen = {c: self.ssh_seen.get(c, now) for c in conns}
+            self.ssh_seen = {x: self.ssh_seen.get(x, now) for x in sessions}
+        self.ssh_kind = kind
         enough = f["count"] >= s["min_sessions"]
         if s["show_for_s"] == 0:
             return Cause(enough, context=f)

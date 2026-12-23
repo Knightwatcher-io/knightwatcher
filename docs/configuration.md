@@ -528,8 +528,9 @@ Open SSH sessions.
 |---|---|---|---|---|
 | `enabled` | `true` or `false` | `true` | household | Whether the source is read. Off (false in config.toml) keeps its other settings for when it is turned on again. |
 | `every_s` | a whole number of seconds, above 0, at most 604800 | `10` | household | How often the source is read. |
-| `port` | a whole number, from 1 to 65535 | `22` | household | The SSH server's port. The source lists whoever is connected to this port of the host, whatever service listens there, so a port that is not SSH's reports that service's visitors as SSH sessions. |
-| `ignore_sources` | address ranges, such as "198.51.100.0/24" | `[]` | household | Address ranges whose sessions are not counted. |
+| `port` | a whole number, from 1 to 65535 | `22` | household | The SSH server's port. With count at connections, the source lists whoever is connected to this port of the host, whatever service listens there, so a port that is not SSH's reports that service's visitors as SSH sessions. |
+| `count` | `"terminals"` or `"connections"` | `"terminals"` | household | What is counted as an SSH session: terminals, a shell someone has open; connections, every connection to the port, file transfers, mounted folders and scripted commands included. Terminals are told by the titles OpenSSH gives its processes, so with another SSH server the connections are counted either way. |
+| `ignore_sources` | address ranges, such as "198.51.100.0/24" | `[]` | household | Address ranges whose sessions are not counted. A terminal cannot be matched to its address, so while someone else is connected too, a terminal opened from one of these ranges is counted. |
 
 ### [sources.streams]
 
@@ -1509,8 +1510,9 @@ Then:
   ([install.md](./install.md#a-docker-api-proxy-for-the-containers)); point `[sources.dns]` at
   your router or your own DNS server; read a service on the host at the host's own address, where
   it listens there.
-- `[sources.ssh]` reads the host's connections as before: it reads them from `/proc/1/net`, the
-  host's first process, whatever network the collector is on.
+- `[sources.ssh]` reads the host's terminals and connections as before: it reads them from the
+  host's `/proc`, the connections from `/proc/1/net`, the host's first process, whatever network
+  the collector is on.
 - A service in another container is reached by its container name once the collector joins that
   container's network as well (`networks: [default, proxy_net]`).
 

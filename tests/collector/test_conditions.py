@@ -869,6 +869,14 @@ class SshSessionTest(unittest.TestCase):
         self.assertEqual(shown(h, 4, None), [True, True, True, False])  # absent, held 30 s
         self.assertEqual(ids(h.poll(ssh=ssh(A, C))), ["ssh_session"])  # C is still new
 
+    def test_a_change_in_what_is_counted_takes_what_is_open_as_old(self):
+        terminals = Reading({"count": 1, "sources": []}, {"terminals": [[901, "pts/0"]]})
+        h = Harness()
+        self.assertEqual(ids(h.poll(ssh=ssh(A, B))), [])
+        self.assertEqual(ids(h.poll(ssh=terminals)), [])
+        self.assertEqual(ids(h.poll(ssh=ssh(A, B))), [])
+        self.assertEqual(ids(h.poll(ssh=ssh(A, B, C))), ["ssh_session"])
+
 
 class NightTest(unittest.TestCase):
     def _at(self, raw, when):
